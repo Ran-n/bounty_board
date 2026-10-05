@@ -1,0 +1,114 @@
+[//]: # ( ---------------------------------------------------------------------- )
+[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
+[//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
+[//]: # (+ Revised: 	2026/10/04 16:55:58.244221 )
+[//]: # ( ---------------------------------------------------------------------- )
+
+# Architecture
+
+Bounty Board is a single-process desktop app with a hexagonal (ports and adapters) layout. The business rules don't know about Flet, SQLite, HTTP or Windows, so any of those can be replaced. The most likely replacement is a FastAPI backend for a future multi-user version.
+
+---
+
+## Layers
+
+```
+src/bounty_board/
+  domain/        pure rules and value objects; no I/O, no framework imports
+  application/   use cases + the ports (interfaces) they need
+    ports/       site, store, notify, geocoding, settings, system
+  adapters/      implementations of the ports
+    official_site/   httpx client + HTML parser          → EventSource
+    sqlite/          SQLAlchemy tables, Alembic, repos    → UnitOfWork + repositories
+    notifiers/       toast (PowerShell/WinRT), SMTP, Telegram → Notifier
+    nominatim/       OpenStreetMap geocoding              → Geocoder
+    settings_json.py                                      → SettingsRepository
+    keyring_vault.py                                      → SecretVault
+    windows/         Run-key autostart, tray, single instance, icon
+  ui/            Flet views (a driving adapter); talks to application/ only
+  bootstrap/     composition root: paths, logging, wiring
+  __main__.py    entry point and shutdown
+```
+
+### Dependency rules
+
+Enforced by `tests/test_architecture.py`:
+
+| Package | May import |
+|---|---|
+| `domain` | nothing from the app; no flet/sqlalchemy/httpx/keyring/pystray/alembic/smtplib/subprocess/socket |
+| `application` | `domain` |
+| `adapters` | `domain`, `application` (to implement its ports) |
+| `ui` | `domain`, `application` |
+| `bootstrap`, `__main__` | everything |
+
+Inside each layer, modules are named after the domain (Screaming Architecture): `check_site`, `timed_alerts`, `dispatch`, `board`, rather than `services` or `utils`.
+
+## Use cases
+
+| Use case | What it does |
+|---|---|
+| `CheckSite` | Fetch the event list and every Regionals page, diff against storage, store changes, build alerts per the preferences (`alert_policy`), dispatch. The first run sends one summary. |
+| `TimedAlerts` | Reminders N days before an event and registration-opening alerts. Each one is deduplicated against the notification log since the last change of the relevant field. |
+| `Dispatcher` | Log alerts, then send one batched message per enabled channel; record each channel's result. |
+| `GeocodeVenues` | Fill the venue-coordinates cache in the background, and set the home location. |
+| `Board` + `board_filters` | Read side for the UI: enriched Regional views, filtering, month grouping, `.ics`. |
+| `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
+| `Scheduler` | Worker thread: check when due (sooner after a failure), timed alerts every minute, geocoding after checks. |
+
+## Change detection
+
+Regionals have no ID on the site. Identity is inferred per page in tiers:
+
+1. same organizer + date + venue (unchanged);
+2. same organizer + venue (the date moved);
+3. same organizer + date (the venue moved).
+
+Leftovers are new or removed. A removed event that matches again is *restored*. A Regionals page that suddenly parses as empty is skipped rather than diffed, so a broken parse can never mark everything as removed.
+
+## Data model
+
+SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-up).
+
+| Table | Key | Notes |
+|---|---|---|
+| `event_page` | `url` | title, kind, period, first/last seen, removed_at |
+| `event_page_change` | `id` | page_url, field, old/new value, detected_at |
+| `regional` | `id` | page_url, region, organizer, date_text, venue, link, registration_note, first/last seen, removed_at |
+| `regional_change` | `id` | regional_id, field, old/new value, detected_at |
+| `notification` | `id` | kind, title, body, link, optional regional_id / page_url, read_at |
+| `delivery` | (`notification_id`, `channel`) | ok, error, attempted_at |
+| `check_run` | `id` | started/finished, ok, counts, error |
+| `venue_location` | `query` | latitude/longitude (NULL = looked up, not found) |
+
+**BCNF.** In every table, each non-trivial functional dependency has a superkey as its determinant. Values that could be derived are not stored:
+
+- a Regional's start/end dates come from `date_text`;
+- the registration opening comes from `registration_note`;
+- "last changed" comes from `MAX(regional_change.detected_at)`;
+- "reminder already sent" comes from the notification log.
+
+`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string.
+
+## Threads and shutdown
+
+| Thread | Owner |
+|---|---|
+| Flet event loop | `ui.app.DesktopApp`. Worker threads reach it only through `page.run_task`. |
+| `bounty-board-scheduler` | `application.scheduler.Scheduler` |
+| `bounty-board-geocoding` | started by the scheduler; stops between lookups when told to |
+| `bounty-board-tray` | `adapters.windows.tray.TrayIcon` |
+| `bounty-board-ipc` | `adapters.windows.single_instance.SingleInstance` (second launch → show window) |
+
+Every quit path (tray Quit, window destroyed, Ctrl+C, fatal error) goes through the same `finally` in `__main__.run()`:
+
+1. stop the tray;
+2. stop the scheduler and geocoding (joined with a timeout, logged if one hangs);
+3. close the HTTP client and the database engine;
+4. release the instance lock.
+
+Closing the window only hides it.
+
+## Theming
+
+`ui/themes.py` defines palettes and builds the Material `ColorScheme` from them. Status colours (NEW, CHANGED, …) are palette *roles* (`toolkit.color("new")`), never literals. Changing the theme re-applies it and rebuilds the visible tab. SnackBars get literal palette colours because Flet's SnackBar ignores custom ColorScheme roles.

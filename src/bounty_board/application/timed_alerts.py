@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:27.659005
+Revised: 2026/10/04 16:56:01.851289
+
+Use case: alerts that depend on the clock rather than on site changes.
+
+- Reminder N days before a followed Regional starts. Sent once per date: if
+  the date changes afterwards, a new reminder is due for the new date.
+- Registration opening, a configurable lead time before the moment parsed
+  from the page's note. Sent once per note; still sent up to ``GRACE`` late
+  when the PC was off at the time.
+"""
+
+import datetime as dt
+import logging
+
+from bounty_board.application.clock import Clock, local_date
+from bounty_board.application.ports.settings import SettingsRepository
+from bounty_board.application.ports.store import UnitOfWork, UnitOfWorkFactory
+from bounty_board.domain import alerts
+from bounty_board.domain.alerts import Alert, AlertKind
+from bounty_board.domain.dates import parse_date_range
+from bounty_board.domain.preferences import Settings
+from bounty_board.domain.registration import parse_registration_opening
+from bounty_board.domain.tracking import TrackedRegional
+
+logger = logging.getLogger("bounty_board.application.timed_alerts")
+
+GRACE = dt.timedelta(hours=12)
+
+
+class TimedAlerts:
+    def __init__(self, uow: UnitOfWorkFactory, settings: SettingsRepository, clock: Clock) -> None:
+        self._uow = uow
+        self._settings = settings
+        self._clock = clock
+
+    def due(self) -> list[Alert]:
+        now, settings = self._clock(), self._settings.current
+        due: list[Alert] = []
+        with self._uow() as uow:
+            for tracked in uow.events.regionals():
+                if tracked.removed_at is None and settings.follows_region(tracked.regional.region):
+                    due += self._for(uow, tracked, settings, now)
+        if due:
+            logger.info("%d timed alert(s) due", len(due))
+        return due
+
+    def _for(self, uow: UnitOfWork, tracked: TrackedRegional, settings: Settings, now: dt.datetime) -> list[Alert]:
+        found: list[Alert] = []
+        regional, today = tracked.regional, local_date(now)
+        span = parse_date_range(regional.date_text)
+        if settings.alerts.reminders and span is not None:
+            days_left = (span.start - today).days
+            if 0 <= days_left <= settings.remind_days_before and not self._sent(
+                uow, AlertKind.REMINDER, tracked.id, "date_text"
+            ):
+                found.append(alerts.reminder(tracked.id, regional, days_left))
+        if settings.alerts.registration_opening and regional.registration_note:
+            opens = parse_registration_opening(regional.registration_note, span.start if span else None, today)
+            lead = dt.timedelta(minutes=settings.registration_lead_minutes)
+            if (
+                opens is not None
+                and opens - lead <= now <= opens + GRACE
+                and not self._sent(uow, AlertKind.REGISTRATION_OPENING, tracked.id, "registration_note")
+            ):
+                found.append(alerts.registration_opening(tracked.id, regional, opens))
+        return found
+
+    @staticmethod
+    def _sent(uow: UnitOfWork, kind: AlertKind, regional_id: int, field: str) -> bool:
+        return uow.notifications.sent_since(kind.value, regional_id, uow.events.last_change(regional_id, field))

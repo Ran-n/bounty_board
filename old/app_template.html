@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPTCG Events</title>
+<style>
+:root {
+  --bg: #f6f4ef; --card: #ffffff; --ink: #1d1b18; --muted: #6f6a62; --line: #e4dfd5;
+  --accent: #c8102e; --accent-ink: #ffffff; --chip: #ece7dc; --new: #1f7a4d; --soon: #b35c00;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15140f; --card: #1f1d18; --ink: #f1ede4; --muted: #a39d92; --line: #333027;
+          --accent: #ff4a5e; --accent-ink: #15140f; --chip: #2b2922; --new: #4cc38a; --soon: #f0a040; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { background: var(--accent); color: var(--accent-ink); padding: 18px 16px 14px; }
+header h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+header p { margin: 2px 0 0; opacity: .85; font-size: 13px; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tab { border: 0; background: var(--chip); color: var(--ink); padding: 8px 14px; border-radius: 999px;
+       font: inherit; cursor: pointer; }
+.tab.on { background: var(--ink); color: var(--bg); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 5px 11px;
+        border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+input[type=search] { flex: 1 1 200px; min-width: 0; padding: 8px 12px; border-radius: 10px;
+        border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+label.toggle { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; }
+.month { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.list { display: grid; gap: 10px; }
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+        display: grid; grid-template-columns: 64px 1fr; gap: 12px; }
+.item.past { opacity: .5; }
+.date { text-align: center; border-right: 1px solid var(--line); padding-right: 10px; }
+.date b { display: block; font-size: 24px; line-height: 1.1; }
+.date span { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+.title { font-weight: 600; }
+.sub { color: var(--muted); font-size: 13px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; align-items: center; }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--chip); }
+.badge.new { background: var(--new); color: #fff; }
+.badge.soon { background: var(--soon); color: #fff; }
+a.btn, button.btn { font: inherit; font-size: 13px; color: var(--accent); text-decoration: none; background: none;
+        border: 0; padding: 0; cursor: pointer; }
+a.btn:hover, button.btn:hover { text-decoration: underline; }
+.cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.ev { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+      color: inherit; text-decoration: none; display: block; }
+.ev:hover { border-color: var(--accent); }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px 16px 30px; }
+@media (max-width: 480px) { .item { grid-template-columns: 52px 1fr; } .date b { font-size: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>One Piece TCG Events</h1>
+  <p id="updated"></p>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab on" data-tab="reg">Regionals</button>
+    <button class="tab" data-tab="all">All events</button>
+  </div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Search city, country, organizer, event…">
+  </div>
+  <div class="bar" id="regionBar"></div>
+  <div class="bar"><label class="toggle"><input type="checkbox" id="showPast"> Show past</label></div>
+  <section id="reg"></section>
+  <section id="all" hidden></section>
+</main>
+<footer>Data from the official site · <a class="btn" href="https://en.onepiece-cardgame.com/events/">en.onepiece-cardgame.com/events</a></footer>
+
+<script>
+const DATA = /*DATA*/{};
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("optcg." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("optcg." + k, JSON.stringify(v)); } catch {} },
+};
+const today = new Date(DATA.today + "T00:00:00");
+const regions = [...new Set(DATA.regionals.map(r => r.region))];
+let state = { tab: store.get("tab", "reg"), regions: store.get("regions", ["Europe"]), q: "", past: false };
+
+$("#updated").textContent = `Updated ${DATA.generated} · ${DATA.cards.length} events · ${DATA.regionals.length} regionals`;
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function days(d) { return Math.round((new Date(d + "T00:00:00") - today) / 864e5); }
+function isNew(d) { return d && days(d) >= -7; }
+function match(...fields) { const q = state.q.trim().toLowerCase(); return !q || fields.join(" ").toLowerCase().includes(q); }
+function city(venue) { const p = venue.split(",").map(s => s.trim()).filter(Boolean); return p.slice(-2).join(", "); }
+
+function renderRegionBar() {
+  const bar = $("#regionBar");
+  bar.hidden = state.tab !== "reg";
+  bar.innerHTML = ["All", ...regions].map(r => {
+    const on = r === "All" ? state.regions.length === regions.length : state.regions.includes(r);
+    return `<button class="chip${on ? " on" : ""}" data-r="${esc(r)}">${esc(r)}</button>`;
+  }).join("");
+}
+
+function ics(r) {
+  const d = r.start.replace(/-/g, "");
+  const end = new Date(new Date(r.start + "T00:00:00").getTime() + (r.days || 1) * 864e5);
+  const e = end.toISOString().slice(0, 10).replace(/-/g, "");
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//optcg-watch//EN", "BEGIN:VEVENT",
+    `UID:${d}-${r.organizer.replace(/\W/g, "")}@optcg-watch`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${e}`,
+    `SUMMARY:OPTCG Regional - ${city(r.venue)}`, `LOCATION:${r.venue.replace(/,/g, "\\,")}`,
+    `DESCRIPTION:Organizer: ${r.organizer}\\nRegistration: ${r.link}`, `URL:${r.link}`,
+    "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
+  a.download = `optcg-regional-${d}.ics`;
+  a.click();
+}
+
+function renderRegionals() {
+  const rows = DATA.regionals
+    .map((r, i) => ({ ...r, i }))
+    .filter(r => state.regions.includes(r.region))
+    .filter(r => state.past || !r.start || days(r.start) + (r.days || 1) > 0)
+    .filter(r => match(r.region, r.organizer, r.venue, r.date))
+    .sort((a, b) => (a.start || "9").localeCompare(b.start || "9"));
+  if (!rows.length) { $("#reg").innerHTML = `<p class="empty">No regionals match.</p>`; return; }
+  let html = "", month = "";
+  for (const r of rows) {
+    const d = r.start ? new Date(r.start + "T00:00:00") : null;
+    const m = d ? d.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Date TBA";
+    if (m !== month) { html += `<div class="month">${esc(m)}</div>`; month = m; }
+    const n = r.start ? days(r.start) : null;
+    const badges = [
+      isNew(r.first_seen) ? `<span class="badge new">NEW</span>` : "",
+      n !== null && n >= 0 && n <= 14 ? `<span class="badge soon">${n === 0 ? "TODAY" : `in ${n}d`}</span>` : "",
+      n !== null && n > 14 ? `<span class="badge">in ${n} days</span>` : "",
+    ].join("");
+    html += `<div class="item${n !== null && n + (r.days || 1) <= 0 ? " past" : ""}">
+      <div class="date"><b>${d ? d.getDate() : "?"}</b><span>${d ? d.toLocaleDateString(undefined, { month: "short" }) : ""}</span></div>
+      <div>
+        <div class="title">${esc(city(r.venue))}</div>
+        <div class="sub">${esc(r.date)} · ${esc(r.organizer)} · ${esc(r.region)}</div>
+        <div class="sub">${esc(r.venue)}</div>
+        <div class="meta">${badges}
+          <a class="btn" href="${esc(r.link)}" target="_blank" rel="noopener">Register ↗</a>
+          ${r.start ? `<button class="btn" data-ics="${r.i}">Add to calendar</button>` : ""}
+          <a class="btn" href="https://www.google.com/maps/search/${encodeURIComponent(r.venue)}" target="_blank" rel="noopener">Map ↗</a>
+        </div>
+      </div></div>`;
+  }
+  $("#reg").innerHTML = `<div class="list">${html}</div>`;
+}
+
+function renderAll() {
+  const rows = DATA.cards.filter(c => match(c.title, c.type, c.period));
+  $("#all").innerHTML = rows.length ? `<div class="cards">${rows.map(c => `
+    <a class="ev" href="${esc(c.url)}" target="_blank" rel="noopener">
+      <div class="meta" style="margin:0 0 4px">${isNew(c.first_seen) ? `<span class="badge new">NEW</span>` : ""}
+        ${c.type ? `<span class="badge">${esc(c.type)}</span>` : ""}</div>
+      <div class="title">${esc(c.title)}</div>
+      <div class="sub">${esc(c.period)}</div>
+    </a>`).join("")}</div>` : `<p class="empty">No events match.</p>`;
+}
+
+function render() {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.tab === state.tab));
+  $("#reg").hidden = state.tab !== "reg";
+  $("#all").hidden = state.tab !== "all";
+  $("#showPast").parentElement.hidden = state.tab !== "reg";
+  renderRegionBar(); renderRegionals(); renderAll();
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest(".tab");
+  if (t) { state.tab = t.dataset.tab; store.set("tab", state.tab); render(); }
+  const c = e.target.closest("[data-r]");
+  if (c) {
+    const r = c.dataset.r;
+    if (r === "All") state.regions = state.regions.length === regions.length ? ["Europe"] : [...regions];
+    else state.regions = state.regions.includes(r) ? state.regions.filter(x => x !== r) : [...state.regions, r];
+    store.set("regions", state.regions); render();
+  }
+  const i = e.target.closest("[data-ics]");
+  if (i) ics(DATA.regionals[+i.dataset.ics]);
+});
+$("#q").addEventListener("input", e => { state.q = e.target.value; render(); });
+$("#showPast").addEventListener("change", e => { state.past = e.target.checked; render(); });
+render();
+</script>
+</body>
+</html>

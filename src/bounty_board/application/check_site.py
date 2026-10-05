@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:27.074870
+Revised: 2026/10/04 16:56:01.274242
+
+Use case: check the site, record what changed, and alert about it.
+
+The very first check sends one summary instead of one alert per event (and
+quietly logs the reminders that summary already covers).
+"""
+
+import datetime as dt
+import logging
+from dataclasses import dataclass
+
+from bounty_board.application.alert_policy import page_alerts, regional_alerts
+from bounty_board.application.clock import Clock, local_date
+from bounty_board.application.dispatch import Dispatcher
+from bounty_board.application.ports.settings import SettingsRepository
+from bounty_board.application.ports.site import EventSource, SiteLayoutError, SourceError
+from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
+from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.domain import alerts
+from bounty_board.domain.alerts import Alert
+from bounty_board.domain.dates import parse_date_range
+from bounty_board.domain.diff import diff_pages, diff_regionals
+from bounty_board.domain.events import EventPage
+from bounty_board.domain.preferences import Settings
+
+logger = logging.getLogger("bounty_board.application.check_site")
+
+
+@dataclass(frozen=True, slots=True)
+class CheckReport:
+    outcome: RunOutcome
+    first_run: bool = False
+
+
+class CheckSite:
+    def __init__(
+        self,
+        uow: UnitOfWorkFactory,
+        source: EventSource,
+        dispatcher: Dispatcher,
+        timed: TimedAlerts,
+        settings: SettingsRepository,
+        clock: Clock,
+    ) -> None:
+        self._uow = uow
+        self._source = source
+        self._dispatcher = dispatcher
+        self._timed = timed
+        self._settings = settings
+        self._clock = clock
+
+    def run(self) -> CheckReport:
+        logger.info("site check started")
+        with self._uow() as uow:
+            run_id = uow.runs.start(self._clock())
+            first_run = uow.events.is_empty()
+        try:
+            pages = self._source.fetch_event_pages()
+        except SiteLayoutError as ex:
+            logger.error("site check failed: %s", ex)
+            self._dispatcher.dispatch([alerts.site_warning(str(ex))])
+            return self._finish(run_id, RunOutcome(ok=False, error=str(ex)), first_run)
+        except SourceError as ex:
+            logger.warning("site check failed: %s", ex)
+            return self._finish(run_id, RunOutcome(ok=False, error=str(ex)), first_run)
+
+        found, regional_count, problems = self._update(pages, self._clock(), self._settings.current)
+        if first_run:
+            self._first_run_summary(pages)
+            sent = 1
+        else:
+            found += self._timed.due()
+            self._dispatcher.dispatch(found)
+            sent = len(found)
+        outcome = RunOutcome(True, len(pages), regional_count, sent, "\n".join(problems))
+        return self._finish(run_id, outcome, first_run)
+
+    def _update(
+        self, pages: list[EventPage], now: dt.datetime, settings: Settings
+    ) -> tuple[list[Alert], int, list[str]]:
+        with self._uow() as uow:
+            stored = uow.events.stored_pages()
+            page_diff = diff_pages(stored, {p.url: p for p in pages})
+            uow.events.apply_page_diff(page_diff, now)
+        found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings)
+        regional_count, problems = 0, []
+        for url in self._source.regionals_pages(pages):
+            try:
+                scraped = self._source.fetch_regionals(url)
+            except SourceError as ex:
+                problems.append(str(ex))
+                continue
+            with self._uow() as uow:
+                stored_regionals = uow.events.stored_regionals(url)
+            if not scraped:
+                # Diffing an empty list would mark every stored event removed. A page that never
+                # listed any (side-event pages) is fine; one that used to is a parsing problem.
+                if any(not s.removed for s in stored_regionals):
+                    logger.warning("no regionals parsed on %s, which listed some before; skipped", url)
+                    problems.append(f"no regionals parsed on {url}")
+                else:
+                    logger.debug("no regionals listed on %s", url)
+                continue
+            with self._uow() as uow:
+                regional_diff = diff_regionals(stored_regionals, scraped)
+                new_ids = uow.events.apply_regional_diff(regional_diff, now)
+            previous = {s.id: s.regional for s in stored_regionals}
+            found += regional_alerts(regional_diff, new_ids, previous, settings)
+            regional_count += len(scraped)
+        return found, regional_count, problems
+
+    def _first_run_summary(self, pages: list[EventPage]) -> None:
+        settings, today = self._settings.current, local_date(self._clock())
+        with self._uow() as uow:
+            tracked = uow.events.regionals()
+        upcoming = []
+        for t in tracked:
+            span = parse_date_range(t.regional.date_text)
+            if settings.follows_region(t.regional.region) and span is not None and span.end >= today:
+                upcoming.append((span.start, t.regional))
+        upcoming.sort(key=lambda pair: pair[0])
+        self._dispatcher.record(self._timed.due())
+        self._dispatcher.dispatch([alerts.summary(pages, [r for _, r in upcoming])])
+
+    def _finish(self, run_id: int, outcome: RunOutcome, first_run: bool) -> CheckReport:
+        with self._uow() as uow:
+            uow.runs.finish(run_id, outcome, self._clock())
+        logger.info(
+            "site check finished ok=%s pages=%d regionals=%d alerts=%d",
+            outcome.ok,
+            outcome.pages_found,
+            outcome.regionals_found,
+            outcome.alerts,
+        )
+        return CheckReport(outcome, first_run)

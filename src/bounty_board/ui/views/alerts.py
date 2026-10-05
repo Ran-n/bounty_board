@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:28.988686
+Revised: 2026/10/04 16:56:03.490672
+
+Alerts tab: the notification log, with per-channel delivery results. Each
+entry expands in place to show the full text.
+"""
+
+import flet as ft
+
+from bounty_board.application.ports.store import NotificationRecord
+from bounty_board.application.services import AppServices
+from bounty_board.domain.alerts import AlertKind
+from bounty_board.ui import toolkit as tk
+from bounty_board.ui.formatting import local_stamp, relative_time
+
+ICONS = {
+    AlertKind.NEW_EVENT: (ft.Icons.FIBER_NEW_OUTLINED, "new"),
+    AlertKind.NEW_REGIONAL: (ft.Icons.FIBER_NEW_OUTLINED, "new"),
+    AlertKind.EVENT_CHANGED: (ft.Icons.EDIT_CALENDAR_OUTLINED, "changed"),
+    AlertKind.REGIONAL_CHANGED: (ft.Icons.EDIT_CALENDAR_OUTLINED, "changed"),
+    AlertKind.EVENT_REMOVED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
+    AlertKind.REGIONAL_REMOVED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
+    AlertKind.REMINDER: (ft.Icons.ALARM, "soon"),
+    AlertKind.REGISTRATION_OPENING: (ft.Icons.HOW_TO_REG_OUTLINED, "info"),
+    AlertKind.SITE_WARNING: (ft.Icons.WARNING_AMBER, "danger"),
+}
+DEFAULT_ICON = (ft.Icons.NOTIFICATIONS_OUTLINED, None)
+
+
+class AlertsView:
+    def __init__(self, page: ft.Page, services: AppServices, on_read=None) -> None:
+        self._page = page
+        self._s = services
+        self._on_read = on_read
+        self._records: list[NotificationRecord] = []
+        self._open: set[int] = set()
+        self._list = ft.ListView(expand=True, spacing=8, padding=ft.Padding.only(right=12, bottom=20))
+        self._mark_read = ft.TextButton("Mark all read", icon=ft.Icons.DONE_ALL, on_click=self._mark_all_read)
+        self._test = ft.TextButton("Send test notification", icon=ft.Icons.SEND, on_click=self._send_test)
+        self.control = ft.Column([ft.Row([self._mark_read, self._test]), self._list], expand=True, spacing=8)
+
+    def refresh(self) -> None:
+        self._records = self._s.board.notifications()
+        self._mark_read.disabled = all(r.read for r in self._records)
+        if not self._records:
+            self._list.controls = [tk.empty_state("No alerts yet.", ft.Icons.NOTIFICATIONS_NONE)]
+            return
+        now = self._s.board.now()
+        self._list.controls = [self._entry(r, now) for r in self._records]
+
+    def _entry(self, r: NotificationRecord, now) -> ft.Container:
+        icon, role = ICONS.get(_kind(r.kind), DEFAULT_ICON)
+        expanded = r.id in self._open
+        header = ft.Row(
+            [
+                ft.Icon(icon, color=tk.color(role) if role else tk.MUTED),
+                ft.Text(r.title, weight=ft.FontWeight.W_600 if not r.read else None, expand=True),
+                *[_delivery_chip(d.channel, d.ok, d.error) for d in r.deliveries],
+                ft.Text(relative_time(r.created_at, now), size=12, color=tk.MUTED, tooltip=local_stamp(r.created_at)),
+            ],
+            spacing=8,
+        )
+        rows: list[ft.Control] = [header]
+        if expanded:
+            rows.append(ft.Text(r.body, size=13, selectable=True, font_family="Consolas"))
+            if r.link:
+                rows.append(
+                    ft.TextButton(
+                        "Open link", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: tk.open_url(self._page, r.link)
+                    )
+                )
+        return ft.Container(
+            content=ft.Column(rows, spacing=6),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if r.read else ft.Colors.SURFACE_CONTAINER,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=10,
+            padding=12,
+            on_click=lambda _: self._toggle(r.id),
+        )
+
+    def _toggle(self, notification_id: int) -> None:
+        self._open ^= {notification_id}
+        self.refresh()
+        self._page.update()
+
+    def _mark_all_read(self, _) -> None:
+        count = self._s.board.mark_all_read()
+        self.refresh()
+        if self._on_read:
+            self._on_read()
+        tk.show_message(self._page, f"Marked {count} alert(s) as read.")
+        self._page.update()
+
+    def _send_test(self, _) -> None:
+        self._test.disabled = True
+        self._page.update()
+        try:
+            result = self._s.notification_setup.send_test()
+        finally:
+            self._test.disabled = False
+        if not result.deliveries:
+            tk.show_message(self._page, "Logged, but no channel is enabled. Turn one on in Settings.", error=True)
+        elif result.failures:
+            failed = "; ".join(f"{d.channel}: {d.error}" for d in result.failures)
+            tk.show_message(self._page, f"Some channels failed. {failed}", error=True)
+        else:
+            tk.show_message(self._page, "Test sent on: " + ", ".join(d.channel for d in result.deliveries))
+        self.refresh()
+        if self._on_read:
+            self._on_read()
+        self._page.update()
+
+
+def _kind(value: str) -> AlertKind | None:
+    try:
+        return AlertKind(value)
+    except ValueError:
+        return None
+
+
+def _delivery_chip(channel: str, ok: bool, error: str) -> ft.Container:
+    return tk.badge(
+        f"{channel} {'✓' if ok else '✗'}",
+        None if ok else "danger",
+        tooltip="Delivered" if ok else error,
+    )

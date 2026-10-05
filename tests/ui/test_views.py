@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:18.709697
+Revised: 2026/10/04 16:56:06.425689
+"""
+
+from types import SimpleNamespace
+
+import flet as ft
+import pytest
+
+from bounty_board.ui import themes
+from bounty_board.ui.shell import SETTINGS_TAB, Shell
+from bounty_board.ui.views.alerts import AlertsView
+from bounty_board.ui.views.events import EventsView
+from bounty_board.ui.views.map import MapView
+from bounty_board.ui.views.regionals import RegionalsView
+from bounty_board.ui.views.settings import SettingsView
+from tests.ui.conftest import texts, walk
+
+pytestmark = pytest.mark.ui
+
+
+@pytest.mark.parametrize("view_cls", [RegionalsView, EventsView, MapView, AlertsView, SettingsView])
+def test_every_view_builds_on_an_empty_database(view_cls, fake_page, services):
+    view = view_cls(fake_page, services)
+    view.refresh()
+    assert view.control is not None
+
+
+def test_regionals_list_filters_and_chips(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    shown = texts(view.control)
+    assert "Porto, Portugal" in shown and "Bordeaux, France" in shown and "Sydney, Australia" not in shown
+    assert "2 of 3 Regionals" in shown
+
+    oceania = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Oceania")
+    oceania.on_select(None)
+    assert "Sydney, Australia" in texts(view.control)
+    fake_page.update.assert_called()
+
+    view._search.value = "bordeaux"
+    view._search.on_change(None)
+    shown = texts(view.control)
+    assert "Bordeaux, France" in shown and "Porto, Portugal" not in shown and "1 of 3 Regionals" in shown
+
+
+def test_regionals_distance_filter_disabled_without_home(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    assert view._distance.disabled and "home location" in view._distance.tooltip
+
+
+def test_regional_card_actions(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    register = next(c for c in walk(view.control) if isinstance(c, ft.FilledTonalButton))
+    register.on_click(None)
+    fake_page.run_task.assert_called()  # launch_url scheduled on the page loop
+    assert any(isinstance(c, ft.Container) and c.content is not None for c in walk(view.control))
+
+
+def test_events_view_cards_and_search(fake_page, services, seeded):
+    view = EventsView(fake_page, services)
+    view.refresh()
+    assert "Fest London" in texts(view.control)
+    view._search.value = "fest"
+    view._changed(None)
+    assert "Regionals A" not in texts(view.control)
+
+
+def test_map_counts_unlocated(fake_page, services, seeded):
+    view = MapView(fake_page, services)
+    view.refresh()
+    assert "2 not located yet" in view._status.value
+
+
+def test_alerts_view_lists_and_sends_test(fake_page, services, seeded):
+    view = AlertsView(fake_page, services)
+    view.refresh()
+    assert any("Watching 2 events" in t for t in texts(view.control))
+    view._send_test(None)
+    message = fake_page.show_dialog.call_args.args[0]
+    assert isinstance(message, ft.SnackBar) and "Test sent on: fake" in message.content.value
+    view._mark_all_read(None)
+    assert services.board.unread_count() == 0 and view._mark_read.disabled
+
+
+def test_alerts_entry_expands_in_place(fake_page, services, seeded):
+    view = AlertsView(fake_page, services)
+    view.refresh()
+    entry = view._list.controls[0]
+    entry.on_click(None)
+    assert any("Upcoming Regionals" in t for t in texts(view._list.controls[0]))
+
+
+def test_settings_theme_swatch_and_switch_save(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    nord = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Use Nord")
+    nord.on_click(None)
+    assert services.settings.current.theme == "nord"
+    toggle = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label == "Reminder before a Regional")
+    toggle.value = False
+    toggle.on_change(SimpleNamespace(control=toggle))
+    assert services.settings.current.alerts.reminders is False
+
+
+def test_settings_region_chips(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    chip = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Oceania")
+    chip.on_select(None)
+    assert services.settings.current.regions == ["Europe", "Oceania"]
+
+
+def test_shell_navigates_and_shows_status(fake_page, services, seeded):
+    shell = Shell(fake_page, services)
+    shell.start()
+    assert shell._title.value == "Regionals" and shell._status.value.startswith("Checked")
+    for index in range(len(shell._tabs)):
+        shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=index)))
+    assert shell._index == SETTINGS_TAB
+    shell.refresh()  # Settings tab is left untouched
+    shell.check_now()
+    assert shell._check.disabled and shell._spinner.visible
+
+
+def test_badges_use_active_theme_colours(fake_page, services, seeded):
+    themes.apply(fake_page, "gruvbox_light")
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    new_badge = next(
+        c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip and "First seen" in c.tooltip
+    )
+    assert new_badge.bgcolor == themes.GRUVBOX_LIGHT.green
+    themes.apply(fake_page, "gruvbox")

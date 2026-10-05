@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:25.889115
+Revised: 2026/10/04 16:55:59.792359
+
+SQLAlchemy implementation of the ``UnitOfWork`` port: one session, all
+repositories sharing it, commit on clean exit, rollback when an exception escapes.
+"""
+
+from types import TracebackType
+from typing import Self
+
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from bounty_board.adapters.sqlite.repositories.events import SqlEventStore
+from bounty_board.adapters.sqlite.repositories.notifications import SqlNotificationLog
+from bounty_board.adapters.sqlite.repositories.runs import SqlRunLog
+from bounty_board.adapters.sqlite.repositories.venues import SqlVenueCache
+
+
+class SqlUnitOfWork:
+    def __init__(self, sessions: sessionmaker[Session]) -> None:
+        self._sessions = sessions
+        self._session: Session | None = None
+
+    def __enter__(self) -> Self:
+        session = self._sessions()
+        self._session = session
+        self.events = SqlEventStore(session)
+        self.notifications = SqlNotificationLog(session)
+        self.runs = SqlRunLog(session)
+        self.venues = SqlVenueCache(session)
+        return self
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        session, self._session = self._session, None
+        if session is None:
+            return
+        try:
+            if exc_type is None:
+                session.commit()
+            else:
+                session.rollback()
+        finally:
+            session.close()
+
+
+class SqlUnitOfWorkFactory:
+    """Callable that opens a fresh ``SqlUnitOfWork`` per use."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._sessions = sessionmaker(engine, expire_on_commit=False)
+
+    def __call__(self) -> SqlUnitOfWork:
+        return SqlUnitOfWork(self._sessions)

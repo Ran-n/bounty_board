@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:28.464191
+Revised: 2026/10/04 16:56:02.813312
+
+Registration-opening notes on Regionals pages.
+
+Example on the site: ``*Registration begins 2nd August 9AM(CEST)``. The note
+rarely names a year, so it is inferred as the latest year that still puts the
+opening on or before the event itself.
+"""
+
+import datetime as dt
+import re
+
+from bounty_board.domain.dates import MONTHS
+
+NOTE_PATTERN = re.compile(r"registration\s+(?:begins|opens|starts|will\s+(?:open|begin|start))", re.I)
+
+TIMEZONE_OFFSETS = {
+    "UTC": 0,
+    "GMT": 0,
+    "WET": 0,
+    "WEST": 1,
+    "BST": 1,
+    "CET": 1,
+    "CEST": 2,
+    "EET": 2,
+    "EEST": 3,
+    "EST": -5,
+    "EDT": -4,
+    "CST": -6,
+    "CDT": -5,
+    "MST": -7,
+    "MDT": -6,
+    "PST": -8,
+    "PDT": -7,
+    "AEST": 10,
+    "AEDT": 11,
+    "ACST": 9.5,
+    "AWST": 8,
+    "NZST": 12,
+    "NZDT": 13,
+    "JST": 9,
+    "KST": 9,
+    "SGT": 8,
+    "BRT": -3,
+}
+
+_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+_MONTH = r"([A-Za-z]{3,9})\.?"
+_DATE_DAY_FIRST = re.compile(rf"{_DAY}\s+(?:of\s+)?{_MONTH}(?:,?\s+(\d{{4}}))?")
+_DATE_MONTH_FIRST = re.compile(rf"{_MONTH}\s+{_DAY}(?:,?\s+(\d{{4}}))?")
+_TIME = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)
+_ZONE = re.compile(r"\b([A-Z]{2,5})\b")
+
+
+def find_registration_note(lines: list[str]) -> str:
+    """Return the first line that announces when registration opens, without leading markers."""
+    for line in lines:
+        if NOTE_PATTERN.search(line):
+            return line.lstrip("*※・ ").strip()
+    return ""
+
+
+def parse_registration_opening(note: str, event_start: dt.date | None, today: dt.date) -> dt.datetime | None:
+    """Opening moment as an aware UTC datetime, or ``None`` when the note can't be read.
+
+    Without a time the opening is taken as 00:00; without a time zone, as UTC.
+    """
+    m = NOTE_PATTERN.search(note)
+    if not m:
+        return None
+    rest = note[m.end() :]
+    found = _find_date(rest)
+    if found is None:
+        return None
+    month, day, year, date_end = found
+    time_of_day = _find_time(rest[date_end:])
+    offset = _find_offset(rest[date_end:])
+    reference = event_start or today
+    try:
+        if year is None:
+            year = reference.year
+            if dt.date(year, month, day) > reference:
+                year -= 1
+        local = dt.datetime.combine(dt.date(year, month, day), time_of_day)
+        return (local - dt.timedelta(hours=offset)).replace(tzinfo=dt.UTC)
+    except (ValueError, OverflowError):
+        return None
+
+
+def _find_date(text: str) -> tuple[int, int, int | None, int] | None:
+    candidates = []
+    for pattern, day_first in ((_DATE_DAY_FIRST, True), (_DATE_MONTH_FIRST, False)):
+        for m in pattern.finditer(text):
+            day, month, year = (
+                (m.group(1), m.group(2), m.group(3)) if day_first else (m.group(2), m.group(1), m.group(3))
+            )
+            number = MONTHS.get(month.lower())
+            if number is not None:
+                candidates.append((m.start(), number, int(day), int(year) if year else None, m.end()))
+                break
+    if not candidates:
+        return None
+    _, month, day, year, end = min(candidates)
+    return month, day, year, end
+
+
+def _find_time(text: str) -> dt.time:
+    for m in _TIME.finditer(text):
+        hour, minute, meridiem = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower()
+        if not meridiem and m.group(2) is None:
+            continue  # a bare number isn't a time
+        if meridiem == "pm" and hour < 12:
+            hour += 12
+        elif meridiem == "am" and hour == 12:
+            hour = 0
+        if 0 <= hour < 24 and 0 <= minute < 60:
+            return dt.time(hour, minute)
+    return dt.time(0, 0)
+
+
+def _find_offset(text: str) -> float:
+    for m in _ZONE.finditer(text):
+        if m.group(1) in TIMEZONE_OFFSETS:
+            return TIMEZONE_OFFSETS[m.group(1)]
+    return 0

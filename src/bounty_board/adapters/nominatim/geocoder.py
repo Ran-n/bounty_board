@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:24.862795
+Revised: 2026/10/04 16:55:58.391715
+
+Venue geocoding through OpenStreetMap Nominatim.
+
+Nominatim's usage policy: at most one request per second and an identifying
+User-Agent. Results are cached by the caller, so each venue is looked up once.
+Venue strings often carry street details Nominatim can't resolve, so shorter
+fallbacks are tried: the whole string, then the last three parts, then the
+last two ("City, Country").
+"""
+
+import logging
+import threading
+import time
+
+import httpx
+
+from bounty_board.application.ports.geocoding import GeocodeError
+from bounty_board.domain.geo import Coordinates
+
+logger = logging.getLogger("bounty_board.adapters.nominatim.geocoder")
+
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+USER_AGENT = "bounty_board/0.1 (OPTCG event watcher; ran.hash@proton.me)"
+MIN_INTERVAL_S = 1.1
+
+
+class NominatimGeocoder:
+    def __init__(self, client: httpx.Client, min_interval_s: float = MIN_INTERVAL_S) -> None:
+        self._client = client
+        self._min_interval = min_interval_s
+        self._lock = threading.Lock()
+        self._last_request = 0.0
+
+    def locate(self, query: str) -> Coordinates | None:
+        """Coordinates for ``query`` or ``None`` when nothing matches. Raises ``GeocodeError`` on failure."""
+        for candidate in candidate_queries(query):
+            found = self._search(candidate)
+            if found is not None:
+                logger.info("geocoded %r via %r", query, candidate)
+                return found
+        logger.warning("no geocoding match for %r", query)
+        return None
+
+    def _search(self, query: str) -> Coordinates | None:
+        with self._lock:
+            wait = self._last_request + self._min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                response = self._client.get(
+                    NOMINATIM_URL,
+                    params={"q": query, "format": "jsonv2", "limit": 1},
+                    headers={"User-Agent": USER_AGENT},
+                    timeout=20,
+                )
+                response.raise_for_status()
+                results = response.json()
+            except (httpx.HTTPError, ValueError) as ex:
+                logger.warning("geocoding %r failed: %s", query, ex)
+                raise GeocodeError(str(ex)) from ex
+            finally:
+                self._last_request = time.monotonic()
+        if not results:
+            return None
+        return Coordinates(float(results[0]["lat"]), float(results[0]["lon"]))
+
+
+def candidate_queries(venue: str) -> list[str]:
+    parts = [p.strip().rstrip(".") for p in venue.split(",") if p.strip()]
+    candidates = [", ".join(parts), ", ".join(parts[-3:]), ", ".join(parts[-2:])]
+    return [c for i, c in enumerate(candidates) if c and c not in candidates[:i]]

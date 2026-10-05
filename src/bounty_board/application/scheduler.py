@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:27.442000
+Revised: 2026/10/04 16:56:01.635583
+
+Background worker: checks the site every N hours (sooner after a failure),
+sends timed alerts every minute, and geocodes new venues after each check.
+
+Runs on its own thread; ``stop()`` ends it (and the geocoding thread) cleanly.
+Listeners are called on the worker thread whenever data may have changed.
+"""
+
+import datetime as dt
+import logging
+import threading
+from collections.abc import Callable
+
+from bounty_board.application.check_site import CheckSite
+from bounty_board.application.clock import Clock
+from bounty_board.application.dispatch import Dispatcher
+from bounty_board.application.geocode_venues import GeocodeVenues
+from bounty_board.application.ports.settings import SettingsRepository
+from bounty_board.application.ports.store import UnitOfWorkFactory
+from bounty_board.application.timed_alerts import TimedAlerts
+
+logger = logging.getLogger("bounty_board.application.scheduler")
+
+RETRY_AFTER_FAILURE = dt.timedelta(minutes=15)
+TICK_SECONDS = 60.0
+
+
+class Scheduler:
+    def __init__(
+        self,
+        uow: UnitOfWorkFactory,
+        check: CheckSite,
+        timed: TimedAlerts,
+        dispatcher: Dispatcher,
+        geocode: GeocodeVenues,
+        settings: SettingsRepository,
+        clock: Clock,
+        tick_seconds: float = TICK_SECONDS,
+    ) -> None:
+        self._uow = uow
+        self._check = check
+        self._timed = timed
+        self._dispatcher = dispatcher
+        self._geocode = geocode
+        self._settings = settings
+        self._clock = clock
+        self._tick = tick_seconds
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._force_check = False
+        self._thread: threading.Thread | None = None
+        self._geocode_thread: threading.Thread | None = None
+        self._listeners: list[Callable[[], None]] = []
+        self.checking = False
+        self.last_error = ""
+
+    def subscribe(self, listener: Callable[[], None]) -> None:
+        self._listeners.append(listener)
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._loop, name="bounty-board-scheduler", daemon=True)
+        self._thread.start()
+        self._start_geocoding()  # catch up on venues left over from a previous session
+        logger.info("scheduler started")
+
+    def trigger_check(self) -> None:
+        self._force_check = True
+        self._wake.set()
+
+    def stop(self, timeout: float = 10.0) -> None:
+        self._stop.set()
+        self._wake.set()
+        for thread in (self._thread, self._geocode_thread):
+            if thread is not None and thread.is_alive():
+                thread.join(timeout)
+                if thread.is_alive():
+                    logger.error("thread %s did not stop within %.0fs", thread.name, timeout)
+        logger.info("scheduler stopped")
+
+    def check_due(self) -> bool:
+        with self._uow() as uow:
+            last = uow.runs.last()
+        if last is None or last.outcome is None:
+            return True
+        interval = dt.timedelta(hours=max(1, self._settings.current.check_interval_hours))
+        wait = interval if last.outcome.ok else RETRY_AFTER_FAILURE
+        return self._clock() - last.started_at >= wait
+
+    def run_once(self) -> None:
+        """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""
+        if self._force_check or self.check_due():
+            self._force_check = False
+            self._run_check()
+        else:
+            due = self._timed.due()
+            if due:
+                self._dispatcher.dispatch(due)
+                self._notify()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self.run_once()
+                self.last_error = ""
+            except Exception as ex:  # keep the worker alive; the error is logged and shown in the UI
+                logger.exception("scheduler iteration failed")
+                self.last_error = f"{type(ex).__name__}: {ex}"
+                self._notify()
+            self._wake.wait(self._tick)
+            self._wake.clear()
+
+    def _run_check(self) -> None:
+        self.checking = True
+        self._notify()
+        try:
+            self._check.run()
+        finally:
+            self.checking = False
+            self._notify()
+        self._start_geocoding()
+
+    def _start_geocoding(self) -> None:
+        if self._geocode_thread is not None and self._geocode_thread.is_alive():
+            return
+
+        def work() -> None:
+            try:
+                if self._geocode.fill_missing(self._stop):
+                    self._notify()
+            except Exception:
+                logger.exception("venue geocoding failed")
+
+        self._geocode_thread = threading.Thread(target=work, name="bounty-board-geocoding", daemon=True)
+        self._geocode_thread.start()
+
+    def _notify(self) -> None:
+        for listener in self._listeners:
+            try:
+                listener()
+            except Exception:
+                logger.exception("scheduler listener failed")

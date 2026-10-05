@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/04 16:54:28.688245
+Revised: 2026/10/04 16:56:03.188558
+
+Inline-editing building blocks for the Settings tab: text fields that save on
+Enter or when focus leaves, switches that save on toggle. A rejected value
+shows its error under the field and is not saved.
+"""
+
+import logging
+from collections.abc import Callable
+
+import flet as ft
+
+from bounty_board.application.ports.settings import SettingsRepository
+from bounty_board.domain.preferences import Settings
+from bounty_board.ui import toolkit as tk
+from bounty_board.ui.formatting import parse_bounded_int
+
+logger = logging.getLogger("bounty_board.ui.views.settings.fields")
+
+type Saver = Callable[[str], str | None]
+"""Persists a value; returns an error message, or ``None`` on success."""
+
+
+def saver(settings: SettingsRepository, path: str) -> Callable[[object], None]:
+    """Setter for a dotted settings attribute, e.g. ``saver(repo, "email.smtp_host")``."""
+    *parents, name = path.split(".")
+
+    def save(value: object) -> None:
+        def change(s: Settings) -> None:
+            target = s
+            for parent in parents:
+                target = getattr(target, parent)
+            setattr(target, name, value)
+
+        settings.update(change)
+
+    return save
+
+
+def text_setting(
+    label: str,
+    value: str,
+    save: Saver,
+    *,
+    hint: str | None = None,
+    password: bool = False,
+    width: int | None = 320,
+) -> ft.TextField:
+    field = ft.TextField(
+        label=label,
+        value=value,
+        hint_text=hint,
+        password=password,
+        can_reveal_password=password,
+        dense=True,
+        width=width,
+    )
+    state = {"saved": value}
+
+    def commit(_) -> None:
+        current = field.value or ""
+        if current == state["saved"]:
+            return
+        error = save(current)
+        field.error = error
+        if error is None:
+            state["saved"] = current
+            field.helper = "Saved"
+        field.update()
+
+    field.on_blur = commit
+    field.on_submit = commit
+    return field
+
+
+def int_setting(
+    label: str, value: int, low: int, high: int, save: Callable[[int], None], suffix: str = ""
+) -> ft.TextField:
+    def parse_and_save(text: str) -> str | None:
+        number = parse_bounded_int(text, low, high)
+        if number is None:
+            return f"Enter a whole number from {low} to {high}"
+        save(number)
+        return None
+
+    field = text_setting(label, str(value), parse_and_save, width=200)
+    field.suffix = suffix or None
+    field.keyboard_type = ft.KeyboardType.NUMBER
+    return field
+
+
+def switch_setting(label: str, value: bool, save: Callable[[bool], None]) -> ft.Switch:
+    return ft.Switch(label=label, value=value, on_change=lambda e: save(bool(e.control.value)))
+
+
+def section(title: str, *controls: ft.Control, note: str | None = None) -> ft.Container:
+    body: list[ft.Control] = [tk.section_title(title)]
+    if note:
+        body.append(ft.Text(note, size=12, color=tk.MUTED))
+    body += controls
+    return ft.Container(
+        content=ft.Column(body, spacing=10),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        border_radius=12,
+        padding=16,
+    )
