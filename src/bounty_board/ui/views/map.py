@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/04 16:56:03.647064
+Revised: 2026/10/05 09:28:46.000979
 
 Map tab: upcoming Regionals in followed regions on OpenStreetMap, plus home.
 Tapping a marker shows that event in a panel below the map.
@@ -58,11 +58,15 @@ class MapView:
                 )
             )
         center = fm.MapLatitudeLongitude(home.latitude, home.longitude) if home.is_set else EUROPE
+        points = [m.coordinates for m in markers]
+        # Frame every pin (home included) when there are at least two; otherwise centre on what there is.
+        fit = fm.CameraFit(coordinates=points, padding=ft.Padding.all(48), max_zoom=9) if len(points) >= 2 else None
         return fm.Map(
             expand=True,
             bgcolor=themes.active().surface,
-            initial_center=center,
+            initial_center=points[0] if len(points) == 1 else center,
             initial_zoom=4.5,
+            initial_camera_fit=fit,
             min_zoom=2,
             max_zoom=17,
             layers=[

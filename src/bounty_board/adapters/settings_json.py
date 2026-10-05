@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.333532
-Revised: 2026/10/04 16:56:00.398151
+Revised: 2026/10/05 09:28:46.074945
 
 ``SettingsRepository`` persisted as JSON in the app data folder.
 
@@ -58,7 +58,8 @@ class JsonSettingsRepository:
             logger.info("no settings file yet, using defaults")
             return Settings()
         try:
-            return from_dict(json.loads(self._path.read_text(encoding="utf-8")))
+            # utf-8-sig: hand edits in Notepad or PowerShell 5.1 often add a BOM
+            return from_dict(json.loads(self._path.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError, TypeError) as ex:
             backup = self._path.with_suffix(".json.bad")
             logger.error("settings file %s is unreadable (%s); moved to %s, using defaults", self._path, ex, backup)

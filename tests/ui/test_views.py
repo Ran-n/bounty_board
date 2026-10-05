@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/04 16:56:06.425689
+Revised: 2026/10/05 09:28:46.153169
 """
 
 from types import SimpleNamespace
@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from bounty_board.domain.geo import Coordinates
 from bounty_board.ui import themes
 from bounty_board.ui.shell import SETTINGS_TAB, Shell
 from bounty_board.ui.views.alerts import AlertsView
@@ -75,6 +76,27 @@ def test_map_counts_unlocated(fake_page, services, seeded):
     view = MapView(fake_page, services)
     view.refresh()
     assert "2 not located yet" in view._status.value
+
+
+def test_map_frames_all_pins_and_home(fake_page, services, seeded, uow, clock):
+    with uow() as u:
+        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
+        u.venues.put("Bordeaux, France", Coordinates(44.84, -0.58), clock())
+
+    def set_home(s):
+        s.home.label, s.home.latitude, s.home.longitude = "Madrid", 40.42, -3.70
+
+    services.settings.update(set_home)
+    view = MapView(fake_page, services)
+    view.refresh()
+    fit = view._holder.content.initial_camera_fit
+    assert fit is not None and len(fit.coordinates) == 3
+
+
+def test_map_without_pins_has_no_camera_fit(fake_page, services):
+    view = MapView(fake_page, services)
+    view.refresh()
+    assert view._holder.content.initial_camera_fit is None
 
 
 def test_alerts_view_lists_and_sends_test(fake_page, services, seeded):

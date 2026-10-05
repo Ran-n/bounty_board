@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/05 09:23:01.394836 )
+[//]: # (+ Revised: 	2026/10/05 09:29:58.214035 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,11 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed the map centring on home at a fixed zoom; it now frames every pin and the home marker
+- Fixed `settings.json` saved with a UTF-8 BOM (Notepad, PowerShell 5.1) being treated as unreadable and reset
 
 ## [0.1.0] - 2026-10-05
 
