@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/05 09:29:58.214035 )
+[//]: # (+ Revised: 	2026/10/05 09:30:08.888635 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,16 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added `docs/user-guide.md` covering every tab, badge and setting, Gmail and Telegram setup, alert behaviour and data location
+- Added `docs/development.md` covering tests, linting and migrations
+- Added app screenshots in `docs/screenshots/`
+
+### Changed
+
+- Rewrote the README as a short project page with screenshots, moving reference detail into the new guides
 
 ### Fixed
 
