@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.409529
-Revised: 2026/10/04 16:56:04.779137
+Revised: 2026/10/05 11:14:44.430282
 """
 
 import httpx
@@ -28,10 +28,10 @@ def test_fetch_event_pages(site, fixture_html):
     respx.get(EVENTS_URL).respond(200, text=fixture_html("events.html"))
     pages = site.fetch_event_pages()
     assert len(pages) == 21
-    assert site.regionals_pages(pages) == [
-        REG_URL,
-        "https://en.onepiece-cardgame.com/events/regional-season2-side.html",
-    ]
+    picked = site.tournament_pages(pages)
+    assert len(picked) == 16  # every page tagged "Tournament"
+    assert REG_URL in picked and "https://en.onepiece-cardgame.com/events/treasure-cup-dec-2026.html" in picked
+    assert "https://en.onepiece-cardgame.com/events/pirates-party-vol3-2026.html" not in picked
 
 
 @respx.mock
@@ -57,9 +57,13 @@ def test_network_failure_becomes_source_error(site):
 
 
 @respx.mock
-def test_fetch_regionals(site, fixture_html):
+def test_fetch_regionals_with_prizes(site, fixture_html):
     respx.get(REG_URL).respond(200, text=fixture_html("regional.html"))
-    assert len(site.fetch_regionals(REG_URL)) == 37
+    found = site.fetch_regionals(REG_URL)
+    assert len(found.regionals) == 37
+    assert [t.label for t in found.prizes][0] == "Participation"
+    assert found.prizes[-1].label == "Champion"
+    assert found.pictures[-1].caption == "Promotion Playmat -Regional 26-27 Champion"
 
 
 def test_events_url(site):

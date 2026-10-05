@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/04 16:56:02.303902
+Revised: 2026/10/05 11:14:42.381151
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 """
@@ -11,7 +11,7 @@ import datetime as dt
 from dataclasses import dataclass
 from enum import StrEnum
 
-from bounty_board.domain.events import EventPage, FieldChange, Regional, city_of
+from bounty_board.domain.events import REGIONAL, EventPage, FieldChange, Regional, city_of
 
 FIELD_LABELS = {
     "date_text": "Date",
@@ -74,39 +74,41 @@ def event_removed(page: EventPage) -> Alert:
     )
 
 
-def new_regional(regional_id: int, r: Regional) -> Alert:
-    return _regional_alert(AlertKind.NEW_REGIONAL, "NEW REGIONAL", regional_id, r)
+def new_regional(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
+    return _regional_alert(AlertKind.NEW_REGIONAL, f"NEW {tournament.upper()}", regional_id, r, tournament)
 
 
-def regional_changed(regional_id: int, r: Regional, changes: tuple[FieldChange, ...], restored: bool) -> Alert:
-    label = "BACK ON THE LIST" if restored else "REGIONAL CHANGED"
-    alert = _regional_alert(AlertKind.REGIONAL_CHANGED, label, regional_id, r)
+def regional_changed(
+    regional_id: int, r: Regional, changes: tuple[FieldChange, ...], restored: bool, tournament: str = REGIONAL
+) -> Alert:
+    label = "BACK ON THE LIST" if restored else f"{tournament.upper()} CHANGED"
+    alert = _regional_alert(AlertKind.REGIONAL_CHANGED, label, regional_id, r, tournament)
     if changes:
         alert = Alert(alert.kind, alert.headline, alert.detail + "\n" + _changes_text(changes), alert.link, regional_id)
     return alert
 
 
-def regional_removed(regional_id: int, r: Regional) -> Alert:
-    return _regional_alert(AlertKind.REGIONAL_REMOVED, "REGIONAL REMOVED", regional_id, r)
+def regional_removed(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
+    return _regional_alert(AlertKind.REGIONAL_REMOVED, f"{tournament.upper()} REMOVED", regional_id, r, tournament)
 
 
-def reminder(regional_id: int, r: Regional, days_left: int) -> Alert:
+def reminder(regional_id: int, r: Regional, days_left: int, tournament: str = REGIONAL) -> Alert:
     when = "TODAY" if days_left == 0 else f"in {days_left}d"
-    alert = _regional_alert(AlertKind.REMINDER, f"SOON ({when})", regional_id, r)
-    return alert
+    return _regional_alert(AlertKind.REMINDER, f"SOON ({when})", regional_id, r, tournament)
 
 
-def registration_opening(regional_id: int, r: Regional, opens_at: dt.datetime) -> Alert:
+def registration_opening(regional_id: int, r: Regional, opens_at: dt.datetime, tournament: str = REGIONAL) -> Alert:
     local = opens_at.astimezone()
     label = f"REGISTRATION OPENS {local:%d %b %H:%M}"
-    return _regional_alert(AlertKind.REGISTRATION_OPENING, label, regional_id, r)
+    return _regional_alert(AlertKind.REGISTRATION_OPENING, label, regional_id, r, tournament)
 
 
-def summary(pages: list[EventPage], upcoming: list[Regional]) -> Alert:
-    lines = ["Bounty Board is set up. Upcoming Regionals in your regions:", ""]
-    lines += [f"  {r.date_text:<24} {r.venue}  ({r.organizer})" for r in upcoming] or ["  (none listed yet)"]
+def summary(pages: list[EventPage], upcoming: list[tuple[Regional, str]]) -> Alert:
+    """First-run message; ``upcoming`` pairs each tournament with its type."""
+    lines = ["Bounty Board is set up. Upcoming tournaments in your regions:", ""]
+    lines += [f"  {r.date_text:<24} {t:<18} {r.venue}  ({r.organizer})" for r, t in upcoming] or ["  (none listed yet)"]
     lines += ["", "Current event pages:"] + [f"  {p.title} - {p.period}" for p in pages]
-    headline = f"Watching {len(pages)} events, {len(upcoming)} upcoming Regionals"
+    headline = f"Watching {len(pages)} events, {len(upcoming)} upcoming tournaments"
     return Alert(AlertKind.SUMMARY, headline, "\n".join(lines))
 
 
@@ -118,9 +120,9 @@ def test() -> Alert:
     return Alert(AlertKind.TEST, "Test notification: it works!", "Test notification from Bounty Board.")
 
 
-def _regional_alert(kind: AlertKind, label: str, regional_id: int, r: Regional) -> Alert:
+def _regional_alert(kind: AlertKind, label: str, regional_id: int, r: Regional, tournament: str) -> Alert:
     detail = (
-        f"{label} [{r.region}] {r.organizer}\n"
+        f"{label} [{r.region}] {tournament} - {r.organizer}\n"
         f"  Date: {r.date_text}\n"
         f"  Venue: {r.venue}\n"
         + (f"  Note: {r.registration_note}\n" if r.registration_note else "")

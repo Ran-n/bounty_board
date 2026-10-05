@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/04 16:56:06.499221
+Revised: 2026/10/05 11:14:45.351470
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
@@ -27,8 +27,17 @@ from bounty_board.application.check_site import CheckSite  # noqa: E402
 from bounty_board.application.dispatch import Dispatcher  # noqa: E402
 from bounty_board.application.geocode_venues import GeocodeVenues  # noqa: E402
 from bounty_board.application.scheduler import Scheduler  # noqa: E402
+from bounty_board.application.ticket_prices import TicketPrices  # noqa: E402
 from bounty_board.application.timed_alerts import TimedAlerts  # noqa: E402
-from tests.fakes import EVENTS_URL, FakeClock, FakeGeocoder, FakeNotifier, FakeSettings, FakeSource  # noqa: E402
+from tests.fakes import (  # noqa: E402
+    EVENTS_URL,
+    FakeClock,
+    FakeGeocoder,
+    FakeNotifier,
+    FakeSettings,
+    FakeSource,
+    FakeTicketPages,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 START = dt.datetime(2026, 10, 4, 10, 0, tzinfo=dt.UTC)
@@ -75,6 +84,8 @@ class Wired:
     check: CheckSite
     board: Board
     geocoding: GeocodeVenues
+    ticket_pages: FakeTicketPages
+    prices: TicketPrices
     scheduler: Scheduler
 
 
@@ -85,7 +96,9 @@ def wired(uow, settings, clock):
     timed = TimedAlerts(uow, settings, clock)
     check = CheckSite(uow, source, dispatcher, timed, settings, clock)
     geocoding = GeocodeVenues(uow, geocoder, settings, clock)
-    scheduler = Scheduler(uow, check, timed, dispatcher, geocoding, settings, clock, tick_seconds=0.01)
+    ticket_pages = FakeTicketPages()
+    prices = TicketPrices(uow, ticket_pages, clock)
+    scheduler = Scheduler(uow, check, timed, dispatcher, geocoding, prices, settings, clock, tick_seconds=0.01)
     return Wired(
         source=source,
         notifier=notifier,
@@ -95,5 +108,7 @@ def wired(uow, settings, clock):
         check=check,
         board=Board(uow, settings, clock),
         geocoding=geocoding,
+        ticket_pages=ticket_pages,
+        prices=prices,
         scheduler=scheduler,
     )

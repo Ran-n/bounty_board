@@ -1,23 +1,24 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/05 09:28:45.926112 )
+[//]: # (+ Revised: 	2026/10/05 11:19:50.719087 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Bounty Board
 
-**Never miss a One Piece Card Game Regional again.**
+**Never miss a card game Regional again.**
 
-Bounty Board sits in your system tray and keeps an eye on the official [One Piece Card Game events page](https://en.onepiece-cardgame.com/events/). When a new tournament is announced near you, a date or venue changes, or registration is about to open, you get a notification on your desktop, by email or on Telegram.
+Bounty Board sits in your system tray and keeps an eye on the official events page. When a new tournament is announced near you, a date or venue changes, or registration is about to open, you get a notification on your desktop, by email or on Telegram.
 
 ![Regionals in Gruvbox Dark](docs/screenshots/regionals-dark.png)
 
 ## What it does
 
-- **Spots new events:** Regionals, Treasure Cups, Bandai Card Games Fests, Extra Battles and more, in the regions you follow.
+- **Spots new events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
 - **Tracks changes:** moved dates, new venues, cancellations, and events that come back.
 - **Reminds you:** a few days before each Regional, and just before registration opens.
-- **Shows it all in one place:** a list grouped by month, a map, and the distance from home.
+- **Shows it all in one place:** a list grouped by month, a map, the distance from home, the prizes with pictures and the entry price.
+- **Speeds up registering:** saved players' details, one click to copy each into the form.
 - **Exports to your calendar** with one click.
 
 <p>
@@ -35,14 +36,14 @@ uv sync
 uv run bounty-board
 ```
 
-The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks every few hours. Closing the window keeps it running in the tray.
+The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks every few hours while it runs. It remembers your tab, filters and window between runs.
 
 Then open **Settings** to:
 - pick your regions;
 - turn on email or Telegram;
 - set your home town for distances;
 - choose a theme (Gruvbox by default);
-- make it start with Windows.
+- keep it running in the tray when you close the window, or make it start with Windows.
 
 ## Learn more
 

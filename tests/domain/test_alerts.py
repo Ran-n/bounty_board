@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/04 16:56:05.604039
+Revised: 2026/10/05 11:14:45.483546
 """
 
 import datetime as dt
@@ -48,8 +48,9 @@ def test_page_alerts():
 
 
 def test_summary_lists_upcoming_or_says_none():
-    s = alerts.summary([page()], [regional()])
-    assert s.headline == "Watching 1 events, 1 upcoming Regionals" and "IFA, Elx, Spain" in s.detail
+    s = alerts.summary([page()], [(regional(), "Treasure Cup")])
+    assert s.headline == "Watching 1 events, 1 upcoming tournaments"
+    assert "IFA, Elx, Spain" in s.detail and "Treasure Cup" in s.detail
     assert "(none listed yet)" in alerts.summary([], []).detail
 
 

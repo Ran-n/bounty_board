@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/10/04 16:56:04.556699
+Revised: 2026/10/05 11:19:50.634704
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -63,7 +63,7 @@ def run() -> None:
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="bounty-board", description="Watch official One Piece Card Game events.")
+    parser = argparse.ArgumentParser(prog="bounty-board", description="Watch official card game events.")
     parser.add_argument("--minimized", action="store_true", help="start hidden in the tray")
     return parser.parse_args(argv)
 

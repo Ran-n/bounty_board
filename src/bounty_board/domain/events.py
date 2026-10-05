@@ -2,15 +2,23 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.240625
-Revised: 2026/10/04 16:56:02.596270
+Revised: 2026/10/05 11:14:42.509886
 
 Domain value objects scraped from the official events site.
 
 Pure data, no I/O. ``EventPage`` is one card on /events/; ``Regional`` is one
-tournament listed on a Regionals page.
+tournament listed with a date and venue on a tournament page. The name is
+historical: besides Regionals, Treasure Cup and Extra Grand Battle pages list
+their venues the same way. Which kind it is comes from the page title
+(``tournament_type``), so it is never stored twice.
 """
 
 from dataclasses import dataclass
+
+REGIONAL = "Regional"
+TOURNAMENT_TYPES = (REGIONAL, "Treasure Cup", "Extra Grand Battle")
+"""Known kinds, in display order. Anything else is shown as ``OTHER_TOURNAMENT``."""
+OTHER_TOURNAMENT = "Tournament"
 
 REGIONAL_FIELDS = ("region", "date_text", "venue", "link", "registration_note")
 """Regional fields whose changes are tracked and reported."""
@@ -65,3 +73,12 @@ def city_of(venue: str) -> str:
         if cleaned and (len(kept) == len(words) or len(cleaned) > 2):
             parts.append(cleaned)
     return ", ".join(parts[-2:]) if parts else venue.strip()
+
+
+def tournament_type(page_title: str) -> str:
+    """Kind of the tournaments a page lists, from its title ("Treasure Cup December 2026" → "Treasure Cup")."""
+    title = page_title.casefold()
+    for kind in TOURNAMENT_TYPES:
+        if kind.casefold() in title:
+            return kind
+    return OTHER_TOURNAMENT

@@ -2,26 +2,36 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/04 16:56:03.954767
+Revised: 2026/10/05 11:14:42.762886
 
-The Flet window: theme, close-to-tray behaviour, and thread-safe show/quit
-hooks for the tray icon and the single-instance listener.
+The Flet window: theme, close behaviour (quit, or hide to the tray when the
+"close to tray" setting is on), window placement and tab filters restored at
+start and saved on the way out, and thread-safe show/quit hooks for the tray
+icon and the single-instance listener.
 """
 
 import logging
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import flet as ft
 
 from bounty_board.application.services import AppServices
-from bounty_board.domain.preferences import Settings
+from bounty_board.domain.preferences import Settings, WindowPlacement
 from bounty_board.ui import themes
 from bounty_board.ui.shell import Shell
 
 logger = logging.getLogger("bounty_board.ui.app")
 
 TITLE = "Bounty Board"
+MIN_WIDTH, MIN_HEIGHT = 760, 520
+PLACEMENT_EVENTS = {
+    ft.WindowEventType.RESIZED,
+    ft.WindowEventType.MOVED,
+    ft.WindowEventType.MAXIMIZE,
+    ft.WindowEventType.UNMAXIMIZE,
+}
 
 
 class DesktopApp:
@@ -31,6 +41,8 @@ class DesktopApp:
         self._icon = icon
         self._page: ft.Page | None = None
         self._shell: Shell | None = None
+        self._placement = WindowPlacement()
+        self._quitting = False
         self.ready = threading.Event()
 
     async def main(self, page: ft.Page) -> None:
@@ -40,8 +52,7 @@ class DesktopApp:
         themes.apply(page, self._theme_id)
         page.on_platform_brightness_change = self._on_brightness_change
         page.padding = 0
-        page.window.width, page.window.height = 1180, 820
-        page.window.min_width, page.window.min_height = 760, 520
+        self._restore_placement(page.window)
         if self._icon is not None:
             page.window.icon = str(self._icon)
         page.window.prevent_close = True
@@ -83,10 +94,47 @@ class DesktopApp:
         await page.window.to_front()
 
     async def _quit(self) -> None:
+        if self._quitting:
+            return
+        self._quitting = True
         logger.info("quit requested")
+        self._persist()
         self._page.window.prevent_close = False
         self._page.update()
         await self._page.window.destroy()
+
+    def _restore_placement(self, window: ft.Window) -> None:
+        saved = self._s.settings.current.view.window
+        self._placement = replace(saved)
+        window.min_width, window.min_height = MIN_WIDTH, MIN_HEIGHT
+        window.width = max(saved.width, MIN_WIDTH)
+        window.height = max(saved.height, MIN_HEIGHT)
+        if saved.left is not None and saved.top is not None:
+            window.left, window.top = saved.left, saved.top
+        window.maximized = saved.maximized
+
+    def _track_placement(self, window: ft.Window) -> None:
+        """Remember the normal (unmaximized) size and position, plus whether the window is maximized."""
+        self._placement.maximized = bool(window.maximized)
+        if window.maximized or window.minimized:
+            return
+        if window.width and window.height:
+            self._placement.width, self._placement.height = window.width, window.height
+        if window.left is not None and window.top is not None:
+            self._placement.left, self._placement.top = window.left, window.top
+
+    def _persist(self) -> None:
+        """Save window placement, the open tab and every tab's filters in one write."""
+
+        def change(s: Settings) -> None:
+            s.view.window = self._placement
+            if self._shell is not None:
+                self._shell.save_into(s)
+
+        try:
+            self._s.settings.update(change)
+        except OSError as ex:
+            logger.error("could not save the window state: %s", ex)
 
     def _on_settings_change(self, settings: Settings) -> None:
         if settings.theme != self._theme_id:
@@ -105,7 +153,13 @@ class DesktopApp:
         logger.info("theme applied: %s", self._theme_id)
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
-        if e.type == ft.WindowEventType.CLOSE:
+        if e.type in PLACEMENT_EVENTS:
+            self._track_placement(self._page.window)
+        elif e.type == ft.WindowEventType.CLOSE:
+            if not self._s.settings.current.close_to_tray:
+                await self._quit()
+                return
+            self._persist()
             logger.info("window closed: still running in the tray")
             self._page.window.visible = False
             self._page.update()

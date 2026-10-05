@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/10/04 16:55:58.980100
+Revised: 2026/10/05 11:14:40.587031
 
 ``EventSource`` for the official English site: download with ``SiteClient``,
 parse with ``parser``.
@@ -13,12 +13,14 @@ import logging
 from bounty_board.adapters.official_site.client import SiteClient
 from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
-    is_regionals_page,
+    is_tournament_page,
     parse_event_pages,
+    parse_prize_pictures,
+    parse_prizes,
     parse_regionals,
 )
-from bounty_board.application.ports.site import SiteLayoutError
-from bounty_board.domain.events import EventPage, Regional
+from bounty_board.application.ports.site import RegionalsPage, SiteLayoutError
+from bounty_board.domain.events import EventPage
 
 logger = logging.getLogger("bounty_board.adapters.official_site.source")
 
@@ -38,10 +40,11 @@ class OfficialSite:
         logger.info("found %d event pages", len(pages))
         return pages
 
-    def regionals_pages(self, pages: list[EventPage]) -> list[str]:
-        return sorted(p.url for p in pages if is_regionals_page(p.url))
+    def tournament_pages(self, pages: list[EventPage]) -> list[str]:
+        return sorted(p.url for p in pages if is_tournament_page(p))
 
-    def fetch_regionals(self, page_url: str) -> list[Regional]:
-        regionals = parse_regionals(self._client.fetch(page_url), page_url)
-        logger.info("found %d regionals on %s", len(regionals), page_url)
-        return regionals
+    def fetch_regionals(self, page_url: str) -> RegionalsPage:
+        page = self._client.fetch(page_url)
+        found = RegionalsPage(parse_regionals(page, page_url), parse_prizes(page), parse_prize_pictures(page))
+        logger.info("found %d regionals and %d prize tiers on %s", len(found.regionals), len(found.prizes), page_url)
+        return found

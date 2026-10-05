@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/04 16:56:01.274242
+Revised: 2026/10/05 11:14:41.451041
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -25,7 +25,7 @@ from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert
 from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.diff import diff_pages, diff_regionals
-from bounty_board.domain.events import EventPage
+from bounty_board.domain.events import EventPage, tournament_type
 from bounty_board.domain.preferences import Settings
 
 logger = logging.getLogger("bounty_board.application.check_site")
@@ -89,14 +89,16 @@ class CheckSite:
             uow.events.apply_page_diff(page_diff, now)
         found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings)
         regional_count, problems = 0, []
-        for url in self._source.regionals_pages(pages):
+        titles = {p.url: p.title for p in pages}
+        for url in self._source.tournament_pages(pages):
             try:
-                scraped = self._source.fetch_regionals(url)
+                listing = self._source.fetch_regionals(url)
             except SourceError as ex:
                 problems.append(str(ex))
                 continue
             with self._uow() as uow:
                 stored_regionals = uow.events.stored_regionals(url)
+            scraped = listing.regionals
             if not scraped:
                 # Diffing an empty list would mark every stored event removed. A page that never
                 # listed any (side-event pages) is fine; one that used to is a parsing problem.
@@ -109,8 +111,13 @@ class CheckSite:
             with self._uow() as uow:
                 regional_diff = diff_regionals(stored_regionals, scraped)
                 new_ids = uow.events.apply_regional_diff(regional_diff, now)
+                if listing.prizes:
+                    uow.prizes.replace(url, listing.prizes)
+                    uow.prizes.replace_pictures(url, listing.pictures)
+                else:
+                    logger.warning("no prize table parsed on %s; keeping the stored one", url)
             previous = {s.id: s.regional for s in stored_regionals}
-            found += regional_alerts(regional_diff, new_ids, previous, settings)
+            found += regional_alerts(regional_diff, new_ids, previous, settings, tournament_type(titles[url]))
             regional_count += len(scraped)
         return found, regional_count, problems
 
@@ -118,14 +125,15 @@ class CheckSite:
         settings, today = self._settings.current, local_date(self._clock())
         with self._uow() as uow:
             tracked = uow.events.regionals()
+        titles = {p.url: p.title for p in pages}
         upcoming = []
         for t in tracked:
-            span = parse_date_range(t.regional.date_text)
-            if settings.follows_region(t.regional.region) and span is not None and span.end >= today:
-                upcoming.append((span.start, t.regional))
-        upcoming.sort(key=lambda pair: pair[0])
+            span, kind = parse_date_range(t.regional.date_text), tournament_type(titles.get(t.regional.page_url, ""))
+            if settings.alerts_for(t.regional.region, kind) and span is not None and span.end >= today:
+                upcoming.append((span.start, t.regional, kind))
+        upcoming.sort(key=lambda entry: entry[0])
         self._dispatcher.record(self._timed.due())
-        self._dispatcher.dispatch([alerts.summary(pages, [r for _, r in upcoming])])
+        self._dispatcher.dispatch([alerts.summary(pages, [(r, kind) for _, r, kind in upcoming])])
 
     def _finish(self, run_id: int, outcome: RunOutcome, first_run: bool) -> CheckReport:
         with self._uow() as uow:

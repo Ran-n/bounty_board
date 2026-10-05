@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/04 16:56:00.840952
+Revised: 2026/10/05 11:14:41.721722
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -19,6 +19,9 @@ from typing import Protocol, Self
 from bounty_board.domain.diff import Diff, StoredPage, StoredRegional
 from bounty_board.domain.events import EventPage, FieldChange, Regional
 from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.players import Player
+from bounty_board.domain.pricing import TicketPrice
+from bounty_board.domain.prizes import PrizeGallery, PrizeTable
 from bounty_board.domain.tracking import TrackedPage, TrackedRegional
 
 
@@ -118,11 +121,42 @@ class VenueCache(Protocol):
     def put(self, query: str, coordinates: Coordinates | None, now: dt.datetime) -> None: ...
 
 
+class PrizeStore(Protocol):
+    def all(self) -> dict[str, PrizeTable]: ...
+
+    def replace(self, page_url: str, table: PrizeTable) -> None: ...
+
+    def pictures(self) -> dict[str, PrizeGallery]: ...
+
+    def replace_pictures(self, page_url: str, gallery: PrizeGallery) -> None: ...
+
+
+class TicketPriceStore(Protocol):
+    def all(self) -> dict[int, TicketPrice]: ...
+
+    def put(self, regional_id: int, price: TicketPrice) -> None: ...
+
+    def clear(self, regional_id: int) -> None: ...
+
+
+class PlayerStore(Protocol):
+    def all(self) -> list[Player]: ...
+
+    def save(self, player: Player) -> Player:
+        """Insert (``id`` None) or update; returns the player with its ``id``."""
+        ...
+
+    def delete(self, player_id: int) -> None: ...
+
+
 class UnitOfWork(Protocol):
     events: EventStore
     notifications: NotificationLog
     runs: RunLog
     venues: VenueCache
+    prizes: PrizeStore
+    prices: TicketPriceStore
+    players: PlayerStore
 
     def __enter__(self) -> Self: ...
 

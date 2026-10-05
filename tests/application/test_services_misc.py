@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/04 16:56:05.449559
+Revised: 2026/10/05 11:14:45.223169
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -162,3 +162,49 @@ def test_loop_survives_and_reports_unexpected_errors(wired):
     assert reported.wait(5)
     wired.scheduler.stop(timeout=5)
     assert "db locked" in wired.scheduler.last_error and len(calls) >= 1
+
+
+def test_background_lookups_locate_venues_then_read_ticket_pages(wired):
+    seed(wired, regional(venue="Porto, Portugal", link="https://t.test/porto"))
+    wired.geocoder.places = {"Porto, Portugal": (41.15, -8.61)}
+    wired.ticket_pages.pages = {"https://t.test/porto": "Regional ticket €38"}
+    changed = threading.Event()
+    wired.scheduler.subscribe(changed.set)
+    wired.scheduler._start_lookups()
+    wired.scheduler._lookup_thread.join(timeout=5)
+    [v] = wired.board.regionals()
+    assert v.coordinates == Coordinates(41.15, -8.61) and v.price.money.label() == "€38" and changed.is_set()
+
+
+def test_a_failing_lookup_does_not_stop_the_next_one(wired, monkeypatch):
+    seed(wired, regional(link="https://t.test/a"))
+    wired.ticket_pages.pages = {"https://t.test/a": "Price €30"}
+
+    def broken(stop):
+        raise RuntimeError("geocoder exploded")
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", broken)
+    wired.scheduler._start_lookups()
+    wired.scheduler._lookup_thread.join(timeout=5)
+    [v] = wired.board.regionals()
+    assert v.price.money.label() == "€30"
+
+
+def test_start_checks_at_once_when_regionals_have_no_prizes(wired, uow):
+    seed(wired, regional())
+    with uow() as u:
+        u.prizes.replace(REG_URL, ())  # as after upgrading from a version without prizes
+    assert wired.scheduler._missing_prizes()
+    stored = threading.Event()
+    wired.scheduler.subscribe(lambda: stored.set() if wired.board.regionals()[0].prizes else None)
+    wired.scheduler.start()
+    try:
+        assert stored.wait(timeout=5)  # the forced check stored them
+    finally:
+        wired.scheduler.stop(timeout=5)
+
+
+def test_start_does_not_force_a_check_when_prizes_are_stored(wired):
+    seed(wired, regional())
+    assert not wired.scheduler._missing_prizes()
+    assert not wired.scheduler._force_check

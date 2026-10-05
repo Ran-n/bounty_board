@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.676350
-Revised: 2026/10/04 16:56:04.253993
+Revised: 2026/10/05 11:19:49.849094
 
 Colour themes. A theme has a dark palette, a light one, or both; with both it
 follows the system light/dark setting. Gruvbox is the default.
@@ -122,12 +122,12 @@ ONE_DARK = Palette(
     primary="#61afef", red="#e06c75", orange="#d19a66", yellow="#e5c07b", green="#98c379", aqua="#56b6c2",
     blue="#61afef", purple="#c678dd", gray="#5c6370", dark=True,
 )  # fmt: skip
-OPTCG_DARK = Palette(
+CRIMSON_DARK = Palette(
     bg="#15140f", surface="#1f1d18", surface_high="#2b2922", outline="#333027", fg="#f1ede4", fg_dim="#a39d92",
     primary="#ff4a5e", red="#ff4a5e", orange="#f0a040", yellow="#e8c547", green="#4cc38a", aqua="#4fc1c6",
     blue="#6ea8fe", purple="#c49bff", gray="#8a857b", dark=True,
 )  # fmt: skip
-OPTCG_LIGHT = Palette(
+CRIMSON_LIGHT = Palette(
     bg="#f6f4ef", surface="#ffffff", surface_high="#ece7dc", outline="#e4dfd5", fg="#1d1b18", fg_dim="#6f6a62",
     primary="#c8102e", red="#c8102e", orange="#b35c00", yellow="#9a7400", green="#1f7a4d", aqua="#0f766e",
     blue="#1d4ed8", purple="#7c3aed", gray="#6f6a62", dark=False,
@@ -145,16 +145,19 @@ THEMES: dict[str, Theme] = {
         Theme("nord", "Nord", NORD, None),
         Theme("dracula", "Dracula", DRACULA, None),
         Theme("one_dark", "One Dark", ONE_DARK, None),
-        Theme("optcg", "OPTCG Red", OPTCG_DARK, OPTCG_LIGHT),
+        Theme("crimson", "Crimson", CRIMSON_DARK, CRIMSON_LIGHT),
     )
 }
+
+# Old ids still found in saved settings, mapped to their current theme.
+RENAMED: dict[str, str] = {"optcg": "crimson"}
 
 _active: Palette = GRUVBOX_DARK
 
 
 def get(theme_id: str) -> Theme:
-    """The theme with that id; unknown ids fall back to the default."""
-    return THEMES.get(theme_id, THEMES[DEFAULT_THEME])
+    """The theme with that id (or its renamed successor); unknown ids fall back to the default."""
+    return THEMES.get(RENAMED.get(theme_id, theme_id), THEMES[DEFAULT_THEME])
 
 
 def resolve(theme: Theme, system_dark: bool) -> Palette:

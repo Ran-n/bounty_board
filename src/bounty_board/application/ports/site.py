@@ -2,14 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.636289
-Revised: 2026/10/04 16:56:00.768420
+Revised: 2026/10/05 11:14:41.588015
 
 Port: where event data comes from.
 """
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from bounty_board.domain.events import EventPage, Regional
+from bounty_board.domain.prizes import PrizeGallery, PrizeTable
 
 
 class SourceError(Exception):
@@ -20,12 +22,23 @@ class SiteLayoutError(SourceError):
     """The source was read but yielded nothing: its layout probably changed."""
 
 
+@dataclass(frozen=True, slots=True)
+class RegionalsPage:
+    """What one tournament page lists: its events, and the prize table and pictures they share."""
+
+    regionals: list[Regional]
+    prizes: PrizeTable = ()
+    pictures: PrizeGallery = ()
+
+
 class EventSource(Protocol):
     @property
     def events_url(self) -> str: ...
 
     def fetch_event_pages(self) -> list[EventPage]: ...
 
-    def regionals_pages(self, pages: list[EventPage]) -> list[str]: ...
+    def tournament_pages(self, pages: list[EventPage]) -> list[str]:
+        """URLs of the pages that may list tournaments with venues (Regionals, Treasure Cups, ...)."""
+        ...
 
-    def fetch_regionals(self, page_url: str) -> list[Regional]: ...
+    def fetch_regionals(self, page_url: str) -> RegionalsPage: ...

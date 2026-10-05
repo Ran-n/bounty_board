@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.895018
-Revised: 2026/10/04 16:56:04.703639
+Revised: 2026/10/05 11:14:44.296842
 
 Parser tests against saved copies of the real pages (tests/fixtures, 2026-10-04).
 """
@@ -11,11 +11,13 @@ import pytest
 
 from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
-    is_regionals_page,
+    is_tournament_page,
     parse_event_pages,
+    parse_prize_pictures,
+    parse_prizes,
     parse_regionals,
-    text_of,
 )
+from bounty_board.domain.prizes import PrizeTier
 
 REG_URL = "https://en.onepiece-cardgame.com/events/regional-season2-26-27.html"
 
@@ -72,16 +74,76 @@ def test_empty_page_gives_nothing():
 
 
 @pytest.mark.parametrize(
-    ("url", "expected"),
+    ("url", "kind", "expected"),
     [
-        ("https://x/events/regional-season2-26-27.html", True),
-        ("https://x/events/REGIONAL.html", True),
-        ("https://x/a", False),
+        ("https://x/events/regional-season2-26-27.html", "", True),
+        ("https://x/events/REGIONAL.html", "", True),
+        ("https://x/events/treasure-cup-dec-2026.html", "Tournament", True),
+        ("https://x/events/extra-grand-battle-l-2026.html", "OFFICIAL EVENTS, Tournament", True),
+        ("https://x/events/pirates-party.html", "Regularly Held, Beginner", False),
+        ("https://x/a", "", False),
     ],
 )
-def test_is_regionals_page(url, expected):
-    assert is_regionals_page(url) is expected
+def test_is_tournament_page(url, kind, expected):
+    from bounty_board.domain.events import EventPage
+
+    assert is_tournament_page(EventPage(url=url, title="t", kind=kind, period="")) is expected
 
 
-def test_text_of_breaks_and_entities():
-    assert text_of("A<br>B&nbsp;&nbsp;C​</dd>D") == "A\nB C\nD"
+def test_prizes_from_fixture(fixture_html):
+    table = parse_prizes(fixture_html("regional.html"))
+    assert [t.label for t in table] == [
+        "Participation",
+        "TOP 512 (When the event is for 1024 players or more)",
+        "TOP 256 (When the event is for 512 players or more)",
+        "TOP 128",
+        "TOP 64",
+        "Top 32",
+        "Top 16",
+        "Top 8",
+        "2nd Place",
+        "Champion",
+    ]
+    assert table[0].items[0] == "Regional Participation Pack 2026 Vol.2 x2"
+    assert table[-1].items == (
+        "Promotion Playmat -Regional 26-27 Champion- x1",
+        "Regionals Champion Card Set 26-27 Vol.2 x1",
+        "Promotion Sleeve Premium Matte -Roronoa Zoro- x1",
+    )
+
+
+def test_prizes_ignore_captions_without_a_list_and_stop_at_the_next_section():
+    page = (
+        "<h3>Prize</h3><h4>Champion</h4><ul><li>Playmat</li><li> </li></ul>"
+        "<h4>Playmat image</h4><img src=x>"
+        "<h3>Side Event</h3><h4>Participation</h4><ul><li>Pack</li></ul>"
+    )
+    assert parse_prizes(page) == (PrizeTier("Champion", ("Playmat",)),)
+
+
+def test_no_prize_section():
+    assert parse_prizes("<h3>Rules</h3><h4>Top 8</h4><ul><li>x</li></ul>") == ()
+
+
+def test_prize_pictures_from_fixture(fixture_html):
+    gallery = parse_prize_pictures(fixture_html("regional.html"))
+    captions = [p.caption for p in gallery]
+    assert captions[0] == "Promotion Sleeve Premium Matte -Roronoa Zoro"
+    assert captions[-1] == "Promotion Playmat -Regional 26-27 Champion"
+    assert "Participation" not in captions  # tier headings have no pictures
+    pack = next(p for p in gallery if p.caption == "Event Pack Vol.9")
+    assert len(pack.urls) == 5  # the pack, then its featured card list
+    assert all(u.startswith("https://en.onepiece-cardgame.com/onepiececg/") for p in gallery for u in p.urls)
+
+
+def test_prize_pictures_dedupe_and_skip_images_before_any_caption():
+    page = (
+        '<h3>Prize</h3><img src="/stray.webp"><h4>Playmat</h4>'
+        '<a href="/m.webp"><img src="/m.webp"></a><img src="/m.webp"><h4>No image</h4><h3>Next</h3><img src="/x.webp">'
+    )
+    gallery = parse_prize_pictures(page)
+    assert [(p.caption, p.urls) for p in gallery] == [("Playmat", ("https://en.onepiece-cardgame.com/m.webp",))]
+
+
+def test_no_prize_pictures_without_a_prize_section():
+    assert parse_prize_pictures("<h4>Playmat</h4><img src='/m.webp'>") == ()

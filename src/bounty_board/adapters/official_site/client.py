@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.159667
-Revised: 2026/10/04 16:55:58.832743
+Revised: 2026/10/05 11:19:50.111192
 
 HTTP access to the official site.
 """
@@ -15,7 +15,7 @@ from bounty_board.application.ports.site import SourceError
 
 logger = logging.getLogger("bounty_board.adapters.official_site.client")
 
-USER_AGENT = "Mozilla/5.0 (bounty_board; OPTCG event watcher)"
+USER_AGENT = "Mozilla/5.0 (bounty_board; event watcher)"
 
 
 class FetchError(SourceError):

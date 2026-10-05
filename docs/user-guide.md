@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/05 09:28:45.774894 )
+[//]: # (+ Revised: 	2026/10/05 11:19:50.805011 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -13,16 +13,18 @@ uv run bounty-board              # open the window
 uv run bounty-board --minimized  # start hidden in the tray
 ```
 
-- **Closing the window** keeps Bounty Board running in the tray. Right-click the tray icon for **Open**, **Check now** and **Quit**.
+- **Closing the window** quits Bounty Board. To keep it running in the tray instead (so alerts keep coming), turn on **Settings → System → Keep running in the tray when I close the window**. Right-click the tray icon for **Open**, **Check now** and **Quit**.
+- **It remembers where you left off:** the open tab, every tab's filters and search, the Map's regions, and the window's size and position.
 - **Starting it again** while it's already running just brings the window back.
 
 ## Tabs
 
 | Tab | What you'll find |
 |---|---|
-| **Regionals** | Upcoming Regionals grouped by month. Filter by region, search, show past or removed events, or limit by distance from home. Each card has **Register**, **Map**, **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
+| **Tournaments** | Upcoming Regionals, Treasure Cups and Extra Grand Battles grouped by month. Filter by type, region, search, past or removed events, or distance from home. Each card shows its type and has **Register** (also shows your saved players to copy into the form), **Map** (opens the Map tab on that event), **Prizes** (with pictures), **Price**, **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
 | **All events** | Every event page on the official site. Click a card to open it. |
-| **Map** | Upcoming Regionals in your regions, plus your home. Click a pin for details. |
+| **Map** | Upcoming tournaments, with type and region chips, plus your home. Zoomed out, each venue is a dot; zoom in and pins show the city and type over the date and entry price ("EGB" is an Extra Grand Battle). Click a pin for details, prizes, directions and Register. The buttons in the corner zoom and show every pin again; ⓘ shows the map credits. |
+| **Players** | You and anyone you register for: name, player ID, email, phone, country, date of birth. Every field saves as you type and has a copy button. Saved on this PC only. |
 | **Alerts** | Everything Bounty Board has told you, with whether each channel delivered it. **Send test notification** checks your setup. |
 | **Settings** | Everything below. Changes save as you go: press Enter or click away from a field. |
 
@@ -35,6 +37,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 | ON NOW | happening today |
 | in 12d | days until it starts |
 | Registration opens … | when registration opens, from the event's note |
+| €38 entry | entry price: from the ticket page, or set by hand (blue) |
 | 422 km | distance from your home |
 | REMOVED | gone from the official site |
 
@@ -44,10 +47,10 @@ uv run bounty-board --minimized  # start hidden in the tray
 |---|---|
 | Appearance | Colour theme. Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
 | Following | Regions to follow (or all), and keywords that new event pages must contain to alert you (empty means every new event). |
-| Alerts | Which alerts you get; how many days before a Regional to remind you; how many minutes before registration opens; how often to check the site. |
+| Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Grand Battles still show in the app when off); which alerts you get; how many days before a tournament to remind you; how many minutes before registration opens; how often to check the site. |
 | Notifications | Windows notifications, email and Telegram. All enabled channels receive each batch of alerts. |
 | Home location | A town or city, for distances and the map. |
-| System | Start with Windows; open the data folder. |
+| System | Keep running in the tray when the window closes; start with Windows; open the data folder. |
 
 ### Email (Gmail)
 
@@ -64,6 +67,16 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 Passwords and tokens are stored in Windows Credential Manager, never in a file.
 
+## Prizes and entry prices
+
+- **Prizes** come from the official tournament page. They are the same for every event on that page, from the participation pack up to the champion's playmat, and each prize shows its pictures from the official page (click one to view it big inside the app: scroll or pinch to zoom, drag to pan, **Open in browser** for the original).
+- **Entry prices** are read from each tournament's ticket page after every check, including the price data Humanitix and Eventbrite publish, and Eventbrite pages an organizer's page links to. Many ticket shops (Weezevent, Weeztix, Tixr, SangSang, most Humanitix pages) only show prices in the browser, or not until sales open, so some Regionals have no price.
+- Press **Price** on a card to set one by hand (`38`, `€38`, `45 USD`). A price without a currency uses the one already known for that event, otherwise the region's (EUR, USD, AUD). A price set by hand is never overwritten; **Clear** goes back to the ticket page's price.
+
+## Registering
+
+Press **Register** on a tournament: the registration page opens in your browser and the card (or map panel) shows each saved player's details as chips. Click a chip to copy that value, then paste it into the form. Add players in the **Players** tab.
+
 ## How alerts work
 
 - The first check sends a single summary instead of one alert per event.
@@ -78,20 +91,22 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 
 | File | Contents |
 |---|---|
-| `bounty_board.db` | events, change history, alerts, check history, map locations |
-| `settings.json` | your settings. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
+| `bounty_board.db` | events, change history, prizes and their pictures' addresses, entry prices, saved players, alerts, check history, map locations |
+| `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
 | `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only). The `LOG_LEVEL` environment variable sets the detail. |
 
 ## Where the data comes from
 
-- **Events:** the official English site. There is no API, so pages are read the way a browser would.
+- **Events, prizes and prize pictures:** the official English site. There is no API, so pages are read the way a browser would. Every page tagged "Tournament" is read; those that list venues (Regionals, Treasure Cups, Extra Grand Battles) become tournaments.
+- **Entry prices:** each Regional's ticket page, read once per check while the event is upcoming.
 - **Locations:** [OpenStreetMap Nominatim](https://nominatim.org/), one request per second, each venue looked up only once.
-- **Map tiles:** © OpenStreetMap contributors.
+- **Map tiles:** Esri Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors and the GIS user community).
 
 ## Known limitations
 
 - Alerts only arrive while your PC is on and Bounty Board is running. Missed reminders catch up at the next start.
 - One user, one PC.
-- Store events listed only in the Bandai TCG+ app don't appear on the website, so Bounty Board can't see them.
-- Venues written without commas (e.g. "Oklahoma City Convention Center Exhibit Hall D") often can't be placed on the map.
+- Store events listed only in the official companion app don't appear on the website, so Bounty Board can't see them.
+- A venue that still can't be placed on the map opens in Google Maps from the card's **Map** button instead.
+- Entry prices are a best guess from the ticket page. Check the page before buying.
 - Windows notifications appear under "Windows PowerShell", which is the identity used to send them.

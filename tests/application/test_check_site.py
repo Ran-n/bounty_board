@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/10/04 16:56:05.301571
+Revised: 2026/10/05 11:14:45.095019
 """
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
@@ -28,7 +28,7 @@ def test_first_run_sends_one_summary(wired):
     assert report.outcome.pages_found == 2 and report.outcome.regionals_found == 1
     assert len(wired.notifier.sent) == 1
     assert kinds(wired.board) == [AlertKind.SUMMARY.value]
-    assert "1 upcoming Regionals" in wired.notifier.sent[0].title
+    assert "1 upcoming tournaments" in wired.notifier.sent[0].title
 
 
 def test_second_run_without_changes_is_quiet(wired):
@@ -105,3 +105,27 @@ def test_empty_regionals_page_never_wipes_known_events(wired):
 def test_page_that_never_listed_regionals_is_not_a_problem(wired):
     first_run(wired, [])
     assert wired.check.run().outcome.error == ""
+
+
+def test_prizes_are_stored_per_regionals_page(wired):
+    first_run(wired)
+    [v] = wired.board.regionals()
+    assert v.prizes[-1].label == "Champion"
+
+
+def test_a_page_without_prizes_keeps_the_stored_ones(wired):
+    first_run(wired)
+    wired.source.prizes[REG_URL] = ()
+    report = wired.check.run()
+    [v] = wired.board.regionals()
+    assert report.outcome.ok and v.prizes[-1].label == "Champion"
+
+
+def test_new_prize_table_replaces_the_old_one(wired):
+    from bounty_board.domain.prizes import PrizeTier
+
+    first_run(wired)
+    wired.source.prizes[REG_URL] = (PrizeTier("Top 4", ("Promo",)),)
+    wired.check.run()
+    [v] = wired.board.regionals()
+    assert v.prizes == (PrizeTier("Top 4", ("Promo",)),)

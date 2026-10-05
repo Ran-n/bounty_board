@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/10/04 16:56:03.415011
+Revised: 2026/10/05 11:14:43.901126
 
 Settings tab: every preference, edited in place.
 """
@@ -34,7 +34,7 @@ class SettingsView:
             *([ft.Text(warning, color=tk.color("danger"))] if warning else []),
             appearance_section(s),
             following_section(page, s),
-            alerts_section(s),
+            alerts_section(page, s),
             channels_section(page, s),
             home_section(page, s),
             system_section(page, s),

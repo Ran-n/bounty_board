@@ -2,12 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.529346
-Revised: 2026/10/04 16:56:04.102742
+Revised: 2026/10/05 11:14:42.907048
 
 Text formatting for the UI. Pure functions, no Flet.
 """
 
 import datetime as dt
+from urllib.parse import quote
+
+from bounty_board.domain.pricing import TicketPrice
 
 
 def countdown(days: int | None) -> str | None:
@@ -60,3 +63,26 @@ def parse_bounded_int(text: str, low: int, high: int) -> int | None:
     except ValueError:
         return None
     return value if low <= value <= high else None
+
+
+def price_label(price: TicketPrice | None) -> str | None:
+    """Badge text for an entry price; ``None`` when none is known."""
+    if price is None or price.money is None:
+        return None
+    return price.money.label()
+
+
+def price_note(price: TicketPrice | None) -> str:
+    """Where a price came from, for tooltips and the price editor."""
+    if price is None:
+        return "Ticket page not read yet"
+    if price.manual:
+        return f"Set by hand on {local_stamp(price.checked_at)}"
+    if price.money is None:
+        return f"No price shown on the ticket page (checked {local_stamp(price.checked_at)})"
+    return f"From the ticket page, checked {local_stamp(price.checked_at)}"
+
+
+def maps_link(place: str) -> str:
+    """Google Maps search for ``place`` (directions live there, not in the app)."""
+    return "https://www.google.com/maps/search/?api=1&query=" + quote(place)

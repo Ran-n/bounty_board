@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/04 16:56:06.203135
+Revised: 2026/10/05 11:16:15.201485
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -15,6 +15,7 @@ import flet as ft
 import pytest
 
 from bounty_board.application.notification_setup import NotificationSetup
+from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
 from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, regional
@@ -25,6 +26,7 @@ def fake_page():
     return SimpleNamespace(
         update=MagicMock(),
         show_dialog=MagicMock(),
+        pop_dialog=MagicMock(),
         run_task=MagicMock(),
         launch_url=MagicMock(),
         platform_brightness=ft.Brightness.DARK,
@@ -32,12 +34,14 @@ def fake_page():
 
 
 @pytest.fixture
-def services(wired, settings, tmp_path):
+def services(wired, settings, tmp_path, uow, clock):
     return AppServices(
         board=wired.board,
         scheduler=wired.scheduler,
         settings=settings,
         geocoding=wired.geocoding,
+        prices=wired.prices,
+        players=Players(uow, clock),
         notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5"), settings),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         data_dir=tmp_path,

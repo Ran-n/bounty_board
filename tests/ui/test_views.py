@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/05 09:28:46.153169
+Revised: 2026/10/05 11:14:46.153120
 """
 
 from types import SimpleNamespace
@@ -35,7 +35,7 @@ def test_regionals_list_filters_and_chips(fake_page, services, seeded):
     view.refresh()
     shown = texts(view.control)
     assert "Porto, Portugal" in shown and "Bordeaux, France" in shown and "Sydney, Australia" not in shown
-    assert "2 of 3 Regionals" in shown
+    assert "2 of 3 tournaments" in shown
 
     oceania = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Oceania")
     oceania.on_select(None)
@@ -45,7 +45,7 @@ def test_regionals_list_filters_and_chips(fake_page, services, seeded):
     view._search.value = "bordeaux"
     view._search.on_change(None)
     shown = texts(view.control)
-    assert "Bordeaux, France" in shown and "Porto, Portugal" not in shown and "1 of 3 Regionals" in shown
+    assert "Bordeaux, France" in shown and "Porto, Portugal" not in shown and "1 of 3 tournaments" in shown
 
 
 def test_regionals_distance_filter_disabled_without_home(fake_page, services, seeded):
@@ -72,10 +72,10 @@ def test_events_view_cards_and_search(fake_page, services, seeded):
     assert "Regionals A" not in texts(view.control)
 
 
-def test_map_counts_unlocated(fake_page, services, seeded):
+def test_map_shows_every_region_and_counts_unlocated(fake_page, services, seeded):
     view = MapView(fake_page, services)
     view.refresh()
-    assert "2 not located yet" in view._status.value
+    assert "3 not located yet" in view._status.value  # Oceania too: the map ignores followed regions
 
 
 def test_map_frames_all_pins_and_home(fake_page, services, seeded, uow, clock):
@@ -115,7 +115,7 @@ def test_alerts_entry_expands_in_place(fake_page, services, seeded):
     view.refresh()
     entry = view._list.controls[0]
     entry.on_click(None)
-    assert any("Upcoming Regionals" in t for t in texts(view._list.controls[0]))
+    assert any("Upcoming tournaments" in t for t in texts(view._list.controls[0]))
 
 
 def test_settings_theme_swatch_and_switch_save(fake_page, services):
@@ -141,7 +141,7 @@ def test_settings_region_chips(fake_page, services):
 def test_shell_navigates_and_shows_status(fake_page, services, seeded):
     shell = Shell(fake_page, services)
     shell.start()
-    assert shell._title.value == "Regionals" and shell._status.value.startswith("Checked")
+    assert shell._title.value == "Tournaments" and shell._status.value.startswith("Checked")
     for index in range(len(shell._tabs)):
         shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=index)))
     assert shell._index == SETTINGS_TAB

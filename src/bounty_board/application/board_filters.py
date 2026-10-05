@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.000879
-Revised: 2026/10/04 16:56:01.201536
+Revised: 2026/10/05 11:14:41.318682
 
 Filtering and grouping of Regionals for display. Pure functions.
 """
@@ -21,6 +21,8 @@ class RegionalFilter:
     regions: frozenset[str] = field(default_factory=frozenset)
     """Regions to show; empty means all."""
     query: str = ""
+    types: frozenset[str] = field(default_factory=frozenset)
+    """Tournament types to show (Regional, Treasure Cup, ...); empty means all."""
     show_past: bool = False
     show_removed: bool = False
     max_distance_km: int | None = None
@@ -34,13 +36,15 @@ def filter_regionals(views: list[RegionalView], f: RegionalFilter, today: dt.dat
         r = v.regional
         if f.regions and r.region not in f.regions:
             continue
+        if f.types and v.tournament not in f.types:
+            continue
         if not f.show_past and v.is_past(today):
             continue
         if not f.show_removed and v.removed_at is not None:
             continue
         if f.max_distance_km and (v.distance_km is None or v.distance_km > f.max_distance_km):
             continue
-        if needle and needle not in f"{r.region} {r.organizer} {r.venue} {r.date_text}".casefold():
+        if needle and needle not in f"{v.tournament} {r.region} {r.organizer} {r.venue} {r.date_text}".casefold():
             continue
         kept.append(v)
     return sorted(kept, key=_sort_key)
@@ -57,3 +61,13 @@ def _sort_key(v: RegionalView) -> tuple[int, dt.date, int]:
 
 def _month_label(v: RegionalView) -> str:
     return f"{v.span.start:%B %Y}" if v.span else UNDATED
+
+
+def group_by_place(views: list[RegionalView]) -> list[list[RegionalView]]:
+    """Located views grouped by venue position (to about 10 m), in input order; unlocated ones are left out."""
+    groups: dict[tuple[float, float], list[RegionalView]] = {}
+    for v in views:
+        if v.coordinates is not None:
+            key = (round(v.coordinates.latitude, 4), round(v.coordinates.longitude, 4))
+            groups.setdefault(key, []).append(v)
+    return list(groups.values())

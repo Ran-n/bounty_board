@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.301642
-Revised: 2026/10/04 16:56:05.679574
+Revised: 2026/10/05 11:19:50.551240
 """
 
 import datetime as dt
@@ -17,7 +17,7 @@ def entry(**overrides) -> CalendarEntry:
         "uid": "regional-1@bounty_board",
         "start": dt.date(2026, 11, 28),
         "end": dt.date(2026, 11, 29),
-        "summary": "OPTCG Regional - Elx, Spain",
+        "summary": "Regional - Elx, Spain",
         "location": "IFA, N-340, Elx, Spain",
         "description": "Organizer: Victory Road\nRegistration: https://x.test",
         "url": "https://x.test",

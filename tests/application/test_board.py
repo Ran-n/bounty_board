@@ -2,13 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/10/04 16:56:05.225076
+Revised: 2026/10/05 11:14:44.962968
 """
 
 import datetime as dt
 
 from bounty_board.application.board import RECENT
-from bounty_board.application.board_filters import UNDATED, RegionalFilter, filter_regionals, group_by_month
+from bounty_board.application.board_filters import (
+    UNDATED,
+    RegionalFilter,
+    filter_regionals,
+    group_by_month,
+    group_by_place,
+)
 from bounty_board.domain.geo import Coordinates
 from tests.fakes import REG_URL, page, regional
 
@@ -78,3 +84,28 @@ def test_filters_and_grouping(wired, clock):
     assert filter_regionals(views, RegionalFilter(max_distance_km=100), today) == []
     groups = group_by_month(europe)
     assert [label for label, _ in groups] == ["October 2026", "November 2026", UNDATED]
+
+
+def test_views_carry_price_and_prizes(wired, uow, clock):
+    seed(wired, regional())
+    [v] = wired.board.regionals()
+    assert v.price is None and v.prizes[0].label == "Participation"
+    wired.prices.set_manual(v.id, "38")
+    [v] = wired.board.regionals()
+    assert v.price.manual and v.price.money.label() == "€38"
+
+
+def test_group_by_place_shares_a_pin_per_venue(wired, uow, clock):
+    seed(
+        wired,
+        regional(organizer="A", venue="Jaarbeurs, Utrecht, Netherlands"),
+        regional(organizer="B", venue="Jaarbeurs Hall 2, Utrecht, Netherlands"),
+        regional(organizer="C", venue="IFA, Elx, Spain"),
+        regional(organizer="D", venue="Nowhere"),
+    )
+    with uow() as u:
+        u.venues.put("Jaarbeurs, Utrecht, Netherlands", Coordinates(52.08801, 5.10501), clock())
+        u.venues.put("Jaarbeurs Hall 2, Utrecht, Netherlands", Coordinates(52.08799, 5.10499), clock())
+        u.venues.put("IFA, Elx, Spain", Coordinates(38.26, -0.70), clock())
+    groups = group_by_place(wired.board.regionals())
+    assert [[v.regional.organizer for v in g] for g in groups] == [["A", "B"], ["C"]]

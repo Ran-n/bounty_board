@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.853690
-Revised: 2026/10/04 16:56:01.057316
+Revised: 2026/10/05 11:14:41.012702
 
 Which detected changes become alerts, given the user's preferences.
 """
@@ -10,7 +10,7 @@ Which detected changes become alerts, given the user's preferences.
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert
 from bounty_board.domain.diff import Diff
-from bounty_board.domain.events import EventPage, Regional
+from bounty_board.domain.events import REGIONAL, EventPage, Regional
 from bounty_board.domain.preferences import Settings
 
 
@@ -29,20 +29,26 @@ def page_alerts(diff: Diff[str, EventPage], previous: dict[str, EventPage], sett
 
 
 def regional_alerts(
-    diff: Diff[int, Regional], new_ids: list[int], previous: dict[int, Regional], settings: Settings
+    diff: Diff[int, Regional],
+    new_ids: list[int],
+    previous: dict[int, Regional],
+    settings: Settings,
+    tournament: str = REGIONAL,
 ) -> list[Alert]:
+    """Alerts for one tournament page's diff; ``tournament`` is that page's type (Regional, Treasure Cup, ...)."""
+
     def wanted(regional: Regional) -> bool:
-        return settings.follows_region(regional.region)
+        return settings.alerts_for(regional.region, tournament)
 
     found: list[Alert] = []
     if settings.alerts.new_regionals:
-        found += [alerts.new_regional(i, r) for i, r in zip(new_ids, diff.added, strict=True) if wanted(r)]
+        found += [alerts.new_regional(i, r, tournament) for i, r in zip(new_ids, diff.added, strict=True) if wanted(r)]
     if settings.alerts.changes:
         found += [
-            alerts.regional_changed(m.key, m.value, m.changes, m.restored)
+            alerts.regional_changed(m.key, m.value, m.changes, m.restored, tournament)
             for m in diff.matched
             if (m.changes or m.restored) and wanted(m.value)
         ]
     if settings.alerts.removals:
-        found += [alerts.regional_removed(i, previous[i]) for i in diff.removed if wanted(previous[i])]
+        found += [alerts.regional_removed(i, previous[i], tournament) for i in diff.removed if wanted(previous[i])]
     return found

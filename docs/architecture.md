@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/04 16:55:58.244221 )
+[//]: # (+ Revised: 	2026/10/05 11:14:40.031620 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -16,9 +16,11 @@ Bounty Board is a single-process desktop app with a hexagonal (ports and adapter
 src/bounty_board/
   domain/        pure rules and value objects; no I/O, no framework imports
   application/   use cases + the ports (interfaces) they need
-    ports/       site, store, notify, geocoding, settings, system
+    ports/       site, store, notify, geocoding, tickets, settings, system
   adapters/      implementations of the ports
-    official_site/   httpx client + HTML parser          → EventSource
+    official_site/   httpx client + HTML parser          → EventSource (tournaments + prize table and pictures)
+    ticket_pages.py  organizers' ticket pages             → TicketPages
+    html_text.py     HTML → plain text, shared by the page readers
     sqlite/          SQLAlchemy tables, Alembic, repos    → UnitOfWork + repositories
     notifiers/       toast (PowerShell/WinRT), SMTP, Telegram → Notifier
     nominatim/       OpenStreetMap geocoding              → Geocoder
@@ -52,9 +54,11 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `TimedAlerts` | Reminders N days before an event and registration-opening alerts. Each one is deduplicated against the notification log since the last change of the relevant field. |
 | `Dispatcher` | Log alerts, then send one batched message per enabled channel; record each channel's result. |
 | `GeocodeVenues` | Fill the venue-coordinates cache in the background, and set the home location. |
-| `Board` + `board_filters` | Read side for the UI: enriched Regional views, filtering, month grouping, `.ics`. |
+| `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`); save prices set by hand, which lookups never overwrite. |
+| `Players` | The saved players copied into registration forms; validates each field as it is saved and never logs the values. |
+| `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price and prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
-| `Scheduler` | Worker thread: check when due (sooner after a failure), timed alerts every minute, geocoding after checks. |
+| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when stored Regionals have no prizes yet), timed alerts every minute, background lookups (geocoding, then ticket prices) after checks. |
 
 ## Change detection
 
@@ -80,6 +84,12 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 | `delivery` | (`notification_id`, `channel`) | ok, error, attempted_at |
 | `check_run` | `id` | started/finished, ok, counts, error |
 | `venue_location` | `query` | latitude/longitude (NULL = looked up, not found) |
+| `prize_tier` | (`page_url`, `position`) | label ("Top 8") |
+| `prize_item` | (`page_url`, `tier_position`, `position`) | text; FK to its tier |
+| `prize_picture` | (`page_url`, `position`) | caption |
+| `prize_picture_image` | (`page_url`, `picture_position`, `position`) | url; FK to its picture |
+| `player` | `id` | first/last name, bandai_id, email, phone, country, birth_date (ISO text) |
+| `ticket_price` | `regional_id` | amount_minor, currency (both NULL = page read, no price), manual, checked_at |
 
 **BCNF.** In every table, each non-trivial functional dependency has a superkey as its determinant. Values that could be derived are not stored:
 
@@ -88,7 +98,7 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 - "last changed" comes from `MAX(regional_change.detected_at)`;
 - "reminder already sent" comes from the notification log.
 
-`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string.
+`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string. Prizes and their pictures belong to the tournament page (every event on it shares them), so they hang off `event_page`, not `regional`, and each item or image is its own row rather than a list in one column. A tournament's type (Regional, Treasure Cup, Extra Grand Battle) is derived from its page's title (`domain.events.tournament_type`), never stored. The `regional` table and `Regional` class keep their original name although they now hold every tournament type. A CHECK keeps `ticket_price.amount_minor` and `currency` both set or both NULL.
 
 ## Threads and shutdown
 
@@ -96,18 +106,18 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 |---|---|
 | Flet event loop | `ui.app.DesktopApp`. Worker threads reach it only through `page.run_task`. |
 | `bounty-board-scheduler` | `application.scheduler.Scheduler` |
-| `bounty-board-geocoding` | started by the scheduler; stops between lookups when told to |
+| `bounty-board-lookups` | started by the scheduler after each check: geocoding, then ticket prices; stops between lookups when told to |
 | `bounty-board-tray` | `adapters.windows.tray.TrayIcon` |
 | `bounty-board-ipc` | `adapters.windows.single_instance.SingleInstance` (second launch → show window) |
 
-Every quit path (tray Quit, window destroyed, Ctrl+C, fatal error) goes through the same `finally` in `__main__.run()`:
+Every quit path (window closed, tray Quit, Ctrl+C, fatal error) goes through the same `finally` in `__main__.run()`. Window close and tray Quit first save the window placement, the open tab and every tab's filters in one `settings.json` write.
 
 1. stop the tray;
-2. stop the scheduler and geocoding (joined with a timeout, logged if one hangs);
+2. stop the scheduler and the lookup thread (joined with a timeout, logged if one hangs);
 3. close the HTTP client and the database engine;
 4. release the instance lock.
 
-Closing the window only hides it.
+Closing the window quits, unless the "close to tray" setting is on; then it only hides the window.
 
 ## Theming
 

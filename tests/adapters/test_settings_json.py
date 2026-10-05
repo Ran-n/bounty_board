@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.071185
-Revised: 2026/10/05 09:28:46.260729
+Revised: 2026/10/05 11:14:44.826576
 """
 
 import json
@@ -63,3 +63,14 @@ def test_file_with_utf8_bom_loads(tmp_path):
     path.write_bytes(b"\xef\xbb\xbf" + b'{"theme": "nord"}')
     repo = JsonSettingsRepository(path)
     assert repo.current.theme == "nord" and repo.load_error == ""
+
+
+def test_view_state_survives_a_restart(tmp_path):
+    path = tmp_path / "settings.json"
+
+    def change(s):
+        s.view.tab, s.view.regionals.query, s.view.window.width = "map", "utrecht", 1400.0
+
+    JsonSettingsRepository(path).update(change)
+    reloaded = JsonSettingsRepository(path).current.view
+    assert (reloaded.tab, reloaded.regionals.query, reloaded.window.width) == ("map", "utrecht", 1400.0)

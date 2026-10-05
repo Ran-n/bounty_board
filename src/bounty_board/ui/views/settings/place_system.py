@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/04 16:56:03.343649
+Revised: 2026/10/05 11:14:44.161685
 
 Settings: home location (for distances and the map) and system integration.
 """
@@ -15,7 +15,7 @@ import flet as ft
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.services import AppServices
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.views.settings.fields import section
+from bounty_board.ui.views.settings.fields import saver, section, switch_setting
 
 logger = logging.getLogger("bounty_board.ui.views.settings.place_system")
 
@@ -85,6 +85,11 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
 
     return section(
         "System",
+        switch_setting(
+            "Keep running in the tray when I close the window",
+            services.settings.current.close_to_tray,
+            saver(services.settings, "close_to_tray"),
+        ),
         ft.Switch(
             label="Start at logon (in the tray)",
             value=services.settings.current.start_at_logon,
@@ -94,7 +99,10 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
             ft.Text(str(services.data_dir), size=12, color=tk.MUTED, selectable=True, expand=True),
             ft.TextButton("Open data folder", icon=ft.Icons.FOLDER_OPEN, on_click=open_folder),
         ]),
-        note="Closing the window keeps Bounty Board running in the tray. Use Quit in the tray menu to exit.",
+        note=(
+            "With the tray option off, closing the window quits Bounty Board and alerts stop until you start it "
+            "again. With it on, use Quit in the tray menu to exit."
+        ),
     )
 
 

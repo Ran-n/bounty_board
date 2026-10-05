@@ -2,45 +2,61 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/04 16:56:04.179485
+Revised: 2026/10/05 11:14:43.053761
 
 App frame: navigation rail, header with check status and "Check now", and
-the active tab. Refreshes when the scheduler reports new data.
+the active tab. Refreshes when the scheduler reports new data. The open tab
+and every tab's filters are remembered between runs.
 """
 
 import logging
 
 import flet as ft
 
+from bounty_board.application.board import RegionalView
 from bounty_board.application.services import AppServices
+from bounty_board.domain.preferences import Settings
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import relative_time
+from bounty_board.ui.formatting import maps_link, relative_time
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import MapView
+from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 
 logger = logging.getLogger("bounty_board.ui.shell")
 
-ALERTS_TAB = 3
-SETTINGS_TAB = 4
+TAB_IDS = ("regionals", "events", "map", "players", "alerts", "settings")
+"""Saved as the open tab; "regionals" is the Tournaments tab (its id predates the other types)."""
+ALERTS_TAB = TAB_IDS.index("alerts")
+SETTINGS_TAB = TAB_IDS.index("settings")
+MAP_TAB = TAB_IDS.index("map")
+EDITED_IN_PLACE = {TAB_IDS.index("players"), SETTINGS_TAB}
+"""Tabs left alone by background refreshes, so a field being typed in is never replaced."""
 
 
 class Shell:
     def __init__(self, page: ft.Page, services: AppServices) -> None:
         self._page = page
         self._s = services
+        self._map = MapView(page, services)
         self._tabs = [
-            ("Regionals", ft.Icons.EMOJI_EVENTS_OUTLINED, RegionalsView(page, services)),
+            (
+                "Tournaments",
+                ft.Icons.EMOJI_EVENTS_OUTLINED,
+                RegionalsView(page, services, show_on_map=self.show_on_map),
+            ),
             ("All events", ft.Icons.VIEW_MODULE_OUTLINED, EventsView(page, services)),
-            ("Map", ft.Icons.MAP_OUTLINED, MapView(page, services)),
+            ("Map", ft.Icons.MAP_OUTLINED, self._map),
+            ("Players", ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
             ("Alerts", ft.Icons.NOTIFICATIONS_OUTLINED, AlertsView(page, services, on_read=self.refresh_status)),
             ("Settings", ft.Icons.SETTINGS_OUTLINED, SettingsView(page, services)),
         ]
-        self._index = 0
+        saved_tab = services.settings.current.view.tab
+        self._index = TAB_IDS.index(saved_tab) if saved_tab in TAB_IDS else 0
         self._rail = ft.NavigationRail(
-            selected_index=0,
+            selected_index=self._index,
             label_type=ft.NavigationRailLabelType.ALL,
             min_width=88,
             on_change=self._navigate,
@@ -66,7 +82,26 @@ class Shell:
         )
 
     def start(self) -> None:
-        self._show_tab(0)
+        self._show_tab(self._index)
+
+    def save_into(self, s: Settings) -> None:
+        """Copy the open tab and every tab's filters into ``s``."""
+        s.view.tab = TAB_IDS[self._index]
+        for _, _, view in self._tabs:
+            save = getattr(view, "save_into", None)
+            if save is not None:
+                save(s)
+
+    def show_on_map(self, v: RegionalView) -> None:
+        """Map tab focused on ``v``; Google Maps when the venue couldn't be placed."""
+        if v.coordinates is None:
+            tk.show_message(self._page, "This venue isn't on the map yet; opening it in Google Maps instead.")
+            tk.open_url(self._page, maps_link(v.regional.venue))
+            return
+        self._map.focus(v.id)
+        self._rail.selected_index = MAP_TAB
+        self._show_tab(MAP_TAB)
+        self._page.update()
 
     def check_now(self) -> None:
         logger.info("check requested from the UI")
@@ -76,8 +111,8 @@ class Shell:
         self._page.update()
 
     def refresh(self) -> None:
-        """Re-read data for the visible tab (Settings is left alone so edits in progress survive)."""
-        if self._index != SETTINGS_TAB:
+        """Re-read data for the visible tab (Players and Settings are left alone so edits in progress survive)."""
+        if self._index not in EDITED_IN_PLACE:
             self._tabs[self._index][2].refresh()
         self.refresh_status()
 
@@ -108,13 +143,14 @@ class Shell:
         ago = relative_time(run.started_at, self._s.board.now())
         if not run.outcome.ok:
             return f"Last check failed {ago}: {run.outcome.error[:120]}", tk.color("danger")
-        text = f"Checked {ago} · {run.outcome.pages_found} events · {run.outcome.regionals_found} Regionals"
+        text = f"Checked {ago} · {run.outcome.pages_found} events · {run.outcome.regionals_found} tournaments"
         if run.outcome.error:
             return text + " · some pages failed", tk.color("changed")
         return text, tk.MUTED
 
     def _navigate(self, e) -> None:
         self._show_tab(int(e.control.selected_index))
+        self._s.settings.update(lambda s: setattr(s.view, "tab", TAB_IDS[self._index]))
         self._page.update()
 
     def _show_tab(self, index: int) -> None:

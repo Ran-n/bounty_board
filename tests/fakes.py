@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/04 16:56:06.576393
+Revised: 2026/10/05 11:14:45.879460
 
 Test doubles for the application ports.
 """
@@ -11,11 +11,22 @@ import datetime as dt
 from collections.abc import Callable
 
 from bounty_board.application.ports.notify import Message, NotifyError
+from bounty_board.application.ports.site import RegionalsPage
+from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.events import EventPage, Regional
 from bounty_board.domain.preferences import Settings, from_dict, to_dict
+from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
 
 EVENTS_URL = "https://example.test/events/"
 REG_URL = "https://example.test/events/regional-a.html"
+PRIZES: PrizeTable = (
+    PrizeTier("Participation", ("Booster Pack x6",)),
+    PrizeTier("Champion", ("Promotion Playmat x1", "Champion Card Set x1")),
+)
+PICTURES: PrizeGallery = (
+    PrizePicture("Promotion Playmat", ("https://img.test/playmat.webp",)),
+    PrizePicture("Event Pack Vol.9", ("https://img.test/pack.webp", "https://img.test/card1.webp")),
+)
 
 
 class FakeClock:
@@ -71,6 +82,7 @@ class FakeSource:
     def __init__(self) -> None:
         self.pages: list[EventPage] | Exception = []
         self.regionals: dict[str, list[Regional] | Exception] = {}
+        self.prizes: dict[str, PrizeTable] = {}
 
     @property
     def events_url(self) -> str:
@@ -81,14 +93,29 @@ class FakeSource:
             raise self.pages
         return list(self.pages)
 
-    def regionals_pages(self, pages: list[EventPage]) -> list[str]:
-        return sorted(p.url for p in pages if "regional" in p.url)
+    def tournament_pages(self, pages: list[EventPage]) -> list[str]:
+        return sorted(p.url for p in pages if "regional" in p.url or "treasure" in p.url)
 
-    def fetch_regionals(self, page_url: str) -> list[Regional]:
+    def fetch_regionals(self, page_url: str) -> RegionalsPage:
         found = self.regionals.get(page_url, [])
         if isinstance(found, Exception):
             raise found
-        return list(found)
+        return RegionalsPage(list(found), self.prizes.get(page_url, PRIZES), PICTURES)
+
+
+class FakeTicketPages:
+    """Ticket page text per URL; a missing URL raises ``TicketPageError`` like an unreachable page."""
+
+    def __init__(self, pages: dict[str, str] | None = None, currency: str = "") -> None:
+        self.pages = pages or {}
+        self.currency = currency
+        self.reads: list[str] = []
+
+    def read(self, url: str) -> TicketPage:
+        self.reads.append(url)
+        if url not in self.pages:
+            raise TicketPageError(f"{url}: unreachable")
+        return TicketPage(self.pages[url], self.currency)
 
 
 class FakeVault:

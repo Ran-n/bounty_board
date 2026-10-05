@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/04 16:56:04.328135
+Revised: 2026/10/05 11:16:14.296274
 
 Small shared widgets and helpers used across views.
 """
@@ -72,3 +72,35 @@ def open_url(page: ft.Page, url: str) -> None:
 
     logger.debug("opening %s", url)
     page.run_task(launch)
+
+
+def show_picture(page: ft.Page, url: str, caption: str) -> None:
+    """Big in-app view of one picture: fills most of the window, scroll or pinch to zoom, drag to pan."""
+    width = (getattr(page, "width", None) or 1000) * 0.85
+    height = (getattr(page, "height", None) or 800) * 0.75
+    logger.debug("showing picture %s", url)
+    page.show_dialog(
+        ft.AlertDialog(
+            title=ft.Text(caption, size=14, weight=ft.FontWeight.W_600),
+            content=ft.InteractiveViewer(
+                content=ft.Image(src=url, width=width, height=height, fit=ft.BoxFit.CONTAIN),
+                max_scale=5,
+                min_scale=1,
+            ),
+            actions=[
+                ft.TextButton("Open in browser", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: open_url(page, url)),
+                ft.FilledTonalButton("Close", on_click=lambda _: page.pop_dialog()),
+            ],
+            inset_padding=24,
+        )
+    )
+
+
+def copy_to_clipboard(page: ft.Page, text: str, what: str) -> None:
+    """Put ``text`` on the clipboard and say so; ``what`` names it ("Email") in the message."""
+
+    async def copy() -> None:
+        await ft.Clipboard().set(text)
+
+    page.run_task(copy)
+    show_message(page, f"{what} copied")

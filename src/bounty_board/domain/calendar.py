@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.024316
-Revised: 2026/10/04 16:56:02.377617
+Revised: 2026/10/05 11:19:50.281723
 
 iCalendar (RFC 5545) export of Regionals as all-day events.
 """
@@ -11,7 +11,7 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-PRODID = "-//bounty_board//OPTCG events//EN"
+PRODID = "-//bounty_board//events//EN"
 _MAX_OCTETS = 75
 
 

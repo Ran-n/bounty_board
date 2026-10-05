@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.563122
-Revised: 2026/10/04 16:56:06.351341
+Revised: 2026/10/05 11:19:49.931429
 """
 
 from types import SimpleNamespace
@@ -23,6 +23,11 @@ def test_default_is_gruvbox_following_system():
 
 def test_unknown_theme_falls_back_to_default():
     assert themes.get("nope").id == themes.DEFAULT_THEME
+
+
+@pytest.mark.parametrize(("old", "new"), list(themes.RENAMED.items()))
+def test_renamed_theme_ids_resolve_to_their_successor(old, new):
+    assert new in themes.THEMES and themes.get(old).id == new
 
 
 @pytest.mark.parametrize(

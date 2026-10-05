@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/05 10:18:46.060205
+Revised: 2026/10/05 11:14:47.083740
+
+``TicketPages`` over plain HTTP: downloads an organizer's registration page
+and returns its visible text plus the currency the shop declares.
+
+Shops that publish schema.org offers (Humanitix, Eventbrite) are read from
+that data: each offer becomes a line "<name> Price: <amount> <currency>" in
+front of the page text. An organizer page without offers that links to an
+Eventbrite event (PPG's pages do) has up to ``MAX_FOLLOWED`` of those read too.
+
+Pages that build their price with JavaScript (Weeztix, SangSang, Weezevent
+widgets) or block scripted visitors (Tixr) yield no price; the user can set
+one by hand instead.
+"""
+
+import json
+import logging
+import re
+from collections.abc import Iterator
+
+import httpx
+
+from bounty_board.adapters.html_text import visible_text
+from bounty_board.application.ports.tickets import TicketPage, TicketPageError
+from bounty_board.domain.pricing import page_currency
+
+logger = logging.getLogger("bounty_board.adapters.ticket_pages")
+
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+)
+TIMEOUT_S = 10.0
+MAX_FOLLOWED = 2
+_LINKED_TICKETS = re.compile(r"https?://(?:www\.)?eventbrite\.[a-z.]+/e/[\w-]+")
+_STRUCTURED = re.compile(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
+_OFFER_TYPES = {"Offer", "AggregateOffer"}
+
+
+class HttpTicketPages:
+    def __init__(self, client: httpx.Client, timeout_s: float = TIMEOUT_S) -> None:
+        self._client = client
+        self._timeout = timeout_s
+
+    def read(self, url: str) -> TicketPage:
+        page = self._get(url)
+        offers, currency = offer_lines(page), page_currency(page)
+        if not offers:
+            for link in list(dict.fromkeys(_LINKED_TICKETS.findall(page)))[:MAX_FOLLOWED]:
+                try:
+                    linked = self._get(link)
+                except TicketPageError:
+                    continue  # logged in _get; the organizer page alone may still show a price
+                offers += offer_lines(linked)
+                currency = currency or page_currency(linked)
+        return TicketPage(text="\n".join([*offers, visible_text(page)]), currency=currency)
+
+    def _get(self, url: str) -> str:
+        try:
+            response = self._client.get(
+                url,
+                headers={"User-Agent": BROWSER_UA, "Accept-Language": "en"},
+                timeout=self._timeout,
+                follow_redirects=True,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as ex:
+            logger.warning("ticket page %s unavailable: %s", url, ex)
+            raise TicketPageError(f"{url}: {ex}") from ex
+        return response.text
+
+
+def offer_lines(page: str) -> list[str]:
+    """One "<name> Price: <amount> <currency>" line per schema.org offer embedded in ``page``."""
+    lines = []
+    for block in _STRUCTURED.findall(page):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            logger.debug("unreadable structured data block skipped")
+            continue
+        for name, offer in _offers(data, ""):
+            amount = offer.get("price", offer.get("lowPrice"))
+            currency = offer.get("priceCurrency", "")
+            if amount not in (None, "") and currency:
+                lines.append(f"{offer.get('name') or name} Price: {amount} {currency}")
+    return lines
+
+
+def _offers(node: object, name: str) -> Iterator[tuple[str, dict]]:
+    """Every offer in a JSON-LD tree, with the name of the nearest thing it is offered for."""
+    if isinstance(node, list):
+        for child in node:
+            yield from _offers(child, name)
+    elif isinstance(node, dict):
+        kind = node.get("@type")
+        if kind in _OFFER_TYPES or (isinstance(kind, list) and _OFFER_TYPES & set(kind)):
+            yield name, node
+            return
+        here = node.get("name") if isinstance(node.get("name"), str) else name
+        for value in node.values():
+            yield from _offers(value, here)

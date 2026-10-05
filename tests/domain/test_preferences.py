@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.048077
-Revised: 2026/10/04 16:56:06.056467
+Revised: 2026/10/05 11:14:45.747208
 """
 
 import pytest
@@ -63,3 +63,37 @@ def test_home_is_set():
     assert not s.home.is_set
     s.home.latitude, s.home.longitude = 0.0, 0.0
     assert s.home.is_set
+
+
+def test_view_state_defaults():
+    view = Settings().view
+    assert view.tab == "regionals" and view.regionals.regions is None and view.map.regions is None
+    assert view.window.width == 1180 and view.window.left is None and not view.window.maximized
+    assert Settings().close_to_tray is False
+
+
+def test_view_state_round_trips():
+    s = Settings()
+    s.view.tab = "map"
+    s.view.regionals.query, s.view.regionals.regions, s.view.regionals.max_distance_km = "porto", ["Europe"], 500
+    s.view.events.show_removed = True
+    s.view.map.regions = ["Oceania"]
+    s.view.window.left, s.view.window.top, s.view.window.maximized = 10.0, 20.0, True
+    s.close_to_tray = True
+    assert from_dict(to_dict(s)) == s
+
+
+def test_settings_from_before_view_state_still_load():
+    old = {"regions": ["Europe"], "max_distance_km": 250, "theme": "nord"}
+    loaded = from_dict(old)
+    assert loaded.theme == "nord" and loaded.view == Settings().view
+
+
+def test_alerts_follow_region_and_tournament_type():
+    s = Settings(regions=["Europe"])
+    assert s.alerts.tournament_types == ["Regional"]
+    assert s.alerts_for("Europe", "Regional")
+    assert not s.alerts_for("Europe", "Treasure Cup")
+    assert not s.alerts_for("Oceania", "Regional")
+    s.alerts.tournament_types.append("Treasure Cup")
+    assert s.alerts_for("Europe", "Treasure Cup")

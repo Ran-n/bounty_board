@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/04 16:55:59.720809
+Revised: 2026/10/05 11:14:40.714582
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -13,11 +13,29 @@ BCNF notes (see docs/design-decisions.md):
 - ``notification`` rows carry an optional ``regional_id`` / ``page_url``
   reference only; titles and bodies are what was actually sent (a historical
   record), not copies of the current event data.
+- Prizes belong to the tournament *page* (every event on it shares them), so
+  ``prize_tier`` / ``prize_item`` and ``prize_picture`` / ``prize_picture_image``
+  hang off ``event_page``, not ``regional``.
+- A Regional's tournament type (Regional, Treasure Cup, ...) is derived from
+  its page's title, never stored.
+- ``ticket_price`` amount and currency are both set or both NULL (NULL = page
+  read, no price shown); a CHECK enforces it.
 """
 
 import datetime as dt
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, TypeDecorator
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -138,3 +156,75 @@ class VenueLocationRow(Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     looked_up_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class PrizeTierRow(Base):
+    __tablename__ = "prize_tier"
+
+    page_url: Mapped[str] = mapped_column(ForeignKey("event_page.url", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class PrizeItemRow(Base):
+    __tablename__ = "prize_item"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["page_url", "tier_position"], ["prize_tier.page_url", "prize_tier.position"], ondelete="CASCADE"
+        ),
+    )
+
+    page_url: Mapped[str] = mapped_column(String, primary_key=True)
+    tier_position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class PrizePictureRow(Base):
+    __tablename__ = "prize_picture"
+
+    page_url: Mapped[str] = mapped_column(ForeignKey("event_page.url", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    caption: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class PrizePictureImageRow(Base):
+    __tablename__ = "prize_picture_image"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["page_url", "picture_position"], ["prize_picture.page_url", "prize_picture.position"], ondelete="CASCADE"
+        ),
+    )
+
+    page_url: Mapped[str] = mapped_column(String, primary_key=True)
+    picture_position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class PlayerRow(Base):
+    """Details typed into registration forms. ``birth_date`` is ISO text (or empty), as typed and checked."""
+
+    __tablename__ = "player"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    first_name: Mapped[str] = mapped_column(String, nullable=False, default="")
+    last_name: Mapped[str] = mapped_column(String, nullable=False, default="")
+    bandai_id: Mapped[str] = mapped_column(String, nullable=False, default="")
+    email: Mapped[str] = mapped_column(String, nullable=False, default="")
+    phone: Mapped[str] = mapped_column(String, nullable=False, default="")
+    country: Mapped[str] = mapped_column(String, nullable=False, default="")
+    birth_date: Mapped[str] = mapped_column(String, nullable=False, default="")
+
+
+class TicketPriceRow(Base):
+    __tablename__ = "ticket_price"
+    __table_args__ = (
+        CheckConstraint("(amount_minor IS NULL) = (currency IS NULL)", name="ck_ticket_price_amount_currency"),
+    )
+
+    regional_id: Mapped[int] = mapped_column(ForeignKey("regional.id", ondelete="CASCADE"), primary_key=True)
+    amount_minor: Mapped[int | None] = mapped_column(Integer)
+    currency: Mapped[str | None] = mapped_column(String)
+    manual: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    checked_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)

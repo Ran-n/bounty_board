@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.750288
-Revised: 2026/10/04 16:56:05.910674
+Revised: 2026/10/05 11:14:45.618178
 """
 
 import pytest
 
-from bounty_board.domain.events import city_of, normalize
+from bounty_board.domain.events import OTHER_TOURNAMENT, city_of, normalize, tournament_type
 
 
 @pytest.mark.parametrize(
@@ -30,3 +30,17 @@ def test_city_of(venue, city):
 
 def test_normalize_collapses_space_and_case():
     assert normalize("  PPG  Event\tManagement ") == "ppg event management"
+
+
+@pytest.mark.parametrize(
+    ("title", "kind"),
+    [
+        ("Championship 26-27 Regionals Season 2", "Regional"),
+        ("Treasure Cup December 2026", "Treasure Cup"),
+        ("Large Scale Extra Grand Battle 2026", "Extra Grand Battle"),
+        ("CS26-27 Store Championship October", OTHER_TOURNAMENT),
+        ("", OTHER_TOURNAMENT),
+    ],
+)
+def test_tournament_type_from_page_title(title, kind):
+    assert tournament_type(title) == kind

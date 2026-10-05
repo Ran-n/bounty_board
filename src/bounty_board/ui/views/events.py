@@ -2,15 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/10/04 16:56:03.567709
+Revised: 2026/10/05 11:14:43.331434
 
-All events tab: every event page from the official list, as cards.
+All events tab: every event page from the official list, as cards. The
+search and "Show removed" are remembered between runs.
 """
 
 import flet as ft
 
 from bounty_board.application.board import RECENT
 from bounty_board.application.services import AppServices
+from bounty_board.domain.preferences import Settings
 from bounty_board.domain.tracking import TrackedPage
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp
@@ -21,10 +23,18 @@ class EventsView:
         self._page = page
         self._s = services
         self._pages: list[TrackedPage] = []
+        saved = services.settings.current.view.events
         self._search = ft.TextField(
-            hint_text="Search events…", prefix_icon=ft.Icons.SEARCH, dense=True, expand=True, on_change=self._changed
+            value=saved.query,
+            hint_text="Search events…",
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            expand=True,
+            on_change=self._changed,
+            on_blur=lambda _: self._save(),
+            on_submit=lambda _: self._save(),
         )
-        self._removed = ft.Switch(label="Show removed", on_change=self._changed)
+        self._removed = ft.Switch(label="Show removed", value=saved.show_removed, on_change=self._toggled)
         self._grid = ft.ResponsiveRow(spacing=10, run_spacing=10)
         self.control = ft.Column(
             [ft.Row([self._search, self._removed]), ft.Column([self._grid], scroll=ft.ScrollMode.AUTO, expand=True)],
@@ -84,6 +94,17 @@ class EventsView:
             on_click=lambda _, url=page.url: tk.open_url(self._page, url),
             ink=True,
         )
+
+    def save_into(self, s: Settings) -> None:
+        s.view.events.query = self._search.value or ""
+        s.view.events.show_removed = bool(self._removed.value)
+
+    def _save(self) -> None:
+        self._s.settings.update(self.save_into)
+
+    def _toggled(self, e) -> None:
+        self._save()
+        self._changed(e)
 
     def _changed(self, _) -> None:
         self._render()

@@ -2,18 +2,21 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.862795
-Revised: 2026/10/04 16:55:58.391715
+Revised: 2026/10/05 11:19:50.022636
 
 Venue geocoding through OpenStreetMap Nominatim.
 
 Nominatim's usage policy: at most one request per second and an identifying
 User-Agent. Results are cached by the caller, so each venue is looked up once.
 Venue strings often carry street details Nominatim can't resolve, so shorter
-fallbacks are tried: the whole string, then the last three parts, then the
-last two ("City, Country").
+fallbacks are tried: the whole string, then the same with the room dropped
+from the venue name ("X Convention Centre - Ballroom ABCD", "X Center
+Exhibit Hall D" → "X Convention Centre", "X Center"), then the last three
+parts, then the last two ("City, Country").
 """
 
 import logging
+import re
 import threading
 import time
 
@@ -25,7 +28,7 @@ from bounty_board.domain.geo import Coordinates
 logger = logging.getLogger("bounty_board.adapters.nominatim.geocoder")
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "bounty_board/0.1 (OPTCG event watcher; ran.hash@proton.me)"
+USER_AGENT = "bounty_board/0.1 (event watcher; ran.hash@proton.me)"
 MIN_INTERVAL_S = 1.1
 
 
@@ -72,5 +75,13 @@ class NominatimGeocoder:
 
 def candidate_queries(venue: str) -> list[str]:
     parts = [p.strip().rstrip(".") for p in venue.split(",") if p.strip()]
-    candidates = [", ".join(parts), ", ".join(parts[-3:]), ", ".join(parts[-2:])]
+    without_room = ", ".join([_without_room(parts[0]), *parts[1:]]) if parts else ""
+    candidates = [", ".join(parts), without_room, ", ".join(parts[-3:]), ", ".join(parts[-2:])]
     return [c for i, c in enumerate(candidates) if c and c not in candidates[:i]]
+
+
+_ROOM = re.compile(r"\s+-\s+.*$|\s+(?:exhibit(?:ion)?\s+)?(?:hall|ballroom|room|suite|salon)\b.*$", re.IGNORECASE)
+
+
+def _without_room(name: str) -> str:
+    return _ROOM.sub("", name).strip()

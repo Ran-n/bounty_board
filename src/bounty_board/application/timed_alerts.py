@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/10/04 16:56:01.851289
+Revised: 2026/10/05 11:14:42.121203
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -22,6 +22,7 @@ from bounty_board.application.ports.store import UnitOfWork, UnitOfWorkFactory
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.dates import parse_date_range
+from bounty_board.domain.events import tournament_type
 from bounty_board.domain.preferences import Settings
 from bounty_board.domain.registration import parse_registration_opening
 from bounty_board.domain.tracking import TrackedRegional
@@ -41,14 +42,18 @@ class TimedAlerts:
         now, settings = self._clock(), self._settings.current
         due: list[Alert] = []
         with self._uow() as uow:
+            titles = {p.page.url: p.page.title for p in uow.events.pages()}
             for tracked in uow.events.regionals():
-                if tracked.removed_at is None and settings.follows_region(tracked.regional.region):
-                    due += self._for(uow, tracked, settings, now)
+                kind = tournament_type(titles.get(tracked.regional.page_url, ""))
+                if tracked.removed_at is None and settings.alerts_for(tracked.regional.region, kind):
+                    due += self._for(uow, tracked, kind, settings, now)
         if due:
             logger.info("%d timed alert(s) due", len(due))
         return due
 
-    def _for(self, uow: UnitOfWork, tracked: TrackedRegional, settings: Settings, now: dt.datetime) -> list[Alert]:
+    def _for(
+        self, uow: UnitOfWork, tracked: TrackedRegional, kind: str, settings: Settings, now: dt.datetime
+    ) -> list[Alert]:
         found: list[Alert] = []
         regional, today = tracked.regional, local_date(now)
         span = parse_date_range(regional.date_text)
@@ -57,7 +62,7 @@ class TimedAlerts:
             if 0 <= days_left <= settings.remind_days_before and not self._sent(
                 uow, AlertKind.REMINDER, tracked.id, "date_text"
             ):
-                found.append(alerts.reminder(tracked.id, regional, days_left))
+                found.append(alerts.reminder(tracked.id, regional, days_left, kind))
         if settings.alerts.registration_opening and regional.registration_note:
             opens = parse_registration_opening(regional.registration_note, span.start if span else None, today)
             lead = dt.timedelta(minutes=settings.registration_lead_minutes)
@@ -66,7 +71,7 @@ class TimedAlerts:
                 and opens - lead <= now <= opens + GRACE
                 and not self._sent(uow, AlertKind.REGISTRATION_OPENING, tracked.id, "registration_note")
             ):
-                found.append(alerts.registration_opening(tracked.id, regional, opens))
+                found.append(alerts.registration_opening(tracked.id, regional, opens, kind))
         return found
 
     @staticmethod

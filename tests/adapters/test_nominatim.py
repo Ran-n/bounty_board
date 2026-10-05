@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.926829
-Revised: 2026/10/04 16:56:05.074529
+Revised: 2026/10/05 11:14:44.690095
 """
 
 import httpx
@@ -28,6 +28,23 @@ def test_candidate_queries_shorten_and_dedupe():
     ]
     assert candidate_queries("Vigo, Spain") == ["Vigo, Spain"]
     assert candidate_queries("") == []
+
+
+@pytest.mark.parametrize(
+    ("venue", "fallback"),
+    [
+        ("Niagara Falls Convention Centre - Peller Estates Ballroom ABCD", "Niagara Falls Convention Centre"),
+        ("Oklahoma City Convention Center Exhibit Hall D", "Oklahoma City Convention Center"),
+        ("Hilton Ballroom 3, Leeds, UK", "Hilton, Leeds, UK"),
+        ("Grand Hotel Salon B", "Grand Hotel"),
+    ],
+)
+def test_candidate_queries_drop_rooms_from_the_venue_name(venue, fallback):
+    assert candidate_queries(venue)[1] == fallback  # tried before dropping to "City, Country"
+
+
+def test_candidate_queries_keep_words_that_only_start_like_a_room():
+    assert candidate_queries("Hallmark Centre, Leeds, UK") == ["Hallmark Centre, Leeds, UK", "Leeds, UK"]
 
 
 @respx.mock

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/05 09:30:20.464627 )
+[//]: # (+ Revised: 	2026/10/05 11:21:45.709492 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,31 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added Treasure Cups and Extra Grand Battles as tournaments alongside Regionals, with type chips on the Tournaments and Map tabs
+- Added a per-type alert setting; only Regionals alert by default
+- Added the prize table for each tournament page, with pictures shown in an in-app zoomable viewer
+- Added entry prices read from organizers' ticket pages (schema.org offers, Eventbrite links), with a hand-set price that lookups never overwrite
+- Added a Players tab storing registration details, with copy chips shown after pressing Register
+- Added a setting to keep running in the tray when the window closes
+- Added persistence of the open tab, every tab's filters and the window placement between runs
+- Added map clustering by zoom, pins labelled with city, type, date and price, zoom and fit-all buttons, and a credits button
+- Added Alembic migrations `0002` and `0003` for prizes, prize pictures, ticket prices and players
+
+### Changed
+
+- Changed closing the window to quit the app unless "keep running in the tray" is on
+- Changed the map tiles to Esri Light/Dark Gray Canvas
+- Changed the card's **Map** button to open the Map tab on that event, falling back to Google Maps for venues not on the map
+- Renamed the Regionals tab to Tournaments
+- Renamed the "OPTCG Red" theme to "Crimson"; saved `optcg` settings map to it
+- Removed the game's brand name from the README tagline, package description, CLI help, calendar exports and the player ID field label
+
+### Fixed
+
+- Fixed venues with a room in their name (e.g. "Exhibit Hall D", "- Ballroom ABCD") failing to geocode
 
 ## [0.1.1] - 2026-10-05
 

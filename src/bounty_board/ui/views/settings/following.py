@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/10/04 16:56:03.270604
+Revised: 2026/10/05 11:14:44.031382
 
 Settings: what to follow (regions, event keywords) and which alerts to get.
 """
@@ -10,13 +10,14 @@ Settings: what to follow (regions, event keywords) and which alerts to get.
 import flet as ft
 
 from bounty_board.application.services import AppServices
+from bounty_board.domain.events import TOURNAMENT_TYPES
 from bounty_board.domain.preferences import ALL_REGIONS, KNOWN_REGIONS
 from bounty_board.ui.formatting import parse_keywords
 from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting, text_setting
 
 ALERT_TOGGLES = (
     ("new_events", "New event pages"),
-    ("new_regionals", "New Regionals in my regions"),
+    ("new_regionals", "New tournaments in my regions"),
     ("changes", "Changed dates, venues or links"),
     ("removals", "Cancelled or removed events"),
     ("reminders", "Reminder before a Regional"),
@@ -65,13 +66,31 @@ def following_section(page: ft.Page, services: AppServices) -> ft.Container:
             hint="e.g. treasure, regional, fest (empty = every new event)",
             width=520,
         ),
-        note="Regions filter Regional alerts and the Map. Keywords filter alerts about new event pages.",
+        note="Regions filter Regional alerts. Keywords filter alerts about new event pages.",
     )
 
 
-def alerts_section(services: AppServices) -> ft.Container:
+def alerts_section(page: ft.Page, services: AppServices) -> ft.Container:
     settings = services.settings
     current = settings.current
+    types = ft.Row(spacing=6, wrap=True)
+
+    def render_types() -> None:
+        chosen = settings.current.alerts.tournament_types
+        types.controls = [
+            ft.Chip(label=t, selected=t in chosen, on_select=lambda _, t=t: toggle_type(t)) for t in TOURNAMENT_TYPES
+        ]
+
+    def toggle_type(kind: str) -> None:
+        def change(s) -> None:
+            chosen = s.alerts.tournament_types
+            s.alerts.tournament_types = [t for t in chosen if t != kind] if kind in chosen else [*chosen, kind]
+
+        settings.update(change)
+        render_types()
+        page.update()
+
+    render_types()
     toggles = [
         switch_setting(label, getattr(current.alerts, attr), saver(settings, f"alerts.{attr}"))
         for attr, label in ALERT_TOGGLES
@@ -96,4 +115,11 @@ def alerts_section(services: AppServices) -> ft.Container:
         wrap=True,
         spacing=12,
     )
-    return section("Alerts", ft.Column(toggles, spacing=4), numbers)
+    return section(
+        "Alerts",
+        ft.Text("Tournament types that alert you", size=13),
+        types,
+        ft.Column(toggles, spacing=4),
+        numbers,
+        note="Types left off still show in the app and on the map; they just don't send alerts.",
+    )

@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/04 16:56:01.129127
+Revised: 2026/10/05 11:19:50.194530
 
 Read side for the UI: Regionals and event pages enriched with what the UI
-shows (parsed dates, registration opening, coordinates, distance from home),
-plus the notification log and check history.
+shows (parsed dates, registration opening, coordinates, distance from home,
+entry price, prizes), plus the notification log and check history.
 """
 
 import datetime as dt
@@ -17,9 +17,11 @@ from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import NotificationRecord, RunRecord, UnitOfWorkFactory
 from bounty_board.domain.calendar import CalendarEntry, build_calendar
 from bounty_board.domain.dates import DateRange, parse_date_range
-from bounty_board.domain.events import FieldChange, Regional, city_of
+from bounty_board.domain.events import REGIONAL, TOURNAMENT_TYPES, FieldChange, Regional, city_of, tournament_type
 from bounty_board.domain.geo import Coordinates, distance_km
 from bounty_board.domain.preferences import KNOWN_REGIONS
+from bounty_board.domain.pricing import TicketPrice
+from bounty_board.domain.prizes import PrizeGallery, PrizeTable
 from bounty_board.domain.registration import parse_registration_opening
 from bounty_board.domain.tracking import TrackedPage
 
@@ -38,6 +40,11 @@ class RegionalView:
     registration_opens_at: dt.datetime | None
     coordinates: Coordinates | None
     distance_km: float | None
+    price: TicketPrice | None = None
+    prizes: PrizeTable = ()
+    prize_pictures: PrizeGallery = ()
+    tournament: str = REGIONAL
+    """Regional, Treasure Cup, Extra Grand Battle... (from the page title)."""
 
     @property
     def city(self) -> str:
@@ -77,6 +84,8 @@ class Board:
         today = self.today()
         with self._uow() as uow:
             tracked, located = uow.events.regionals(), uow.venues.known()
+            prices, prizes, pictures = uow.prices.all(), uow.prizes.all(), uow.prizes.pictures()
+            titles = {p.page.url: p.page.title for p in uow.events.pages()}
         views = []
         for t in tracked:
             span = parse_date_range(t.regional.date_text)
@@ -97,6 +106,10 @@ class Board:
                     registration_opens_at=opens,
                     coordinates=where,
                     distance_km=distance_km(origin, where) if origin and where else None,
+                    price=prices.get(t.id),
+                    prizes=prizes.get(t.regional.page_url, ()),
+                    prize_pictures=pictures.get(t.regional.page_url, ()),
+                    tournament=tournament_type(titles.get(t.regional.page_url, "")),
                 )
             )
         return views
@@ -108,6 +121,11 @@ class Board:
     def regions(self, views: list[RegionalView]) -> list[str]:
         seen = {v.regional.region for v in views if v.regional.region}
         return [r for r in KNOWN_REGIONS if r in seen] + sorted(seen - set(KNOWN_REGIONS))
+
+    def tournament_types(self, views: list[RegionalView]) -> list[str]:
+        """Types present in ``views``: known ones in display order, then any others alphabetically."""
+        seen = {v.tournament for v in views}
+        return [t for t in TOURNAMENT_TYPES if t in seen] + sorted(seen - set(TOURNAMENT_TYPES))
 
     def changes(self, regional_id: int) -> list[tuple[dt.datetime, FieldChange]]:
         with self._uow() as uow:
@@ -135,7 +153,7 @@ class Board:
                 uid=f"regional-{v.id}@bounty_board",
                 start=v.span.start,
                 end=v.span.end,
-                summary=f"OPTCG Regional - {v.city}",
+                summary=f"{v.tournament} - {v.city}",
                 location=v.regional.venue,
                 description=f"Organizer: {v.regional.organizer}\nRegistration: {v.regional.link}",
                 url=v.regional.link,

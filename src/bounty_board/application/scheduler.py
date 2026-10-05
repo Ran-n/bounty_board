@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/04 16:56:01.635583
+Revised: 2026/10/05 11:14:41.859272
 
 Background worker: checks the site every N hours (sooner after a failure),
-sends timed alerts every minute, and geocodes new venues after each check.
+sends timed alerts every minute, and after each check looks things up in the
+background: new venues on the map, then ticket prices.
 
-Runs on its own thread; ``stop()`` ends it (and the geocoding thread) cleanly.
+Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
 Listeners are called on the worker thread whenever data may have changed.
 """
 
@@ -22,6 +23,7 @@ from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
+from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
 
 logger = logging.getLogger("bounty_board.application.scheduler")
@@ -38,6 +40,7 @@ class Scheduler:
         timed: TimedAlerts,
         dispatcher: Dispatcher,
         geocode: GeocodeVenues,
+        prices: TicketPrices,
         settings: SettingsRepository,
         clock: Clock,
         tick_seconds: float = TICK_SECONDS,
@@ -47,6 +50,7 @@ class Scheduler:
         self._timed = timed
         self._dispatcher = dispatcher
         self._geocode = geocode
+        self._prices = prices
         self._settings = settings
         self._clock = clock
         self._tick = tick_seconds
@@ -54,7 +58,7 @@ class Scheduler:
         self._wake = threading.Event()
         self._force_check = False
         self._thread: threading.Thread | None = None
-        self._geocode_thread: threading.Thread | None = None
+        self._lookup_thread: threading.Thread | None = None
         self._listeners: list[Callable[[], None]] = []
         self.checking = False
         self.last_error = ""
@@ -63,9 +67,12 @@ class Scheduler:
         self._listeners.append(listener)
 
     def start(self) -> None:
+        if self._missing_prizes():
+            logger.info("Regionals stored without prizes (upgraded database); checking now")
+            self._force_check = True
         self._thread = threading.Thread(target=self._loop, name="bounty-board-scheduler", daemon=True)
         self._thread.start()
-        self._start_geocoding()  # catch up on venues left over from a previous session
+        self._start_lookups()  # catch up on venues and prices left over from a previous session
         logger.info("scheduler started")
 
     def trigger_check(self) -> None:
@@ -75,7 +82,7 @@ class Scheduler:
     def stop(self, timeout: float = 10.0) -> None:
         self._stop.set()
         self._wake.set()
-        for thread in (self._thread, self._geocode_thread):
+        for thread in (self._thread, self._lookup_thread):
             if thread is not None and thread.is_alive():
                 thread.join(timeout)
                 if thread.is_alive():
@@ -90,6 +97,12 @@ class Scheduler:
         interval = dt.timedelta(hours=max(1, self._settings.current.check_interval_hours))
         wait = interval if last.outcome.ok else RETRY_AFTER_FAILURE
         return self._clock() - last.started_at >= wait
+
+    def _missing_prizes(self) -> bool:
+        """A listed tournament's page has no stored prizes (data from before they were read, see migrations)."""
+        with self._uow() as uow:
+            tracked, prizes = uow.events.regionals(), uow.prizes.all()
+        return any(t.removed_at is None and t.regional.page_url not in prizes for t in tracked)
 
     def run_once(self) -> None:
         """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""
@@ -122,21 +135,27 @@ class Scheduler:
         finally:
             self.checking = False
             self._notify()
-        self._start_geocoding()
+        self._start_lookups()
 
-    def _start_geocoding(self) -> None:
-        if self._geocode_thread is not None and self._geocode_thread.is_alive():
+    def _start_lookups(self) -> None:
+        if self._lookup_thread is not None and self._lookup_thread.is_alive():
             return
 
         def work() -> None:
-            try:
-                if self._geocode.fill_missing(self._stop):
-                    self._notify()
-            except Exception:
-                logger.exception("venue geocoding failed")
+            for name, lookup in (
+                ("venue geocoding", self._geocode.fill_missing),
+                ("ticket prices", self._prices.refresh),
+            ):
+                if self._stop.is_set():
+                    return
+                try:
+                    if lookup(self._stop):
+                        self._notify()
+                except Exception:
+                    logger.exception("%s failed", name)
 
-        self._geocode_thread = threading.Thread(target=work, name="bounty-board-geocoding", daemon=True)
-        self._geocode_thread.start()
+        self._lookup_thread = threading.Thread(target=work, name="bounty-board-lookups", daemon=True)
+        self._lookup_thread.start()
 
     def _notify(self) -> None:
         for listener in self._listeners:

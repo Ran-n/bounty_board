@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/05 10:18:46.828162
+Revised: 2026/10/05 11:14:50.076345
+
+Remembered filters and tab, the price editor and prizes on cards, the map
+(pins, panel, region chips, focus, tiles) and the close-to-tray switch.
+"""
+
+from types import SimpleNamespace
+
+import flet as ft
+import flet_map as fm
+import pytest
+
+from bounty_board.domain.geo import Coordinates
+from bounty_board.ui import themes
+from bounty_board.ui.shell import MAP_TAB, Shell
+from bounty_board.ui.views.events import EventsView
+from bounty_board.ui.views.map import DOT_SIZE, FOCUS_ZOOM, LABEL_ZOOM, TILES, MapView
+from bounty_board.ui.views.regionals import RegionalsView
+from bounty_board.ui.views.settings import SettingsView
+from tests.fakes import REG_URL, page, regional
+from tests.ui.conftest import texts, walk
+
+pytestmark = pytest.mark.ui
+
+
+def first(control, kind, **attrs):
+    return next(
+        c for c in walk(control) if isinstance(c, kind) and all(getattr(c, k, None) == v for k, v in attrs.items())
+    )
+
+
+def locate(uow, clock):
+    with uow() as u:
+        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
+        u.venues.put("Bordeaux, France", Coordinates(44.84, -0.58), clock())
+        u.venues.put("Sydney, Australia", Coordinates(-33.87, 151.21), clock())
+
+
+def zoom_to(view: MapView, zoom: float) -> None:
+    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom)))
+
+
+def pin_texts(view: MapView) -> list[str]:
+    """Pin labels as seen zoomed in (zoomed out they are dots), lines joined with " / "."""
+    zoom_to(view, LABEL_ZOOM + 3)
+    return sorted(" / ".join(texts(m.content)) for m in view._markers.markers)
+
+
+def organizer(services, name):
+    return next(v for v in services.board.regionals() if v.regional.organizer == name)
+
+
+# ------------------------------------------------------------ remembered filters
+
+
+def test_regionals_filters_are_saved_and_restored(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.Chip, label="Oceania").on_select(None)
+    view._past.value = True
+    view._past.on_change(None)
+    view._search.value = "sydney"
+    view._search.on_blur(None)
+    saved = services.settings.current.view.regionals
+    assert saved.regions == ["Europe", "Oceania"] and saved.show_past and saved.query == "sydney"
+
+    again = RegionalsView(fake_page, services)
+    again.refresh()
+    assert again._search.value == "sydney" and again._past.value is True
+    shown = texts(again.control)
+    assert "Sydney, Australia" in shown and "1 of 3 tournaments" in shown
+
+
+def test_regionals_distance_filter_is_remembered_when_home_is_set(fake_page, services, seeded):
+    def set_home(s):
+        s.home.label, s.home.latitude, s.home.longitude = "Vigo", 42.24, -8.72
+
+    services.settings.update(set_home)
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    view._distance.value = "500"
+    view._distance.on_select(None)
+    assert services.settings.current.view.regionals.max_distance_km == 500
+    again = RegionalsView(fake_page, services)
+    again.refresh()
+    assert again._distance.value == "500"
+
+
+def test_events_filters_are_saved_and_restored(fake_page, services, seeded):
+    view = EventsView(fake_page, services)
+    view._search.value = "fest"
+    view._search.on_submit(None)
+    view._removed.value = True
+    view._removed.on_change(None)
+    again = EventsView(fake_page, services)
+    again.refresh()
+    assert again._search.value == "fest" and again._removed.value is True
+    assert "Regionals A" not in texts(again.control)
+
+
+# ---------------------------------------------------------- price and prizes
+
+
+def test_card_prizes_expand_in_place(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Prizes").on_click(None)
+    assert "Promotion Playmat x1" in texts(view.control)
+    first(view.control, ft.TextButton, content="Hide prizes").on_click(None)
+    assert "Promotion Playmat x1" not in texts(view.control)
+
+
+def test_card_price_editor_rejects_saves_and_clears(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Price").on_click(None)
+    field = first(view.control, ft.TextField, label="Entry price")
+    field.update = lambda: None
+    field.value = "cheap"
+    field.on_submit(None)
+    assert "Not a price" in field.error
+    field.value = "€38,50"
+    field.on_submit(None)
+    assert "€38.50 entry" in texts(view.control)
+    assert not any(isinstance(c, ft.TextField) and c.label == "Entry price" for c in walk(view.control))
+
+    first(view.control, ft.TextButton, content="Price").on_click(None)
+    clear = first(view.control, ft.TextButton, content="Clear")
+    assert not clear.disabled
+    clear.on_click(None)
+    assert not any(t.endswith(" entry") for t in texts(view.control))
+
+
+def test_price_editor_cancel_closes_without_saving(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Price").on_click(None)
+    first(view.control, ft.TextButton, content="Cancel").on_click(None)
+    assert not any(isinstance(c, ft.TextField) and c.label == "Entry price" for c in walk(view.control))
+    assert all(v.price is None for v in services.board.regionals())
+
+
+def test_price_badge_says_where_the_price_came_from(fake_page, services, seeded):
+    services.prices.set_manual(organizer(services, "Soon").id, "40")
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    badge = next(
+        c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip and "Set by hand" in c.tooltip
+    )
+    assert badge.content.value == "€40 entry"
+
+
+# ------------------------------------------------------------------- map
+
+
+def test_map_pins_show_date_and_price(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    services.prices.set_manual(organizer(services, "Soon").id, "38")
+    view = MapView(fake_page, services)
+    view.refresh()
+    assert pin_texts(view) == [
+        "Bordeaux · Regional / 07 NOV",
+        "Porto · Regional / 10 OCT · €38",
+        "Sydney · Regional / 20 OCT",
+    ]
+    assert view._status.value == "3 upcoming tournaments on the map"
+
+
+def test_map_pins_are_dots_when_zoomed_out_and_labels_when_zoomed_in(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()  # framed on every pin: zoomed out until the map reports its zoom
+    assert {m.width for m in view._markers.markers} == {DOT_SIZE}
+    zoom_to(view, LABEL_ZOOM + 1)
+    assert all(m.width > DOT_SIZE for m in view._markers.markers) and fake_page.update.called
+    fake_page.update.reset_mock()
+    zoom_to(view, LABEL_ZOOM + 2)  # no threshold crossed: nothing redrawn
+    fake_page.update.assert_not_called()
+    zoom_to(view, LABEL_ZOOM - 1)
+    assert {m.width for m in view._markers.markers} == {DOT_SIZE}
+
+
+def test_map_shares_one_pin_per_venue(fake_page, services, wired, uow, clock):
+    wired.source.pages = [page()]
+    wired.source.regionals = {
+        REG_URL: [
+            regional(organizer="Alpha", date_text="December 5-6, 2026", venue="Utrecht, Netherlands"),
+            regional(organizer="Beta", date_text="December 12, 2026", venue="Utrecht, Netherlands"),
+        ]
+    }
+    wired.check.run()
+    with uow() as u:
+        u.venues.put("Utrecht, Netherlands", Coordinates(52.09, 5.12), clock())
+    view = MapView(fake_page, services)
+    view.refresh()
+    assert pin_texts(view) == ["Utrecht · Regional / from 05 DEC · 2 events"]
+    view._markers.markers[0].content.on_tap(None)
+    shown = texts(view._panel)
+    assert view._panel.visible and "Alpha" in shown and "Beta" in shown
+
+
+def test_map_panel_opens_expands_prizes_and_closes(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    view._markers.markers[0].content.on_tap(None)
+    assert view._panel.visible
+    first(view._panel, ft.TextButton, content="Prizes").on_click(None)
+    assert "Promotion Playmat x1" in texts(view._panel)
+    first(view._panel, ft.IconButton, tooltip="Close").on_click(None)
+    assert not view._panel.visible
+
+
+def test_map_region_chips_are_saved_and_restored(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.Chip, label="Oceania").on_select(None)
+    assert services.settings.current.view.map.regions == ["Europe"]
+    europe = ["Bordeaux · Regional / 07 NOV", "Porto · Regional / 10 OCT"]
+    assert pin_texts(view) == europe
+
+    again = MapView(fake_page, services)
+    again.refresh()
+    assert pin_texts(again) == europe
+    first(again.control, ft.Chip, label="Oceania").on_select(None)
+    assert services.settings.current.view.map.regions is None  # every region again
+
+
+def test_map_all_chip_clears_and_restores_every_region(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    first(view._regions.control, ft.Chip, label="All").on_select(None)
+    assert view._markers.markers == [] and services.settings.current.view.map.regions == []
+    first(view._regions.control, ft.Chip, label="All").on_select(None)
+    assert len(view._markers.markers) == 3
+
+
+def test_map_focus_centres_on_one_event_even_outside_the_chips(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    services.settings.update(lambda s: setattr(s.view.map, "regions", ["Europe"]))
+    view = MapView(fake_page, services)
+    view.focus(organizer(services, "Far").id)
+    view.refresh()
+    built = view._holder.content
+    assert built.initial_zoom == FOCUS_ZOOM and built.initial_camera_fit is None
+    assert (built.initial_center.latitude, built.initial_center.longitude) == (-33.87, 151.21)
+    assert view._panel.visible and "Sydney, Australia" in texts(view._panel)
+
+    first(view.control, ft.IconButton, tooltip="Show every pin").on_click(None)
+    assert view._holder.content.initial_camera_fit is not None
+
+
+def test_map_tiles_follow_the_theme_and_credits_hide_behind_a_button(fake_page, services):
+    themes.apply(fake_page, "gruvbox_light")
+    try:
+        view = MapView(fake_page, services)
+        view.refresh()
+        layers = view._holder.content.layers
+        tiles = next(layer for layer in layers if isinstance(layer, fm.TileLayer))
+        credits = next(layer for layer in layers if isinstance(layer, fm.RichAttribution))
+        assert tiles.url_template == TILES[False][0] and not credits.show_flutter_map_attribution
+        assert not any(isinstance(layer, fm.SimpleAttribution) for layer in layers)
+        themes.apply(fake_page, "gruvbox_dark")
+        view.refresh()
+        tiles = next(layer for layer in view._holder.content.layers if isinstance(layer, fm.TileLayer))
+        assert tiles.url_template == TILES[True][0]
+    finally:
+        themes.apply(fake_page, "gruvbox")
+
+
+def test_map_refresh_keeps_the_camera(fake_page, services, seeded, uow, clock):
+    view = MapView(fake_page, services)
+    view.refresh()
+    built = view._holder.content
+    locate(uow, clock)
+    view.refresh()  # background lookups found the venues: pins update in place
+    assert view._holder.content is built and len(view._markers.markers) == 3
+
+
+def test_map_zoom_buttons_run_on_the_page_loop(fake_page, services):
+    view = MapView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.IconButton, tooltip="Zoom in").on_click(None)
+    fake_page.run_task.assert_called()
+
+
+def test_map_home_pin(fake_page, services):
+    def set_home(s):
+        s.home.label, s.home.latitude, s.home.longitude = "Vigo", 42.24, -8.72
+
+    services.settings.update(set_home)
+    view = MapView(fake_page, services)
+    view.refresh()
+    marker_layers = [layer for layer in view._holder.content.layers if isinstance(layer, fm.MarkerLayer)]
+    assert marker_layers[0].markers[0].content.tooltip == "Home: Vigo"
+    assert marker_layers[1] is view._markers  # events drawn above home
+
+
+# ------------------------------------------------------------------ shell
+
+
+def test_card_map_button_opens_the_map_tab_on_that_event(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    shell = Shell(fake_page, services)
+    shell.start()
+    first(shell._tabs[0][2].control, ft.TextButton, content="Map").on_click(None)
+    assert shell._title.value == "Map" and shell._rail.selected_index == MAP_TAB
+    assert shell._map._panel.visible
+
+
+def test_map_button_on_an_unlocated_venue_falls_back_to_google_maps(fake_page, services, seeded):
+    shell = Shell(fake_page, services)
+    shell.start()
+    first(shell._tabs[0][2].control, ft.TextButton, content="Map").on_click(None)
+    assert shell._title.value == "Tournaments"
+    assert "Google Maps" in fake_page.show_dialog.call_args.args[0].content.value
+    fake_page.run_task.assert_called()
+
+
+def test_shell_restores_the_last_tab_and_saves_every_filter(fake_page, services, seeded):
+    services.settings.update(lambda s: setattr(s.view, "tab", "events"))
+    shell = Shell(fake_page, services)
+    shell.start()
+    assert shell._title.value == "All events" and shell._rail.selected_index == 1
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=MAP_TAB)))
+    assert services.settings.current.view.tab == "map"
+    shell._tabs[1][2]._search.value = "typed, never left the field"
+    services.settings.update(shell.save_into)
+    assert services.settings.current.view.events.query == "typed, never left the field"
+
+
+def test_shell_ignores_an_unknown_saved_tab(fake_page, services):
+    services.settings.update(lambda s: setattr(s.view, "tab", "gone"))
+    shell = Shell(fake_page, services)
+    shell.start()
+    assert shell._title.value == "Tournaments"
+
+
+def test_settings_close_to_tray_switch_saves(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    toggle = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and "tray when I close" in c.label)
+    assert toggle.value is False
+    toggle.value = True
+    toggle.on_change(SimpleNamespace(control=toggle))
+    assert services.settings.current.close_to_tray is True
