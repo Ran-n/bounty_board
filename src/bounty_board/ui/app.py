@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/05 11:14:42.762886
+Revised: 2026/10/06 12:38:11.843010
 
 The Flet window: theme, close behaviour (quit, or hide to the tray when the
 "close to tray" setting is on), window placement and tab filters restored at
@@ -12,6 +12,7 @@ icon and the single-instance listener.
 
 import logging
 import threading
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -70,16 +71,23 @@ class DesktopApp:
 
     def request_refresh(self) -> None:
         """Called from worker threads; the refresh itself runs on the page's event loop."""
-        if self._page is not None:
-            self._page.run_task(self._refresh)
+        self._post(self._refresh)
 
     def show(self) -> None:
-        if self._page is not None:
-            self._page.run_task(self._show)
+        self._post(self._show)
 
     def quit(self) -> None:
-        if self._page is not None:
-            self._page.run_task(self._quit)
+        self._post(self._quit)
+
+    def _post(self, handler: Callable[[], Awaitable[None]]) -> None:
+        """Run ``handler`` on the page's event loop, unless the window is gone or going (its session is destroyed)."""
+        if self._page is None or self._quitting:
+            logger.debug("%s skipped: no window", handler.__name__)
+            return
+        try:
+            self._page.run_task(handler)
+        except RuntimeError as ex:  # the window closed between the check above and this call
+            logger.info("%s skipped: window already closed (%s)", handler.__name__, ex)
 
     async def _refresh(self) -> None:
         if self._shell is not None and self._page is not None:

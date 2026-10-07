@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/10/05 11:14:41.989315
+Revised: 2026/10/06 11:06:27.153723
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -15,8 +15,10 @@ from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.ports.settings import SettingsRepository
+from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.scheduler import Scheduler
 from bounty_board.application.startup import StartAtLogon
+from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 
 
@@ -27,7 +29,9 @@ class AppServices:
     settings: SettingsRepository
     geocoding: GeocodeVenues
     prices: TicketPrices
+    pictures: PrizePictures
     players: Players
+    stores: StoreEvents
     notification_setup: NotificationSetup
     start_at_logon: StartAtLogon
     data_dir: Path

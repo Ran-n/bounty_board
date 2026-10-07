@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.313701
-Revised: 2026/10/05 11:14:47.889981
+Revised: 2026/10/05 12:50:19.637992
 
 Prize support listed on a tournament page. Every event on that page shares it.
 
@@ -15,6 +15,8 @@ Pure data, no I/O.
 
 import re
 from dataclasses import dataclass
+
+from bounty_board.domain.events import FieldChange
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +64,20 @@ def unmatched(table: PrizeTable, gallery: PrizeGallery) -> PrizeGallery:
 def _key(text: str) -> str:
     """Comparison form: no "x1" count, no "*note", letters and digits only, lower case."""
     return re.sub(r"[^0-9a-z]", "", _COUNT.sub("", _NOTE.sub("", text)).casefold())
+
+
+PRIZES_FIELD = "prizes"
+"""Change-history field name for a page's prize table."""
+
+
+def prize_change(old: PrizeTable, new: PrizeTable) -> FieldChange | None:
+    """The page's prize table as a recorded change, or ``None`` when nothing changed."""
+    return None if old == new else FieldChange(PRIZES_FIELD, describe(old), describe(new))
+
+
+def describe(table: PrizeTable) -> str:
+    """One line, champion first: "Champion: Playmat, Sleeves | Top 8: Pack x2"."""
+    return " | ".join(f"{tier.label}: {', '.join(tier.items)}" for tier in reversed(table))
 
 
 def headline(table: PrizeTable) -> str:

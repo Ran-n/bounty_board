@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/05 11:19:50.194530
+Revised: 2026/10/06 11:06:27.079869
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
-entry price, prizes), plus the notification log and check history.
+entry price, prizes), store events near home, plus the notification log and
+check history.
 """
 
 import datetime as dt
@@ -15,6 +16,7 @@ from dataclasses import dataclass
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import NotificationRecord, RunRecord, UnitOfWorkFactory
+from bounty_board.application.store_events import distance_from, home_of
 from bounty_board.domain.calendar import CalendarEntry, build_calendar
 from bounty_board.domain.dates import DateRange, parse_date_range
 from bounty_board.domain.events import REGIONAL, TOURNAMENT_TYPES, FieldChange, Regional, city_of, tournament_type
@@ -23,6 +25,7 @@ from bounty_board.domain.preferences import KNOWN_REGIONS
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable
 from bounty_board.domain.registration import parse_registration_opening
+from bounty_board.domain.store_events import StoreEvent
 from bounty_board.domain.tracking import TrackedPage
 
 RECENT = dt.timedelta(days=7)
@@ -66,6 +69,28 @@ class RegionalView:
         return self.last_changed_at is not None and now - self.last_changed_at <= RECENT
 
 
+@dataclass(frozen=True, slots=True)
+class StoreEventView:
+    event: StoreEvent
+    distance_km: float | None
+    favourite: bool
+    first_seen: dt.datetime
+    removed_at: dt.datetime | None
+    last_changed_at: dt.datetime | None
+
+    def days_until(self, today: dt.date) -> int:
+        return (self.event.starts_at.date() - today).days
+
+    def is_past(self, now: dt.datetime) -> bool:
+        return self.event.starts_at < now
+
+    def is_new(self, now: dt.datetime) -> bool:
+        return now - self.first_seen <= RECENT
+
+    def is_changed(self, now: dt.datetime) -> bool:
+        return self.last_changed_at is not None and now - self.last_changed_at <= RECENT
+
+
 class Board:
     def __init__(self, uow: UnitOfWorkFactory, settings: SettingsRepository, clock: Clock) -> None:
         self._uow = uow
@@ -85,7 +110,7 @@ class Board:
         with self._uow() as uow:
             tracked, located = uow.events.regionals(), uow.venues.known()
             prices, prizes, pictures = uow.prices.all(), uow.prizes.all(), uow.prizes.pictures()
-            titles = {p.page.url: p.page.title for p in uow.events.pages()}
+            pages = {p.page.url: p for p in uow.events.pages()}
         views = []
         for t in tracked:
             span = parse_date_range(t.regional.date_text)
@@ -95,6 +120,7 @@ class Board:
                 else None
             )
             where = located.get(t.regional.venue)
+            on_page = pages.get(t.regional.page_url)
             views.append(
                 RegionalView(
                     id=t.id,
@@ -102,17 +128,48 @@ class Board:
                     span=span,
                     first_seen=t.first_seen,
                     removed_at=t.removed_at,
-                    last_changed_at=t.last_changed_at,
+                    last_changed_at=_latest(t.last_changed_at, on_page.last_changed_at if on_page else None),
                     registration_opens_at=opens,
                     coordinates=where,
                     distance_km=distance_km(origin, where) if origin and where else None,
                     price=prices.get(t.id),
                     prizes=prizes.get(t.regional.page_url, ()),
                     prize_pictures=pictures.get(t.regional.page_url, ()),
-                    tournament=tournament_type(titles.get(t.regional.page_url, "")),
+                    tournament=tournament_type(on_page.page.title if on_page else ""),
                 )
             )
         return views
+
+    def store_events(self) -> list[StoreEventView]:
+        """Stored store events within the current radius (all of them when home isn't set), by start time."""
+        settings = self._settings.current
+        origin, stores = home_of(settings), settings.stores
+        with self._uow() as uow:
+            tracked = uow.store_events.tracked()
+        views = []
+        for t in tracked:
+            km = distance_from(origin, t.event)
+            if km is not None and km > stores.radius_km:
+                continue
+            views.append(
+                StoreEventView(
+                    event=t.event,
+                    distance_km=km,
+                    favourite=t.event.store_id in stores.favourite_stores,
+                    first_seen=t.first_seen,
+                    removed_at=t.removed_at,
+                    last_changed_at=t.last_changed_at,
+                )
+            )
+        return views
+
+    def store_event_changes(self, event_id: int) -> list[tuple[dt.datetime, FieldChange]]:
+        with self._uow() as uow:
+            return uow.store_events.changes(event_id)
+
+    def store_names(self) -> dict[int, str]:
+        with self._uow() as uow:
+            return uow.store_events.store_names()
 
     def pages(self) -> list[TrackedPage]:
         with self._uow() as uow:
@@ -128,8 +185,12 @@ class Board:
         return [t for t in TOURNAMENT_TYPES if t in seen] + sorted(seen - set(TOURNAMENT_TYPES))
 
     def changes(self, regional_id: int) -> list[tuple[dt.datetime, FieldChange]]:
+        """The Regional's own changes and its page's (prizes, title...), newest first."""
         with self._uow() as uow:
-            return uow.events.changes(regional_id)
+            own = uow.events.changes(regional_id)
+            page_url = next((t.regional.page_url for t in uow.events.regionals() if t.id == regional_id), None)
+            shared = uow.events.page_changes(page_url) if page_url else []
+        return sorted(own + shared, key=lambda entry: entry[0], reverse=True)
 
     def notifications(self, limit: int = 200) -> list[NotificationRecord]:
         with self._uow() as uow:
@@ -162,3 +223,7 @@ class Board:
             if v.span is not None
         ]
         return build_calendar(entries, self._clock())
+
+
+def _latest(*stamps: dt.datetime | None) -> dt.datetime | None:
+    return max((s for s in stamps if s is not None), default=None)

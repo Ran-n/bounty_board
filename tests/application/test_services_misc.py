@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/05 11:14:45.223169
+Revised: 2026/10/06 11:26:59.266104
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -61,6 +61,13 @@ def test_home_set_and_clear(wired, settings):
     assert wired.geocoding.set_home("Atlantis") is None and settings.current.home.label == "Vigo, Spain"
     wired.geocoding.clear_home()
     assert not settings.current.home.is_set
+
+
+def test_home_picked_on_the_map(wired, settings):
+    wired.geocoding.set_home_at(Coordinates(42.24061, -8.72071))
+    home = settings.current.home
+    assert (home.latitude, home.longitude) == (42.24061, -8.72071)
+    assert home.label == "Map point 42.2406, -8.7207" and wired.geocoder.queries == []
 
 
 # ---------------------------------------------------------------- notification setup

@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/05 11:16:15.066251
+Revised: 2026/10/05 15:19:32.900538
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
 """
 
+import datetime as dt
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -18,7 +19,8 @@ from bounty_board.domain.geo import Coordinates
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.map import MapView
-from bounty_board.ui.views.players import PlayersView
+from bounty_board.ui.views.phone_country import flag_image
+from bounty_board.ui.views.players import PlayersView, picked_day
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -267,3 +269,190 @@ def test_shared_pin_names_every_type_there(fake_page, services, wired, uow, cloc
     view.refresh()
     view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=9)))
     assert texts(view._markers.markers[0].content) == ["Porto · Regional + EGB", "from 07 NOV · 2 events"]
+
+
+def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, services, with_cup):
+    import threading
+
+    with_cup.pictures.fill_missing(threading.Event())
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Prizes").on_click(None)
+    thumb = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger")
+    assert isinstance(thumb.content.src, bytes)
+    thumb.on_click(None)
+    dialog = shown_picture(fake_page)
+    assert first(dialog.content, ft.Image).src == thumb.content.src
+    dialog.actions[0].on_click(None)
+    fake_page.run_task.assert_called_once()  # "Open in browser" still uses the online URL
+
+
+def _phone_picker(view):
+    phone = first(view.control, ft.TextField, label="Phone")
+    return phone, phone.prefix_icon.content
+
+
+def _no_updates(*controls):
+    for c in controls:
+        c.update = lambda: None
+
+
+def test_phone_country_picker_sits_inside_the_phone_field(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    phone, button = _phone_picker(view)
+    assert isinstance(button, ft.SubmenuButton) and button.tooltip == "Phone's country"
+    assert phone.prefix is None and isinstance(button.content.controls[0].content, ft.Icon)
+    assert all_of(view.control, ft.Dropdown) == []
+    assert all_of(view.control, ft.TextField, label="Phone country code") == []
+
+
+def test_phone_country_picker_saves_the_country_and_shows_its_code(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    phone, button = _phone_picker(view)
+    search = first(button, ft.TextField)
+    rows = first(button, ft.ListView)
+    _no_updates(phone, button, search, rows)
+    search.value = "canad"
+    search.on_change(SimpleNamespace(control=search))
+    assert [first(r, ft.Text).value for r in rows.controls] == ["Canada"]
+    assert rows.controls[0].close_on_click
+    rows.controls[0].on_click(None)
+    assert services.players.all()[0].phone_country == "CA"
+    assert phone.prefix == "+1 " and phone.error is None
+    assert isinstance(button.content.controls[0].content, ft.Image)
+
+
+def test_phone_country_search_is_cleared_when_the_menu_reopens(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    _, button = _phone_picker(view)
+    search = first(button, ft.TextField)
+    rows = first(button, ft.ListView)
+    _no_updates(search, rows)
+    search.value = "spain"
+    search.on_change(SimpleNamespace(control=search))
+    button.on_open(None)
+    assert search.value == "" and len(rows.controls) > 200
+
+
+def test_phone_country_flag_is_small_and_not_stretched_by_the_field():
+    box = flag_image("ES")
+    assert box.alignment == ft.Alignment.CENTER
+    assert (box.content.width, box.content.height) == (20, 15)
+    assert isinstance(flag_image("").content, ft.Icon)
+
+
+def test_register_offers_the_full_phone_with_its_dialling_code(fake_page, services, with_cup):
+    ana = services.players.add()
+    services.players.set_field(ana.id, "phone_country", "ES")
+    services.players.set_field(ana.id, "phone", "600 000 000")
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.FilledTonalButton, content="Register").on_click(None)
+    chips = {c.tooltip for c in walk(view.control) if isinstance(c, ft.Chip)}
+    assert {"Copy full phone", "Copy phone country code", "Copy phone"} <= chips
+
+
+# ------------------------------------------------- country and birth date
+
+
+def test_country_is_picked_from_the_list_not_typed(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field = first(view.control, ft.TextField, label="Country")
+    button = field.prefix_icon.content
+    assert field.read_only and button.tooltip == "Pick the country"
+    search = first(button, ft.TextField)
+    rows = first(button, ft.ListView)
+    _no_updates(field, button, search, rows)
+    search.value = "spain"
+    search.on_change(SimpleNamespace(control=search))
+    assert [t.value for t in all_of(rows.controls[0], ft.Text)] == ["Spain"]  # no dialling code
+    rows.controls[0].on_click(None)
+    assert services.players.all()[0].country == "Spain"
+    assert field.value == "Spain" and field.error is None
+    assert isinstance(button.content.controls[0].content, ft.Image)
+
+
+def test_saved_country_shows_its_flag(fake_page, services):
+    ana = services.players.add()
+    services.players.set_field(ana.id, "country", "Portugal")
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    button = first(view.control, ft.TextField, label="Country").prefix_icon.content
+    assert isinstance(button.content.controls[0].content, ft.Image)
+
+
+def test_unknown_country_cannot_be_saved(services):
+    from bounty_board.application.players import InvalidPlayerField
+
+    ana = services.players.add()
+    with pytest.raises(InvalidPlayerField):
+        services.players.set_field(ana.id, "country", "Narnia")
+
+
+def _birth_date(view):
+    field = first(view.control, ft.TextField, label="Date of birth")
+    field.update = lambda: None
+    return field, field.suffix_icon
+
+
+def test_birth_date_calendar_saves_the_picked_day(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field, button = _birth_date(view)
+    assert button.tooltip == "Pick from a calendar" and not field.read_only  # typing still works
+    button.on_click(None)
+    picker = fake_page.show_dialog.call_args.args[0]
+    assert isinstance(picker, ft.DatePicker) and picker.value is None
+    assert picker.date_picker_mode == ft.DatePickerMode.YEAR and picker.last_date == dt.date.today()
+    picker.value = dt.datetime(2001, 4, 23)
+    picker.on_change(SimpleNamespace(control=picker))
+    assert services.players.all()[0].birth_date == "2001-04-23" and field.value == "2001-04-23"
+
+
+def test_birth_date_calendar_opens_on_the_saved_day(fake_page, services):
+    ana = services.players.add()
+    services.players.set_field(ana.id, "birth_date", "2001-04-23")
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    _, button = _birth_date(view)
+    button.on_click(None)
+    picker = fake_page.show_dialog.call_args.args[0]
+    assert picker.value == dt.date(2001, 4, 23) and picker.date_picker_mode == ft.DatePickerMode.DAY
+
+
+def test_birth_date_calendar_ignores_a_bad_typed_date(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field, button = _birth_date(view)
+    field.value = "23/04/2001"
+    button.on_click(None)
+    assert fake_page.show_dialog.call_args.args[0].value is None
+
+
+def test_birth_date_calendar_dismissed_saves_nothing(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    _, button = _birth_date(view)
+    button.on_click(None)
+    picker = fake_page.show_dialog.call_args.args[0]
+    picker.on_change(SimpleNamespace(control=picker))
+    assert services.players.all()[0].birth_date == ""
+
+
+def test_picked_day_undoes_the_utc_shift():
+    local_midnight = dt.datetime(2001, 4, 23).astimezone()
+    assert picked_day(local_midnight.astimezone(dt.UTC)) == dt.date(2001, 4, 23)
+    assert picked_day(dt.datetime(2001, 4, 23, 0, 0)) == dt.date(2001, 4, 23)
+    assert picked_day(dt.date(2001, 4, 23)) == dt.date(2001, 4, 23)
+    assert picked_day(None) is None

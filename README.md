@@ -1,20 +1,33 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/05 11:19:50.719087 )
+[//]: # (+ Revised: 	2026/10/06 11:08:47.253122 )
 [//]: # ( ---------------------------------------------------------------------- )
+
+<div align="center">
+
+<img src="docs/logo.png" alt="Bounty Board logo" width="180">
 
 # Bounty Board
 
-**Never miss a card game Regional again.**
+### Never miss a card game Regional again.
+
+![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-3a1e10?style=for-the-badge&logo=python&logoColor=f6e6be)
+![Windows](https://img.shields.io/badge/windows-tray%20app-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
+![License: PBL v2.0](https://img.shields.io/badge/license-PBL_v2.0-d6b67a?style=for-the-badge&labelColor=3a1e10)
+
+</div>
+
+---
 
 Bounty Board sits in your system tray and keeps an eye on the official events page. When a new tournament is announced near you, a date or venue changes, or registration is about to open, you get a notification on your desktop, by email or on Telegram.
 
-![Regionals in Gruvbox Dark](docs/screenshots/regionals-dark.png)
+![Tournaments in Gruvbox Dark](docs/screenshots/regionals-dark.png)
 
 ## What it does
 
 - **Spots new events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
+- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. Star your favourite stores so their events always alert you.
 - **Tracks changes:** moved dates, new venues, cancellations, and events that come back.
 - **Reminds you:** a few days before each Regional, and just before registration opens.
 - **Shows it all in one place:** a list grouped by month, a map, the distance from home, the prizes with pictures and the entry price.
@@ -22,9 +35,12 @@ Bounty Board sits in your system tray and keeps an eye on the official events pa
 - **Exports to your calendar** with one click.
 
 <p>
-  <img src="docs/screenshots/map.png" width="32%" alt="Map of upcoming Regionals">
-  <img src="docs/screenshots/regionals-light.png" width="32%" alt="Regionals in Gruvbox Light">
-  <img src="docs/screenshots/settings-themes.png" width="32%" alt="Theme picker in Settings">
+  <img src="docs/screenshots/map.png" width="49%" alt="Map of upcoming tournaments">
+  <img src="docs/screenshots/regionals-light.png" width="49%" alt="Tournaments in Gruvbox Light">
+</p>
+<p>
+  <img src="docs/screenshots/players.png" width="49%" alt="Saved players with copy buttons">
+  <img src="docs/screenshots/settings-themes.png" width="49%" alt="Theme picker in Settings">
 </p>
 
 ## Get started
@@ -54,4 +70,4 @@ Then open **Settings** to:
 
 ## License
 
-[PayBack License (PBL)](LICENSE)
+[PayBack License (PBL) v2.0](LICENSE)

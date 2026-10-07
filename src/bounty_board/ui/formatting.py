@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.529346
-Revised: 2026/10/05 11:14:42.907048
+Revised: 2026/10/05 14:34:23.506186
 
 Text formatting for the UI. Pure functions, no Flet.
 """
@@ -73,11 +73,9 @@ def price_label(price: TicketPrice | None) -> str | None:
 
 
 def price_note(price: TicketPrice | None) -> str:
-    """Where a price came from, for tooltips and the price editor."""
+    """Where a price came from, for the badge tooltip."""
     if price is None:
         return "Ticket page not read yet"
-    if price.manual:
-        return f"Set by hand on {local_stamp(price.checked_at)}"
     if price.money is None:
         return f"No price shown on the ticket page (checked {local_stamp(price.checked_at)})"
     return f"From the ticket page, checked {local_stamp(price.checked_at)}"

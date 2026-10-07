@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.293342
-Revised: 2026/10/04 16:56:01.491374
+Revised: 2026/10/06 11:26:59.092809
 
 Use case: locate venues (cached) and the user's home location.
 """
@@ -59,13 +59,20 @@ class GeocodeVenues:
         found = self._geocoder.locate(place)
         if found is None:
             return None
-
-        def change(s):
-            s.home.label, s.home.latitude, s.home.longitude = place, found.latitude, found.longitude
-
-        self._settings.update(change)
+        self._save_home(place, found)
         logger.info("home location set to %r", place)
         return found
+
+    def set_home_at(self, where: Coordinates) -> None:
+        """Save a point picked on the map as home; its label is its coordinates."""
+        self._save_home(f"Map point {where.latitude:.4f}, {where.longitude:.4f}", where)
+        logger.info("home location picked on the map")
+
+    def _save_home(self, label: str, where: Coordinates) -> None:
+        def change(s):
+            s.home.label, s.home.latitude, s.home.longitude = label, where.latitude, where.longitude
+
+        self._settings.update(change)
 
     def clear_home(self) -> None:
         def change(s):

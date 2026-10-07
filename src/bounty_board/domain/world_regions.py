@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/06 11:33:20.285037
+Revised: 2026/10/06 11:33:20.285037
+
+World region of a venue address, for pages that list one venue without a region header.
+
+Tournament pages group their events under region headings (Europe, North
+America, ...); single-venue pages (conventions, BANDAI CARD GAMES Fest) don't,
+so the region is inferred from the country the address ends with. The regions
+are the ones the official English site covers. Addresses without a known
+country get ``OTHER_REGION``, except US ("Orlando, FL 32819") and UK ("London
+E16 1XL") ones, recognised by their postal codes.
+"""
+
+import re
+
+from bounty_board.domain.phone_countries import country_named
+
+OTHER_REGION = "Other"
+
+_REGION_COUNTRIES = {
+    "North America": "US CA PR",
+    "Latin America": "MX GT BZ SV HN NI CR PA CU DO HT JM TT BS BB AR BO BR CL CO EC GY PY PE SR UY VE",
+    "Oceania": "AU NZ FJ PG NC PF GU",
+    "Middle East": "AE SA QA KW BH OM JO LB IL PS IQ EG YE",
+    "Europe": (
+        "AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL "
+        "NO PL PT RO RS SE SI SK SM TR UA VA XK"
+    ),
+}
+"""ISO 3166-1 alpha-2 codes of each region's countries, space-separated."""
+_BY_CODE = {code: region for region, codes in _REGION_COUNTRIES.items() for code in codes.split()}
+_ALIASES = {"usa": "US", "u.s.a": "US", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "uae": "AE"}
+_US_STATE_ZIP = re.compile(r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?$")
+_UK_POSTCODE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}$")
+
+
+def region_of(address: str) -> str:
+    """World region of ``address`` from its last part ("..., Dubai, United Arab Emirates" → "Middle East")."""
+    parts = [p.strip().rstrip(".") for p in address.split(",") if p.strip()]
+    if not parts:
+        return OTHER_REGION
+    last = parts[-1]
+    if _US_STATE_ZIP.search(last):
+        return "North America"
+    if _UK_POSTCODE.search(last):
+        return "Europe"
+    code = _ALIASES.get(last.casefold())
+    if code is None:
+        country = country_named(last)
+        code = country.code if country else None
+    return _BY_CODE.get(code or "", OTHER_REGION)

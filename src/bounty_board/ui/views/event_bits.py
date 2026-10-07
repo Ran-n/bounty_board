@@ -2,80 +2,53 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.375914
-Revised: 2026/10/05 11:16:14.448787
+Revised: 2026/10/06 11:06:27.765816
 
 Pieces of a tournament shared by the list card and the map panel: the price
-badge, the inline price editor, the prize table with its pictures, and the
-strip of saved players' details to copy while registering.
+badge, the prize table with its pictures, and the
+strip of saved players' details to copy while registering. Also the card
+frame, date block and change history every event card uses (tournaments and
+store events).
 """
 
+import datetime as dt
 from collections.abc import Callable
 
 import flet as ft
 
+from bounty_board.domain.alerts import FIELD_LABELS
+from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import PLAYER_FIELDS, Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable, pictures_for, unmatched
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import price_label, price_note
+from bounty_board.ui.formatting import local_stamp, price_label, price_note
 
 THUMB_HEIGHT = 84
-
-type PriceSaver = Callable[[str], str | None]
-"""Saves typed price text; returns an error message, or ``None`` on success."""
 
 
 def price_badge(price: TicketPrice | None) -> ft.Container | None:
     label = price_label(price)
     if label is None:
         return None
-    return tk.badge(f"{label} entry", "info" if price.manual else None, price_note(price))
-
-
-def price_editor(price: TicketPrice | None, save: PriceSaver, on_done: Callable[[], None]) -> ft.Container:
-    """Inline editor: type a price and press Enter; Clear goes back to the ticket page's price."""
-    field = ft.TextField(
-        label="Entry price",
-        value=price.money.label() if price and price.money and price.manual else "",
-        hint_text="e.g. 38, €38, 45 USD",
-        helper=price_note(price),
-        dense=True,
-        width=240,
-        autofocus=True,
-    )
-
-    def commit(_=None) -> None:
-        field.error = save(field.value or "")
-        if field.error is None:
-            on_done()
-        else:
-            field.update()
-
-    def clear(_) -> None:
-        field.value = ""
-        commit()
-
-    field.on_submit = commit
-    return ft.Container(
-        content=ft.Row(
-            [
-                field,
-                ft.FilledTonalButton("Save", icon=ft.Icons.CHECK, on_click=commit),
-                ft.TextButton("Clear", icon=ft.Icons.CLEAR, on_click=clear, disabled=not (price and price.manual)),
-                ft.TextButton("Cancel", on_click=lambda _: on_done()),
-            ],
-            vertical_alignment=ft.CrossAxisAlignment.START,
-            wrap=True,
-        ),
-        padding=ft.Padding.only(top=6),
-    )
+    return tk.badge(f"{label} entry", tooltip=price_note(price))
 
 
 type PictureViewer = Callable[[str, str], None]
 """Shows one picture (URL first) big inside the app, under a caption (second)."""
 
+type PictureSource = Callable[[str], str | bytes]
+"""What an ``ft.Image`` shows for a picture URL: its saved copy, or the URL itself."""
 
-def prize_table(table: PrizeTable, gallery: PrizeGallery, show_picture: PictureViewer) -> ft.Container:
+
+def picture_viewer(page: ft.Page, image: PictureSource) -> PictureViewer:
+    """A ``PictureViewer`` that opens the saved copy when there is one."""
+    return lambda url, caption: tk.show_picture(page, url, caption, image(url))
+
+
+def prize_table(
+    table: PrizeTable, gallery: PrizeGallery, show_picture: PictureViewer, image: PictureSource
+) -> ft.Container:
     """Champion first; each item with its pictures (click one to view it big), then any pictures left over."""
     if not table:
         body: list[ft.Control] = [ft.Text("No prize list on the official page yet.", size=12)]
@@ -85,7 +58,7 @@ def prize_table(table: PrizeTable, gallery: PrizeGallery, show_picture: PictureV
                 [
                     ft.Text(tier.label, size=12, weight=ft.FontWeight.W_600, width=96),
                     ft.Column(
-                        [_prize_item(item, gallery, show_picture) for item in tier.items], spacing=4, expand=True
+                        [_prize_item(item, gallery, show_picture, image) for item in tier.items], spacing=4, expand=True
                     ),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.START,
@@ -96,7 +69,7 @@ def prize_table(table: PrizeTable, gallery: PrizeGallery, show_picture: PictureV
         if extra:
             body.append(ft.Text("More pictures", size=12, weight=ft.FontWeight.W_600))
             body += [
-                ft.Column([ft.Text(p.caption, size=12), _thumbnails(p.urls, p.caption, show_picture)], spacing=2)
+                ft.Column([ft.Text(p.caption, size=12), _thumbnails(p.urls, p.caption, show_picture, image)], spacing=2)
                 for p in extra
             ]
     return ft.Container(
@@ -108,17 +81,17 @@ def prize_table(table: PrizeTable, gallery: PrizeGallery, show_picture: PictureV
     )
 
 
-def _prize_item(item: str, gallery: PrizeGallery, show_picture: PictureViewer) -> ft.Control:
+def _prize_item(item: str, gallery: PrizeGallery, show_picture: PictureViewer, image: PictureSource) -> ft.Control:
     text = ft.Text(item, size=12, selectable=True)
     urls = pictures_for(item, gallery)
-    return ft.Column([text, _thumbnails(urls, item, show_picture)], spacing=2) if urls else text
+    return ft.Column([text, _thumbnails(urls, item, show_picture, image)], spacing=2) if urls else text
 
 
-def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer) -> ft.Row:
+def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer, image: PictureSource) -> ft.Row:
     return ft.Row(
         [
             ft.Container(
-                content=ft.Image(src=url, height=THUMB_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=4),
+                content=ft.Image(src=image(url), height=THUMB_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=4),
                 tooltip="View bigger",
                 on_click=lambda _, url=url: show_picture(url, caption),
                 ink=True,
@@ -156,6 +129,8 @@ def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:
     chips: list[ft.Control] = []
     if player.full_name:
         chips.append(_copy_chip("Full name", player.full_name, copy))
+    if player.phone_country_code and player.phone:
+        chips.append(_copy_chip("Full phone", player.full_phone, copy))
     chips += [_copy_chip(label, getattr(player, name), copy) for name, label in PLAYER_FIELDS if getattr(player, name)]
     return ft.Column(
         [ft.Text(player.display_name, size=13, weight=ft.FontWeight.W_600), ft.Row(chips, spacing=6, wrap=True)],
@@ -169,4 +144,47 @@ def _copy_chip(label: str, value: str, copy: Callable[[str, str], None]) -> ft.C
         leading=ft.Icon(ft.Icons.CONTENT_COPY, size=14),
         tooltip=f"Copy {label.lower()}",
         on_click=lambda _: copy(value, label),
+    )
+
+
+def event_card(date: ft.Control, body: ft.Control, faded: bool) -> ft.Container:
+    """The frame of one event in a list: date block on the left, details on the right."""
+    return ft.Container(
+        content=ft.Row([date, body], vertical_alignment=ft.CrossAxisAlignment.START, spacing=14),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        border_radius=12,
+        padding=ft.Padding.symmetric(horizontal=14, vertical=12),
+        opacity=0.5 if faded else 1.0,
+    )
+
+
+def date_block(day: str, below: str) -> ft.Container:
+    """Big day number over a small line (month, or time of day)."""
+    return ft.Container(
+        content=ft.Column(
+            [ft.Text(day, size=26, weight=ft.FontWeight.BOLD), ft.Text(below, size=12, color=tk.MUTED)],
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        width=56,
+        border=ft.Border.only(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+    )
+
+
+def history_panel(history: list[tuple[dt.datetime, FieldChange]]) -> ft.Container:
+    rows = [
+        ft.Text(
+            f"{local_stamp(at)}  {FIELD_LABELS.get(c.field, c.field)}: {c.old or '(empty)'} → {c.new or '(empty)'}",
+            size=12,
+            selectable=True,
+        )
+        for at, c in history
+    ]
+    return ft.Container(
+        content=ft.Column(rows or [ft.Text("No recorded changes.", size=12)], spacing=2),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border_radius=8,
+        padding=10,
+        margin=ft.Margin.only(top=4),
     )

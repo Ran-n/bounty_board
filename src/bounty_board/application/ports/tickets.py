@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.123412
-Revised: 2026/10/05 11:14:47.345098
+Revised: 2026/10/06 11:02:52.715453
 
 Port: reading an organizer's ticket page (the Regional's registration link).
 """

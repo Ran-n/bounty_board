@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/10/04 16:56:03.188558
+Revised: 2026/10/06 11:02:53.149494
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value

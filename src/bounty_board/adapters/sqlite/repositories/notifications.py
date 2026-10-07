@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.593918
-Revised: 2026/10/04 16:55:59.346561
+Revised: 2026/10/06 11:06:27.379965
 
 Persistence for sent notifications and their per-channel delivery results.
 """
 
 import datetime as dt
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
 from bounty_board.adapters.sqlite.tables import DeliveryRow, NotificationRow
@@ -29,6 +29,7 @@ class SqlNotificationLog:
             link=notification.link,
             regional_id=notification.regional_id,
             page_url=notification.page_url,
+            store_event_id=notification.store_event_id,
         )
         self._s.add(row)
         self._s.flush()
@@ -46,7 +47,14 @@ class SqlNotificationLog:
         )
 
     def sent_since(self, kind: str, regional_id: int, since: dt.datetime | None) -> bool:
-        query = select(func.count()).where(NotificationRow.kind == kind, NotificationRow.regional_id == regional_id)
+        return self._sent(NotificationRow.regional_id == regional_id, kind, since)
+
+    def sent_for_store_event(self, kind: str, event_id: int, since: dt.datetime | None) -> bool:
+        return self._sent(NotificationRow.store_event_id == event_id, kind, since)
+
+    def _sent(self, about: ColumnElement[bool], kind: str, since: dt.datetime | None) -> bool:
+        """Whether an alert of ``kind`` matching ``about`` was logged at or after ``since`` (ever, when ``None``)."""
+        query = select(func.count()).where(NotificationRow.kind == kind, about)
         if since is not None:
             query = query.where(NotificationRow.created_at >= since)
         return bool(self._s.scalar(query))

@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.506908
-Revised: 2026/10/05 11:14:48.651020
+Revised: 2026/10/06 11:02:53.625629
 
 ``HttpTicketPages`` against mocked HTTP.
 """
+
+import logging
 
 import httpx
 import pytest
@@ -53,6 +55,53 @@ def test_network_errors_become_ticket_page_errors(pages):
     respx.get(URL).mock(side_effect=httpx.ConnectTimeout("slow"))
     with pytest.raises(TicketPageError):
         pages.read(URL)
+
+
+@respx.mock
+def test_blocked_page_logs_one_line_with_the_status(pages, caplog):
+    respx.get(URL).respond(403)
+    with pytest.raises(TicketPageError, match="HTTP 403 Forbidden"):
+        pages.read(URL)
+    (record,) = [r for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"]
+    assert record.levelname == "WARNING"
+    assert record.getMessage() == f"ticket page {URL} unavailable: HTTP 403 Forbidden"
+
+
+@respx.mock
+@pytest.mark.parametrize(("header", "wall"), [("X-DataDome", "DataDome"), ("cf-mitigated", "Cloudflare")])
+def test_bot_wall_is_logged_at_info_not_as_a_fault(pages, caplog, header, wall):
+    caplog.set_level(logging.INFO)
+    respx.get(URL).respond(403, headers={header: "protected"})
+    with pytest.raises(TicketPageError, match="HTTP 403 Forbidden"):
+        pages.read(URL)
+    (record,) = [r for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"]
+    assert record.levelname == "INFO"
+    assert record.getMessage() == f"ticket page {URL} refuses scripted visitors ({wall} bot wall): HTTP 403 Forbidden"
+
+
+@respx.mock
+def test_bot_wall_header_on_other_status_is_still_a_fault(pages, caplog):
+    respx.get(URL).respond(500, headers={"X-DataDome": "protected"})
+    with pytest.raises(TicketPageError):
+        pages.read(URL)
+    assert [r.levelname for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"] == ["WARNING"]
+
+
+@respx.mock
+def test_bot_wall_on_linked_eventbrite_page_keeps_the_organizer_page(pages, caplog):
+    caplog.set_level(logging.INFO)
+    respx.get(URL).respond(200, text='<a href="https://www.eventbrite.com/e/regional-1">Tickets €20</a>')
+    respx.get("https://www.eventbrite.com/e/regional-1").respond(403, headers={"X-DataDome": "protected"})
+    assert pages.read(URL).text == "Tickets €20"
+    assert [r.levelname for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"] == ["INFO"]
+
+
+@respx.mock
+def test_network_error_log_names_the_error(pages, caplog):
+    respx.get(URL).mock(side_effect=httpx.ConnectTimeout("slow"))
+    with pytest.raises(TicketPageError):
+        pages.read(URL)
+    assert f"ticket page {URL} unavailable: ConnectTimeout: slow" in caplog.messages
 
 
 HUMANITIX = """<script type="application/ld+json">

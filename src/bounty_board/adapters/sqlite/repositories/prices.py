@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:45.923617
-Revised: 2026/10/05 11:14:46.815393
+Revised: 2026/10/05 14:34:23.299491
 
-Ticket prices per Regional, read from ticket pages or typed by the user.
+Ticket prices per Regional, read from ticket pages.
 """
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bounty_board.adapters.sqlite.tables import TicketPriceRow
@@ -27,15 +27,11 @@ class SqlTicketPriceStore:
                 regional_id=regional_id,
                 amount_minor=price.money.amount_minor if price.money else None,
                 currency=price.money.currency if price.money else None,
-                manual=price.manual,
                 checked_at=price.checked_at,
             )
         )
 
-    def clear(self, regional_id: int) -> None:
-        self._s.execute(delete(TicketPriceRow).where(TicketPriceRow.regional_id == regional_id))
-
 
 def _price(row: TicketPriceRow) -> TicketPrice:
     money = Money(row.amount_minor, row.currency) if row.amount_minor is not None and row.currency else None
-    return TicketPrice(money=money, manual=row.manual, checked_at=row.checked_at)
+    return TicketPrice(money=money, checked_at=row.checked_at)

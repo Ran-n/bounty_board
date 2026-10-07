@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.520516
-Revised: 2026/10/04 16:55:59.272891
+Revised: 2026/10/05 12:50:19.834609
 
 Persistence for event pages and Regionals, including their change history.
 """
@@ -54,6 +54,18 @@ class SqlEventStore:
             select(EventPageRow, changed.c.at).outerjoin(changed, changed.c.page_url == EventPageRow.url)
         )
         return [TrackedPage(_page(r), r.first_seen, r.removed_at, at) for r, at in rows]
+
+    def add_page_changes(self, url: str, changes: tuple[FieldChange, ...], now: dt.datetime) -> None:
+        self._s.add_all(_page_changes(url, changes, now))
+        self._s.flush()
+
+    def page_changes(self, url: str) -> list[tuple[dt.datetime, FieldChange]]:
+        rows = self._s.scalars(
+            select(EventPageChangeRow)
+            .where(EventPageChangeRow.page_url == url)
+            .order_by(EventPageChangeRow.detected_at.desc(), EventPageChangeRow.id.desc())
+        )
+        return [(r.detected_at, FieldChange(r.field, r.old_value, r.new_value)) for r in rows]
 
     # --------------------------------------------------------- regionals
 

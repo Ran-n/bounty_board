@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/10/05 11:14:43.331434
+Revised: 2026/10/06 12:38:11.706106
 
 All events tab: every event page from the official list, as cards. The
 search and "Show removed" are remembered between runs.
 """
+
+import datetime as dt
 
 import flet as ft
 
@@ -14,8 +16,10 @@ from bounty_board.application.board import RECENT
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
 from bounty_board.domain.tracking import TrackedPage
+from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp
+from bounty_board.ui.views.card_cache import CardCache
 
 
 class EventsView:
@@ -23,6 +27,7 @@ class EventsView:
         self._page = page
         self._s = services
         self._pages: list[TrackedPage] = []
+        self._cards = CardCache()
         saved = services.settings.current.view.events
         self._search = ft.TextField(
             value=saved.query,
@@ -62,8 +67,14 @@ class EventsView:
             text = "No events yet." if not self._pages else "No events match."
             self._grid.controls = [ft.Container(tk.empty_state(text), col=12)]
             return
-        now = self._s.board.now()
-        self._grid.controls = [self._card(p, now) for p in shown]
+        now, theme = self._s.board.now(), themes.active()
+        self._grid.controls = [
+            self._cards.get(
+                (p, theme, now - p.first_seen <= RECENT, _recently_changed(p, now)), lambda p=p: self._card(p, now)
+            )
+            for p in shown
+        ]
+        self._cards.done()
 
     def _card(self, tracked: TrackedPage, now) -> ft.Container:
         page = tracked.page
@@ -72,7 +83,7 @@ class EventsView:
             badges.append(tk.badge("REMOVED", "removed", f"Gone since {local_stamp(tracked.removed_at)}"))
         if now - tracked.first_seen <= RECENT:
             badges.append(tk.badge("NEW", "new", f"First seen {local_stamp(tracked.first_seen)}"))
-        if tracked.last_changed_at is not None and now - tracked.last_changed_at <= RECENT:
+        if _recently_changed(tracked, now):
             badges.append(tk.badge("CHANGED", "changed", f"Changed {local_stamp(tracked.last_changed_at)}"))
         badges += [tk.badge(kind.strip()) for kind in page.kind.split(",") if kind.strip()]
         return ft.Container(
@@ -109,3 +120,7 @@ class EventsView:
     def _changed(self, _) -> None:
         self._render()
         self._page.update()
+
+
+def _recently_changed(tracked: TrackedPage, now: dt.datetime) -> bool:
+    return tracked.last_changed_at is not None and now - tracked.last_changed_at <= RECENT

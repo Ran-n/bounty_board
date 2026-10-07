@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/05 11:22:08.475417 )
+[//]: # (+ Revised: 	2026/10/07 08:23:42.156990 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,43 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added local copies of prize pictures, saved after each check under `prize_pictures\` in the data folder and shown offline or after the site drops them
+- Added prize table changes to the change history; a tournament whose page's prizes (or title, type, period) changed is marked changed and shows the old and new lists under **History**
+- Added the `blake3` dependency for naming saved pictures
+- Added Alembic migration `0006`, dropping `ticket_price.manual` and the prices typed by hand (the next lookup reads those ticket pages again)
+- Added a country picker to the player's **Country** field (the same searchable flag menu as the phone field); only listed countries are saved
+- Added a calendar button to the player's **Date of birth** field, opening on the year grid; the date can still be typed
+- Added the location to new event alerts (headline city and a **Location** line), read from the new page itself
+- Added tournament pages for a single venue (conventions with a tournament, BANDAI CARD GAMES Fest): each becomes one tournament on the Tournaments and Map tabs, its region inferred from the address's country
+- Added **Middle East** to the followable regions
+- Added store events from Bandai TCG+ (store tournaments, Store Championships…) within a chosen radius of home, on a new **Stores** tab grouped by day
+- Added favourite stores, whose events always alert, and alerts for new, changed, cancelled and removed store events within the alert radius
+- Added store event reminders and registration-opening alerts
+- Added a **Store events** chip on the Map tab with a shop pin per store, its upcoming events and a favourite toggle
+- Added picking the home location by clicking the map
+- Added a **Username** field and a searchable flag picker for the phone's country to the Players tab; the dialling code is derived from it
+- Added Alembic migrations `0004`, `0005` and `0007` for the player's username and phone country, and for stores and store events
+- Added the `tzdata` dependency for store event time zones
+- Added `flet build` packaging settings and its `src/main.py` entry point
+- Added the README logo and a Players screenshot
+
+### Changed
+
+- Changed the app icon to a pinned wanted poster with a skull and crossbones
+- Changed lists and map pins to reuse unchanged cards between renders, so typing in filters and background refreshes no longer lag
+- Changed chip toggles on the Map tab to keep the camera where it is
+
+### Fixed
+
+- Fixed the warning for an unreachable ticket page (e.g. Tixr's `403 Forbidden`) spanning two log lines; it now gives only the HTTP status, or the network error's name
+- Fixed a ticket page behind a bot wall (Tixr's DataDome, Cloudflare challenges) logging a WARNING on every check; it is expected and now logged at INFO
+
+### Removed
+
+- Removed setting an entry price by hand (the card's **Price** button and editor); the price badge shows only a price read from the ticket page
 
 ## [0.2.0] - 2026-10-05
 

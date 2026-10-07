@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.089701
-Revised: 2026/10/05 11:15:04.089701
+Revised: 2026/10/05 14:30:46.323355
 
 Saved players: add, edit field by field (validated), delete.
 """
@@ -23,8 +23,11 @@ def test_add_edit_and_list(players):
     ana = players.add()
     players.set_field(ana.id, "first_name", "  Ana ")
     players.set_field(ana.id, "bandai_id", "0123456789")
+    players.set_field(ana.id, "username", " ana_lago ")
+    players.set_field(ana.id, "phone_country", "es")
     [saved] = players.all()
     assert saved.first_name == "Ana" and saved.bandai_id == "0123456789"
+    assert saved.username == "ana_lago" and saved.phone_country == "ES" and saved.phone_country_code == "+34"
 
 
 def test_invalid_value_is_rejected_and_nothing_saved(players):

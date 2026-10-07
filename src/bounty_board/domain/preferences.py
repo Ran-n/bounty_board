@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/05 11:14:42.635774
+Revised: 2026/10/06 12:38:11.911113
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -14,7 +14,7 @@ from typing import Any
 
 from bounty_board.domain.events import REGIONAL
 
-KNOWN_REGIONS = ("Europe", "North America", "Oceania", "Latin America")
+KNOWN_REGIONS = ("Europe", "North America", "Oceania", "Latin America", "Middle East")
 ALL_REGIONS = "*"
 
 
@@ -54,6 +54,30 @@ class AlertSettings:
     registration_opening: bool = True
     tournament_types: list[str] = field(default_factory=lambda: [REGIONAL])
     """Tournament types that alert (Regional, Treasure Cup, ...); the others only show in the app."""
+    new_store_events: bool = True
+
+
+STORE_SEARCH_RADII_KM = (5, 10, 25, 50)
+"""Radii TCG+ can search around a point; the store radius is capped at the largest."""
+
+
+@dataclass(slots=True)
+class StoreEventSettings:
+    """Store events from Bandai TCG+, searched around the home location."""
+
+    enabled: bool = True
+    radius_km: int = 25
+    """Events this close to home are tracked and listed."""
+    alert_radius_km: int = 10
+    """Events this close to home alert; 0 = only favourite stores alert."""
+    favourite_stores: list[int] = field(default_factory=list)
+    """TCG+ organizer IDs whose events always alert, whatever the distance."""
+    remind_days_before: int = 1
+
+    def alerts_for(self, store_id: int, distance_km: float | None) -> bool:
+        if store_id in self.favourite_stores:
+            return True
+        return self.alert_radius_km > 0 and distance_km is not None and distance_km <= self.alert_radius_km
 
 
 @dataclass(slots=True)
@@ -76,11 +100,20 @@ class EventFilters:
 
 
 @dataclass(slots=True)
+class StoreFilters:
+    query: str = ""
+    favourites_only: bool = False
+    show_past: bool = False
+
+
+@dataclass(slots=True)
 class MapFilters:
     regions: list[str] | None = None
     """Region chips picked on the Map tab; ``None`` = every region."""
     types: list[str] | None = None
     """Tournament types picked on the Map tab; ``None`` = every type."""
+    stores: bool = False
+    """Store events shown on the Map tab."""
 
 
 @dataclass(slots=True)
@@ -98,6 +131,7 @@ class ViewState:
     tab: str = "regionals"
     regionals: RegionalFilters = field(default_factory=RegionalFilters)
     events: EventFilters = field(default_factory=EventFilters)
+    stores: StoreFilters = field(default_factory=StoreFilters)
     map: MapFilters = field(default_factory=MapFilters)
     window: WindowPlacement = field(default_factory=WindowPlacement)
 
@@ -114,6 +148,7 @@ class Settings:
     email: EmailSettings = field(default_factory=EmailSettings)
     telegram: TelegramSettings = field(default_factory=TelegramSettings)
     home: HomeLocation = field(default_factory=HomeLocation)
+    stores: StoreEventSettings = field(default_factory=StoreEventSettings)
     start_at_logon: bool = False
     close_to_tray: bool = False
     """Closing the window hides it to the tray instead of quitting."""

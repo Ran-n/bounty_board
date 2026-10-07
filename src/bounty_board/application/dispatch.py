@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/10/04 16:56:01.418113
+Revised: 2026/10/06 11:06:27.006948
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
@@ -101,4 +101,5 @@ def _to_notification(alert: Alert) -> NewNotification:
         link=alert.link,
         regional_id=alert.regional_id,
         page_url=alert.page_url,
+        store_event_id=alert.store_event_id,
     )

@@ -2,19 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.635389
-Revised: 2026/10/05 11:14:49.498157
+Revised: 2026/10/05 14:34:23.990318
 
-Entry price picking from ticket page text, typed price parsing, money labels.
+Entry price picking from ticket page text, money labels.
 
 Texts are trimmed from real organizer pages (RK9, Humanitix, Organized Play,
 Carta Magica, Olli Baba, CCG Eventos, Weeztix).
 """
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
-from bounty_board.domain.pricing import Money, find_ticket_price, page_currency, parse_price_input
+from bounty_board.domain.pricing import Money, find_ticket_price, page_currency
 
 
 @pytest.mark.parametrize(
@@ -95,32 +93,3 @@ def test_ties_without_repeats_go_to_the_first_amount():
 )
 def test_page_currency(html, currency):
     assert page_currency(html) == currency
-
-
-@pytest.mark.parametrize(
-    ("text", "default", "expected"),
-    [
-        ("38", "EUR", Money(3800, "EUR")),
-        ("38,50", "EUR", Money(3850, "EUR")),
-        ("€38,50", "USD", Money(3850, "EUR")),
-        ("45 USD", "EUR", Money(4500, "USD")),
-        ("$41", "CAD", Money(4100, "CAD")),
-        ("$41", "EUR", Money(4100, "$")),  # a dollar sign never becomes euros
-        ("1.234,56 €", "", Money(123456, "EUR")),
-        ("$1,234.56", "USD", Money(123456, "USD")),
-        ("25.000", "CLP", Money(2500000, "CLP")),
-        ("38", "", Money(3800, "$")),
-        ("  ", "EUR", None),
-        ("abc", "EUR", None),
-        ("38 euros please", "EUR", None),
-    ],
-)
-def test_parse_price_input(text, default, expected):
-    assert parse_price_input(text, default) == expected
-
-
-@pytest.mark.property
-@given(cents=st.integers(min_value=1, max_value=99_999_99), currency=st.sampled_from(["EUR", "GBP", "BRL", "CAD"]))
-def test_label_parses_back_to_the_same_money(cents, currency):
-    money = Money(cents, currency)
-    assert parse_price_input(money.label(), "") == money

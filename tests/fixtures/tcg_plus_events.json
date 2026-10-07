@@ -1,0 +1,76 @@
+{
+  "success": {
+    "code": 200,
+    "event_list": [
+      {
+        "id": 7566069,
+        "organizer_id": 7616,
+        "status_id": 11,
+        "start_datetime": "2026-10-10T17:00:00",
+        "timezone": "Europe\/Madrid",
+        "apply_start_datetime": "2026-09-18T14:00:00+00:00",
+        "max_join_count": 16,
+        "country_code": "ES",
+        "postcode": "36202",
+        "city_code": "Vigo",
+        "street_address": "Rúa do Príncipe 1",
+        "event_place_geo": {"x": 42.2310, "y": -8.7120},
+        "entry_type": 1,
+        "event_created_at": "2026-09-03T18:07:45+00:00",
+        "online_flag": "0",
+        "organizer_name": "Dragon  Cards",
+        "place_geo": {"x": 42.2310, "y": -8.7120},
+        "organizer_sns_url": "https:\/\/www.instagram.com\/dragon_cards",
+        "event_series_title": "[October 2026] OP Store Tournament Event",
+        "entryFee": "7.000",
+        "entry_fee_currency_code": "eur",
+        "organizer_url": "",
+        "is_arriving_first": true,
+        "is_canceled": false,
+        "is_capacity_hidden": false
+      },
+      {
+        "id": 7803030,
+        "organizer_id": 16676,
+        "start_datetime": "2026-10-11T10:30:00",
+        "timezone": "Europe\/Madrid",
+        "apply_start_datetime": null,
+        "max_join_count": 64,
+        "postcode": "",
+        "city_code": "Pontevedra",
+        "street_address": "Rua Michelena 5",
+        "event_place_geo": null,
+        "place_geo": {"x": 42.4300, "y": -8.6440},
+        "online_flag": "0",
+        "organizer_name": "Hobby Port",
+        "organizer_sns_url": "",
+        "event_series_title": "Store Championship October (Season 2)",
+        "entryFee": "12.500",
+        "entry_fee_currency_code": "€",
+        "organizer_url": "https:\/\/hobbyport.test",
+        "is_arriving_first": false,
+        "is_canceled": true,
+        "is_capacity_hidden": true
+      },
+      {
+        "id": 7000001,
+        "organizer_id": 1,
+        "start_datetime": "2026-10-12T20:00:00",
+        "timezone": "Europe\/Madrid",
+        "online_flag": "1",
+        "organizer_name": "Online League"
+      },
+      {
+        "id": 7000002,
+        "organizer_id": 2,
+        "start_datetime": "2026-10-12T20:00:00",
+        "timezone": "Mars\/Olympus_Mons",
+        "online_flag": "0",
+        "organizer_name": "Lost Store"
+      }
+    ],
+    "total": 4,
+    "counts_of_applied_events_this_month": 0,
+    "fair_play_status": 0
+  }
+}

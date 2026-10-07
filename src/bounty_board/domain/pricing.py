@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.249822
-Revised: 2026/10/05 11:14:47.753942
+Revised: 2026/10/05 14:34:23.231806
 
 Ticket prices: money values, and picking the Regional entry price out of a
 ticket page's text.
@@ -71,8 +71,6 @@ class TicketPrice:
 
     money: Money | None
     """``None``: the ticket page was read but showed no price."""
-    manual: bool
-    """Typed by the user; automatic lookups never overwrite it."""
     checked_at: dt.datetime
 
 
@@ -102,20 +100,6 @@ def find_ticket_price(text: str, currency_hint: str = "") -> Money | None:
     counts = Counter(money for _, money in scored)
     order = {money: -i for i, (_, money) in reversed(list(enumerate(scored)))}
     return max(scored, key=lambda pair: (pair[0], counts[pair[1]], order[pair[1]]))[1]
-
-
-def parse_price_input(text: str, default_currency: str) -> Money | None:
-    """A price the user typed ("38", "€38,50", "45 USD"); ``None`` when it isn't one."""
-    cleaned = text.strip()
-    if not cleaned:
-        return None
-    m = _AMOUNT.fullmatch(cleaned)
-    if m is not None:
-        return _money(m, default_currency)
-    bare = re.fullmatch(_NUMBER, cleaned)
-    if bare is None:
-        return None
-    return Money(_minor(cleaned), default_currency or "$")
 
 
 def _score(before: str, after: str) -> int:

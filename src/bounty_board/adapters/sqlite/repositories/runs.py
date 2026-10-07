@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.667714
-Revised: 2026/10/04 16:55:59.431236
+Revised: 2026/10/06 11:06:27.451881
 
 Persistence for check runs (when the site was last checked and how it went).
 """
@@ -34,6 +34,7 @@ class SqlRunLog:
         row.regionals_found = outcome.regionals_found
         row.alerts = outcome.alerts
         row.error = outcome.error
+        row.store_events_found = outcome.store_events_found
 
     def last(self) -> RunRecord | None:
         return self._first(select(CheckRunRow).where(CheckRunRow.finished_at.is_not(None)))
@@ -47,5 +48,7 @@ class SqlRunLog:
             return None
         outcome = None
         if row.ok is not None:
-            outcome = RunOutcome(row.ok, row.pages_found, row.regionals_found, row.alerts, row.error)
+            outcome = RunOutcome(
+                row.ok, row.pages_found, row.regionals_found, row.alerts, row.error, row.store_events_found
+            )
         return RunRecord(row.id, row.started_at, row.finished_at, outcome)

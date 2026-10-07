@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/05 11:14:43.053761
+Revised: 2026/10/06 12:38:11.775102
 
 App frame: navigation rail, header with check status and "Check now", and
 the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -13,7 +13,7 @@ import logging
 
 import flet as ft
 
-from bounty_board.application.board import RegionalView
+from bounty_board.application.board import RegionalView, StoreEventView
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
 from bounty_board.ui import toolkit as tk
@@ -24,10 +24,11 @@ from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
+from bounty_board.ui.views.stores import StoresView
 
 logger = logging.getLogger("bounty_board.ui.shell")
 
-TAB_IDS = ("regionals", "events", "map", "players", "alerts", "settings")
+TAB_IDS = ("regionals", "stores", "events", "map", "players", "alerts", "settings")
 """Saved as the open tab; "regionals" is the Tournaments tab (its id predates the other types)."""
 ALERTS_TAB = TAB_IDS.index("alerts")
 SETTINGS_TAB = TAB_IDS.index("settings")
@@ -47,6 +48,7 @@ class Shell:
                 ft.Icons.EMOJI_EVENTS_OUTLINED,
                 RegionalsView(page, services, show_on_map=self.show_on_map),
             ),
+            ("Stores", ft.Icons.STOREFRONT_OUTLINED, StoresView(page, services, show_on_map=self.show_store_on_map)),
             ("All events", ft.Icons.VIEW_MODULE_OUTLINED, EventsView(page, services)),
             ("Map", ft.Icons.MAP_OUTLINED, self._map),
             ("Players", ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
@@ -99,9 +101,22 @@ class Shell:
             tk.open_url(self._page, maps_link(v.regional.venue))
             return
         self._map.focus(v.id)
+        self._open_map()
+
+    def _open_map(self) -> None:
         self._rail.selected_index = MAP_TAB
         self._show_tab(MAP_TAB)
+        self._s.settings.update(lambda s: setattr(s.view, "tab", TAB_IDS[MAP_TAB]))
         self._page.update()
+
+    def show_store_on_map(self, v: StoreEventView) -> None:
+        """Map tab focused on the store of ``v``; Google Maps when TCG+ gave no coordinates."""
+        if v.event.coordinates is None:
+            tk.show_message(self._page, "This store has no map position on TCG+; opening it in Google Maps instead.")
+            tk.open_url(self._page, maps_link(v.event.address))
+            return
+        self._map.focus_store(v.event.store_id)
+        self._open_map()
 
     def check_now(self) -> None:
         logger.info("check requested from the UI")
@@ -126,7 +141,7 @@ class Shell:
         self._check.disabled = scheduler.checking
         self._status.color = tk.MUTED
         if scheduler.checking:
-            self._status.value = "Checking the official site…"
+            self._status.value = "Checking for events…"
         elif scheduler.last_error:
             self._status.value, self._status.color = f"Background error: {scheduler.last_error}", tk.color("danger")
         else:
@@ -144,6 +159,8 @@ class Shell:
         if not run.outcome.ok:
             return f"Last check failed {ago}: {run.outcome.error[:120]}", tk.color("danger")
         text = f"Checked {ago} · {run.outcome.pages_found} events · {run.outcome.regionals_found} tournaments"
+        if run.outcome.store_events_found:
+            text += f" · {run.outcome.store_events_found} store events"
         if run.outcome.error:
             return text + " · some pages failed", tk.color("changed")
         return text, tk.MUTED

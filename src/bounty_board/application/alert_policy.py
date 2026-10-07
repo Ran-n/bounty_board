@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.853690
-Revised: 2026/10/05 11:14:41.012702
+Revised: 2026/10/06 11:33:20.719450
 
 Which detected changes become alerts, given the user's preferences.
 """
@@ -14,13 +14,21 @@ from bounty_board.domain.events import REGIONAL, EventPage, Regional
 from bounty_board.domain.preferences import Settings
 
 
-def page_alerts(diff: Diff[str, EventPage], previous: dict[str, EventPage], settings: Settings) -> list[Alert]:
+def page_alerts(
+    diff: Diff[str, EventPage],
+    previous: dict[str, EventPage],
+    settings: Settings,
+    locations: dict[str, str] | None = None,
+) -> list[Alert]:
+    """``locations`` maps new pages' URLs to where they take place, for their alerts."""
+    where = locations or {}
+
     def wanted(page: EventPage) -> bool:
         return settings.matches_keywords(f"{page.title} {page.kind}")
 
     found: list[Alert] = []
     if settings.alerts.new_events:
-        found += [alerts.new_event(p) for p in diff.added if wanted(p)]
+        found += [alerts.new_event(p, where.get(p.url, "")) for p in diff.added if wanted(p)]
     if settings.alerts.changes:
         found += [alerts.event_changed(m.value, m.changes) for m in diff.changed if wanted(m.value)]
     if settings.alerts.removals:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.021694
-Revised: 2026/10/05 11:15:04.021694
+Revised: 2026/10/05 15:19:32.755944
 
 Player details and their validation.
 """
@@ -22,9 +22,26 @@ def test_names():
     assert Player().display_name == "Unnamed player" and Player().full_name == ""
 
 
+def test_display_name_falls_back_to_the_username():
+    assert Player(username="ana_lago").display_name == "ana_lago"
+    assert Player(first_name="Ana", username="ana_lago").display_name == "Ana"
+
+
 def test_cleaned_strips_every_text_field_and_keeps_the_id():
     player = Player(id=3, first_name="  Ana ", email=" a@b.example\t").cleaned()
     assert player == Player(id=3, first_name="Ana", email="a@b.example")
+
+
+def test_phone_country_code_and_full_phone_come_from_the_country():
+    assert Player(phone_country="ES", phone="600 000 000").phone_country_code == "+34"
+    assert Player(phone_country="ES", phone="600 000 000").full_phone == "+34 600 000 000"
+    assert Player(phone_country="CA").phone_country_code == "+1"
+    assert Player(phone="600").full_phone == "600" and Player(phone="600").phone_country_code == ""
+    assert Player(phone_country="ES").full_phone == ""
+
+
+def test_cleaned_upper_cases_the_phone_country():
+    assert Player(phone_country=" es ").cleaned().phone_country == "ES"
 
 
 def test_every_copyable_field_exists_on_player():
@@ -40,6 +57,16 @@ def test_every_copyable_field_exists_on_player():
         ("phone", "+34 600 123 456", True),
         ("phone", "(555) 123-4567", True),
         ("phone", "call me", False),
+        ("phone_country", "ES", True),
+        ("phone_country", "es", True),
+        ("phone_country", "+34", False),
+        ("phone_country", "Spain", False),
+        ("phone_country", "ZZ", False),
+        ("country", "Spain", True),
+        ("country", "réunion", True),
+        ("country", "ES", False),
+        ("country", "Narnia", False),
+        ("username", "Ana_Lago 99!", True),
         ("bandai_id", "0123456789", True),
         ("bandai_id", "ABC123", False),
         ("birth_date", "2001-04-23", True),

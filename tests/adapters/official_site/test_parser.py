@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.895018
-Revised: 2026/10/05 11:14:44.296842
+Revised: 2026/10/06 11:33:21.116181
 
 Parser tests against saved copies of the real pages (tests/fixtures, 2026-10-04).
 """
@@ -13,6 +13,7 @@ from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
     is_tournament_page,
     parse_event_pages,
+    parse_page_location,
     parse_prize_pictures,
     parse_prizes,
     parse_regionals,
@@ -60,6 +61,46 @@ def test_regional_without_registration_link_falls_back_to_page():
     html = "<h5>Europe</h5><div><h5>Org</h5> Date: May 1, 2026<br> Venue: Hall, Vigo, Spain</div>"
     [r] = parse_regionals(html, "https://p.test")
     assert r.link == "https://p.test" and r.region == "Europe" and r.venue == "Hall, Vigo, Spain"
+
+
+def test_convention_page_is_one_event_at_its_location(fixture_html):
+    url = "https://en.onepiece-cardgame.com/events/02_483.html"
+    [r] = parse_regionals(fixture_html("convention.html"), url)
+    assert r.organizer == "tabletop.me 2026" and r.date_text == "November 6 - 8, 2026"
+    assert r.venue == "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates"
+    assert r.region == "Middle East" and r.link == "https://tabletop-me.platinumlist.net/" and r.page_url == url
+
+
+def test_fest_page_is_one_event_from_its_venue_and_address_lines(fixture_html):
+    [r] = parse_regionals(fixture_html("fest.html"), "https://p.test")
+    assert r.organizer == "BANDAI CARD GAMES Fest 26-27 in LONDON" and r.date_text == "January 15-17, 2027"
+    assert r.venue == "ExCel London Hall 1-11, Royal Victoria Dock, 1 Western Gateway, London E16 1XL"
+    assert r.region == "Europe" and r.link == "https://p.test"
+
+
+def test_location_drops_booth_lines_and_venue_label():
+    html = (
+        "<h2>Show</h2><h4>Date</h4><p>May 1, 2026</p>"
+        "<h4>Location</h4><p>Venue: <br> Hall A<br> Booth: F69<br>Messeplatz 1, Essen, Germany</p><h4>Admission</h4>x"
+    )
+    assert parse_page_location(html) == "Hall A, Messeplatz 1, Essen, Germany"
+    [r] = parse_regionals(html, "https://p.test")
+    assert r.venue == "Hall A, Messeplatz 1, Essen, Germany" and r.date_text == "May 1, 2026" and r.organizer == "Show"
+
+
+def test_listed_events_win_over_page_details():
+    html = (
+        "<h4>Location</h4><p>Elsewhere, Spain</p><h4>Date</h4><p>May 2, 2026</p>"
+        "<h5>Europe</h5><div><h5>Org</h5> Date: May 1, 2026<br> Venue: Hall, Vigo, Spain</div>"
+    )
+    [r] = parse_regionals(html, "https://p.test")
+    assert r.organizer == "Org" and r.venue == "Hall, Vigo, Spain"
+
+
+def test_page_without_date_or_location_has_no_single_event():
+    assert parse_regionals("<h4>Location</h4><p>Hall, Essen, Germany</p>", "x") == []
+    assert parse_regionals("<h4>Date</h4><p>May 1, 2026</p>", "x") == []
+    assert parse_page_location("<h3>Rules</h3>") == ""
 
 
 def test_relative_card_urls_are_made_absolute():

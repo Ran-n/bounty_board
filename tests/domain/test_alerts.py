@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/05 11:14:45.483546
+Revised: 2026/10/06 11:33:21.038903
 """
 
 import datetime as dt
@@ -45,6 +45,15 @@ def test_page_alerts():
     assert alerts.new_event(p).headline == "NEW: Treasure Cup December 2026 (December 2026 onwards)"
     assert alerts.event_removed(p).kind is AlertKind.EVENT_REMOVED
     assert "Title: A → B" in alerts.event_changed(p, (FieldChange("title", "A", "B"),)).detail
+    assert "Location" not in alerts.new_event(p).detail
+
+
+def test_new_event_says_where_it_is():
+    p = page(title="tabletop.me 2026", period="November 6 - 8, 2026")
+    a = alerts.new_event(p, "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates")
+    assert a.headline == "NEW: tabletop.me 2026 (November 6 - 8, 2026) - Dubai, United Arab Emirates"
+    assert "  Location: The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates\n" in a.detail
+    assert a.detail.endswith(p.url)
 
 
 def test_summary_lists_upcoming_or_says_none():

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/10/05 11:14:43.901126
+Revised: 2026/10/06 11:06:27.913592
 
 Settings tab: every preference, edited in place.
 """
@@ -15,6 +15,7 @@ from bounty_board.ui.views.settings.appearance import appearance_section
 from bounty_board.ui.views.settings.channels import channels_section
 from bounty_board.ui.views.settings.following import alerts_section, following_section
 from bounty_board.ui.views.settings.place_system import home_section, system_section
+from bounty_board.ui.views.settings.stores import store_events_section
 
 
 class SettingsView:
@@ -37,5 +38,6 @@ class SettingsView:
             alerts_section(page, s),
             channels_section(page, s),
             home_section(page, s),
+            store_events_section(page, s),
             system_section(page, s),
         ]

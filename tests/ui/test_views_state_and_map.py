@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/05 11:14:50.076345
+Revised: 2026/10/06 11:26:59.170796
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -15,8 +15,9 @@ import flet_map as fm
 import pytest
 
 from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.ui import themes
-from bounty_board.ui.shell import MAP_TAB, Shell
+from bounty_board.ui.shell import MAP_TAB, TAB_IDS, Shell
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import DOT_SIZE, FOCUS_ZOOM, LABEL_ZOOM, TILES, MapView
 from bounty_board.ui.views.regionals import RegionalsView
@@ -52,6 +53,11 @@ def pin_texts(view: MapView) -> list[str]:
 
 def organizer(services, name):
     return next(v for v in services.board.regionals() if v.regional.organizer == name)
+
+
+def set_price(uow, clock, regional_id, money):
+    with uow() as u:
+        u.prices.put(regional_id, TicketPrice(money, checked_at=clock()))
 
 
 # ------------------------------------------------------------ remembered filters
@@ -114,42 +120,20 @@ def test_card_prizes_expand_in_place(fake_page, services, seeded):
     assert "Promotion Playmat x1" not in texts(view.control)
 
 
-def test_card_price_editor_rejects_saves_and_clears(fake_page, services, seeded):
+def test_cards_offer_no_way_to_type_a_price(fake_page, services, seeded):
     view = RegionalsView(fake_page, services)
     view.refresh()
-    first(view.control, ft.TextButton, content="Price").on_click(None)
-    field = first(view.control, ft.TextField, label="Entry price")
-    field.update = lambda: None
-    field.value = "cheap"
-    field.on_submit(None)
-    assert "Not a price" in field.error
-    field.value = "€38,50"
-    field.on_submit(None)
-    assert "€38.50 entry" in texts(view.control)
-    assert not any(isinstance(c, ft.TextField) and c.label == "Entry price" for c in walk(view.control))
+    assert not any(c.content == "Price" for c in walk(view.control) if isinstance(c, ft.TextButton))
 
-    first(view.control, ft.TextButton, content="Price").on_click(None)
-    clear = first(view.control, ft.TextButton, content="Clear")
-    assert not clear.disabled
-    clear.on_click(None)
+
+def test_price_badge_shows_only_a_known_price_and_where_it_came_from(fake_page, services, seeded, uow, clock):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
     assert not any(t.endswith(" entry") for t in texts(view.control))
-
-
-def test_price_editor_cancel_closes_without_saving(fake_page, services, seeded):
-    view = RegionalsView(fake_page, services)
-    view.refresh()
-    first(view.control, ft.TextButton, content="Price").on_click(None)
-    first(view.control, ft.TextButton, content="Cancel").on_click(None)
-    assert not any(isinstance(c, ft.TextField) and c.label == "Entry price" for c in walk(view.control))
-    assert all(v.price is None for v in services.board.regionals())
-
-
-def test_price_badge_says_where_the_price_came_from(fake_page, services, seeded):
-    services.prices.set_manual(organizer(services, "Soon").id, "40")
-    view = RegionalsView(fake_page, services)
+    set_price(uow, clock, organizer(services, "Soon").id, Money(4000, "EUR"))
     view.refresh()
     badge = next(
-        c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip and "Set by hand" in c.tooltip
+        c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip and "ticket page" in c.tooltip
     )
     assert badge.content.value == "€40 entry"
 
@@ -159,7 +143,7 @@ def test_price_badge_says_where_the_price_came_from(fake_page, services, seeded)
 
 def test_map_pins_show_date_and_price(fake_page, services, seeded, uow, clock):
     locate(uow, clock)
-    services.prices.set_manual(organizer(services, "Soon").id, "38")
+    set_price(uow, clock, organizer(services, "Soon").id, Money(3800, "EUR"))
     view = MapView(fake_page, services)
     view.refresh()
     assert pin_texts(view) == [
@@ -302,6 +286,33 @@ def test_map_home_pin(fake_page, services):
     assert marker_layers[1] is view._markers  # events drawn above home
 
 
+def test_map_pick_home_by_clicking(fake_page, services, wired):
+    view = MapView(fake_page, services)
+    view.refresh()
+    tap = SimpleNamespace(coordinates=fm.MapLatitudeLongitude(42.43, -8.64))
+    view._on_tap(tap)  # not picking: clicks on the map do nothing
+    assert not services.settings.current.home.is_set
+    button = view._pick_button
+    button.on_click(None)
+    assert button.selected and view._status.value.startswith("Click the map")
+    view._on_tap(tap)
+    home = services.settings.current.home
+    assert (home.latitude, home.longitude) == (42.43, -8.64) and home.label.startswith("Map point")
+    assert not button.selected and not view._status.value.startswith("Click the map")
+    assert view._home_layer.markers[0].coordinates == fm.MapLatitudeLongitude(42.43, -8.64)
+    assert wired.scheduler._force_check  # stores are searched around the new home right away
+    fake_page.show_dialog.assert_called()
+
+
+def test_map_pick_home_can_be_cancelled(fake_page, services):
+    view = MapView(fake_page, services)
+    view.refresh()
+    view._pick_button.on_click(None)
+    view._pick_button.on_click(None)
+    view._on_tap(SimpleNamespace(coordinates=fm.MapLatitudeLongitude(1, 2)))
+    assert not services.settings.current.home.is_set and not view._pick_button.selected
+
+
 # ------------------------------------------------------------------ shell
 
 
@@ -327,12 +338,15 @@ def test_shell_restores_the_last_tab_and_saves_every_filter(fake_page, services,
     services.settings.update(lambda s: setattr(s.view, "tab", "events"))
     shell = Shell(fake_page, services)
     shell.start()
-    assert shell._title.value == "All events" and shell._rail.selected_index == 1
+    events_tab, stores_tab = TAB_IDS.index("events"), TAB_IDS.index("stores")
+    assert shell._title.value == "All events" and shell._rail.selected_index == events_tab
     shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=MAP_TAB)))
     assert services.settings.current.view.tab == "map"
-    shell._tabs[1][2]._search.value = "typed, never left the field"
+    shell._tabs[events_tab][2]._search.value = "typed, never left the field"
+    shell._tabs[stores_tab][2]._search.value = "dragon"
     services.settings.update(shell.save_into)
     assert services.settings.current.view.events.query == "typed, never left the field"
+    assert services.settings.current.view.stores.query == "dragon"
 
 
 def test_shell_ignores_an_unknown_saved_tab(fake_page, services):

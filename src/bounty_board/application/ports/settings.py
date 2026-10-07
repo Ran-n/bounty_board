@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.563455
-Revised: 2026/10/04 16:56:00.687184
+Revised: 2026/10/06 11:02:52.791847
 
 Ports: user preferences and the secrets that must not sit in plain files.
 """

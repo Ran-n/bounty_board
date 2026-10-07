@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/05 11:16:14.926262
+Revised: 2026/10/06 12:38:11.492000
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -14,7 +14,14 @@ venue share one pin. Tapping a pin opens a side panel with those events.
 Type and region chips (remembered between runs) pick what is shown; the
 Tournaments list's "Map" button focuses one event here, whatever the chips
 say. Tile credits sit behind the ⓘ button in the corner, as the tile
-licences require.
+licences require. The home button under the zoom buttons picks the home
+location by clicking the map: the base for distances and store events. The
+"Store events" chip adds a pin per store near home (map_stores); the Stores
+tab's "Map" button focuses one here, whatever the chip says.
+
+Chips only swap pins and the camera stays put; focusing moves the existing
+camera. The map is only rebuilt for "Show every pin" or a theme change, since
+a rebuild reloads every tile.
 """
 
 import datetime as dt
@@ -26,12 +33,15 @@ import flet_map as fm
 from bounty_board.application.board import RegionalView
 from bounty_board.application.board_filters import RegionalFilter, filter_regionals, group_by_place
 from bounty_board.application.services import AppServices
+from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.preferences import Settings
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label, maps_link, price_label
+from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
-from bounty_board.ui.views.event_bits import player_strip, price_badge, prize_table
+from bounty_board.ui.views.event_bits import picture_viewer, player_strip, price_badge, prize_table
+from bounty_board.ui.views.map_stores import StorePlace, store_panel, store_pin, store_places
 
 _ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
 TILES = {
@@ -52,6 +62,8 @@ PIN_WIDTH, PIN_HEIGHT = 200, 60
 PIN_TYPE_NAMES = {"Extra Grand Battle": "EGB"}
 """Shorter tournament type names where pin space is tight."""
 DOT_SIZE = 18
+PICK_HOME_TIP = "Pick home on the map: the base for distances and store events"
+PICKING_TEXT = "Click the map where your home base is (click ✕ to cancel)."
 PANEL_WIDTH = 360
 _SHADOW = ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK), offset=ft.Offset(0, 2))
 
@@ -67,10 +79,32 @@ class MapView:
         self._focus_id: int | None = None
         self._selected: int | None = None
         """ID of the first Regional at the pin whose panel is open."""
+        self._stores_chip = ft.Chip(
+            label="Store events",
+            leading=ft.Icon(ft.Icons.STOREFRONT_OUTLINED),
+            selected=saved.stores,
+            on_select=lambda _: self._filters_changed(),
+        )
+        self._store_places: list[StorePlace] = []
+        self._focus_store: int | None = None
+        self._selected_store: int | None = None
+        """TCG+ ID of the store whose panel is open."""
+        self._move_pending = False
+        """Move the camera to the focused event on the next refresh (when the map already exists)."""
+        self._pin_cache = CardCache()
         self._prizes_open: set[int] = set()
         self._players_open: set[int] = set()
         self._map: fm.Map | None = None
         self._markers = fm.MarkerLayer(markers=[])
+        self._home_layer = fm.MarkerLayer(markers=[])
+        self._picking_home = False
+        """The next click on the map sets the home location."""
+        self._pick_button = ft.IconButton(
+            ft.Icons.ADD_HOME_OUTLINED,
+            selected_icon=ft.Icons.CLOSE,
+            tooltip=PICK_HOME_TIP,
+            on_click=lambda _: self._toggle_picking(),
+        )
         self._map_dark: bool | None = None
         self._rebuild = True
         self._zoom = LABEL_ZOOM
@@ -81,6 +115,7 @@ class MapView:
         stage = ft.Stack([self._holder, ft.Container(self._camera_buttons(), right=12, top=12)], expand=True)
         self.control = ft.Column(
             [
+                ft.Row([self._stores_chip], spacing=6),
                 self._types.control,
                 self._regions.control,
                 self._status,
@@ -104,24 +139,49 @@ class MapView:
         if focused is not None and focused not in upcoming:
             upcoming.append(focused)
         self._places = group_by_place(upcoming)
+        stores_on = bool(self._stores_chip.selected)
+        store_views = board.store_events() if stores_on or self._focus_store is not None else []
+        self._store_places = [
+            p
+            for p in store_places(store_views, board.now(), self._focus_store)
+            if stores_on or p[0].event.store_id == self._focus_store
+        ]
         located = sum(len(p) for p in self._places)
         missing = len(upcoming) - located
         self._status.value = f"{located} upcoming tournaments on the map" + (
             f" · {missing} not located yet (looked up in the background)" if missing else ""
         )
+        if stores_on:
+            events = sum(len(p) for p in self._store_places)
+            self._status.value += f" · {events} store events at {len(self._store_places)} stores"
+        self._status.color = tk.MUTED
+        if self._picking_home:
+            self._status.value, self._status.color = PICKING_TEXT, tk.color("info")
         if self._rebuild or self._map is None or self._map_dark != themes.active().dark:
             self._holder.content = self._build_map()
-            self._rebuild = False
+            self._rebuild = self._move_pending = False
+        elif self._move_pending:
+            self._move_pending = False
+            self._move_to_focus()
         self._markers.markers = self._pins()
+        self._home_layer.markers = self._home_pin()
         self._render_panel()
 
     def focus(self, regional_id: int) -> None:
         """Centre on one tournament and open its panel the next time the tab is shown."""
         self._focus_id = self._selected = regional_id
-        self._rebuild = True
+        self._focus_store = self._selected_store = None
+        self._move_pending = True
+
+    def focus_store(self, store_id: int) -> None:
+        """Centre on one store and open its panel the next time the tab is shown, even with store events hidden."""
+        self._focus_store = self._selected_store = store_id
+        self._focus_id = self._selected = None
+        self._move_pending = True
 
     def save_into(self, s: Settings) -> None:
         s.view.map.regions, s.view.map.types = self._regions.saved, self._types.saved
+        s.view.map.stores = bool(self._stores_chip.selected)
 
     # --------------------------------------------------------------- map
 
@@ -129,13 +189,13 @@ class MapView:
         palette = themes.active()
         self._map_dark = palette.dark
         home = self._s.settings.current.home
-        points = [_coordinates(p[0]) for p in self._places]
+        points = [_coordinates(p[0]) for p in self._places] + [_store_coordinates(p) for p in self._store_places]
         if home.is_set:
             points.append(fm.MapLatitudeLongitude(home.latitude, home.longitude))
-        focus = next((p[0] for p in self._places if any(v.id == self._focus_id for v in p)), None)
+        focus = self._focus_point()
         fit = None
         if focus is not None:
-            center, zoom = _coordinates(focus), FOCUS_ZOOM
+            center, zoom = focus, FOCUS_ZOOM
         else:
             center, zoom = (points[0] if points else EUROPE), 4.5
             if len(points) >= 2:
@@ -152,10 +212,11 @@ class MapView:
             min_zoom=2,
             max_zoom=TILE_MAX_ZOOM + 2,
             on_position_change=self._on_move,
+            on_tap=self._on_tap,
             layers=[
                 fm.TileLayer(url_template=base, user_agent_package_name=USER_AGENT, max_native_zoom=TILE_MAX_ZOOM),
                 fm.TileLayer(url_template=labels, user_agent_package_name=USER_AGENT, max_native_zoom=TILE_MAX_ZOOM),
-                fm.MarkerLayer(markers=self._home_pin()),
+                self._home_layer,
                 self._markers,
                 self._attribution(palette),
             ],
@@ -190,6 +251,7 @@ class MapView:
                     ft.IconButton(ft.Icons.ADD, tooltip="Zoom in", on_click=lambda _: run(lambda m: m.zoom_in())),
                     ft.IconButton(ft.Icons.REMOVE, tooltip="Zoom out", on_click=lambda _: run(lambda m: m.zoom_out())),
                     ft.IconButton(ft.Icons.FIT_SCREEN, tooltip="Show every pin", on_click=lambda _: self._fit_all()),
+                    self._pick_button,
                 ],
                 spacing=0,
                 tight=True,
@@ -223,7 +285,44 @@ class MapView:
         ]
 
     def _pins(self) -> list[fm.Marker]:
-        return [self._pin(place) for place in self._places]
+        """Every pin; pins that look the same are reused, so a refresh sends the window only what changed."""
+        theme, labelled = themes.active(), self._zoom >= LABEL_ZOOM
+        pins = [
+            self._pin_cache.get(
+                ("event", tuple(place), self._is_selected(place), labelled, self._role(place[0]), theme),
+                lambda place=place: self._pin(place),
+            )
+            for place in self._places
+        ]
+        pins += [
+            self._pin_cache.get(
+                ("store", place, place[0].event.store_id == self._selected_store, labelled, theme),
+                lambda place=place: store_pin(
+                    place, place[0].event.store_id == self._selected_store, labelled, self._select_store
+                ),
+            )
+            for place in self._store_places
+        ]
+        self._pin_cache.done()
+        return pins
+
+    def _focus_point(self) -> fm.MapLatitudeLongitude | None:
+        """Where the focused tournament or store is, if it is on the map."""
+        event = next((p[0] for p in self._places if any(v.id == self._focus_id for v in p)), None)
+        if event is not None:
+            return _coordinates(event)
+        store = next((p for p in self._store_places if p[0].event.store_id == self._focus_store), None)
+        return _store_coordinates(store) if store is not None else None
+
+    def _move_to_focus(self) -> None:
+        target, built = self._focus_point(), self._map
+        if target is None or built is None:
+            return
+
+        async def move() -> None:
+            await built.move_to(target, FOCUS_ZOOM)
+
+        self._page.run_task(move)
 
     def _pin(self, place: list[RegionalView]) -> fm.Marker:
         palette = themes.active()
@@ -311,9 +410,34 @@ class MapView:
             self._markers.markers = self._pins()
             self._page.update()
 
+    # -------------------------------------------------------------- home
+
+    def _toggle_picking(self) -> None:
+        self._picking_home = not self._picking_home
+        self._pick_button.selected = self._picking_home
+        self._pick_button.tooltip = "Cancel" if self._picking_home else PICK_HOME_TIP
+        self._refresh_and_update()
+
+    def _on_tap(self, e: fm.MapTapEvent) -> None:
+        if not self._picking_home:
+            return
+        point = Coordinates(e.coordinates.latitude, e.coordinates.longitude)
+        self._s.geocoding.set_home_at(point)
+        self._toggle_picking()
+        self._s.scheduler.trigger_check()  # search store events around the new home now
+        tk.show_message(self._page, "Home set here. Distances and store events now start from this point.")
+
     # ------------------------------------------------------------- panel
 
     def _render_panel(self) -> None:
+        store = next((p for p in self._store_places if p[0].event.store_id == self._selected_store), None)
+        if store is not None:
+            body = store_panel(
+                store, self._s.board.today(), self._open, self._toggle_favourite, lambda: self._select_store(None)
+            )
+            self._show_panel(body)
+            return
+        self._selected_store = None
         place = next((p for p in self._places if any(v.id == self._selected for v in p)), None)
         if place is None:
             self._selected = None
@@ -327,6 +451,9 @@ class MapView:
         body: list[ft.Control] = [header]
         for v in place:
             body += [ft.Divider(height=1), *self._event_block(v, today)]
+        self._show_panel(body)
+
+    def _show_panel(self, body: list[ft.Control]) -> None:
         self._panel.content = ft.Column(body, spacing=6, scroll=ft.ScrollMode.AUTO)
         self._panel.bgcolor = ft.Colors.SURFACE_CONTAINER_LOW
         self._panel.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
@@ -380,7 +507,12 @@ class MapView:
             )
         if prizes_open:
             block.append(
-                prize_table(v.prizes, v.prize_pictures, lambda url, caption: tk.show_picture(self._page, url, caption))
+                prize_table(
+                    v.prizes,
+                    v.prize_pictures,
+                    picture_viewer(self._page, self._s.pictures.image),
+                    self._s.pictures.image,
+                )
             )
         return block
 
@@ -399,13 +531,21 @@ class MapView:
         self._page.update()
 
     def _filters_changed(self) -> None:
-        self._focus_id = None
-        self._rebuild = True
+        """Chips only change the pins; the camera stays where it is (rebuilding the map reloads every tile)."""
+        self._focus_id = self._focus_store = None
         self._s.settings.update(self.save_into)
         self._refresh_and_update()
 
     def _select(self, regional_id: int | None) -> None:
-        self._selected = regional_id
+        self._selected, self._selected_store = regional_id, None
+        self._refresh_and_update()
+
+    def _select_store(self, store_id: int | None) -> None:
+        self._selected_store, self._selected = store_id, None
+        self._refresh_and_update()
+
+    def _toggle_favourite(self, store_id: int) -> None:
+        self._s.stores.toggle_favourite(store_id)
         self._refresh_and_update()
 
     def _toggle_prizes(self, regional_id: int) -> None:
@@ -414,7 +554,7 @@ class MapView:
         self._page.update()
 
     def _fit_all(self) -> None:
-        self._focus_id = None
+        self._focus_id = self._focus_store = None
         self._rebuild = True
         self._refresh_and_update()
 
@@ -428,3 +568,8 @@ class MapView:
 
 def _coordinates(v: RegionalView) -> fm.MapLatitudeLongitude:
     return fm.MapLatitudeLongitude(v.coordinates.latitude, v.coordinates.longitude)
+
+
+def _store_coordinates(place: StorePlace) -> fm.MapLatitudeLongitude:
+    where = place[0].event.coordinates
+    return fm.MapLatitudeLongitude(where.latitude, where.longitude)

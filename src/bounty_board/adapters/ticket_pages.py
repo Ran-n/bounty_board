@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/10/05 11:14:47.083740
+Revised: 2026/10/06 11:02:52.862864
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -13,8 +13,9 @@ front of the page text. An organizer page without offers that links to an
 Eventbrite event (PPG's pages do) has up to ``MAX_FOLLOWED`` of those read too.
 
 Pages that build their price with JavaScript (Weeztix, SangSang, Weezevent
-widgets) or block scripted visitors (Tixr) yield no price; the user can set
-one by hand instead.
+widgets) yield no price. Shops behind a bot wall (Tixr uses DataDome) refuse
+every scripted visitor on purpose; that is logged at INFO, not as a fault, and
+those Regionals get no price.
 """
 
 import json
@@ -38,6 +39,7 @@ MAX_FOLLOWED = 2
 _LINKED_TICKETS = re.compile(r"https?://(?:www\.)?eventbrite\.[a-z.]+/e/[\w-]+")
 _STRUCTURED = re.compile(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
 _OFFER_TYPES = {"Offer", "AggregateOffer"}
+_BOT_WALL_HEADERS = {"x-datadome": "DataDome", "cf-mitigated": "Cloudflare"}
 
 
 class HttpTicketPages:
@@ -68,9 +70,28 @@ class HttpTicketPages:
             )
             response.raise_for_status()
         except httpx.HTTPError as ex:
-            logger.warning("ticket page %s unavailable: %s", url, ex)
-            raise TicketPageError(f"{url}: {ex}") from ex
+            reason = _reason(ex)
+            wall = _bot_wall(ex)
+            if wall:
+                logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", url, wall, reason)
+            else:
+                logger.warning("ticket page %s unavailable: %s", url, reason)
+            raise TicketPageError(f"{url}: {reason}") from ex
         return response.text
+
+
+def _reason(ex: httpx.HTTPError) -> str:
+    """One-line cause: the status for HTTP errors (httpx's text spans two lines), else the error itself."""
+    if isinstance(ex, httpx.HTTPStatusError):
+        return f"HTTP {ex.response.status_code} {ex.response.reason_phrase}"
+    return f"{type(ex).__name__}: {ex}"
+
+
+def _bot_wall(ex: httpx.HTTPError) -> str:
+    """Name of the bot protection that refused the request, or ``""`` for an ordinary failure."""
+    if not isinstance(ex, httpx.HTTPStatusError) or ex.response.status_code != 403:
+        return ""
+    return next((name for header, name in _BOT_WALL_HEADERS.items() if header in ex.response.headers), "")
 
 
 def offer_lines(page: str) -> list[str]:

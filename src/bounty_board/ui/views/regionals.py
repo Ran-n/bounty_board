@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/05 11:19:50.471667
+Revised: 2026/10/06 12:38:11.629194
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, tournament types, regions, past/removed, distance) and the
 month-grouped list of cards. Filters are remembered between runs.
 """
 
+import datetime as dt
 from collections.abc import Callable
 
 import flet as ft
@@ -16,12 +17,16 @@ import flet as ft
 from bounty_board.application.board import RegionalView
 from bounty_board.application.board_filters import RegionalFilter, filter_regionals, group_by_month
 from bounty_board.application.services import AppServices
-from bounty_board.application.ticket_prices import InvalidPrice
+from bounty_board.domain.events import FieldChange
+from bounty_board.domain.players import Player
 from bounty_board.domain.preferences import ALL_REGIONS, Settings
+from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.calendar_export import export_calendar
 from bounty_board.ui.formatting import maps_link
+from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.event_bits import picture_viewer
 from bounty_board.ui.views.regional_card import CardContext, regional_card
 
 DISTANCES = (0, 100, 250, 500, 1000, 2000)
@@ -39,8 +44,8 @@ class RegionalsView:
         self._regions: list[str] = []
         self._selected: set[str] | None = set(saved.regions) if saved.regions is not None else None
         self._expanded: set[int] = set()
+        self._cards = CardCache()
         self._prizes_open: set[int] = set()
-        self._editing_price: set[int] = set()
         self._players_open: set[int] = set()
         self._types = ChipFilter(saved.types, self._changed)
         self._search = ft.TextField(
@@ -133,39 +138,65 @@ class RegionalsView:
         now, today = board.now(), board.today()
         players = self._s.players.all() if self._players_open else []
         items: list[ft.Control] = []
+        theme = themes.active()
         for month, views in group_by_month(shown):
-            items.append(ft.Container(tk.section_title(month), padding=ft.Padding.only(top=8)))
-            for v in views:
-                ctx = CardContext(
-                    now=now,
-                    today=today,
-                    remind_days=settings.remind_days_before,
-                    open_url=lambda url: tk.open_url(self._page, url),
-                    add_to_calendar=lambda one: self._export([one]),
-                    toggle_history=lambda rid: self._toggle(self._expanded, rid),
-                    history=board.changes(v.id) if v.id in self._expanded else None,
-                    show_on_map=self._show_on_map,
-                    show_picture=lambda url, caption: tk.show_picture(self._page, url, caption),
-                    toggle_prizes=lambda rid: self._toggle(self._prizes_open, rid),
-                    prizes_open=v.id in self._prizes_open,
-                    toggle_price=lambda rid: self._toggle(self._editing_price, rid),
-                    editing_price=v.id in self._editing_price,
-                    save_price=self._save_price,
-                    players=players,
-                    show_players=self._show_players,
-                    players_open=v.id in self._players_open,
-                    copy=lambda value, what: tk.copy_to_clipboard(self._page, value, what),
+            items.append(
+                self._cards.get(
+                    ("month", month, theme),
+                    lambda month=month: ft.Container(tk.section_title(month), padding=ft.Padding.only(top=8)),
                 )
-                items.append(regional_card(v, ctx))
+            )
+            for v in views:
+                history = board.changes(v.id) if v.id in self._expanded else None
+                players_open = v.id in self._players_open
+                opens = v.registration_opens_at
+                key = (
+                    v,
+                    today,
+                    theme,
+                    settings.remind_days_before,
+                    v.is_new(now),
+                    v.is_changed(now),
+                    opens is not None and opens <= now,
+                    tuple(history) if history is not None else None,
+                    # Open prizes are rebuilt each time: their pictures switch to saved copies as they download.
+                    object() if v.id in self._prizes_open else None,
+                    tuple(players) if players_open else None,
+                )
+                shown_players = players if players_open else []
+                items.append(
+                    self._cards.get(key, lambda v=v, h=history, p=shown_players: self._card(v, now, today, h, p))
+                )
+        self._cards.done()
         return items
 
-    def _save_price(self, regional_id: int, text: str) -> str | None:
-        try:
-            self._s.prices.set_manual(regional_id, text)
-        except InvalidPrice as ex:
-            return str(ex)
-        self.refresh()  # the editor closes itself through toggle_price
-        return None
+    def _card(
+        self,
+        v: RegionalView,
+        now: dt.datetime,
+        today: dt.date,
+        history: list[tuple[dt.datetime, FieldChange]] | None,
+        players: list[Player],
+    ) -> ft.Control:
+        ctx = CardContext(
+            now=now,
+            today=today,
+            remind_days=self._s.settings.current.remind_days_before,
+            open_url=lambda url: tk.open_url(self._page, url),
+            add_to_calendar=lambda one: self._export([one]),
+            toggle_history=lambda rid: self._toggle(self._expanded, rid),
+            history=history,
+            show_on_map=self._show_on_map,
+            show_picture=picture_viewer(self._page, self._s.pictures.image),
+            picture_src=self._s.pictures.image,
+            toggle_prizes=lambda rid: self._toggle(self._prizes_open, rid),
+            prizes_open=v.id in self._prizes_open,
+            players=players,
+            show_players=self._show_players,
+            players_open=v.id in self._players_open,
+            copy=lambda value, what: tk.copy_to_clipboard(self._page, value, what),
+        )
+        return regional_card(v, ctx)
 
     def _empty_text(self) -> str:
         if not self._views:

@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.298388
-Revised: 2026/10/05 11:16:14.591609
+Revised: 2026/10/06 11:06:27.837522
 
 One tournament in the list: date block, place, badges (type first),
 actions, and panels that expand in place (players to copy while registering,
-price editor, prizes, change history).
+prizes, change history).
 """
 
 import datetime as dt
@@ -16,12 +16,20 @@ from dataclasses import dataclass
 import flet as ft
 
 from bounty_board.application.board import RegionalView
-from bounty_board.domain.alerts import FIELD_LABELS
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import Player
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label, local_stamp
-from bounty_board.ui.views.event_bits import PictureViewer, player_strip, price_badge, price_editor, prize_table
+from bounty_board.ui.views.event_bits import (
+    PictureSource,
+    PictureViewer,
+    date_block,
+    event_card,
+    history_panel,
+    player_strip,
+    price_badge,
+    prize_table,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,11 +44,9 @@ class CardContext:
     """Change history when expanded, else ``None``."""
     show_on_map: Callable[[RegionalView], None]
     show_picture: PictureViewer
+    picture_src: PictureSource
     toggle_prizes: Callable[[int], None]
     prizes_open: bool
-    toggle_price: Callable[[int], None]
-    editing_price: bool
-    save_price: Callable[[int, str], str | None]
     players: list[Player]
     show_players: Callable[[int, bool], None]
     """Open (True) or close the strip of players to copy into the registration form."""
@@ -62,39 +68,19 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
             ft.Row(_badges(v, ctx, removed), spacing=6, wrap=True),
             _actions(v, ctx, removed),
             *([player_strip(ctx.players, ctx.copy, lambda: ctx.show_players(v.id, False))] if ctx.players_open else []),
-            *(
-                [price_editor(v.price, lambda text: ctx.save_price(v.id, text), lambda: ctx.toggle_price(v.id))]
-                if ctx.editing_price
-                else []
-            ),
-            *([prize_table(v.prizes, v.prize_pictures, ctx.show_picture)] if ctx.prizes_open else []),
-            *([_history(ctx.history)] if ctx.history is not None else []),
+            *([prize_table(v.prizes, v.prize_pictures, ctx.show_picture, ctx.picture_src)] if ctx.prizes_open else []),
+            *([history_panel(ctx.history)] if ctx.history is not None else []),
         ],
         spacing=3,
         expand=True,
     )
-    return ft.Container(
-        content=ft.Row([_date_block(v), body], vertical_alignment=ft.CrossAxisAlignment.START, spacing=14),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-        border_radius=12,
-        padding=ft.Padding.symmetric(horizontal=14, vertical=12),
-        opacity=0.5 if removed or past else 1.0,
-    )
+    return event_card(_date_block(v), body, faded=removed or past)
 
 
 def _date_block(v: RegionalView) -> ft.Container:
     day = str(v.span.start.day) if v.span else "?"
     month = f"{v.span.start:%b}".upper() if v.span else ""
-    return ft.Container(
-        content=ft.Column(
-            [ft.Text(day, size=26, weight=ft.FontWeight.BOLD), ft.Text(month, size=12, color=tk.MUTED)],
-            spacing=0,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        width=56,
-        border=ft.Border.only(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-    )
+    return date_block(day, month)
 
 
 def _badges(v: RegionalView, ctx: CardContext, removed: bool) -> list[ft.Control]:
@@ -146,12 +132,6 @@ def _actions(v: RegionalView, ctx: CardContext, removed: bool) -> ft.Row:
             on_click=lambda _: ctx.toggle_prizes(v.id),
         ),
         ft.TextButton(
-            "Price",
-            icon=ft.Icons.SELL_OUTLINED,
-            tooltip="Type or correct the entry price",
-            on_click=lambda _: ctx.toggle_price(v.id),
-        ),
-        ft.TextButton(
             "Add to calendar",
             icon=ft.Icons.EVENT_OUTLINED,
             disabled=v.span is None,
@@ -163,21 +143,3 @@ def _actions(v: RegionalView, ctx: CardContext, removed: bool) -> ft.Row:
         label = "Hide history" if ctx.history is not None else "History"
         small.append(ft.TextButton(label, icon=ft.Icons.HISTORY, on_click=lambda _: ctx.toggle_history(v.id)))
     return ft.Row([register_button, *small], spacing=2, wrap=True)
-
-
-def _history(history: list[tuple[dt.datetime, FieldChange]]) -> ft.Container:
-    rows = [
-        ft.Text(
-            f"{local_stamp(at)}  {FIELD_LABELS.get(c.field, c.field)}: {c.old or '(empty)'} → {c.new or '(empty)'}",
-            size=12,
-            selectable=True,
-        )
-        for at, c in history
-    ]
-    return ft.Container(
-        content=ft.Column(rows or [ft.Text("No recorded changes.", size=12)], spacing=2),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-        border_radius=8,
-        padding=10,
-        margin=ft.Margin.only(top=4),
-    )

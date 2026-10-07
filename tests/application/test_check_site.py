@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/10/05 11:14:45.095019
+Revised: 2026/10/06 11:33:21.289666
 """
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
@@ -45,6 +45,38 @@ def test_new_page_and_new_regional_are_batched_in_one_message(wired, settings):
     message = wired.notifier.sent[-1]
     assert message.title == "Bounty Board: 2 event updates"
     assert sorted(kinds(wired.board)[:2]) == ["new_event", "new_regional"]
+
+
+def test_new_page_alert_says_where_it_is(wired):
+    first_run(wired)
+    assert wired.source.located == []  # the summary needs no locations
+    fest = "https://example.test/events/fest.html"
+    wired.source.pages.append(page(fest, title="Fest", kind="Convention Event"))
+    wired.source.locations[fest] = "Messe Essen, Messeplatz 1, 45131 Essen, Germany"
+    wired.check.run()
+    assert wired.source.located == [fest]  # only the new page is read
+    [n] = wired.board.notifications()[:1]
+    assert n.kind == "new_event" and n.title.endswith(" - Essen, Germany")
+    assert "Location: Messe Essen, Messeplatz 1, 45131 Essen, Germany" in n.body
+
+
+def test_unreadable_location_still_alerts_the_new_page(wired, caplog):
+    first_run(wired)
+    fest = "https://example.test/events/fest.html"
+    wired.source.pages.append(page(fest, title="Fest", kind="Convention Event"))
+    wired.source.locations[fest] = SourceError("timeout")
+    wired.check.run()
+    [n] = wired.board.notifications()[:1]
+    assert n.kind == "new_event" and "Location" not in n.body
+    assert "could not read the location" in caplog.text
+
+
+def test_locations_are_not_read_when_new_event_alerts_are_off(wired, settings):
+    first_run(wired)
+    settings.update(lambda s: setattr(s.alerts, "new_events", False))
+    wired.source.pages.append(page("https://example.test/events/fest.html", title="Fest"))
+    wired.check.run()
+    assert wired.source.located == []
 
 
 def test_changes_and_removals(wired, clock):
@@ -129,3 +161,25 @@ def test_new_prize_table_replaces_the_old_one(wired):
     wired.check.run()
     [v] = wired.board.regionals()
     assert v.prizes == (PrizeTier("Top 4", ("Promo",)),)
+
+
+def test_changed_prizes_are_kept_in_the_history(wired, clock):
+    from bounty_board.domain.prizes import PRIZES_FIELD, PrizeTier
+
+    first_run(wired)
+    assert wired.board.changes(wired.board.regionals()[0].id) == []  # first prizes are not a change
+    clock.advance(hours=1)
+    wired.source.prizes[REG_URL] = (PrizeTier("Champion", ("Trophy",)),)
+    wired.check.run()
+    [v] = wired.board.regionals()
+    [(at, change)] = wired.board.changes(v.id)
+    assert change.field == PRIZES_FIELD and change.new == "Champion: Trophy" and "Promotion Playmat" in change.old
+    assert v.last_changed_at == at == clock()
+
+
+def test_unchanged_or_missing_prizes_leave_no_history(wired):
+    first_run(wired)
+    wired.check.run()
+    wired.source.prizes[REG_URL] = ()
+    wired.check.run()
+    assert wired.board.changes(wired.board.regionals()[0].id) == []

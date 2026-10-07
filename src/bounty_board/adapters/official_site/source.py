@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/10/05 11:14:40.587031
+Revised: 2026/10/06 11:33:20.495227
 
 ``EventSource`` for the official English site: download with ``SiteClient``,
 parse with ``parser``.
@@ -15,6 +15,7 @@ from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
     is_tournament_page,
     parse_event_pages,
+    parse_page_location,
     parse_prize_pictures,
     parse_prizes,
     parse_regionals,
@@ -48,3 +49,8 @@ class OfficialSite:
         found = RegionalsPage(parse_regionals(page, page_url), parse_prizes(page), parse_prize_pictures(page))
         logger.info("found %d regionals and %d prize tiers on %s", len(found.regionals), len(found.prizes), page_url)
         return found
+
+    def fetch_location(self, page_url: str) -> str:
+        location = parse_page_location(self._client.fetch(page_url))
+        logger.info("location of %s: %r", page_url, location)
+        return location

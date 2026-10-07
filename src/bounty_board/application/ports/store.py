@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/05 11:14:41.721722
+Revised: 2026/10/06 11:06:26.772134
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -22,6 +22,7 @@ from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable
+from bounty_board.domain.store_events import StoredStoreEvent, StoreEvent, TrackedStoreEvent
 from bounty_board.domain.tracking import TrackedPage, TrackedRegional
 
 
@@ -33,6 +34,7 @@ class NewNotification:
     link: str = ""
     regional_id: int | None = None
     page_url: str | None = None
+    store_event_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +63,7 @@ class RunOutcome:
     regionals_found: int = 0
     alerts: int = 0
     error: str = ""
+    store_events_found: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +83,10 @@ class EventStore(Protocol):
 
     def pages(self) -> list[TrackedPage]: ...
 
+    def add_page_changes(self, url: str, changes: tuple[FieldChange, ...], now: dt.datetime) -> None: ...
+
+    def page_changes(self, url: str) -> list[tuple[dt.datetime, FieldChange]]: ...
+
     def stored_regionals(self, page_url: str) -> list[StoredRegional]: ...
 
     def apply_regional_diff(self, diff: Diff[int, Regional], now: dt.datetime) -> list[int]: ...
@@ -91,12 +98,32 @@ class EventStore(Protocol):
     def changes(self, regional_id: int) -> list[tuple[dt.datetime, FieldChange]]: ...
 
 
+class StoreEventStore(Protocol):
+    def stored(self) -> dict[int, StoredStoreEvent]: ...
+
+    def apply_diff(self, diff: Diff[int, StoreEvent], now: dt.datetime) -> None: ...
+
+    def tracked(self) -> list[TrackedStoreEvent]: ...
+
+    def last_sync(self) -> dt.datetime | None:
+        """When the latest successful search was stored (``None`` before the first)."""
+        ...
+
+    def last_change(self, event_id: int, field: str) -> dt.datetime | None: ...
+
+    def changes(self, event_id: int) -> list[tuple[dt.datetime, FieldChange]]: ...
+
+    def store_names(self) -> dict[int, str]: ...
+
+
 class NotificationLog(Protocol):
     def add(self, notification: NewNotification, now: dt.datetime) -> int: ...
 
     def add_delivery(self, notification_id: int, delivery: Delivery, now: dt.datetime) -> None: ...
 
     def sent_since(self, kind: str, regional_id: int, since: dt.datetime | None) -> bool: ...
+
+    def sent_for_store_event(self, kind: str, event_id: int, since: dt.datetime | None) -> bool: ...
 
     def recent(self, limit: int) -> list[NotificationRecord]: ...
 
@@ -136,8 +163,6 @@ class TicketPriceStore(Protocol):
 
     def put(self, regional_id: int, price: TicketPrice) -> None: ...
 
-    def clear(self, regional_id: int) -> None: ...
-
 
 class PlayerStore(Protocol):
     def all(self) -> list[Player]: ...
@@ -151,6 +176,7 @@ class PlayerStore(Protocol):
 
 class UnitOfWork(Protocol):
     events: EventStore
+    store_events: StoreEventStore
     notifications: NotificationLog
     runs: RunLog
     venues: VenueCache

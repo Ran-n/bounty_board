@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/10/05 11:14:42.121203
+Revised: 2026/10/06 11:06:26.854175
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -11,10 +11,14 @@ Use case: alerts that depend on the clock rather than on site changes.
 - Registration opening, a configurable lead time before the moment parsed
   from the page's note. Sent once per note; still sent up to ``GRACE`` late
   when the PC was off at the time.
+
+Other clock-driven alerts (store events) plug in through ``also``.
 """
 
 import datetime as dt
 import logging
+from collections.abc import Sequence
+from typing import Protocol
 
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.ports.settings import SettingsRepository
@@ -32,11 +36,18 @@ logger = logging.getLogger("bounty_board.application.timed_alerts")
 GRACE = dt.timedelta(hours=12)
 
 
+class DueAlerts(Protocol):
+    def due(self) -> list[Alert]: ...
+
+
 class TimedAlerts:
-    def __init__(self, uow: UnitOfWorkFactory, settings: SettingsRepository, clock: Clock) -> None:
+    def __init__(
+        self, uow: UnitOfWorkFactory, settings: SettingsRepository, clock: Clock, also: Sequence[DueAlerts] = ()
+    ) -> None:
         self._uow = uow
         self._settings = settings
         self._clock = clock
+        self._also = also
 
     def due(self) -> list[Alert]:
         now, settings = self._clock(), self._settings.current
@@ -47,6 +58,8 @@ class TimedAlerts:
                 kind = tournament_type(titles.get(tracked.regional.page_url, ""))
                 if tracked.removed_at is None and settings.alerts_for(tracked.regional.region, kind):
                     due += self._for(uow, tracked, kind, settings, now)
+        for other in self._also:
+            due += other.due()
         if due:
             logger.info("%d timed alert(s) due", len(due))
         return due

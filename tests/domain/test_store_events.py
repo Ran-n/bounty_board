@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/06 11:06:26.325518
+Revised: 2026/10/06 11:06:26.325518
+
+Store events: identity by TCG+ ID, change detection in display form, which
+ones may be reported removed, and the alerts they produce.
+"""
+
+import datetime as dt
+
+import pytest
+
+from bounty_board.domain import alerts
+from bounty_board.domain.alerts import AlertKind
+from bounty_board.domain.events import FieldChange
+from bounty_board.domain.preferences import StoreEventSettings, from_dict, to_dict
+from bounty_board.domain.pricing import Money
+from bounty_board.domain.store_events import (
+    StoredStoreEvent,
+    diff_store_events,
+    fee_text,
+    store_event_changes,
+)
+from tests.fakes import MADRID, store_event
+
+
+def always(_):
+    return True
+
+
+def test_link_points_at_the_tcg_plus_event_page():
+    assert store_event(event_id=7566069).link == "https://www.bandai-tcg-plus.com/event/7566069"
+
+
+@pytest.mark.parametrize(
+    ("fee", "shown"), [(None, ""), (Money(0, "EUR"), "Free"), (Money(700, "EUR"), "€7"), (Money(550, "GBP"), "£5.50")]
+)
+def test_fee_text(fee, shown):
+    assert fee_text(fee) == shown
+
+
+def test_diff_adds_matches_and_removes_by_id():
+    kept, gone = store_event(1), store_event(2)
+    stored = {1: StoredStoreEvent(kept), 2: StoredStoreEvent(gone)}
+    diff = diff_store_events(stored, [kept, store_event(3)], always)
+    assert [e.id for e in diff.added] == [3]
+    assert [m.key for m in diff.matched] == [1] and not diff.changed
+    assert diff.removed == [2]
+
+
+def test_diff_only_removes_what_should_still_be_listed():
+    started = store_event(1, starts_at=dt.datetime(2026, 9, 1, 10, tzinfo=MADRID))
+    stored = {1: StoredStoreEvent(started)}
+    assert diff_store_events(stored, [], lambda e: e.starts_at > dt.datetime(2026, 10, 1, tzinfo=MADRID)).removed == []
+
+
+def test_diff_does_not_remove_twice_and_reports_restored():
+    e = store_event(1)
+    diff = diff_store_events({1: StoredStoreEvent(e, removed=True)}, [], always)
+    assert diff.removed == []
+    back = diff_store_events({1: StoredStoreEvent(e, removed=True)}, [e], always)
+    assert back.restored and back.restored[0].key == 1
+
+
+def test_changes_are_recorded_as_shown():
+    old = store_event(starts_at=dt.datetime(2026, 10, 10, 17, tzinfo=MADRID), fee=Money(500, "EUR"))
+    new = store_event(starts_at=dt.datetime(2026, 10, 11, 18, tzinfo=MADRID), fee=Money(0, "EUR"), cancelled=True)
+    assert store_event_changes(old, new) == (
+        FieldChange("starts_at", "Sat 10 Oct 2026 17:00", "Sun 11 Oct 2026 18:00"),
+        FieldChange("entry_fee", "€5", "Free"),
+        FieldChange("cancelled", "no", "yes"),
+    )
+
+
+def test_store_name_and_coordinates_are_not_tracked_changes():
+    old = store_event()
+    assert store_event_changes(old, store_event(store_name="Renamed", where=None)) == ()
+
+
+def test_favourite_stores_always_alert_others_by_distance():
+    s = StoreEventSettings(alert_radius_km=10, favourite_stores=[7])
+    assert s.alerts_for(7, 500.0) and s.alerts_for(7, None)
+    assert s.alerts_for(8, 9.9) and not s.alerts_for(8, 10.1) and not s.alerts_for(8, None)
+
+
+def test_alert_radius_zero_means_favourites_only():
+    s = StoreEventSettings(alert_radius_km=0, favourite_stores=[7])
+    assert not s.alerts_for(8, 0.1) and s.alerts_for(7, 0.1)
+
+
+def test_store_settings_survive_a_round_trip():
+    data = to_dict(from_dict({"stores": {"radius_km": 50, "favourite_stores": [3, 9]}}))
+    assert data["stores"]["radius_km"] == 50 and data["stores"]["favourite_stores"] == [3, 9]
+    assert data["stores"]["alert_radius_km"] == 10 and data["view"]["stores"]["favourites_only"] is False
+
+
+def test_new_store_event_alert_reads_like_the_card():
+    e = store_event(capacity=16, lottery=True, opens_at=dt.datetime(2026, 10, 1, 14, tzinfo=dt.UTC))
+    a = alerts.new_store_event(e)
+    assert a.kind is AlertKind.NEW_STORE_EVENT and a.store_event_id == e.id and a.link == e.link
+    assert a.headline == "NEW STORE EVENT: Dragon Cards 10 Oct 17:00"
+    assert "Entry: €5" in a.detail and "Places: 16 (lottery)" in a.detail and "Registration opens" in a.detail
+    assert a.detail.endswith(e.link)
+
+
+def test_store_alert_leaves_out_unknown_details():
+    detail = alerts.new_store_event(store_event(fee=None, capacity=None)).detail
+    assert "Entry" not in detail and "Places" not in detail and "Registration" not in detail
+
+
+def test_cancellation_is_its_own_alert_kind():
+    change = (FieldChange("cancelled", "no", "yes"),)
+    a = alerts.store_event_changed(store_event(cancelled=True), change, restored=False)
+    assert a.kind is AlertKind.STORE_EVENT_CANCELLED and a.headline.startswith("CANCELLED")
+
+
+def test_changed_alert_lists_the_changes_and_restored_reads_back_on_the_list():
+    change = (FieldChange("entry_fee", "€5", "€7"),)
+    a = alerts.store_event_changed(store_event(), change, restored=False)
+    assert a.kind is AlertKind.STORE_EVENT_CHANGED and "Entry fee: €5 → €7" in a.detail and a.store_event_id == 101
+    assert alerts.store_event_changed(store_event(), (), restored=True).headline.startswith("BACK ON THE LIST")
+
+
+@pytest.mark.parametrize(("days", "word"), [(0, "TODAY"), (1, "TOMORROW"), (3, "in 3d")])
+def test_store_reminder_says_when(days, word):
+    assert f"SOON ({word})" in alerts.store_reminder(store_event(), days).headline
+
+
+def test_removed_and_registration_alerts():
+    assert alerts.store_event_removed(store_event()).kind is AlertKind.STORE_EVENT_REMOVED
+    opening = alerts.store_registration_opening(store_event(opens_at=dt.datetime(2026, 10, 1, 14, tzinfo=dt.UTC)))
+    assert opening.kind is AlertKind.STORE_REGISTRATION_OPENING and "REGISTRATION OPENS" in opening.headline

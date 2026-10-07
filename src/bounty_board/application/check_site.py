@@ -2,12 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/05 11:14:41.451041
+Revised: 2026/10/06 11:33:20.634373
 
 Use case: check the site, record what changed, and alert about it.
 
 The very first check sends one summary instead of one alert per event (and
 quietly logs the reminders that summary already covers).
+
+Store events (Bandai TCG+) are searched in the same run, before the official
+site, so a site outage doesn't hold their alerts back.
 """
 
 import datetime as dt
@@ -20,6 +23,7 @@ from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import EventSource, SiteLayoutError, SourceError
 from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
+from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert
@@ -27,6 +31,7 @@ from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.diff import diff_pages, diff_regionals
 from bounty_board.domain.events import EventPage, tournament_type
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.prizes import prize_change
 
 logger = logging.getLogger("bounty_board.application.check_site")
 
@@ -42,6 +47,7 @@ class CheckSite:
         self,
         uow: UnitOfWorkFactory,
         source: EventSource,
+        stores: StoreEvents,
         dispatcher: Dispatcher,
         timed: TimedAlerts,
         settings: SettingsRepository,
@@ -49,6 +55,7 @@ class CheckSite:
     ) -> None:
         self._uow = uow
         self._source = source
+        self._stores = stores
         self._dispatcher = dispatcher
         self._timed = timed
         self._settings = settings
@@ -59,35 +66,43 @@ class CheckSite:
         with self._uow() as uow:
             run_id = uow.runs.start(self._clock())
             first_run = uow.events.is_empty()
+        stores = self._stores.update()
         try:
             pages = self._source.fetch_event_pages()
         except SiteLayoutError as ex:
             logger.error("site check failed: %s", ex)
-            self._dispatcher.dispatch([alerts.site_warning(str(ex))])
-            return self._finish(run_id, RunOutcome(ok=False, error=str(ex)), first_run)
+            self._dispatcher.dispatch([alerts.site_warning(str(ex)), *stores.alerts])
+            return self._finish(run_id, _failed(str(ex), stores.found), first_run)
         except SourceError as ex:
             logger.warning("site check failed: %s", ex)
-            return self._finish(run_id, RunOutcome(ok=False, error=str(ex)), first_run)
+            self._dispatcher.dispatch(stores.alerts)
+            return self._finish(run_id, _failed(str(ex), stores.found), first_run)
 
-        found, regional_count, problems = self._update(pages, self._clock(), self._settings.current)
+        found, regional_count, problems = self._update(pages, self._clock(), self._settings.current, first_run)
+        if stores.problem:
+            problems.append(stores.problem)
         if first_run:
+            # Store events found before the official site was ever read can't wait for the summary.
+            self._dispatcher.dispatch(stores.alerts)
             self._first_run_summary(pages)
-            sent = 1
+            sent = 1 + len(stores.alerts)
         else:
-            found += self._timed.due()
+            found += stores.alerts + self._timed.due()
             self._dispatcher.dispatch(found)
             sent = len(found)
-        outcome = RunOutcome(True, len(pages), regional_count, sent, "\n".join(problems))
+        outcome = RunOutcome(True, len(pages), regional_count, sent, "\n".join(problems), stores.found)
         return self._finish(run_id, outcome, first_run)
 
     def _update(
-        self, pages: list[EventPage], now: dt.datetime, settings: Settings
+        self, pages: list[EventPage], now: dt.datetime, settings: Settings, first_run: bool
     ) -> tuple[list[Alert], int, list[str]]:
         with self._uow() as uow:
             stored = uow.events.stored_pages()
             page_diff = diff_pages(stored, {p.url: p for p in pages})
             uow.events.apply_page_diff(page_diff, now)
-        found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings)
+        # The first run sends a summary instead of per-page alerts, so it needs no locations.
+        locations = {} if first_run or not settings.alerts.new_events else self._locations(page_diff.added)
+        found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings, locations)
         regional_count, problems = 0, []
         titles = {p.url: p.title for p in pages}
         for url in self._source.tournament_pages(pages):
@@ -112,6 +127,11 @@ class CheckSite:
                 regional_diff = diff_regionals(stored_regionals, scraped)
                 new_ids = uow.events.apply_regional_diff(regional_diff, now)
                 if listing.prizes:
+                    stored_prizes = uow.prizes.all().get(url)
+                    change = prize_change(stored_prizes, listing.prizes) if stored_prizes else None
+                    if change is not None:
+                        uow.events.add_page_changes(url, (change,), now)
+                        logger.info("prizes changed on %s", url)
                     uow.prizes.replace(url, listing.prizes)
                     uow.prizes.replace_pictures(url, listing.pictures)
                 else:
@@ -120,6 +140,16 @@ class CheckSite:
             found += regional_alerts(regional_diff, new_ids, previous, settings, tournament_type(titles[url]))
             regional_count += len(scraped)
         return found, regional_count, problems
+
+    def _locations(self, pages: list[EventPage]) -> dict[str, str]:
+        """Where each new page takes place; a page that can't be read is alerted without one."""
+        found = {}
+        for page in pages:
+            try:
+                found[page.url] = self._source.fetch_location(page.url)
+            except SourceError as ex:
+                logger.warning("could not read the location of %s: %s", page.url, ex)
+        return found
 
     def _first_run_summary(self, pages: list[EventPage]) -> None:
         settings, today = self._settings.current, local_date(self._clock())
@@ -139,10 +169,15 @@ class CheckSite:
         with self._uow() as uow:
             uow.runs.finish(run_id, outcome, self._clock())
         logger.info(
-            "site check finished ok=%s pages=%d regionals=%d alerts=%d",
+            "site check finished ok=%s pages=%d regionals=%d store_events=%d alerts=%d",
             outcome.ok,
             outcome.pages_found,
             outcome.regionals_found,
+            outcome.store_events_found,
             outcome.alerts,
         )
         return CheckReport(outcome, first_run)
+
+
+def _failed(error: str, store_events: int) -> RunOutcome:
+    return RunOutcome(ok=False, error=error, store_events_found=store_events)

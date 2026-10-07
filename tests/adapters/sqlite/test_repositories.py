@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/05 11:14:44.559400
+Revised: 2026/10/06 11:06:28.268225
 
 SQLite repositories against a real migrated database.
 """
 
 import datetime as dt
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
@@ -17,11 +18,13 @@ from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.tables import TicketPriceRow
 from bounty_board.application.ports.store import Delivery, NewNotification, RunOutcome
 from bounty_board.domain.diff import diff_pages, diff_regionals
+from bounty_board.domain.events import FieldChange
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.domain.prizes import PrizePicture, PrizeTier
-from tests.fakes import REG_URL, page, regional
+from bounty_board.domain.store_events import StoredStoreEvent, diff_store_events
+from tests.fakes import MADRID, REG_URL, page, regional, store_event
 
 T0 = dt.datetime(2026, 10, 1, 12, tzinfo=dt.UTC)
 T1 = T0 + dt.timedelta(days=1)
@@ -51,6 +54,9 @@ def test_schema_has_every_table(engine):
         "prize_picture",
         "prize_picture_image",
         "player",
+        "store",
+        "store_event",
+        "store_event_change",
         "alembic_version",
     }
 
@@ -69,6 +75,20 @@ def test_pages_round_trip_with_changes_and_removal(uow):
     assert tracked["u/a"].page.title == "Renamed" and tracked["u/a"].last_changed_at == T1
     assert tracked["u/b"].removed_at == T1 and stored["u/b"].removed
     assert tracked["u/a"].first_seen == T0
+
+
+def test_page_changes_are_added_and_listed_newest_first(uow):
+    a = page("u/a")
+    with uow() as u:
+        u.events.apply_page_diff(diff_pages({}, {a.url: a}), T0)
+        u.events.add_page_changes(a.url, (FieldChange("prizes", "Top 8: Pack", "Top 8: Promo"),), T0)
+        u.events.add_page_changes(a.url, (FieldChange("prizes", "Top 8: Promo", "Top 8: Mat"),), T1)
+    with uow() as u:
+        history = u.events.page_changes(a.url)
+        [tracked] = u.events.pages()
+        assert u.events.page_changes("u/other") == []
+    assert [(at, c.new) for at, c in history] == [(T1, "Top 8: Mat"), (T0, "Top 8: Promo")]
+    assert tracked.last_changed_at == T1
 
 
 def test_regionals_ids_changes_and_last_change(uow):
@@ -189,10 +209,10 @@ def test_prizes_go_with_their_page(uow, engine):
         assert c.execute(text("SELECT COUNT(*) FROM prize_item")).scalar() == 0
 
 
-def test_ticket_prices_put_replace_and_clear(uow):
+def test_ticket_prices_put_and_replace(uow):
     [rid] = seed(uow, [regional()])
-    auto = TicketPrice(Money(3800, "EUR"), manual=False, checked_at=T0)
-    unknown = TicketPrice(None, manual=False, checked_at=T1)
+    auto = TicketPrice(Money(3800, "EUR"), checked_at=T0)
+    unknown = TicketPrice(None, checked_at=T1)
     with uow() as u:
         u.prices.put(rid, auto)
     with uow() as u:
@@ -200,48 +220,51 @@ def test_ticket_prices_put_replace_and_clear(uow):
         u.prices.put(rid, unknown)
     with uow() as u:
         assert u.prices.all() == {rid: unknown}
-        u.prices.clear(rid)
-    with uow() as u:
-        assert u.prices.all() == {}
 
 
 def test_ticket_price_amount_and_currency_go_together(uow):
     [rid] = seed(uow, [regional()])
     with pytest.raises(IntegrityError), uow() as u:
-        u._session.add(TicketPriceRow(regional_id=rid, amount_minor=3800, currency=None, manual=False, checked_at=T0))
+        u._session.add(TicketPriceRow(regional_id=rid, amount_minor=3800, currency=None, checked_at=T0))
 
 
 def test_ticket_prices_go_with_their_regional(uow, engine):
     [rid] = seed(uow, [regional()])
     with uow() as u:
-        u.prices.put(rid, TicketPrice(Money(100, "EUR"), manual=True, checked_at=T0))
+        u.prices.put(rid, TicketPrice(Money(100, "EUR"), checked_at=T0))
     with engine.begin() as c:
         c.execute(text("DELETE FROM regional"))
         assert c.execute(text("SELECT COUNT(*) FROM ticket_price")).scalar() == 0
 
 
-def test_migration_0002_forgets_venues_that_were_not_found(tmp_path):
+def _migrated_from(revision, tmp_path, *statements, params=None):
+    """A database left at ``revision`` with ``statements`` run on it, then migrated to the latest schema."""
     from alembic import command
     from alembic.config import Config
 
     from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
 
-    db = tmp_path / "old.db"
+    db = tmp_path / f"v{revision}.db"
     old = create_engine(f"sqlite:///{db}")
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     with old.begin() as c:
         config.attributes["connection"] = c
-        command.upgrade(config, "0001")
-        c.execute(
-            text(
-                "INSERT INTO venue_location VALUES ('Found', 1.0, 2.0, '2026-10-01'), "
-                "('Missed', NULL, NULL, '2026-10-01')"
-            )
-        )
+        command.upgrade(config, revision)
+        for statement in statements:
+            c.execute(text(statement), params or {})
     old.dispose()
     engine = make_engine(db)
     migrate(engine)
+    return engine
+
+
+def test_migration_0002_forgets_venues_that_were_not_found(tmp_path):
+    engine = _migrated_from(
+        "0001",
+        tmp_path,
+        "INSERT INTO venue_location VALUES ('Found', 1.0, 2.0, '2026-10-01'), ('Missed', NULL, NULL, '2026-10-01')",
+    )
     with engine.connect() as c:
         assert c.execute(text("SELECT query FROM venue_location")).scalars().all() == ["Found"]
     engine.dispose()
@@ -274,26 +297,194 @@ def test_players_add_update_list_delete(uow):
         assert [p.id for p in u.players.all()] == [ana.id]
 
 
+def test_player_round_trips_every_field(uow):
+    player = Player(
+        first_name="Ana",
+        last_name="Lago",
+        bandai_id="0123",
+        username="ana_lago",
+        email="a@b.example",
+        phone_country="ES",
+        phone="600 000 000",
+        country="Spain",
+        birth_date="2001-04-23",
+    )
+    with uow() as u:
+        saved = u.players.save(player)
+    with uow() as u:
+        assert u.players.all() == [replace(player, id=saved.id)]
+
+
 def test_migration_0003_clears_prizes_so_they_are_read_again_with_pictures(tmp_path):
+    engine = _migrated_from(
+        "0002",
+        tmp_path,
+        "INSERT INTO event_page VALUES ('u', 't', '', '', '2026-10-01', '2026-10-01', NULL)",
+        "INSERT INTO prize_tier VALUES ('u', 0, 'Champion')",
+        "INSERT INTO prize_item VALUES ('u', 0, 0, 'Playmat')",
+    )
+    with engine.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM prize_tier")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM event_page")).scalar() == 1
+    engine.dispose()
+
+
+def test_migration_0004_keeps_players_and_leaves_the_new_fields_empty(tmp_path):
+    engine = _migrated_from(
+        "0003", tmp_path, "INSERT INTO player VALUES (1, 'Ana', 'Lago', '0123', 'a@b.example', '600', 'Spain', '')"
+    )
+    with engine.connect() as c:
+        row = c.execute(text("SELECT first_name, username, phone_country, phone FROM player")).one()
+        assert tuple(row) == ("Ana", "", "", "600")
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("saved_code", "country"),
+    [("+34", "ES"), ("34", "ES"), ("+1", "US"), ("+44", "GB"), ("+383", "XK"), ("", ""), ("+999", ""), ("Spain", "")],
+)
+def test_migration_0005_turns_saved_dialling_codes_into_countries(tmp_path, saved_code, country):
+    engine = _migrated_from(
+        "0004",
+        tmp_path,
+        "INSERT INTO player VALUES (1, 'Ana', '', '', '', '600', '', '', 'ana', :code)",
+        params={"code": saved_code},
+    )
+    with engine.connect() as c:
+        assert c.execute(text("SELECT phone_country, phone, username FROM player")).one() == (country, "600", "ana")
+        columns = [r[1] for r in c.execute(text("PRAGMA table_info(player)"))]
+        assert "phone_country_code" not in columns
+    engine.dispose()
+
+
+def test_migration_0006_drops_typed_prices_and_keeps_looked_up_ones(tmp_path):
+    engine = _migrated_from(
+        "0005",
+        tmp_path,
+        "INSERT INTO event_page VALUES ('u', 't', '', '', '2026-10-01', '2026-10-01', NULL)",
+        "INSERT INTO regional (id, page_url, organizer, region, date_text, venue, link, registration_note, first_seen,"
+        " last_seen) VALUES (1, 'u', 'A', 'Europe', '', '', '', '', '2026-10-01', '2026-10-01'),"
+        " (2, 'u', 'B', 'Europe', '', '', '', '', '2026-10-01', '2026-10-01')",
+        "INSERT INTO ticket_price VALUES (1, 3800, 'EUR', 0, '2026-10-01'), (2, 4000, 'EUR', 1, '2026-10-01')",
+    )
+    with engine.connect() as c:
+        assert c.execute(text("SELECT regional_id, amount_minor FROM ticket_price")).all() == [(1, 3800)]
+        assert "manual" not in [r[1] for r in c.execute(text("PRAGMA table_info(ticket_price)"))]
+    engine.dispose()
+
+
+# ------------------------------------------------------------ store events
+
+
+def _store_diff(uow, *events, removed=(), now=T0):
+    with uow() as u:
+        stored = u.store_events.stored()
+        diff = diff_store_events(stored, list(events), lambda e: e.id in removed)
+        u.store_events.apply_diff(diff, now)
+    return diff
+
+
+def test_store_events_round_trip_with_local_time(uow):
+    e = store_event(opens_at=T0, listed_at=T0, lottery=True)
+    _store_diff(uow, e)
+    with uow() as u:
+        (tracked,) = u.store_events.tracked()
+        assert u.store_events.stored() == {e.id: StoredStoreEvent(e)}
+        assert u.store_events.store_names() == {7: "Dragon Cards"}
+        assert u.store_events.last_sync() == T0
+    assert tracked.event == e and tracked.event.starts_at.tzinfo == MADRID
+    assert tracked.first_seen == T0 and tracked.removed_at is None and tracked.last_changed_at is None
+
+
+def test_store_events_without_fee_or_place_round_trip(uow):
+    e = store_event(fee=None, where=None, capacity=None)
+    _store_diff(uow, e)
+    with uow() as u:
+        assert u.store_events.stored()[e.id].event == e
+
+
+def test_store_event_changes_removal_and_store_rename(uow):
+    _store_diff(uow, store_event(1), store_event(2))
+    moved = store_event(1, store_name="Dragon Cards Vigo", fee=Money(700, "EUR"))
+    _store_diff(uow, moved, removed={2}, now=T1)
+    with uow() as u:
+        tracked = {t.event.id: t for t in u.store_events.tracked()}
+        assert u.store_events.changes(1) == [(T1, FieldChange("entry_fee", "€5", "€7"))]
+        assert u.store_events.last_change(1, "entry_fee") == T1 and u.store_events.last_change(1, "starts_at") is None
+        assert u.store_events.stored()[2].removed and u.store_events.last_sync() == T1
+    assert tracked[1].event.store_name == "Dragon Cards Vigo" and tracked[1].last_changed_at == T1
+    assert tracked[2].removed_at == T1 and tracked[2].event.store_name == "Dragon Cards Vigo"  # same store
+
+
+def test_store_event_comes_back_after_removal(uow):
+    _store_diff(uow, store_event(1))
+    _store_diff(uow, removed={1}, now=T1)
+    diff = _store_diff(uow, store_event(1), now=T1 + dt.timedelta(days=1))
+    assert diff.restored
+    with uow() as u:
+        assert u.store_events.tracked()[0].removed_at is None
+
+
+def test_store_event_fee_must_have_both_parts(uow, engine):
+    _store_diff(uow, store_event())
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text("UPDATE store_event SET fee_currency = NULL"))
+
+
+def test_notifications_remember_store_events_and_survive_their_deletion(uow, engine):
+    _store_diff(uow, store_event())
+    with uow() as u:
+        u.notifications.add(NewNotification("store_reminder", "t", "b", store_event_id=101), T1)
+    with uow() as u:
+        assert u.notifications.sent_for_store_event("store_reminder", 101, None)
+        assert u.notifications.sent_for_store_event("store_reminder", 101, T1)
+        assert not u.notifications.sent_for_store_event("store_reminder", 101, T1 + dt.timedelta(seconds=1))
+        assert not u.notifications.sent_for_store_event("store_reminder", 102, None)
+        assert not u.notifications.sent_since("store_reminder", 101, None)  # a regional ID is something else
+    with engine.begin() as c:
+        c.execute(text("DELETE FROM store_event"))
+        assert c.execute(text("SELECT COUNT(*) FROM notification WHERE store_event_id IS NULL")).scalar() == 1
+
+
+def test_run_outcome_keeps_the_store_event_count(uow):
+    with uow() as u:
+        run = u.runs.start(T0)
+        u.runs.finish(run, RunOutcome(True, 1, 2, 3, "", store_events_found=9), T1)
+    with uow() as u:
+        assert u.runs.last().outcome.store_events_found == 9
+
+
+def test_migration_0007_adds_store_events_and_keeps_notifications(tmp_path):
+    engine = _migrated_from(
+        "0006",
+        tmp_path,
+        "INSERT INTO notification (created_at, kind, title, body, link) VALUES ('2026-10-01', 'test', 't', 'b', '')",
+        "INSERT INTO check_run (started_at, pages_found, regionals_found, alerts, error) "
+        "VALUES ('2026-10-01', 1, 2, 3, '')",
+    )
+    tables = set(inspect(engine).get_table_names())
+    assert {"store", "store_event", "store_event_change"} <= tables
+    with engine.connect() as c:
+        assert c.execute(text("SELECT store_event_id FROM notification")).scalar_one() is None
+        assert c.execute(text("SELECT store_events_found FROM check_run")).scalar_one() == 0
+    engine.dispose()
+
+
+def test_migration_0007_downgrades_cleanly(tmp_path):
     from alembic import command
     from alembic.config import Config
 
     from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
 
-    db = tmp_path / "v2.db"
-    old = create_engine(f"sqlite:///{db}")
+    engine = make_engine(tmp_path / "down.db")
+    migrate(engine)
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    with old.begin() as c:
+    with engine.begin() as c:
         config.attributes["connection"] = c
-        command.upgrade(config, "0002")
-        c.execute(text("INSERT INTO event_page VALUES ('u', 't', '', '', '2026-10-01', '2026-10-01', NULL)"))
-        c.execute(text("INSERT INTO prize_tier VALUES ('u', 0, 'Champion')"))
-        c.execute(text("INSERT INTO prize_item VALUES ('u', 0, 0, 'Playmat')"))
-    old.dispose()
-    engine = make_engine(db)
-    migrate(engine)
-    with engine.connect() as c:
-        assert c.execute(text("SELECT COUNT(*) FROM prize_tier")).scalar() == 0
-        assert c.execute(text("SELECT COUNT(*) FROM event_page")).scalar() == 1
+        command.downgrade(config, "0006")
+    inspector = inspect(engine)
+    assert "store_event" not in inspector.get_table_names()
+    assert "store_event_id" not in {col["name"] for col in inspector.get_columns("notification")}
+    assert "store_events_found" not in {col["name"] for col in inspector.get_columns("check_run")}
     engine.dispose()

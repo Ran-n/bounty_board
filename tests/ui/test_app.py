@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/10/05 11:14:49.790134
+Revised: 2026/10/06 12:38:11.982806
 
 The window: close behaviour (quit or hide to the tray), and window placement
-restored at start and saved on the way out.
+restored at start and saved on the way out, and the thread-safe hooks that stop
+reaching the page once the window is going away.
 """
 
 import asyncio
@@ -109,3 +110,32 @@ def test_a_failed_save_does_not_block_quitting(app, window, services, monkeypatc
     monkeypatch.setattr(services.settings, "update", broken)
     asyncio.run(app._quit())
     window.destroy.assert_awaited_once()
+
+
+def test_window_hooks_post_to_the_page_loop(app, fake_page):
+    app.request_refresh()
+    app.show()
+    app.quit()
+    assert [c.args[0] for c in fake_page.run_task.call_args_list] == [app._refresh, app._show, app._quit]
+
+
+def test_refresh_after_the_window_closed_is_skipped(app, fake_page, caplog):
+    fake_page.run_task.side_effect = RuntimeError("An attempt to fetch destroyed session.")
+    with caplog.at_level("INFO", logger="bounty_board.ui.app"):
+        app.request_refresh()  # from a worker thread: must not raise into the scheduler
+    assert "window already closed" in caplog.text
+
+
+def test_no_hook_reaches_the_page_once_quitting(app, fake_page):
+    asyncio.run(app._quit())
+    app.request_refresh()
+    app.show()
+    app.quit()
+    fake_page.run_task.assert_not_called()
+
+
+def test_hooks_before_the_window_exists_are_skipped(services):
+    desktop = DesktopApp(services, start_hidden=False)
+    desktop.request_refresh()
+    desktop.show()
+    desktop.quit()

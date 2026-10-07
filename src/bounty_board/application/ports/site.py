@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.636289
-Revised: 2026/10/05 11:14:41.588015
+Revised: 2026/10/06 11:33:20.565682
 
 Port: where event data comes from.
 """
@@ -42,3 +42,7 @@ class EventSource(Protocol):
         ...
 
     def fetch_regionals(self, page_url: str) -> RegionalsPage: ...
+
+    def fetch_location(self, page_url: str) -> str:
+        """Where the event a page describes takes place; ``""`` when the page doesn't say."""
+        ...

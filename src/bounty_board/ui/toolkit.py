@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/05 11:16:14.296274
+Revised: 2026/10/05 12:50:19.297197
 
 Small shared widgets and helpers used across views.
 """
@@ -74,8 +74,8 @@ def open_url(page: ft.Page, url: str) -> None:
     page.run_task(launch)
 
 
-def show_picture(page: ft.Page, url: str, caption: str) -> None:
-    """Big in-app view of one picture: fills most of the window, scroll or pinch to zoom, drag to pan."""
+def show_picture(page: ft.Page, url: str, caption: str, src: str | bytes) -> None:
+    """Big in-app view of one picture (``src``: its saved copy or ``url``): scroll or pinch to zoom, drag to pan."""
     width = (getattr(page, "width", None) or 1000) * 0.85
     height = (getattr(page, "height", None) or 800) * 0.75
     logger.debug("showing picture %s", url)
@@ -83,7 +83,7 @@ def show_picture(page: ft.Page, url: str, caption: str) -> None:
         ft.AlertDialog(
             title=ft.Text(caption, size=14, weight=ft.FontWeight.W_600),
             content=ft.InteractiveViewer(
-                content=ft.Image(src=url, width=width, height=height, fit=ft.BoxFit.CONTAIN),
+                content=ft.Image(src=src, width=width, height=height, fit=ft.BoxFit.CONTAIN),
                 max_scale=5,
                 min_scale=1,
             ),

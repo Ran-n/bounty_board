@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/10/05 09:28:45.849212 )
+[//]: # (+ Revised: 	2026/10/05 14:37:02.463643 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -38,6 +38,22 @@ When the official site changes, save fresh copies of the pages into `tests/fixtu
 ```powershell
 uv run ruff format src tests
 uv run ruff check src tests
+```
+
+## Logo
+
+The app icon is drawn in code (`adapters/windows/icon.py`). After changing it, regenerate the README logo:
+
+```powershell
+uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw_icon(256).save('docs/logo.png', optimize=True)"
+```
+
+## Packaging
+
+`flet build` reads `[tool.flet]` in `pyproject.toml` and runs `src/main.py`, which starts the same app as `bounty-board`:
+
+```powershell
+uv run flet build windows
 ```
 
 ## Database migrations

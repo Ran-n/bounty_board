@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.409529
-Revised: 2026/10/05 11:14:44.430282
+Revised: 2026/10/06 11:33:21.191476
 """
 
 import httpx
@@ -64,6 +64,26 @@ def test_fetch_regionals_with_prizes(site, fixture_html):
     assert [t.label for t in found.prizes][0] == "Participation"
     assert found.prizes[-1].label == "Champion"
     assert found.pictures[-1].caption == "Promotion Playmat -Regional 26-27 Champion"
+
+
+@respx.mock
+def test_fetch_location(site, fixture_html):
+    url = "https://en.onepiece-cardgame.com/events/02_483.html"
+    respx.get(url).respond(200, text=fixture_html("convention.html"))
+    assert site.fetch_location(url) == "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates"
+
+
+@respx.mock
+def test_fetch_location_of_a_page_that_gives_none(site, fixture_html):
+    respx.get(REG_URL).respond(200, text="<h3>Rules</h3>")
+    assert site.fetch_location(REG_URL) == ""
+
+
+@respx.mock
+def test_fetch_location_failure_becomes_source_error(site):
+    respx.get(REG_URL).respond(500)
+    with pytest.raises(SourceError):
+        site.fetch_location(REG_URL)
 
 
 def test_events_url(site):

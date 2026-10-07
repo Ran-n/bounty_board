@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/10/05 11:14:44.962968
+Revised: 2026/10/05 14:34:23.922157
 """
 
 import datetime as dt
@@ -16,6 +16,7 @@ from bounty_board.application.board_filters import (
     group_by_place,
 )
 from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.pricing import Money, TicketPrice
 from tests.fakes import REG_URL, page, regional
 
 
@@ -90,9 +91,10 @@ def test_views_carry_price_and_prizes(wired, uow, clock):
     seed(wired, regional())
     [v] = wired.board.regionals()
     assert v.price is None and v.prizes[0].label == "Participation"
-    wired.prices.set_manual(v.id, "38")
+    with uow() as u:
+        u.prices.put(v.id, TicketPrice(Money(3800, "EUR"), checked_at=clock()))
     [v] = wired.board.regionals()
-    assert v.price.manual and v.price.money.label() == "€38"
+    assert v.price.money.label() == "€38"
 
 
 def test_group_by_place_shares_a_pin_per_venue(wired, uow, clock):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/04 16:56:03.490672
+Revised: 2026/10/06 11:06:27.694353
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -26,6 +26,12 @@ ICONS = {
     AlertKind.REMINDER: (ft.Icons.ALARM, "soon"),
     AlertKind.REGISTRATION_OPENING: (ft.Icons.HOW_TO_REG_OUTLINED, "info"),
     AlertKind.SITE_WARNING: (ft.Icons.WARNING_AMBER, "danger"),
+    AlertKind.NEW_STORE_EVENT: (ft.Icons.STOREFRONT_OUTLINED, "new"),
+    AlertKind.STORE_EVENT_CHANGED: (ft.Icons.EDIT_CALENDAR_OUTLINED, "changed"),
+    AlertKind.STORE_EVENT_CANCELLED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
+    AlertKind.STORE_EVENT_REMOVED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
+    AlertKind.STORE_REMINDER: (ft.Icons.ALARM, "soon"),
+    AlertKind.STORE_REGISTRATION_OPENING: (ft.Icons.HOW_TO_REG_OUTLINED, "info"),
 }
 DEFAULT_ICON = (ft.Icons.NOTIFICATIONS_OUTLINED, None)
 

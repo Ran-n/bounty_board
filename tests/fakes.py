@@ -2,20 +2,35 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/05 11:14:45.879460
+Revised: 2026/10/06 11:33:20.963223
 
 Test doubles for the application ports.
 """
 
 import datetime as dt
 from collections.abc import Callable
+from zoneinfo import ZoneInfo
 
 from bounty_board.application.ports.notify import Message, NotifyError
+from bounty_board.application.ports.pictures import PictureError
 from bounty_board.application.ports.site import RegionalsPage
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.events import EventPage, Regional
-from bounty_board.domain.preferences import Settings, from_dict, to_dict
+from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.preferences import HomeLocation, Settings, from_dict, to_dict
+from bounty_board.domain.pricing import Money
 from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
+from bounty_board.domain.store_events import StoreEvent, StoreListing
+
+MADRID = ZoneInfo("Europe/Madrid")
+HOME = HomeLocation("Vigo, Spain", 42.2406, -8.7207)
+NEAR = Coordinates(42.2310, -8.7120)
+"""About 1.3 km from ``HOME``."""
+TOWN = Coordinates(42.4300, -8.6440)
+"""About 22 km from ``HOME`` (Pontevedra)."""
+FIVE_EUROS = Money(500, "EUR")
+FAR = Coordinates(43.3623, -8.4115)
+"""About 127 km from ``HOME`` (A Coruña)."""
 
 EVENTS_URL = "https://example.test/events/"
 REG_URL = "https://example.test/events/regional-a.html"
@@ -83,6 +98,9 @@ class FakeSource:
         self.pages: list[EventPage] | Exception = []
         self.regionals: dict[str, list[Regional] | Exception] = {}
         self.prizes: dict[str, PrizeTable] = {}
+        self.locations: dict[str, str | Exception] = {}
+        self.located: list[str] = []
+        """Pages whose location was asked for, in order."""
 
     @property
     def events_url(self) -> str:
@@ -102,6 +120,30 @@ class FakeSource:
             raise found
         return RegionalsPage(list(found), self.prizes.get(page_url, PRIZES), PICTURES)
 
+    def fetch_location(self, page_url: str) -> str:
+        self.located.append(page_url)
+        found = self.locations.get(page_url, "")
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
+class FakeStoreSource:
+    """TCG+ search results; ``result`` may be an exception to raise. Searches are recorded."""
+
+    def __init__(self) -> None:
+        self.result: StoreListing | Exception = StoreListing()
+        self.searches: list[tuple[Coordinates, int, dt.date, dt.date]] = []
+
+    def search(self, centre: Coordinates, radius_km: int, first_day: dt.date, last_day: dt.date) -> StoreListing:
+        self.searches.append((centre, radius_km, first_day, last_day))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+    def returns(self, *events: StoreEvent, complete: bool = True) -> None:
+        self.result = StoreListing(list(events), complete)
+
 
 class FakeTicketPages:
     """Ticket page text per URL; a missing URL raises ``TicketPageError`` like an unreachable page."""
@@ -116,6 +158,27 @@ class FakeTicketPages:
         if url not in self.pages:
             raise TicketPageError(f"{url}: unreachable")
         return TicketPage(self.pages[url], self.currency)
+
+
+class FakePictureFiles:
+    """Saved pictures in memory; URLs in ``broken`` fail to download like an unreachable image."""
+
+    def __init__(self, broken: set[str] | None = None) -> None:
+        self.saved: dict[str, bytes] = {}
+        self.broken = broken or set()
+        self.downloads: list[str] = []
+
+    def has(self, url: str) -> bool:
+        return url in self.saved
+
+    def download(self, url: str) -> None:
+        self.downloads.append(url)
+        if url in self.broken:
+            raise PictureError(f"{url}: unreachable")
+        self.saved[url] = b"image:" + url.encode()
+
+    def read(self, url: str) -> bytes | None:
+        return self.saved.get(url)
 
 
 class FakeVault:
@@ -197,4 +260,36 @@ def regional(
         venue=venue,
         link=link,
         registration_note=note,
+    )
+
+
+def store_event(
+    event_id: int = 101,
+    store_id: int = 7,
+    store_name: str = "Dragon Cards",
+    starts_at: dt.datetime = dt.datetime(2026, 10, 10, 17, 0, tzinfo=MADRID),
+    where: Coordinates | None = NEAR,
+    fee: Money | None = FIVE_EUROS,
+    capacity: int | None = 16,
+    lottery: bool = False,
+    opens_at: dt.datetime | None = None,
+    cancelled: bool = False,
+    listed_at: dt.datetime | None = None,
+    series: str = "[October 2026] OP Store Tournament Event",
+) -> StoreEvent:
+    return StoreEvent(
+        id=event_id,
+        store_id=store_id,
+        store_name=store_name,
+        series=series,
+        starts_at=starts_at,
+        address="Rúa do Príncipe 1, 36202 Vigo",
+        coordinates=where,
+        entry_fee=fee,
+        capacity=capacity,
+        lottery=lottery,
+        registration_opens_at=opens_at,
+        cancelled=cancelled,
+        store_link="https://dragon.test",
+        listed_at=listed_at,
     )

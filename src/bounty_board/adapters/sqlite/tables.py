@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/05 11:14:40.714582
+Revised: 2026/10/06 11:06:27.226810
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -20,6 +20,10 @@ BCNF notes (see docs/design-decisions.md):
   its page's title, never stored.
 - ``ticket_price`` amount and currency are both set or both NULL (NULL = page
   read, no price shown); a CHECK enforces it.
+- Store events (Bandai TCG+) keep TCG+'s own IDs as keys. A store's name and
+  link depend on the store alone, so they live in ``store``, not on each event.
+  Fee amount/currency and latitude/longitude are pairs, both set or both NULL.
+  ``starts_at`` is UTC; ``timezone`` is the store's, to show local times.
 """
 
 import datetime as dt
@@ -121,6 +125,7 @@ class NotificationRow(Base):
     link: Mapped[str] = mapped_column(String, nullable=False, default="")
     regional_id: Mapped[int | None] = mapped_column(ForeignKey("regional.id", ondelete="SET NULL"), index=True)
     page_url: Mapped[str | None] = mapped_column(ForeignKey("event_page.url", ondelete="SET NULL"))
+    store_event_id: Mapped[int | None] = mapped_column(ForeignKey("store_event.id", ondelete="SET NULL"), index=True)
     read_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
 
 
@@ -145,6 +150,7 @@ class CheckRunRow(Base):
     regionals_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     alerts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    store_events_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class VenueLocationRow(Base):
@@ -211,7 +217,9 @@ class PlayerRow(Base):
     first_name: Mapped[str] = mapped_column(String, nullable=False, default="")
     last_name: Mapped[str] = mapped_column(String, nullable=False, default="")
     bandai_id: Mapped[str] = mapped_column(String, nullable=False, default="")
+    username: Mapped[str] = mapped_column(String, nullable=False, default="")
     email: Mapped[str] = mapped_column(String, nullable=False, default="")
+    phone_country: Mapped[str] = mapped_column(String, nullable=False, default="")
     phone: Mapped[str] = mapped_column(String, nullable=False, default="")
     country: Mapped[str] = mapped_column(String, nullable=False, default="")
     birth_date: Mapped[str] = mapped_column(String, nullable=False, default="")
@@ -226,5 +234,54 @@ class TicketPriceRow(Base):
     regional_id: Mapped[int] = mapped_column(ForeignKey("regional.id", ondelete="CASCADE"), primary_key=True)
     amount_minor: Mapped[int | None] = mapped_column(Integer)
     currency: Mapped[str | None] = mapped_column(String)
-    manual: Mapped[bool] = mapped_column(Boolean, nullable=False)
     checked_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class StoreRow(Base):
+    """A game store as TCG+ knows it (``id`` = TCG+ organizer ID)."""
+
+    __tablename__ = "store"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    link: Mapped[str] = mapped_column(String, nullable=False, default="")
+
+
+class StoreEventRow(Base):
+    """One store event (``id`` = TCG+ event ID)."""
+
+    __tablename__ = "store_event"
+    __table_args__ = (
+        CheckConstraint("(fee_minor IS NULL) = (fee_currency IS NULL)", name="ck_store_event_fee"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_store_event_coordinates"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    store_id: Mapped[int] = mapped_column(ForeignKey("store.id", ondelete="CASCADE"), nullable=False, index=True)
+    series: Mapped[str] = mapped_column(String, nullable=False)
+    starts_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    timezone: Mapped[str] = mapped_column(String, nullable=False)
+    address: Mapped[str] = mapped_column(String, nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    fee_minor: Mapped[int | None] = mapped_column(Integer)
+    fee_currency: Mapped[str | None] = mapped_column(String)
+    capacity: Mapped[int | None] = mapped_column(Integer)
+    lottery: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    registration_opens_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
+    cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    listed_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
+    first_seen: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    last_seen: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    removed_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
+
+
+class StoreEventChangeRow(Base):
+    __tablename__ = "store_event_change"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("store_event.id", ondelete="CASCADE"), nullable=False, index=True)
+    field: Mapped[str] = mapped_column(String, nullable=False)
+    old_value: Mapped[str] = mapped_column(Text, nullable=False)
+    new_value: Mapped[str] = mapped_column(Text, nullable=False)
+    detected_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)

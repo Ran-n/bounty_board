@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/05 11:14:41.859272
+Revised: 2026/10/05 12:50:19.031337
 
 Background worker: checks the site every N hours (sooner after a failure),
 sends timed alerts every minute, and after each check looks things up in the
-background: new venues on the map, then ticket prices.
+background: new venues on the map, ticket prices, then local copies of
+prize pictures.
 
 Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
 Listeners are called on the worker thread whenever data may have changed.
@@ -23,6 +24,7 @@ from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
+from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
 
@@ -41,6 +43,7 @@ class Scheduler:
         dispatcher: Dispatcher,
         geocode: GeocodeVenues,
         prices: TicketPrices,
+        pictures: PrizePictures,
         settings: SettingsRepository,
         clock: Clock,
         tick_seconds: float = TICK_SECONDS,
@@ -51,6 +54,7 @@ class Scheduler:
         self._dispatcher = dispatcher
         self._geocode = geocode
         self._prices = prices
+        self._pictures = pictures
         self._settings = settings
         self._clock = clock
         self._tick = tick_seconds
@@ -72,7 +76,7 @@ class Scheduler:
             self._force_check = True
         self._thread = threading.Thread(target=self._loop, name="bounty-board-scheduler", daemon=True)
         self._thread.start()
-        self._start_lookups()  # catch up on venues and prices left over from a previous session
+        self._start_lookups()  # catch up on venues, prices and pictures left over from a previous session
         logger.info("scheduler started")
 
     def trigger_check(self) -> None:
@@ -145,6 +149,7 @@ class Scheduler:
             for name, lookup in (
                 ("venue geocoding", self._geocode.fill_missing),
                 ("ticket prices", self._prices.refresh),
+                ("prize pictures", self._pictures.fill_missing),
             ):
                 if self._stop.is_set():
                     return

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/05 11:16:15.201485
+Revised: 2026/10/06 11:06:28.127732
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -41,7 +41,9 @@ def services(wired, settings, tmp_path, uow, clock):
         settings=settings,
         geocoding=wired.geocoding,
         prices=wired.prices,
+        pictures=wired.pictures,
         players=Players(uow, clock),
+        stores=wired.stores,
         notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5"), settings),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         data_dir=tmp_path,

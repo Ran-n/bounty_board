@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/05 11:14:44.161685
+Revised: 2026/10/06 11:26:59.015397
 
 Settings: home location (for distances and the map) and system integration.
 """
@@ -63,7 +63,10 @@ def home_section(page: ft.Page, services: AppServices) -> ft.Container:
         "Home location",
         ft.Row([field, set_button, clear_button], vertical_alignment=ft.CrossAxisAlignment.START),
         where,
-        note="Used for distance badges, the distance filter and the map. Looked up once via OpenStreetMap.",
+        note=(
+            "Used for distance badges, the distance filter, the map and the store event search. Looked up once "
+            "via OpenStreetMap, or click the home button on the Map tab to pick the point on the map."
+        ),
     )
 
 
