@@ -474,5 +474,16 @@
       "folder_failed": "Could not open the folder: {error}",
       "note": "With the tray option off, closing the window quits Bounty Board and alerts stop until you start it again. With it on, use Quit in the tray menu to exit."
     }
+  },
+  "going": {
+    "label": "Going:",
+    "mark": "Mark {name} as going (got a ticket)",
+    "unmark": "{name} is going; click if not any more",
+    "filter": {
+      "all": "All tournaments",
+      "anyone": "Someone's going",
+      "tip": "Only tournaments these players are going to",
+      "needs_players": "Add players in the Players tab to mark who's going"
+    }
   }
 }

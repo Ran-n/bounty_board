@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.314309
-Revised: 2026/10/04 16:56:02.667355
+Revised: 2026/10/07 16:17:25.475206
 
-Great-circle distance between two coordinates.
+Coordinates, the place a geocoder finds, and the great-circle distance between two points.
 """
 
 import math
@@ -17,6 +17,15 @@ EARTH_RADIUS_KM = 6371.0088
 class Coordinates:
     latitude: float
     longitude: float
+
+
+@dataclass(frozen=True, slots=True)
+class Place:
+    """What a geocoder finds for a place description."""
+
+    coordinates: Coordinates
+    country: str = ""
+    """ISO 3166-1 alpha-2 code, upper case; empty when the geocoder didn't say."""
 
 
 def distance_km(a: Coordinates, b: Coordinates) -> float:

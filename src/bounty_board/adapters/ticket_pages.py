@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/10/06 11:02:52.862864
+Revised: 2026/10/07 14:44:36.904240
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -26,6 +26,7 @@ from collections.abc import Iterator
 import httpx
 
 from bounty_board.adapters.html_text import visible_text
+from bounty_board.adapters.http_errors import one_line
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.pricing import page_currency
 
@@ -70,7 +71,7 @@ class HttpTicketPages:
             )
             response.raise_for_status()
         except httpx.HTTPError as ex:
-            reason = _reason(ex)
+            reason = one_line(ex)
             wall = _bot_wall(ex)
             if wall:
                 logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", url, wall, reason)
@@ -78,13 +79,6 @@ class HttpTicketPages:
                 logger.warning("ticket page %s unavailable: %s", url, reason)
             raise TicketPageError(f"{url}: {reason}") from ex
         return response.text
-
-
-def _reason(ex: httpx.HTTPError) -> str:
-    """One-line cause: the status for HTTP errors (httpx's text spans two lines), else the error itself."""
-    if isinstance(ex, httpx.HTTPStatusError):
-        return f"HTTP {ex.response.status_code} {ex.response.reason_phrase}"
-    return f"{type(ex).__name__}: {ex}"
 
 
 def _bot_wall(ex: httpx.HTTPError) -> str:

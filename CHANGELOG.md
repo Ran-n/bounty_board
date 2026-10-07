@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/07 10:29:10.517428 )
+[//]: # (+ Revised: 	2026/10/07 18:42:48.669657 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,24 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added who's going: each tournament card (and map panel) has a chip per saved player, by username (or name when they have none), to mark who got a ticket; click it again to unmark
+- Added a who's going filter on the Tournaments tab (**All tournaments**, **Someone's going**, or one player), remembered between runs
+- Added the venue's country to the map pins, as a flag before the city; it comes from the geocoder (venues located before this are looked up again once in the background), else from the end of the address
+- Added a flag next to each language in the **Language** picker (Galicia's for Galego)
+- Added Alembic migration `0008` for who's going (`attendance`) and the venue's country
+
+### Changed
+
+- Changed map pins to show their details at every zoom (no more dots when zoomed out), smaller and on three lines: flag and city, tournament type, then date and entry price
+- Changed store pins on the map to show their details at every zoom too, and made them smaller
+- Changed how themes colour the window: status badges are soft tints with readable coloured text, the tournament type is an outlined label so it no longer looks like NEW or CHANGED, selected chips and the selected tab are tinted with the theme's accent instead of grey, card actions use the text colour with an accent icon instead of all-accent links, and text on map pins picks whichever of the theme's light or dark colour reads better
+
+### Fixed
+
+- Fixed failed official site and prize picture downloads logging httpx's two-line error text; they now log one line with the HTTP status
 
 ## [0.4.0] - 2026-10-07
 

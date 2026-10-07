@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/07 10:06:26.004257 )
+[//]: # (+ Revised: 	2026/10/07 16:17:23.759791 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -59,11 +59,11 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `StoreEvents` | Search TCG+ around home (radius 1–50 km, next 60 days), diff by TCG+ ID, store changes, and alert about new / changed / cancelled / removed events at favourite stores or within the alert radius. An event counts as new only when TCG+ says it was listed after the previous search, so events that merely come into range are stored quietly. Also the clock-driven store reminders and registration openings (`due`), and favourite stores. |
 | `TimedAlerts` | Reminders N days before an event and registration-opening alerts, plus other clock-driven sources passed as `also` (store events). Each one is deduplicated against the notification log since the last change of the relevant field. |
 | `Dispatcher` | Log alerts, then send one batched message per enabled channel; record each channel's result. |
-| `GeocodeVenues` | Fill the venue-coordinates cache in the background, and set the home location. |
+| `GeocodeVenues` | Fill the venue cache (coordinates and country) in the background, asking again for venues located before countries were kept, and set the home location. |
 | `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`). Prices only come from ticket pages. |
 | `PrizePictures` | Save a local copy of every stored prize picture in the background (`prize_pictures\` in the data folder, named by the URL's BLAKE3 hash); the UI shows the saved copy when there is one, else the URL. Copies are never deleted. |
-| `Players` | The saved players copied into registration forms; validates each field as it is saved and never logs the values. |
-| `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price and prizes; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
+| `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
+| `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
 | `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, as after the upgrade that started reading them), timed alerts every minute, background lookups (geocoding, ticket prices, then prize pictures) after checks. |
 
@@ -95,13 +95,14 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 | `store` | `id` (TCG+ organizer ID) | name, link |
 | `store_event` | `id` (TCG+ event ID) | store_id, series, starts_at (UTC) + timezone, address, latitude/longitude, fee_minor/fee_currency, capacity, lottery, registration_opens_at, cancelled, listed_at, first/last seen, removed_at |
 | `store_event_change` | `id` | event_id, field, old/new value (as shown), detected_at |
-| `venue_location` | `query` | latitude/longitude (NULL = looked up, not found) |
+| `venue_location` | `query` | latitude/longitude (NULL = looked up, not found), country (ISO code; empty = none given, NULL = looked up before countries were kept) |
 | `prize_tier` | (`page_url`, `position`) | label ("Top 8") |
 | `prize_item` | (`page_url`, `tier_position`, `position`) | text; FK to its tier |
 | `prize_picture` | (`page_url`, `position`) | caption |
 | `prize_picture_image` | (`page_url`, `picture_position`, `position`) | url; FK to its picture |
 | `player` | `id` | first/last name, bandai_id, username, email, phone_country (ISO code), phone, country (name from `domain.phone_countries`), birth_date (ISO text) |
 | `ticket_price` | `regional_id` | amount_minor, currency (both NULL = page read, no price), checked_at |
+| `attendance` | (`regional_id`, `player_id`) | (none: a row says that player is going) |
 
 **BCNF.** In every table, each non-trivial functional dependency has a superkey as its determinant. Values that could be derived are not stored:
 
@@ -142,4 +143,4 @@ Alerts are written in the language in use when made, and the notification log ke
 
 ## Theming
 
-`ui/themes.py` defines palettes and builds the Material `ColorScheme` from them. Status colours (NEW, CHANGED, …) are palette *roles* (`toolkit.color("new")`), never literals. Changing the theme re-applies it and rebuilds the visible tab. SnackBars get literal palette colours because Flet's SnackBar ignores custom ColorScheme roles.
+`ui/themes.py` defines palettes and builds the Material `ColorScheme` from them, setting every role (containers, dim/bright surfaces, surface tint) so nothing falls back to colours seeded from `primary`. Surfaces step up from the page (`bg`) to cards (`surface`) to panels inside cards (`surface_high`). `primary` marks selection and the main action, as a soft tint (`primary_soft`) for selected chips, the selected tab and tonal buttons; card text buttons use the text colour with a primary icon. Status colours (NEW, CHANGED, …) are palette *roles* (`toolkit.color("new")`), never literals, and appear as tonal badges (`Palette.tint` background, `Palette.ink` text pushed to WCAG AA contrast). The tournament type is an outlined `toolkit.tag`, so it never shares a colour with a status. Text on a solid fill (map pins, the error message) uses `Palette.on(fill)`, the better-contrasting of `bg` and `fg`. Changing the theme re-applies it and rebuilds the visible tab. SnackBars get literal palette colours because Flet's SnackBar ignores custom ColorScheme roles.

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/07 10:04:01.926703
+Revised: 2026/10/07 16:17:28.333345
 """
 
 from types import SimpleNamespace
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.ui import themes
 from bounty_board.ui.shell import SETTINGS_TAB, Shell
 from bounty_board.ui.views.alerts import AlertsView
@@ -80,8 +80,8 @@ def test_map_shows_every_region_and_counts_unlocated(fake_page, services, seeded
 
 def test_map_frames_all_pins_and_home(fake_page, services, seeded, uow, clock):
     with uow() as u:
-        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
-        u.venues.put("Bordeaux, France", Coordinates(44.84, -0.58), clock())
+        u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
+        u.venues.put("Bordeaux, France", Place(Coordinates(44.84, -0.58)), clock())
 
     def set_home(s):
         s.home.label, s.home.latitude, s.home.longitude = "Madrid", 40.42, -3.70
@@ -159,5 +159,13 @@ def test_badges_use_active_theme_colours(fake_page, services, seeded):
     new_badge = next(
         c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip and "First seen" in c.tooltip
     )
-    assert new_badge.bgcolor == themes.GRUVBOX_LIGHT.green
+    assert new_badge.bgcolor == themes.GRUVBOX_LIGHT.tint("new")
+    assert new_badge.content.color == themes.GRUVBOX_LIGHT.ink("new")
     themes.apply(fake_page, "gruvbox")
+
+
+def test_tournament_type_is_an_outlined_tag_not_a_status_colour(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    tag = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Tournament type")
+    assert tag.bgcolor is None and tag.border is not None

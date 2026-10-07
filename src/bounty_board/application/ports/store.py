@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/07 08:42:53.238632
+Revised: 2026/10/07 16:17:25.337253
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -18,7 +18,7 @@ from typing import Protocol, Self
 
 from bounty_board.domain.diff import Diff, StoredPage, StoredRegional
 from bounty_board.domain.events import EventPage, FieldChange, Regional
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable
@@ -147,7 +147,11 @@ class RunLog(Protocol):
 class VenueCache(Protocol):
     def known(self) -> dict[str, Coordinates | None]: ...
 
-    def put(self, query: str, coordinates: Coordinates | None, now: dt.datetime) -> None: ...
+    def countries(self) -> dict[str, str | None]:
+        """Country code per looked-up venue: empty when the lookup gave none, ``None`` when never asked."""
+        ...
+
+    def put(self, query: str, place: Place | None, now: dt.datetime) -> None: ...
 
 
 class PrizeStore(Protocol):
@@ -176,6 +180,14 @@ class PlayerStore(Protocol):
     def delete(self, player_id: int) -> None: ...
 
 
+class AttendanceStore(Protocol):
+    def all(self) -> dict[int, frozenset[int]]:
+        """IDs of the players going, per tournament (only tournaments someone is going to)."""
+        ...
+
+    def set(self, regional_id: int, player_id: int, going: bool) -> None: ...
+
+
 class UnitOfWork(Protocol):
     events: EventStore
     store_events: StoreEventStore
@@ -185,6 +197,7 @@ class UnitOfWork(Protocol):
     prizes: PrizeStore
     prices: TicketPriceStore
     players: PlayerStore
+    attendance: AttendanceStore
 
     def __enter__(self) -> Self: ...
 

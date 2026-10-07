@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.826269
-Revised: 2026/10/05 12:50:31.244686
+Revised: 2026/10/07 14:44:36.828412
 
 ``PictureFiles`` on disk: one file per picture URL, named by the URL's BLAKE3
 hash plus the URL's extension, written atomically (temp file, then rename).
@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 from blake3 import blake3
 
+from bounty_board.adapters.http_errors import one_line
 from bounty_board.application.ports.pictures import PictureError
 
 logger = logging.getLogger("bounty_board.adapters.picture_files")
@@ -41,8 +42,9 @@ class HttpPictureFiles:
             )
             response.raise_for_status()
         except httpx.HTTPError as ex:
-            logger.warning("prize picture %s unavailable: %s", url, ex)
-            raise PictureError(f"{url}: {ex}") from ex
+            reason = one_line(ex)
+            logger.warning("prize picture %s unavailable: %s", url, reason)
+            raise PictureError(f"{url}: {reason}") from ex
         target = self.path_for(url)
         partial = target.with_name(target.name + ".part")
         try:

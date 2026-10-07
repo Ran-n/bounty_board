@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.862795
-Revised: 2026/10/05 11:19:50.022636
+Revised: 2026/10/07 16:17:24.054817
 
 Venue geocoding through OpenStreetMap Nominatim.
 
@@ -12,7 +12,8 @@ Venue strings often carry street details Nominatim can't resolve, so shorter
 fallbacks are tried: the whole string, then the same with the room dropped
 from the venue name ("X Convention Centre - Ballroom ABCD", "X Center
 Exhibit Hall D" → "X Convention Centre", "X Center"), then the last three
-parts, then the last two ("City, Country").
+parts, then the last two ("City, Country"). The match's country comes from
+its address details.
 """
 
 import logging
@@ -23,7 +24,7 @@ import time
 import httpx
 
 from bounty_board.application.ports.geocoding import GeocodeError
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 
 logger = logging.getLogger("bounty_board.adapters.nominatim.geocoder")
 
@@ -39,8 +40,8 @@ class NominatimGeocoder:
         self._lock = threading.Lock()
         self._last_request = 0.0
 
-    def locate(self, query: str) -> Coordinates | None:
-        """Coordinates for ``query`` or ``None`` when nothing matches. Raises ``GeocodeError`` on failure."""
+    def locate(self, query: str) -> Place | None:
+        """Where ``query`` is (and its country) or ``None`` when nothing matches. Raises ``GeocodeError`` on failure."""
         for candidate in candidate_queries(query):
             found = self._search(candidate)
             if found is not None:
@@ -49,7 +50,7 @@ class NominatimGeocoder:
         logger.warning("no geocoding match for %r", query)
         return None
 
-    def _search(self, query: str) -> Coordinates | None:
+    def _search(self, query: str) -> Place | None:
         with self._lock:
             wait = self._last_request + self._min_interval - time.monotonic()
             if wait > 0:
@@ -57,7 +58,7 @@ class NominatimGeocoder:
             try:
                 response = self._client.get(
                     NOMINATIM_URL,
-                    params={"q": query, "format": "jsonv2", "limit": 1},
+                    params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 1},
                     headers={"User-Agent": USER_AGENT},
                     timeout=20,
                 )
@@ -70,7 +71,9 @@ class NominatimGeocoder:
                 self._last_request = time.monotonic()
         if not results:
             return None
-        return Coordinates(float(results[0]["lat"]), float(results[0]["lon"]))
+        best = results[0]
+        country = str((best.get("address") or {}).get("country_code", "")).upper()
+        return Place(Coordinates(float(best["lat"]), float(best["lon"])), country)
 
 
 def candidate_queries(venue: str) -> list[str]:

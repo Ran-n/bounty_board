@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/07 10:04:00.630984
+Revised: 2026/10/07 18:39:34.598474
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
-(search, tournament types, regions, past/removed, distance) and the
-month-grouped list of cards. Filters are remembered between runs.
+(search, distance, who's going, tournament types, regions, past/removed) and
+the month-grouped list of cards. Filters are remembered between runs.
 """
 
 import datetime as dt
@@ -19,7 +19,7 @@ from bounty_board.application.board_filters import RegionalFilter, filter_region
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import Player
-from bounty_board.domain.preferences import ALL_REGIONS, Settings
+from bounty_board.domain.preferences import ALL_REGIONS, GOING_ANYONE, Settings
 from bounty_board.i18n import label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
@@ -73,6 +73,14 @@ class RegionalsView:
             ],
             on_select=lambda _: self._changed(),
         )
+        self._players: list[Player] = []
+        self._going = ft.Dropdown(
+            value=saved.going,
+            dense=True,
+            width=240,
+            leading_icon=ft.Icons.CONFIRMATION_NUMBER_OUTLINED,
+            on_select=lambda _: self._changed(),
+        )
         self._chips = ft.Row(spacing=6, wrap=True)
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
@@ -81,7 +89,7 @@ class RegionalsView:
         )
         self.control = ft.Column(
             [
-                ft.Row([self._search, self._distance, export], spacing=8),
+                ft.Row([self._search, self._distance, self._going, export], spacing=8),
                 self._types.control,
                 self._chips,
                 ft.Row([self._past, self._removed, ft.Container(expand=True), self._count]),
@@ -93,6 +101,7 @@ class RegionalsView:
 
     def refresh(self) -> None:
         self._views = self._s.board.regionals()
+        self._players = self._s.players.all()
         self._regions = self._s.board.regions(self._views)
         if self._selected is None:
             followed = self._s.settings.current.regions
@@ -108,6 +117,7 @@ class RegionalsView:
         f.show_removed = bool(self._removed.value)
         f.max_distance_km = int(self._distance.value or 0)
         f.types = self._types.saved
+        f.going = self._going.value or ""
 
     def _save(self) -> None:
         self._s.settings.update(self.save_into)
@@ -120,8 +130,28 @@ class RegionalsView:
             show_past=bool(self._past.value),
             show_removed=bool(self._removed.value),
             max_distance_km=int(self._distance.value or 0),
+            going=self._going_players(),
         )
         return filter_regionals(self._views, f, self._s.board.today()) if self._selected else []
+
+    def _going_players(self) -> frozenset[int] | None:
+        """Players the who's going filter keeps tournaments for; ``None`` when it is off."""
+        picked = self._going.value or ""
+        if picked == GOING_ANYONE:
+            return frozenset(p.id for p in self._players if p.id is not None)
+        return frozenset({int(picked)}) if picked.isdigit() else None
+
+    def _render_going(self) -> None:
+        """Options follow the saved players; a filter on a deleted player falls back to everything."""
+        options = [
+            ft.DropdownOption(key="", text=t("going.filter.all")),
+            ft.DropdownOption(key=GOING_ANYONE, text=t("going.filter.anyone")),
+        ] + [ft.DropdownOption(key=str(p.id), text=p.handle) for p in self._players]
+        self._going.options = options
+        if self._going.value not in {o.key for o in options}:
+            self._going.value = ""
+        self._going.disabled = not self._players
+        self._going.tooltip = t("going.filter.needs_players") if not self._players else t("going.filter.tip")
 
     def _render(self) -> None:
         home_set = self._s.settings.current.home.is_set
@@ -129,6 +159,7 @@ class RegionalsView:
         self._distance.tooltip = None if home_set else t("tournaments.distance_needs_home")
         if not home_set:
             self._distance.value = "0"
+        self._render_going()
         self._types.set_options(self._s.board.tournament_types(self._views))
         self._chips.controls = [self._chip(ALL, set(self._regions) == self._selected)] + [
             self._chip(r, r in (self._selected or ())) for r in self._regions
@@ -140,7 +171,7 @@ class RegionalsView:
     def _items(self, shown: list[RegionalView]) -> list[ft.Control]:
         board, settings = self._s.board, self._s.settings.current
         now, today = board.now(), board.today()
-        players = self._s.players.all() if self._players_open else []
+        players = self._players
         items: list[ft.Control] = []
         theme = themes.active()
         for month, views in group_by_month(shown):
@@ -165,12 +196,10 @@ class RegionalsView:
                     tuple(history) if history is not None else None,
                     # Open prizes are rebuilt each time: their pictures switch to saved copies as they download.
                     object() if v.id in self._prizes_open else None,
-                    tuple(players) if players_open else None,
+                    players_open,
+                    tuple(players),
                 )
-                shown_players = players if players_open else []
-                items.append(
-                    self._cards.get(key, lambda v=v, h=history, p=shown_players: self._card(v, now, today, h, p))
-                )
+                items.append(self._cards.get(key, lambda v=v, h=history: self._card(v, now, today, h, players)))
         self._cards.done()
         return items
 
@@ -196,6 +225,7 @@ class RegionalsView:
             toggle_prizes=lambda rid: self._toggle(self._prizes_open, rid),
             prizes_open=v.id in self._prizes_open,
             players=players,
+            toggle_going=self._set_going,
             show_players=self._show_players,
             players_open=v.id in self._players_open,
             copy=lambda value, what: tk.copy_to_clipboard(self._page, value, what),
@@ -229,6 +259,11 @@ class RegionalsView:
         else:
             self._players_open.discard(regional_id)
         self._render_and_update()
+
+    def _set_going(self, regional_id: int, player_id: int, going: bool) -> None:
+        self._s.players.set_going(regional_id, player_id, going)
+        self.refresh()
+        self._page.update()
 
     def _export(self, views: list[RegionalView]) -> None:
         name = "tournament.ics" if len(views) == 1 else "tournaments.ics"

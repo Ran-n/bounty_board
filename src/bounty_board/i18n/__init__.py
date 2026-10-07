@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 10:03:57.882082
-Revised: 2026/10/07 10:03:57.882082
+Revised: 2026/10/07 14:42:30.698093
 
 Translations shared by every layer: the UI, the alerts the domain writes and
 the labels the application builds. A shared kernel, like the standard
@@ -39,6 +39,8 @@ LANGUAGES = {
     "ja": "日本語",
 }
 """Supported languages by code, each named in itself (how a language picker lists them)."""
+FLAGS = {"en": "gb", "es": "es", "gl": "es-ga", "fr": "fr", "de": "de", "it": "it", "ja": "jp"}
+"""The flag a language picker shows for each language: ISO 3166 country (or subdivision) code."""
 SYSTEM = ""
 """The ``Settings.language`` value that follows the system language."""
 

@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/07 10:03:58.589150
+Revised: 2026/10/07 16:17:24.625401
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
 entry price, prizes), store events near home, plus the notification log and
-check history.
+check history. Each tournament carries its venue's country and the players
+going to it.
 """
 
 import datetime as dt
@@ -22,6 +23,7 @@ from bounty_board.domain.calendar import CalendarEntry, build_calendar
 from bounty_board.domain.dates import DateRange, parse_date_range
 from bounty_board.domain.events import REGIONAL, TOURNAMENT_TYPES, FieldChange, Regional, city_of, tournament_type
 from bounty_board.domain.geo import Coordinates, distance_km
+from bounty_board.domain.phone_countries import country_in_address
 from bounty_board.domain.preferences import KNOWN_REGIONS
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable
@@ -49,6 +51,10 @@ class RegionalView:
     prize_pictures: PrizeGallery = ()
     tournament: str = REGIONAL
     """Regional, Treasure Cup, Extra Grand Battle... (from the page title)."""
+    country: str = ""
+    """ISO code of the venue's country (from geocoding, else the address); empty when unknown."""
+    going: frozenset[int] = frozenset()
+    """IDs of the players going."""
 
     @property
     def city(self) -> str:
@@ -109,7 +115,8 @@ class Board:
         origin = Coordinates(home.latitude, home.longitude) if home.is_set else None
         today = self.today()
         with self._uow() as uow:
-            tracked, located = uow.events.regionals(), uow.venues.known()
+            tracked, located, countries = uow.events.regionals(), uow.venues.known(), uow.venues.countries()
+            going = uow.attendance.all()
             prices, prizes, pictures = uow.prices.all(), uow.prizes.all(), uow.prizes.pictures()
             pages = {p.page.url: p for p in uow.events.pages()}
         views = []
@@ -137,6 +144,8 @@ class Board:
                     prizes=prizes.get(t.regional.page_url, ()),
                     prize_pictures=pictures.get(t.regional.page_url, ()),
                     tournament=tournament_type(on_page.page.title if on_page else ""),
+                    country=countries.get(t.regional.venue) or _address_country(t.regional.venue),
+                    going=going.get(t.id, frozenset()),
                 )
             )
         return views
@@ -224,6 +233,11 @@ class Board:
             if v.span is not None
         ]
         return build_calendar(entries, self._clock())
+
+
+def _address_country(venue: str) -> str:
+    found = country_in_address(venue)
+    return found.code if found else ""
 
 
 def _latest(*stamps: dt.datetime | None) -> dt.datetime | None:

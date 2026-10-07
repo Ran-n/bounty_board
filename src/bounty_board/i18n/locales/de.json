@@ -474,5 +474,16 @@
       "folder_failed": "Ordner konnte nicht geöffnet werden: {error}",
       "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs."
     }
+  },
+  "going": {
+    "label": "Dabei:",
+    "mark": "{name} als dabei markieren (hat ein Ticket)",
+    "unmark": "{name} ist dabei; klicken, wenn nicht mehr",
+    "filter": {
+      "all": "Alle Turniere",
+      "anyone": "Jemand ist dabei",
+      "tip": "Nur Turniere, zu denen diese Spieler gehen",
+      "needs_players": "Füge im Tab Spieler Spieler hinzu, um zu markieren, wer dabei ist"
+    }
   }
 }

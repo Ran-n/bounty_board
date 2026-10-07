@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.221041
-Revised: 2026/10/05 14:30:45.221041
+Revised: 2026/10/07 14:42:44.840868
 
 Country flags (40 px wide PNGs from flagcdn.com, public domain) bundled with
-the app, because Windows draws flag emoji as letters.
+the app, because Windows draws flag emoji as letters. Subdivision flags
+flagcdn lacks are named by their ISO 3166-2 code (``es-ga.png``, Galicia,
+from Wikimedia Commons, public domain).
 """
 
 import logging

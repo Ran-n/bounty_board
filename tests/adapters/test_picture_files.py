@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.960517
-Revised: 2026/10/05 12:50:31.381303
+Revised: 2026/10/07 14:44:37.067318
 
 ``HttpPictureFiles`` against mocked HTTP and a temporary folder.
 """
+
+import logging
 
 import httpx
 import pytest
@@ -47,6 +49,16 @@ def test_http_failure_raises_and_saves_nothing(files):
     with pytest.raises(PictureError):
         files.download(URL)
     assert not files.has(URL)
+
+
+@respx.mock
+def test_missing_picture_logs_one_line_with_the_status(files, caplog):
+    respx.get(URL).respond(404)
+    with pytest.raises(PictureError, match="HTTP 404 Not Found"):
+        files.download(URL)
+    (record,) = [r for r in caplog.records if r.name == "bounty_board.adapters.picture_files"]
+    assert record.levelno == logging.WARNING
+    assert record.getMessage() == f"prize picture {URL} unavailable: HTTP 404 Not Found"
 
 
 @respx.mock

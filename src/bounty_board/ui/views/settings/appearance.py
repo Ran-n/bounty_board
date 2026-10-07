@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.607620
-Revised: 2026/10/07 10:04:00.836152
+Revised: 2026/10/07 14:42:44.950695
 
-Settings: colour theme, picked from swatches. Applies immediately.
+Settings: language (with flags) and colour theme, picked from swatches. Applies immediately.
 """
 
 import flet as ft
@@ -14,6 +14,7 @@ from bounty_board.application.services import AppServices
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui.themes import Palette, Theme
+from bounty_board.ui.views.phone_country import flag_image
 from bounty_board.ui.views.settings.fields import saver, section
 
 SYSTEM_KEY = "system"
@@ -37,19 +38,30 @@ def appearance_section(services: AppServices) -> ft.Container:
 
 def language_picker(services: AppServices) -> ft.Dropdown:
     """The app's language, saved in the settings; "System" follows Windows (shown with the language it gives)."""
-    system = i18n.LANGUAGES[i18n.system_language()]
-    options = [ft.DropdownOption(key=SYSTEM_KEY, text=t("settings.language.system", language=system))]
-    options += [ft.DropdownOption(key=code, text=name) for code, name in i18n.LANGUAGES.items()]
+    system = i18n.system_language()
+    label = t("settings.language.system", language=i18n.LANGUAGES[system])
+    options = [ft.DropdownOption(key=SYSTEM_KEY, text=label, leading_icon=_language_flag(system))]
+    options += [
+        ft.DropdownOption(key=code, text=name, leading_icon=_language_flag(code))
+        for code, name in i18n.LANGUAGES.items()
+    ]
     current = services.settings.current.language
+    value = current if current in i18n.LANGUAGES else SYSTEM_KEY
     save = saver(services.settings, "language")
     return ft.Dropdown(
         label=t("settings.language.label"),
-        value=current if current in i18n.LANGUAGES else SYSTEM_KEY,
+        value=value,
+        leading_icon=_language_flag(system if value == SYSTEM_KEY else value),
         options=options,
         dense=True,
         width=260,
         on_select=lambda e: save(i18n.SYSTEM if e.control.value == SYSTEM_KEY else e.control.value),
     )
+
+
+def _language_flag(code: str) -> ft.Control:
+    """The flag shown next to a language in the picker (globe when the language has none)."""
+    return flag_image(i18n.FLAGS.get(code, ""))
 
 
 def _swatch(theme: Theme, selected: bool, on_click) -> ft.Container:

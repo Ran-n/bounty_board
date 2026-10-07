@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/07 08:42:53.397146
+Revised: 2026/10/07 16:17:27.900060
 
 Test doubles for the application ports.
 """
@@ -197,19 +197,21 @@ class FakeVault:
 
 
 class FakeGeocoder:
-    def __init__(self, places: dict[str, tuple[float, float]] | None = None, error: Exception | None = None) -> None:
+    """``places`` maps a query to (latitude, longitude) or (latitude, longitude, country code)."""
+
+    def __init__(self, places: dict[str, tuple] | None = None, error: Exception | None = None) -> None:
         self.places = places or {}
         self.error = error
         self.queries: list[str] = []
 
     def locate(self, query: str):
-        from bounty_board.domain.geo import Coordinates
+        from bounty_board.domain.geo import Coordinates, Place
 
         self.queries.append(query)
         if self.error:
             raise self.error
         found = self.places.get(query)
-        return Coordinates(*found) if found else None
+        return Place(Coordinates(found[0], found[1]), *found[2:]) if found else None
 
 
 class FakeChatFinder:

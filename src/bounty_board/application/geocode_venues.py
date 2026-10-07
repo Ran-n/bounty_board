@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.293342
-Revised: 2026/10/07 10:03:59.108571
+Revised: 2026/10/07 16:17:24.904278
 
-Use case: locate venues (cached) and the user's home location.
+Use case: locate venues (cached, with their country) and the user's home location.
 """
 
 import logging
@@ -28,13 +28,14 @@ class GeocodeVenues:
         self._clock = clock
 
     def missing(self) -> list[str]:
+        """Venues never looked up, plus located ones whose country was never asked for."""
         with self._uow() as uow:
-            known = uow.venues.known()
+            known, countries = uow.venues.known(), uow.venues.countries()
             venues = {t.regional.venue for t in uow.events.regionals() if t.regional.venue}
-        return sorted(venues - known.keys())
+        return sorted(v for v in venues if v not in known or (known[v] is not None and countries.get(v) is None))
 
     def fill_missing(self, stop: threading.Event) -> int:
-        """Look up every venue not cached yet; returns how many were stored. Stops early when ``stop`` is set."""
+        """Look up every venue in ``missing()``; returns how many were stored. Stops early when ``stop`` is set."""
         stored = 0
         for venue in self.missing():
             if stop.is_set():
@@ -60,9 +61,9 @@ class GeocodeVenues:
         found = self._geocoder.locate(place)
         if found is None:
             return None
-        self._save_home(place, found)
+        self._save_home(place, found.coordinates)
         logger.info("home location set to %r", place)
-        return found
+        return found.coordinates
 
     def set_home_at(self, where: Coordinates) -> None:
         """Save a point picked on the map as home; its label is its coordinates."""

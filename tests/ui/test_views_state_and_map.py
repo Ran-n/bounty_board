@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/06 11:26:59.170796
+Revised: 2026/10/07 16:17:28.476077
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -14,12 +14,12 @@ import flet as ft
 import flet_map as fm
 import pytest
 
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.pricing import Money, TicketPrice
-from bounty_board.ui import themes
+from bounty_board.ui import flags, themes
 from bounty_board.ui.shell import MAP_TAB, TAB_IDS, Shell
 from bounty_board.ui.views.events import EventsView
-from bounty_board.ui.views.map import DOT_SIZE, FOCUS_ZOOM, LABEL_ZOOM, TILES, MapView
+from bounty_board.ui.views.map import FOCUS_ZOOM, PIN_WIDTH, TILES, MapView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -36,18 +36,13 @@ def first(control, kind, **attrs):
 
 def locate(uow, clock):
     with uow() as u:
-        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
-        u.venues.put("Bordeaux, France", Coordinates(44.84, -0.58), clock())
-        u.venues.put("Sydney, Australia", Coordinates(-33.87, 151.21), clock())
-
-
-def zoom_to(view: MapView, zoom: float) -> None:
-    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom)))
+        u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
+        u.venues.put("Bordeaux, France", Place(Coordinates(44.84, -0.58)), clock())
+        u.venues.put("Sydney, Australia", Place(Coordinates(-33.87, 151.21)), clock())
 
 
 def pin_texts(view: MapView) -> list[str]:
-    """Pin labels as seen zoomed in (zoomed out they are dots), lines joined with " / "."""
-    zoom_to(view, LABEL_ZOOM + 3)
+    """Pin labels, lines joined with " / "."""
     return sorted(" / ".join(texts(m.content)) for m in view._markers.markers)
 
 
@@ -147,25 +142,23 @@ def test_map_pins_show_date_and_price(fake_page, services, seeded, uow, clock):
     view = MapView(fake_page, services)
     view.refresh()
     assert pin_texts(view) == [
-        "Bordeaux · Regional / 07 NOV",
-        "Porto · Regional / 10 OCT · €38",
-        "Sydney · Regional / 20 OCT",
+        "Bordeaux / Regional / 07 NOV",
+        "Porto / Regional / 10 OCT · €38",
+        "Sydney / Regional / 20 OCT",
     ]
     assert view._status.value == "3 upcoming tournaments on the map"
 
 
-def test_map_pins_are_dots_when_zoomed_out_and_labels_when_zoomed_in(fake_page, services, seeded, uow, clock):
+def test_map_pins_are_full_labels_at_any_zoom_with_the_country_flag(fake_page, services, seeded, uow, clock):
     locate(uow, clock)
     view = MapView(fake_page, services)
-    view.refresh()  # framed on every pin: zoomed out until the map reports its zoom
-    assert {m.width for m in view._markers.markers} == {DOT_SIZE}
-    zoom_to(view, LABEL_ZOOM + 1)
-    assert all(m.width > DOT_SIZE for m in view._markers.markers) and fake_page.update.called
-    fake_page.update.reset_mock()
-    zoom_to(view, LABEL_ZOOM + 2)  # no threshold crossed: nothing redrawn
-    fake_page.update.assert_not_called()
-    zoom_to(view, LABEL_ZOOM - 1)
-    assert {m.width for m in view._markers.markers} == {DOT_SIZE}
+    view.refresh()  # framed on every pin, however far out that is
+    assert {m.width for m in view._markers.markers} == {PIN_WIDTH}
+    assert view._map.on_position_change is None  # nothing swaps pins as the zoom changes
+    porto = next(m for m in view._markers.markers if "Porto" in texts(m.content))
+    assert texts(porto.content)[0] == "Porto"  # the city is the top line
+    [flag] = [c for c in walk(porto.content) if isinstance(c, ft.Image)]
+    assert flag.src == flags.flag("PT")
 
 
 def test_map_shares_one_pin_per_venue(fake_page, services, wired, uow, clock):
@@ -178,10 +171,10 @@ def test_map_shares_one_pin_per_venue(fake_page, services, wired, uow, clock):
     }
     wired.check.run()
     with uow() as u:
-        u.venues.put("Utrecht, Netherlands", Coordinates(52.09, 5.12), clock())
+        u.venues.put("Utrecht, Netherlands", Place(Coordinates(52.09, 5.12)), clock())
     view = MapView(fake_page, services)
     view.refresh()
-    assert pin_texts(view) == ["Utrecht · Regional / from 05 DEC · 2 events"]
+    assert pin_texts(view) == ["Utrecht / Regional / from 05 DEC · 2 events"]
     view._markers.markers[0].content.on_tap(None)
     shown = texts(view._panel)
     assert view._panel.visible and "Alpha" in shown and "Beta" in shown
@@ -205,7 +198,7 @@ def test_map_region_chips_are_saved_and_restored(fake_page, services, seeded, uo
     view.refresh()
     first(view.control, ft.Chip, label="Oceania").on_select(None)
     assert services.settings.current.view.map.regions == ["Europe"]
-    europe = ["Bordeaux · Regional / 07 NOV", "Porto · Regional / 10 OCT"]
+    europe = ["Bordeaux / Regional / 07 NOV", "Porto / Regional / 10 OCT"]
     assert pin_texts(view) == europe
 
     again = MapView(fake_page, services)

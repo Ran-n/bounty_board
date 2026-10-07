@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/10/07 10:04:01.415350
+Revised: 2026/10/07 16:17:27.205286
 """
 
 import datetime as dt
@@ -15,7 +15,8 @@ from bounty_board.application.board_filters import (
     group_by_place,
     undated_label,
 )
-from bounty_board.domain.geo import Coordinates
+from bounty_board.application.players import Players
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.pricing import Money, TicketPrice
 from tests.fakes import REG_URL, page, regional
 
@@ -30,7 +31,7 @@ def test_views_are_enriched(wired, uow, settings, clock):
     note = "Registration begins 2nd November 9AM(CET)"
     seed(wired, regional(venue="IFA, Elx, Spain", note=note))
     with uow() as u:
-        u.venues.put("IFA, Elx, Spain", Coordinates(38.26, -0.70), clock())
+        u.venues.put("IFA, Elx, Spain", Place(Coordinates(38.26, -0.70)), clock())
 
     def set_home(s):
         s.home.label, s.home.latitude, s.home.longitude = "Vigo", 42.24, -8.72
@@ -106,8 +107,47 @@ def test_group_by_place_shares_a_pin_per_venue(wired, uow, clock):
         regional(organizer="D", venue="Nowhere"),
     )
     with uow() as u:
-        u.venues.put("Jaarbeurs, Utrecht, Netherlands", Coordinates(52.08801, 5.10501), clock())
-        u.venues.put("Jaarbeurs Hall 2, Utrecht, Netherlands", Coordinates(52.08799, 5.10499), clock())
-        u.venues.put("IFA, Elx, Spain", Coordinates(38.26, -0.70), clock())
+        u.venues.put("Jaarbeurs, Utrecht, Netherlands", Place(Coordinates(52.08801, 5.10501)), clock())
+        u.venues.put("Jaarbeurs Hall 2, Utrecht, Netherlands", Place(Coordinates(52.08799, 5.10499)), clock())
+        u.venues.put("IFA, Elx, Spain", Place(Coordinates(38.26, -0.70)), clock())
     groups = group_by_place(wired.board.regionals())
     assert [[v.regional.organizer for v in g] for g in groups] == [["A", "B"], ["C"]]
+
+
+def test_country_comes_from_geocoding_else_the_address(wired, uow, clock):
+    seed(
+        wired,
+        regional(organizer="Geo", venue="Hall, Kissimmee, FL 34744"),
+        regional(organizer="Text", venue="IFA, Elx, Spain"),
+        regional(organizer="Both", venue="Somewhere, Mexico"),
+        regional(organizer="None", venue="Official Shop Plano TX"),
+    )
+    with uow() as u:
+        u.venues.put("Hall, Kissimmee, FL 34744", Place(Coordinates(28.3, -81.4), "US"), clock())
+        u.venues.put("Somewhere, Mexico", Place(Coordinates(1, 2), "ES"), clock())  # geocoding wins
+    countries = {v.regional.organizer: v.country for v in wired.board.regionals()}
+    assert countries == {"Geo": "US", "Text": "ES", "Both": "ES", "None": ""}
+
+
+def test_filter_by_who_is_going(wired, uow, clock):
+    seed(
+        wired,
+        regional(organizer="Ana's", date_text="October 10, 2026"),
+        regional(organizer="Both", date_text="October 11, 2026"),
+        regional(organizer="Nobody's", date_text="October 12, 2026"),
+    )
+    players = Players(uow, clock)
+    ana, bo = players.add(), players.add()
+    views = {v.regional.organizer: v for v in wired.board.regionals()}
+    players.set_going(views["Ana's"].id, ana.id, True)
+    players.set_going(views["Both"].id, ana.id, True)
+    players.set_going(views["Both"].id, bo.id, True)
+    views, today = wired.board.regionals(), wired.board.today()
+
+    def shown(going):
+        return [v.regional.organizer for v in filter_regionals(views, RegionalFilter(going=going), today)]
+
+    assert shown(None) == ["Ana's", "Both", "Nobody's"]
+    assert shown(frozenset({ana.id, bo.id})) == ["Ana's", "Both"]
+    assert shown(frozenset({bo.id})) == ["Both"]
+    assert shown(frozenset()) == []  # no players to go: nothing is someone's

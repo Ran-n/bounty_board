@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/10/07 10:03:59.317080
+Revised: 2026/10/07 18:34:26.823629
 
 Players whose details get typed into tournament registration forms.
 
@@ -65,6 +65,11 @@ class Player:
     @property
     def full_name(self) -> str:
         return " ".join(p for p in (self.first_name, self.last_name) if p)
+
+    @property
+    def handle(self) -> str:
+        """What the player goes by in who's going: their username, else their name."""
+        return self.username or self.display_name
 
     @property
     def phone_country_code(self) -> str:

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/07 10:06:25.796285 )
+[//]: # (+ Revised: 	2026/10/07 16:17:23.618406 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -32,6 +32,7 @@ Bounty Board sits in your system tray and keeps an eye on the official events pa
 - **Reminds you:** a few days before each Regional, and just before registration opens.
 - **Shows it all in one place:** a list grouped by month, a map, the distance from home, the prizes with pictures and the entry price.
 - **Speeds up registering:** saved players' details, one click to copy each into the form.
+- **Keeps track of who's going:** mark which players got a ticket and filter the list down to those tournaments.
 - **Exports to your calendar** with one click.
 
 <p>

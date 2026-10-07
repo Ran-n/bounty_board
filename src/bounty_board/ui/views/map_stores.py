@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/10/07 10:04:00.351730
+Revised: 2026/10/07 18:34:27.117481
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), and the side panel listing them. Store pins carry a shop icon
@@ -26,8 +26,7 @@ from bounty_board.ui.views.store_bits import favourite_store_button, store_badge
 type StorePlace = tuple[StoreEventView, ...]
 """One store's upcoming events, soonest first (all at the store's coordinates)."""
 
-STORE_DOT = 22
-STORE_PIN_WIDTH, STORE_PIN_HEIGHT = 190, 60
+STORE_PIN_WIDTH, STORE_PIN_HEIGHT = 150, 44
 
 
 def store_places(views: list[StoreEventView], now: dt.datetime, focus_store: int | None) -> list[StorePlace]:
@@ -41,14 +40,10 @@ def store_places(views: list[StoreEventView], now: dt.datetime, focus_store: int
     return [tuple(group) for _, group in groupby(ordered, key=lambda v: v.event.store_id)]
 
 
-def store_pin(place: StorePlace, selected: bool, labelled: bool, on_tap: Callable[[int], None]) -> fm.Marker:
+def store_pin(place: StorePlace, selected: bool, on_tap: Callable[[int], None]) -> fm.Marker:
     palette, first = themes.active(), place[0]
     fill = palette.fg if selected else palette.role("info")
-    if labelled:
-        content, width, height = _label(place, fill), STORE_PIN_WIDTH, STORE_PIN_HEIGHT
-        alignment = ft.Alignment.TOP_CENTER
-    else:
-        content, width, height, alignment = _dot(fill), STORE_DOT, STORE_DOT, ft.Alignment.CENTER
+    content = _label(place, fill)
     content.tooltip = "\n".join(
         f"{v.event.store_name} · {format_date(v.event.starts_at, 'weekday_day_month_time')}" for v in place
     )
@@ -58,20 +53,9 @@ def store_pin(place: StorePlace, selected: bool, labelled: bool, on_tap: Callabl
             content=content, on_tap=lambda _: on_tap(first.event.store_id), mouse_cursor=ft.MouseCursor.CLICK
         ),
         coordinates=fm.MapLatitudeLongitude(where.latitude, where.longitude),
-        width=width,
-        height=height,
-        alignment=alignment,
-    )
-
-
-def _dot(fill: str) -> ft.Container:
-    palette = themes.active()
-    return ft.Container(
-        content=ft.Icon(ft.Icons.STOREFRONT, size=13, color=palette.bg),
-        bgcolor=fill,
-        border=ft.Border.all(2, palette.bg),
-        border_radius=6,
-        alignment=ft.Alignment.CENTER,
+        width=STORE_PIN_WIDTH,
+        height=STORE_PIN_HEIGHT,
+        alignment=ft.Alignment.TOP_CENTER,
     )
 
 
@@ -82,26 +66,28 @@ def _label(place: StorePlace, fill: str) -> ft.Column:
     pill = ft.Container(
         content=ft.Row(
             [
-                ft.Icon(ft.Icons.STOREFRONT, size=14, color=palette.bg),
+                ft.Icon(ft.Icons.STOREFRONT, size=11, color=palette.on(fill)),
                 ft.Column(
                     [
-                        ft.Text(first.store_name, size=11, weight=ft.FontWeight.BOLD, color=palette.bg, no_wrap=True),
-                        ft.Text(bottom, size=10, color=palette.bg, no_wrap=True),
+                        ft.Text(
+                            first.store_name, size=9.5, weight=ft.FontWeight.BOLD, color=palette.on(fill), no_wrap=True
+                        ),
+                        ft.Text(bottom, size=8.5, color=palette.on(fill), no_wrap=True),
                     ],
                     spacing=0,
                     tight=True,
                 ),
             ],
-            spacing=5,
+            spacing=4,
             tight=True,
         ),
         bgcolor=fill,
         border=ft.Border.all(1.5, palette.bg),
-        border_radius=8,
-        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+        border_radius=7,
+        padding=ft.Padding.symmetric(horizontal=5, vertical=1),
     )
     return ft.Column(
-        [pill, ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=fill, size=22, offset=ft.Offset(0, -0.45))],
+        [pill, ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=fill, size=16, offset=ft.Offset(0, -0.45))],
         spacing=0,
         tight=True,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,

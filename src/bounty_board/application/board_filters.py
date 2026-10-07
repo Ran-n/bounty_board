@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.000879
-Revised: 2026/10/07 10:03:58.954929
+Revised: 2026/10/07 16:17:24.763700
 
 Filtering and grouping of Regionals for display. Pure functions.
 """
@@ -26,6 +26,8 @@ class RegionalFilter:
     show_removed: bool = False
     max_distance_km: int | None = None
     """Only venues this close to home; ``None`` or 0 disables the limit (and keeps unlocated venues)."""
+    going: frozenset[int] | None = None
+    """Only tournaments one of these players is going to; ``None`` disables the limit."""
 
 
 def filter_regionals(views: list[RegionalView], f: RegionalFilter, today: dt.date) -> list[RegionalView]:
@@ -42,6 +44,8 @@ def filter_regionals(views: list[RegionalView], f: RegionalFilter, today: dt.dat
         if not f.show_removed and v.removed_at is not None:
             continue
         if f.max_distance_km and (v.distance_km is None or v.distance_km > f.max_distance_km):
+            continue
+        if f.going is not None and not v.going & f.going:
             continue
         if needle and needle not in f"{v.tournament} {r.region} {r.organizer} {r.venue} {r.date_text}".casefold():
             continue

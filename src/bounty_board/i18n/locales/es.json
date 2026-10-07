@@ -474,5 +474,16 @@
       "folder_failed": "No se pudo abrir la carpeta: {error}",
       "note": "Con la opción de bandeja desactivada, cerrar la ventana cierra Bounty Board y los avisos se detienen hasta que lo vuelvas a abrir. Con ella activada, usa Salir en el menú de la bandeja."
     }
+  },
+  "going": {
+    "label": "Van:",
+    "mark": "Marcar que {name} va (tiene entrada)",
+    "unmark": "{name} va; pulsa si ya no",
+    "filter": {
+      "all": "Todos los torneos",
+      "anyone": "Va alguien",
+      "tip": "Solo los torneos a los que van estos jugadores",
+      "needs_players": "Añade jugadores en la pestaña Jugadores para marcar quién va"
+    }
   }
 }

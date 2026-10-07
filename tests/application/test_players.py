@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.089701
-Revised: 2026/10/05 14:30:46.323355
+Revised: 2026/10/07 16:17:27.342977
 
 Saved players: add, edit field by field (validated), delete.
 """
@@ -12,6 +12,7 @@ import logging
 import pytest
 
 from bounty_board.application.players import InvalidPlayerField, Players
+from tests.fakes import REG_URL, page, regional
 
 
 @pytest.fixture
@@ -61,3 +62,33 @@ def test_personal_data_is_never_logged(players, caplog):
     with caplog.at_level(logging.DEBUG):
         players.set_field(ana.id, "email", "secret.person@example.com")
     assert "secret.person" not in caplog.text and "email saved" in caplog.text
+
+
+def test_going_marks_show_on_the_tournament_and_go_with_the_player(players, wired):
+    wired.source.pages = [page()]
+    wired.source.regionals = {REG_URL: [regional(), regional(organizer="B")]}
+    wired.check.run()
+    first, second = (v.id for v in wired.board.regionals())
+    ana, bo = players.add(), players.add()
+    players.set_going(first, ana.id, True)
+    players.set_going(first, bo.id, True)
+    players.set_going(second, bo.id, True)
+    players.set_going(second, bo.id, False)
+    assert {v.id: v.going for v in wired.board.regionals()} == {
+        first: frozenset({ana.id, bo.id}),
+        second: frozenset(),
+    }
+    players.delete(ana.id)
+    assert {v.id: v.going for v in wired.board.regionals()}[first] == frozenset({bo.id})
+
+
+def test_going_marks_are_logged_by_id_only(players, wired, caplog):
+    wired.source.pages = [page()]
+    wired.source.regionals = {REG_URL: [regional()]}
+    wired.check.run()
+    [v] = wired.board.regionals()
+    ana = players.add()
+    players.set_field(ana.id, "first_name", "Secretname")
+    with caplog.at_level(logging.INFO, logger="bounty_board.application.players"):
+        players.set_going(v.id, ana.id, True)
+    assert f"player {ana.id} going to tournament {v.id}" in caplog.text and "Secretname" not in caplog.text

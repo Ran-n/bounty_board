@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.375914
-Revised: 2026/10/07 10:04:00.130503
+Revised: 2026/10/07 18:34:26.895837
 
 Pieces of a tournament shared by the list card and the map panel: the price
-badge, the prize table with its pictures, and the
-strip of saved players' details to copy while registering. Also the card
+badge, the prize table with its pictures, the
+strip of saved players' details to copy while registering, and the row of
+players marking who is going. Also the card
 frame, date block and change history every event card uses (tournaments and
 store events).
 """
@@ -122,6 +123,27 @@ def player_strip(players: list[Player], copy: Callable[[str, str], None], on_clo
         padding=10,
         margin=ft.Margin.only(top=4),
     )
+
+
+def going_row(players: list[Player], going: frozenset[int], toggle: Callable[[int, bool], None]) -> ft.Row:
+    """One chip per saved player (by handle), picked when they are going (got a ticket); a click flips it in place."""
+    chips: list[ft.Control] = [
+        ft.Chip(
+            label=ft.Text(p.handle, size=12),
+            selected=p.id in going,
+            show_checkmark=False,
+            tooltip=t("going.unmark" if p.id in going else "going.mark", name=p.handle),
+            on_select=lambda _, pid=p.id, now=p.id in going: toggle(pid, not now),
+        )
+        for p in players
+        if p.id is not None
+    ]
+    label = ft.Row(
+        [ft.Icon(ft.Icons.CONFIRMATION_NUMBER_OUTLINED, size=16, color=tk.MUTED), ft.Text(t("going.label"), size=12)],
+        spacing=4,
+        tight=True,
+    )
+    return ft.Row([label, *chips], spacing=6, wrap=True)
 
 
 def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/07 10:04:01.854823
+Revised: 2026/10/07 16:17:28.187302
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import flet as ft
 import pytest
 
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.map import MapView
@@ -50,8 +50,8 @@ def with_cup(wired, uow, clock):
     }
     wired.check.run()
     with uow() as u:
-        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
-        u.venues.put("Vigo, Spain", Coordinates(42.24, -8.72), clock())
+        u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
+        u.venues.put("Vigo, Spain", Place(Coordinates(42.24, -8.72)), clock())
     return wired
 
 
@@ -264,11 +264,10 @@ def test_shared_pin_names_every_type_there(fake_page, services, wired, uow, cloc
     }
     wired.check.run()
     with uow() as u:
-        u.venues.put("Porto, Portugal", Coordinates(41.15, -8.61), clock())
+        u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
     view = MapView(fake_page, services)
     view.refresh()
-    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=9)))
-    assert texts(view._markers.markers[0].content) == ["Porto · Regional + EGB", "from 07 NOV · 2 events"]
+    assert texts(view._markers.markers[0].content) == ["Porto", "Regional + EGB", "from 07 NOV · 2 events"]
 
 
 def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, services, with_cup):

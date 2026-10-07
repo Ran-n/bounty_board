@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.681665
-Revised: 2026/10/05 11:15:03.681665
+Revised: 2026/10/07 16:17:25.058217
 
-Use case: the players whose details are copied into registration forms.
+Use case: the players whose details are copied into registration forms,
+and which tournaments each of them is going to (got a ticket for).
 """
 
 import logging
@@ -49,6 +50,12 @@ class Players:
             saved = uow.players.save(replace(current, **{name: value}).cleaned())
         logger.info("player %d: %s saved", player_id, name)  # never log the value itself: it's personal data
         return saved
+
+    def set_going(self, regional_id: int, player_id: int, going: bool) -> None:
+        """Mark (or unmark) a player as going to a tournament."""
+        with self._uow() as uow:
+            uow.attendance.set(regional_id, player_id, going)
+        logger.info("player %d %s tournament %d", player_id, "going to" if going else "not going to", regional_id)
 
     def delete(self, player_id: int) -> None:
         with self._uow() as uow:

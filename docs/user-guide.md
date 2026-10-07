@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/07 10:06:25.935279 )
+[//]: # (+ Revised: 	2026/10/07 18:42:48.595244 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -21,10 +21,10 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 | Tab | What you'll find |
 |---|---|
-| **Tournaments** | Upcoming Regionals, Treasure Cups and Extra Grand Battles grouped by month. Filter by type, region, search, past or removed events, or distance from home. Each card shows its type and has **Register** (also shows your saved players to copy into the form), **Map** (opens the Map tab on that event), **Prizes** (with pictures), **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
+| **Tournaments** | Upcoming Regionals, Treasure Cups and Extra Grand Battles grouped by month. Filter by type, region, search, past or removed events, or distance from home. Filter by who's going too: **Someone's going** or one player. Each card shows its type, a **Going** chip per saved player (by username; click it when that player got a ticket, again to undo), and has **Register** (also shows your saved players to copy into the form), **Map** (opens the Map tab on that event), **Prizes** (with pictures), **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
 | **Stores** | Store events near your home from Bandai TCG+ (store tournaments, Store Championships, Extra Grand Battles for stores…), grouped by day. Each card shows the store, the event series, start time, address, distance, entry fee, places and when registration opens. **Open in TCG+** opens the event page where you register; **Map** opens the Map tab on that store; **Website** opens the store's website or social page. Click a store's name to open its page: address, distance, the kinds of events it runs, whether its events alert you, **Map**, **Website**, and all its events (upcoming and past); the arrow takes you back. On that page, **Add to favourite stores** makes it a favourite: its events always alert you, whatever the distance, and its name gets a ★ on the cards. Filter by search, event type chips (Store Tournament, Store Championship, Pre-release, Release Event, Pirates Party, Extra Grand Battle, Treasure Cup, Other; read from the event's title), **Favourites only** or **Show past**. The filters and the open store are remembered. Needs your home location. |
 | **All events** | Every event page on the official site. Click a card to open it. |
-| **Map** | Upcoming tournaments, with type and region chips, plus your home. Switch on the **Store events** chip to add a shop pin for each store near home; click it for that store's upcoming events, **Add to favourite stores** and **Open in TCG+**. Changing chips keeps the map where it is. Zoomed out, each venue is a dot; zoom in and pins show the city and type over the date and entry price ("EGB" is an Extra Grand Battle). Click a pin for details, prizes, directions and Register. The buttons in the corner zoom and show every pin again; the house button lets you click anywhere on the map to make that point your home (the base for distances and store events); ⓘ shows the map credits. |
+| **Map** | Upcoming tournaments, with type and region chips, plus your home. Switch on the **Store events** chip to add a shop pin for each store near home; click it for that store's upcoming events, **Add to favourite stores** and **Open in TCG+**. Changing chips keeps the map where it is. Every pin shows, at any zoom, the country's flag and the city, then the type, then the date and entry price ("EGB" is an Extra Grand Battle). Click a pin for details, who's going, prizes, directions and Register. The buttons in the corner zoom and show every pin again; the house button lets you click anywhere on the map to make that point your home (the base for distances and store events); ⓘ shows the map credits. |
 | **Players** | You and anyone you register for: name, player ID, username, email, phone (click the flag inside the field to pick its country — type to search by name or code; the dialling code is added for you), country (picked from the flag menu inside the field), date of birth (type it as YYYY-MM-DD or click the calendar at the end of the field). Every field saves as you type and has a copy button. Saved on this PC only. |
 | **Alerts** | Everything Bounty Board has told you, with whether each channel delivered it. **Send test notification** checks your setup. |
 | **Settings** | Everything below. Changes save as you go: press Enter or click away from a field. |
@@ -50,7 +50,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 | Section | Options |
 |---|---|
-| Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語; **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
+| Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
 | Following | Regions to follow (or all), and keywords that new event pages must contain to alert you (empty means every new event). |
 | Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Grand Battles still show in the app when off); which alerts you get; how many days before a tournament to remind you; how many minutes before registration opens; how often to check the site. |
 | Notifications | Windows notifications, email and Telegram. All enabled channels receive each batch of alerts. |
@@ -82,6 +82,8 @@ Passwords and tokens are stored in Windows Credential Manager, never in a file.
 
 Press **Register** on a tournament: the registration page opens in your browser and the card (or map panel) shows each saved player's details as chips. Click a chip to copy that value, then paste it into the form. Add players in the **Players** tab.
 
+Not everyone who tries gets a ticket. Once you know who did, click their chip in the card's **Going** row (it stays picked) and use the **Someone's going** filter, or one player's, to list just the tournaments you're going to.
+
 ## How alerts work
 
 - The first check sends a single summary instead of one alert per event.
@@ -97,7 +99,7 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 
 | File | Contents |
 |---|---|
-| `bounty_board.db` | events, store events and their stores, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players, alerts, check history, map locations |
+| `bounty_board.db` | events, store events and their stores, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players and who's going where, alerts, check history, map locations |
 | `prize_pictures\` | saved copies of the prize pictures |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
 | `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only). The `LOG_LEVEL` environment variable sets the detail. |

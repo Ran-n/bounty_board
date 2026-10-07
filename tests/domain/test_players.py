@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.021694
-Revised: 2026/10/07 10:04:01.783668
+Revised: 2026/10/07 18:34:27.190755
 
 Player details and their validation.
 """
@@ -38,6 +38,18 @@ def test_phone_country_code_and_full_phone_come_from_the_country():
     assert Player(phone_country="CA").phone_country_code == "+1"
     assert Player(phone="600").full_phone == "600" and Player(phone="600").phone_country_code == ""
     assert Player(phone_country="ES").full_phone == ""
+
+
+@pytest.mark.parametrize(
+    ("player", "handle"),
+    [
+        (Player(first_name="Ana", last_name="Lago", username="ana_lago"), "ana_lago"),
+        (Player(first_name="Ana", last_name="Lago"), "Ana Lago"),
+        (Player(), "Unnamed player"),
+    ],
+)
+def test_handle_is_the_username_else_the_name(player, handle):
+    assert player.handle == handle
 
 
 def test_cleaned_upper_cases_the_phone_country():

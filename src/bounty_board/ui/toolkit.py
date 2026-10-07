@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/07 10:03:59.908489
+Revised: 2026/10/07 14:46:46.155424
 
 Small shared widgets and helpers used across views.
 """
@@ -25,11 +25,23 @@ def color(role: str) -> str:
 
 
 def badge(text: str, role: str | None = None, tooltip: str | None = None) -> ft.Container:
-    """A small label; ``role`` fills it with that status colour, otherwise it is neutral."""
+    """A small label; ``role`` makes it a tonal status badge (tint + readable status text), otherwise neutral."""
+    palette = themes.active()
     return ft.Container(
-        content=ft.Text(text, size=11, weight=ft.FontWeight.BOLD, color=themes.active().on_role if role else None),
-        bgcolor=color(role) if role else ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        content=ft.Text(text, size=11, weight=ft.FontWeight.BOLD, color=palette.ink(role) if role else MUTED),
+        bgcolor=palette.tint(role) if role else ft.Colors.SURFACE_CONTAINER_HIGHEST,
         padding=ft.Padding.symmetric(horizontal=7, vertical=2),
+        border_radius=6,
+        tooltip=tooltip,
+    )
+
+
+def tag(text: str, tooltip: str | None = None) -> ft.Container:
+    """An outlined category label (the tournament type): no status colour, so it never reads as NEW or CHANGED."""
+    return ft.Container(
+        content=ft.Text(text, size=11, weight=ft.FontWeight.BOLD),
+        border=ft.Border.all(1, ft.Colors.ON_SURFACE_VARIANT),
+        padding=ft.Padding.symmetric(horizontal=6, vertical=1),
         border_radius=6,
         tooltip=tooltip,
     )
@@ -60,7 +72,7 @@ def show_message(page: ft.Page, text: str, error: bool = False) -> None:
     palette = themes.active()
     page.show_dialog(
         ft.SnackBar(
-            content=ft.Text(text, color=palette.on_role if error else palette.bg),
+            content=ft.Text(text, color=palette.on(palette.red) if error else palette.bg),
             bgcolor=palette.red if error else palette.fg,
             duration=6000 if error else 3500,
         )

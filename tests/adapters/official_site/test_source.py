@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.409529
-Revised: 2026/10/07 08:42:53.631589
+Revised: 2026/10/07 14:44:37.156191
 """
 
 import httpx
@@ -47,6 +47,14 @@ def test_http_error_becomes_source_error(site):
     with pytest.raises(FetchError) as info:
         site.fetch_event_pages()
     assert isinstance(info.value, SourceError)
+
+
+@respx.mock
+def test_http_error_logs_one_line_with_the_status(site, caplog):
+    respx.get(EVENTS_URL).respond(503)
+    with pytest.raises(FetchError, match="HTTP 503 Service Unavailable"):
+        site.fetch_event_pages()
+    assert f"fetching {EVENTS_URL} failed: HTTP 503 Service Unavailable" in caplog.messages
 
 
 @respx.mock

@@ -474,5 +474,16 @@
       "folder_failed": "Non se puido abrir o cartafol: {error}",
       "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa."
     }
+  },
+  "going": {
+    "label": "Van:",
+    "mark": "Marcar que {name} vai (ten entrada)",
+    "unmark": "{name} vai; preme se xa non",
+    "filter": {
+      "all": "Todos os torneos",
+      "anyone": "Vai alguén",
+      "tip": "Só os torneos aos que van estes xogadores",
+      "needs_players": "Engade xogadores na lapela Xogadores para marcar quen vai"
+    }
   }
 }

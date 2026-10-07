@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.298388
-Revised: 2026/10/07 10:04:00.562929
+Revised: 2026/10/07 16:17:26.631932
 
 One tournament in the list: date block, place, badges (type first),
-actions, and panels that expand in place (players to copy while registering,
+which saved players are going, actions, and panels that expand in place (players to copy while registering,
 prizes, change history).
 """
 
@@ -26,6 +26,7 @@ from bounty_board.ui.views.event_bits import (
     PictureViewer,
     date_block,
     event_card,
+    going_row,
     history_panel,
     player_strip,
     price_badge,
@@ -49,6 +50,9 @@ class CardContext:
     toggle_prizes: Callable[[int], None]
     prizes_open: bool
     players: list[Player]
+    """Every saved player (for who's going, and the strip when open)."""
+    toggle_going: Callable[[int, int, bool], None]
+    """Mark (True) or unmark a player (second) as going to a tournament (first)."""
     show_players: Callable[[int, bool], None]
     """Open (True) or close the strip of players to copy into the registration form."""
     players_open: bool
@@ -67,6 +71,11 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
             ft.Text(r.venue, size=13, color=tk.MUTED, selectable=True),
             *([ft.Text(r.registration_note, size=12, italic=True, color=tk.MUTED)] if r.registration_note else []),
             ft.Row(_badges(v, ctx, removed), spacing=6, wrap=True),
+            *(
+                [going_row(ctx.players, v.going, lambda pid, on: ctx.toggle_going(v.id, pid, on))]
+                if ctx.players
+                else []
+            ),
             _actions(v, ctx, removed),
             *([player_strip(ctx.players, ctx.copy, lambda: ctx.show_players(v.id, False))] if ctx.players_open else []),
             *([prize_table(v.prizes, v.prize_pictures, ctx.show_picture, ctx.picture_src)] if ctx.prizes_open else []),
@@ -85,7 +94,7 @@ def _date_block(v: RegionalView) -> ft.Container:
 
 
 def _badges(v: RegionalView, ctx: CardContext, removed: bool) -> list[ft.Control]:
-    out: list[ft.Control] = [tk.badge(v.tournament.upper(), "accent", t("badge.tournament_type"))]
+    out: list[ft.Control] = [tk.tag(v.tournament.upper(), t("badge.tournament_type"))]
     if removed:
         out.append(tk.badge(t("badge.removed"), "removed", t("badge.gone_from_site", when=local_stamp(v.removed_at))))
     if v.is_new(ctx.now):

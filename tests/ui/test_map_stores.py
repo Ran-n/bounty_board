@@ -2,21 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/10/07 08:42:50.065703
+Revised: 2026/10/07 16:17:28.043454
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
 """
 
 import datetime as dt
-from types import SimpleNamespace
 
 import flet as ft
 import pytest
 
 from bounty_board.ui.shell import MAP_TAB, Shell
 from bounty_board.ui.views.card_cache import CardCache
-from bounty_board.ui.views.map import FOCUS_ZOOM, LABEL_ZOOM, MapView
+from bounty_board.ui.views.map import FOCUS_ZOOM, MapView
 from bounty_board.ui.views.map_stores import store_places
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.stores import StoresView
@@ -101,11 +100,10 @@ def test_tapping_a_store_pin_opens_its_panel(fake_page, services, stocked):
     assert not view._panel.visible
 
 
-def test_store_pins_label_when_zoomed_in(fake_page, services, stocked):
+def test_store_pins_are_always_labelled(fake_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(fake_page, services)
     view.refresh()
-    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=LABEL_ZOOM + 1)))
     labels = [t for m in store_markers(view) for t in texts(m.content)]
     assert "Dragon Cards" in labels and any(t.startswith("next 10 OCT 17:00") for t in labels)
 

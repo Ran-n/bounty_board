@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 10:03:58.158756
-Revised: 2026/10/07 10:03:58.158756
+Revised: 2026/10/07 14:42:30.860771
 
 The window in another language: built in it, rebuilt in place when the
 language changes, and the Appearance language picker.
@@ -15,6 +15,7 @@ import pytest
 
 from bounty_board import i18n
 from bounty_board.ui.app import DesktopApp
+from bounty_board.ui.flags import flag
 from bounty_board.ui.shell import Shell
 from bounty_board.ui.views.settings.appearance import SYSTEM_KEY, language_picker
 from tests.ui.conftest import texts, walk
@@ -41,6 +42,26 @@ def test_language_picker_saves_the_choice_and_system_again(services):
     assert language_picker(services).value == "fr"
     picker.on_select(SimpleNamespace(control=SimpleNamespace(value=SYSTEM_KEY)))
     assert services.settings.current.language == i18n.SYSTEM
+
+
+@pytest.mark.parametrize("code", sorted(i18n.LANGUAGES))
+def test_every_language_has_a_bundled_flag(code):
+    assert flag(i18n.FLAGS[code]) is not None
+
+
+def _flag_png(control: ft.Control) -> bytes:
+    return next(c.src for c in walk(control) if isinstance(c, ft.Image))
+
+
+def test_language_picker_shows_each_language_flag(services):
+    i18n.configure("gl_ES")
+    picker = language_picker(services)
+    assert _flag_png(picker.leading_icon) == flag("es-ga")  # System: the flag of the language it gives
+    assert [_flag_png(o.leading_icon) for o in picker.options] == [
+        flag(i18n.FLAGS[code]) for code in ["gl", *i18n.LANGUAGES]
+    ]
+    services.settings.update(lambda s: setattr(s, "language", "ja"))
+    assert _flag_png(language_picker(services).leading_icon) == flag("jp")
 
 
 def test_a_language_change_rebuilds_the_window_in_place(fake_page, services):

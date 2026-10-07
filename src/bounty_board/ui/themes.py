@@ -2,13 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.676350
-Revised: 2026/10/07 10:03:59.840161
+Revised: 2026/10/07 14:46:46.082573
 
 Colour themes. A theme has a dark palette, a light one, or both; with both it
 follows the system light/dark setting. Gruvbox is the default.
 
 Views never use literal colours: Material roles come from the ColorScheme
 built here, and status colours (NEW, CHANGED, …) from ``active().role(...)``.
+
+How a palette colours the window:
+
+* Surfaces step up from ``bg`` (page) to ``surface`` (cards, chips) to
+  ``surface_high`` (panels inside cards); nothing is darker than the page.
+* ``primary`` marks what is selected or is the one main action (Check now,
+  switches, the picked chip and tab), always as a soft tint of itself; the
+  everyday text buttons on cards stay in the text colour with a primary icon,
+  so a row of actions doesn't turn into a wall of accent colour.
+* Status colours are only for statuses, shown as tonal badges (a tint of the
+  colour with the colour as text, nudged toward white or black until it
+  is readable); the tournament
+  type is an outlined label so it never looks like NEW or CHANGED.
+* Text on a solid fill (map pins, the error message) is whichever of ``bg``
+  and ``fg`` reads better on it.
 """
 
 from dataclasses import dataclass
@@ -18,6 +33,45 @@ import flet as ft
 from bounty_board.i18n import t
 
 DEFAULT_THEME = "gruvbox"
+
+SOFT = 0.22
+"""How much of an accent or status colour goes into its tint over a surface."""
+READABLE = 4.5
+"""WCAG AA contrast that tinted badge text is pushed to."""
+
+
+def _rgb(color: str) -> tuple[int, int, int]:
+    return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
+
+
+def mix(color: str, other: str, amount: float) -> str:
+    """``amount`` of ``color`` blended into ``other`` (1 is all ``color``)."""
+    a, b = _rgb(color), _rgb(other)
+    return "#" + "".join(f"{round(x * amount + y * (1 - amount)):02x}" for x, y in zip(a, b, strict=True))
+
+
+def _luminance(color: str) -> float:
+    def channel(c: int) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in _rgb(color))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio between two colours (1 to 21)."""
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable(color: str, on: str, toward: str, ratio: float = READABLE) -> str:
+    """``color``, blended step by step toward ``toward`` until it reaches ``ratio`` against ``on``."""
+    for step in range(11):
+        candidate = mix(toward, color, step / 10)
+        if contrast(candidate, on) >= ratio:
+            return candidate
+    return toward
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,10 +105,22 @@ class Palette:
             "accent": self.primary,
         }[name]
 
+    def tint(self, name: str) -> str:
+        """Background of a tonal badge: a little of the status colour over a card."""
+        return mix(self.role(name), self.surface, SOFT)
+
+    def ink(self, name: str) -> str:
+        """Text of a tonal badge: the status colour, made readable on its tint."""
+        return readable(self.role(name), self.tint(name), "#ffffff" if self.dark else "#000000")
+
+    def on(self, fill: str) -> str:
+        """Text or icon colour on a solid ``fill``: ``bg`` or ``fg``, whichever reads better."""
+        return self.bg if contrast(self.bg, fill) >= contrast(self.fg, fill) else self.fg
+
     @property
-    def on_role(self) -> str:
-        """Text colour on top of a status colour."""
-        return self.bg
+    def primary_soft(self) -> str:
+        """Selected chips, the selected tab and tonal buttons: primary tinted into the page."""
+        return mix(self.primary, self.bg, SOFT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,24 +261,33 @@ def apply(page: ft.Page, theme_id: str) -> Palette:
 
 
 def material_theme(p: Palette) -> ft.Theme:
+    """Every ColorScheme role set from the palette, so nothing falls back to colours seeded from ``primary``."""
     return ft.Theme(
         color_scheme_seed=p.primary,
         color_scheme=ft.ColorScheme(
             primary=p.primary,
-            on_primary=p.bg,
-            primary_container=p.surface_high,
+            on_primary=p.on(p.primary),
+            primary_container=p.primary_soft,
             on_primary_container=p.fg,
-            secondary=p.orange,
-            on_secondary=p.bg,
-            secondary_container=p.surface_high,
+            inverse_primary=p.primary,
+            secondary=p.primary,
+            on_secondary=p.on(p.primary),
+            secondary_container=p.primary_soft,
             on_secondary_container=p.fg,
             tertiary=p.aqua,
-            on_tertiary=p.bg,
+            on_tertiary=p.on(p.aqua),
+            tertiary_container=mix(p.aqua, p.bg, SOFT),
+            on_tertiary_container=p.fg,
             error=p.red,
-            on_error=p.bg,
+            on_error=p.on(p.red),
+            error_container=mix(p.red, p.bg, SOFT),
+            on_error_container=p.fg,
             surface=p.bg,
             on_surface=p.fg,
             on_surface_variant=p.fg_dim,
+            surface_tint=p.bg,
+            surface_dim=p.bg,
+            surface_bright=p.surface_high,
             surface_container_lowest=p.bg,
             surface_container_low=p.surface,
             surface_container=p.surface,
@@ -222,5 +297,20 @@ def material_theme(p: Palette) -> ft.Theme:
             outline_variant=p.outline,
             inverse_surface=p.fg,
             on_inverse_surface=p.bg,
+            shadow="#000000",
+            scrim="#000000",
+        ),
+        chip_theme=ft.ChipTheme(
+            bgcolor=p.surface,
+            selected_color=p.primary_soft,
+            check_color=p.primary,
+            label_text_style=ft.TextStyle(color=p.fg),
+            border_side=ft.BorderSide(1, p.outline),
+        ),
+        text_button_theme=ft.TextButtonTheme(style=ft.ButtonStyle(color=p.fg, icon_color=p.primary)),
+        navigation_rail_theme=ft.NavigationRailTheme(bgcolor=p.bg, indicator_color=p.primary_soft),
+        divider_color=p.outline,
+        tooltip_theme=ft.TooltipTheme(
+            decoration=ft.BoxDecoration(bgcolor=p.fg, border_radius=6), text_style=ft.TextStyle(color=p.bg)
         ),
     )

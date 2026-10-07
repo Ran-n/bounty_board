@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.926829
-Revised: 2026/10/05 11:14:44.690095
+Revised: 2026/10/07 16:17:27.067186
 """
 
 import httpx
@@ -11,7 +11,7 @@ import respx
 
 from bounty_board.adapters.nominatim.geocoder import NOMINATIM_URL, NominatimGeocoder, candidate_queries
 from bounty_board.application.ports.geocoding import GeocodeError
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 
 
 @pytest.fixture
@@ -52,11 +52,18 @@ def test_falls_back_to_shorter_query(geocoder):
     route = respx.get(NOMINATIM_URL)
     route.side_effect = [
         httpx.Response(200, json=[]),
-        httpx.Response(200, json=[{"lat": "38.26", "lon": "-0.70"}]),
+        httpx.Response(200, json=[{"lat": "38.26", "lon": "-0.70", "address": {"country_code": "es"}}]),
     ]
-    assert geocoder.locate("Hall, Street 1, Elx, Spain") == Coordinates(38.26, -0.70)
+    assert geocoder.locate("Hall, Street 1, Elx, Spain") == Place(Coordinates(38.26, -0.70), "ES")
     assert route.calls[0].request.headers["User-Agent"].startswith("bounty_board/")
     assert route.calls[1].request.url.params["q"] == "Street 1, Elx, Spain"
+    assert route.calls[1].request.url.params["addressdetails"] == "1"
+
+
+@respx.mock
+def test_match_without_address_details_has_no_country(geocoder):
+    respx.get(NOMINATIM_URL).respond(200, json=[{"lat": "1", "lon": "2"}])
+    assert geocoder.locate("Somewhere") == Place(Coordinates(1, 2), "")
 
 
 @respx.mock

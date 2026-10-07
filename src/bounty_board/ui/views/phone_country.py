@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.295082
-Revised: 2026/10/07 10:04:00.422911
+Revised: 2026/10/07 16:17:26.469270
 
 Country picker, built into a text field like a standard phone input: a
 flag and an arrow in front of the value open a menu of countries with a
@@ -26,17 +26,23 @@ MENU_WIDTH = 280
 LIST_HEIGHT = 320
 
 
+def flag_picture(code: str, width: float = FLAG_WIDTH) -> ft.Image | None:
+    """The country's flag at ``width`` (4:3), or ``None`` when there is none."""
+    src = flag(code)
+    if src is None:
+        return None
+    return ft.Image(
+        src=src, width=width, height=width * FLAG_HEIGHT / FLAG_WIDTH, fit=ft.BoxFit.CONTAIN, border_radius=2
+    )
+
+
 def flag_image(code: str) -> ft.Control:
     """The country's flag, or a globe when there is none (no country picked).
 
     Centred in a loose box: a field's icon slot is at least 48 x 48 and
     would otherwise stretch the flag to fill it.
     """
-    src = flag(code)
-    if src is None:
-        mark: ft.Control = ft.Icon(ft.Icons.PUBLIC, size=FLAG_WIDTH)
-    else:
-        mark = ft.Image(src=src, width=FLAG_WIDTH, height=FLAG_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=2)
+    mark = flag_picture(code) or ft.Icon(ft.Icons.PUBLIC, size=FLAG_WIDTH)
     return ft.Container(content=mark, alignment=ft.Alignment.CENTER, width=FLAG_WIDTH + 4)
 
 

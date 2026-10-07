@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.159667
-Revised: 2026/10/05 11:19:50.111192
+Revised: 2026/10/07 14:44:36.984330
 
 HTTP access to the official site.
 """
@@ -11,6 +11,7 @@ import logging
 
 import httpx
 
+from bounty_board.adapters.http_errors import one_line
 from bounty_board.application.ports.site import SourceError
 
 logger = logging.getLogger("bounty_board.adapters.official_site.client")
@@ -31,7 +32,8 @@ class SiteClient:
             response = self._client.get(url, headers={"User-Agent": USER_AGENT}, timeout=30, follow_redirects=True)
             response.raise_for_status()
         except httpx.HTTPError as ex:
-            logger.warning("fetching %s failed: %s", url, ex)
-            raise FetchError(f"{url}: {ex}") from ex
+            reason = one_line(ex)
+            logger.warning("fetching %s failed: %s", url, reason)
+            raise FetchError(f"{url}: {reason}") from ex
         logger.debug("fetched %s (%d bytes)", url, len(response.content))
         return response.text

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/07 10:04:01.634278
+Revised: 2026/10/07 16:17:27.480531
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -17,7 +17,7 @@ from bounty_board.application.ports.notify import NotifyError
 from bounty_board.application.ports.settings import SMTP_PASSWORD, TELEGRAM_TOKEN
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.startup import StartAtLogon
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, regional
 
 
@@ -37,6 +37,22 @@ def test_fill_missing_caches_hits_and_misses(wired, uow):
     assert wired.geocoding.fill_missing(threading.Event()) == 2
     with uow() as u:
         assert u.venues.known() == {"Elx, Spain": Coordinates(38.26, -0.70), "Nowhere": None}
+    assert wired.geocoding.missing() == []
+
+
+def test_fill_missing_keeps_the_country_and_asks_again_for_venues_looked_up_before_countries(wired, uow, clock):
+    seed(wired, regional(venue="Elx, Spain"), regional(organizer="B", venue="Old, Spain"))
+    with uow() as u:
+        u.venues.put("Old, Spain", Place(Coordinates(1, 2)), clock())
+    from sqlalchemy import text
+
+    with uow() as u:  # a row cached before countries were kept
+        u.venues._s.execute(text("UPDATE venue_location SET country = NULL"))
+    wired.geocoder.places = {"Elx, Spain": (38.26, -0.70, "ES"), "Old, Spain": (1, 2, "ES")}
+    assert wired.geocoding.missing() == ["Elx, Spain", "Old, Spain"]
+    assert wired.geocoding.fill_missing(threading.Event()) == 2
+    with uow() as u:
+        assert u.venues.countries() == {"Elx, Spain": "ES", "Old, Spain": "ES"}
     assert wired.geocoding.missing() == []
 
 

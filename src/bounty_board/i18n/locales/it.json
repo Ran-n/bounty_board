@@ -474,5 +474,16 @@
       "folder_failed": "Impossibile aprire la cartella: {error}",
       "note": "Con l'opzione disattivata, chiudere la finestra chiude Bounty Board e gli avvisi si fermano finché non lo riapri. Con l'opzione attiva, usa Esci nel menu dell'area di notifica."
     }
+  },
+  "going": {
+    "label": "Ci vanno:",
+    "mark": "Segna che {name} ci va (ha il biglietto)",
+    "unmark": "{name} ci va; clicca se non più",
+    "filter": {
+      "all": "Tutti i tornei",
+      "anyone": "Ci va qualcuno",
+      "tip": "Solo i tornei a cui vanno questi giocatori",
+      "needs_players": "Aggiungi giocatori nella scheda Giocatori per segnare chi ci va"
+    }
   }
 }

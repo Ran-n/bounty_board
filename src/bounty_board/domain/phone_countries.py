@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.144597
-Revised: 2026/10/05 15:19:32.683381
+Revised: 2026/10/07 16:17:25.615940
 
 Countries a phone number can belong to, with their dialling codes.
 
@@ -294,6 +294,17 @@ def _plain(text: str) -> str:
 
 
 _BY_NAME = {_plain(c.name): c for c in PHONE_COUNTRIES}
+
+
+COUNTRY_ALIASES = {"usa": "US", "us": "US", "uk": "GB", "uae": "AE", "czech republic": "CZ", "holland": "NL"}
+"""Country spellings venue addresses use that aren't the listed names."""
+
+
+def country_in_address(address: str) -> PhoneCountry | None:
+    """The country an address ends with ("..., Elx, Spain" → Spain); ``None`` when it ends with something else."""
+    last = _plain(address.rsplit(",", 1)[-1].strip().rstrip("."))
+    alias = COUNTRY_ALIASES.get(last)
+    return phone_country(alias) if alias else _BY_NAME.get(last)
 
 
 def search_phone_countries(query: str) -> tuple[PhoneCountry, ...]:

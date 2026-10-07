@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/07 08:42:53.718146
+Revised: 2026/10/07 16:17:26.925080
 
 SQLite repositories against a real migrated database.
 """
@@ -19,7 +19,7 @@ from bounty_board.adapters.sqlite.tables import TicketPriceRow
 from bounty_board.application.ports.store import Delivery, NewNotification, RunOutcome
 from bounty_board.domain.diff import diff_pages, diff_regionals
 from bounty_board.domain.events import FieldChange
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.domain.prizes import PrizePicture, PrizeTier
@@ -57,6 +57,7 @@ def test_schema_has_every_table(engine):
         "store",
         "store_event",
         "store_event_change",
+        "attendance",
         "alembic_version",
     }
 
@@ -166,11 +167,11 @@ def test_runs(uow):
 
 def test_venue_cache(uow):
     with uow() as u:
-        u.venues.put("IFA, Elx, Spain", Coordinates(38.2, -0.6), T0)
+        u.venues.put("IFA, Elx, Spain", Place(Coordinates(38.2, -0.6)), T0)
         u.venues.put("Nowhere", None, T0)
     with uow() as u:
         assert u.venues.known() == {"IFA, Elx, Spain": Coordinates(38.2, -0.6), "Nowhere": None}
-        u.venues.put("Nowhere", Coordinates(1, 2), T1)
+        u.venues.put("Nowhere", Place(Coordinates(1, 2)), T1)
     with uow() as u:
         assert u.venues.known()["Nowhere"] == Coordinates(1, 2)
 
@@ -500,4 +501,78 @@ def test_migration_0007_downgrades_cleanly(tmp_path):
     assert "store_event" not in inspector.get_table_names()
     assert "store_event_id" not in {col["name"] for col in inspector.get_columns("notification")}
     assert "store_events_found" not in {col["name"] for col in inspector.get_columns("check_run")}
+    engine.dispose()
+
+
+def test_venue_cache_keeps_the_country_apart_from_never_asked(uow):
+    with uow() as u:
+        u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61), "PT"), T0)
+        u.venues.put("Somewhere", Place(Coordinates(1, 2)), T0)
+        u.venues.put("Nowhere", None, T0)
+    with uow() as u:
+        assert u.venues.countries() == {"Porto, Portugal": "PT", "Somewhere": "", "Nowhere": ""}
+
+
+def test_attendance_marks_unmarks_and_lists(uow):
+    first, second = seed(uow, [regional(), regional(organizer="B")])
+    with uow() as u:
+        ana, bo = u.players.save(Player(first_name="Ana")), u.players.save(Player(first_name="Bo"))
+        assert u.attendance.all() == {}
+        u.attendance.set(first, ana.id, True)
+        u.attendance.set(first, ana.id, True)  # already going: still one mark
+        u.attendance.set(first, bo.id, True)
+        u.attendance.set(second, bo.id, True)
+        u.attendance.set(second, ana.id, False)  # wasn't going: nothing to do
+    with uow() as u:
+        assert u.attendance.all() == {first: frozenset({ana.id, bo.id}), second: frozenset({bo.id})}
+        u.attendance.set(second, bo.id, False)
+    with uow() as u:
+        assert u.attendance.all() == {first: frozenset({ana.id, bo.id})}
+
+
+def test_deleting_a_player_drops_their_attendance(uow):
+    [rid] = seed(uow, [regional()])
+    with uow() as u:
+        ana, bo = u.players.save(Player(first_name="Ana")), u.players.save(Player(first_name="Bo"))
+        u.attendance.set(rid, ana.id, True)
+        u.attendance.set(rid, bo.id, True)
+    with uow() as u:
+        u.players.delete(ana.id)
+    with uow() as u:
+        assert u.attendance.all() == {rid: frozenset({bo.id})}
+
+
+def test_attendance_needs_a_real_tournament_and_player(uow):
+    with pytest.raises(IntegrityError), uow() as u:
+        u.attendance.set(404, 404, True)
+
+
+def test_migration_0008_adds_attendance_and_leaves_old_venue_countries_unasked(tmp_path):
+    engine = _migrated_from(
+        "0007",
+        tmp_path,
+        "INSERT INTO venue_location VALUES ('Porto, Portugal', 41.15, -8.61, '2026-10-01')",
+    )
+    assert "attendance" in inspect(engine).get_table_names()
+    with engine.connect() as c:
+        assert c.execute(text("SELECT country FROM venue_location")).scalar_one() is None
+    engine.dispose()
+
+
+def test_migration_0008_downgrades_cleanly(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
+
+    engine = make_engine(tmp_path / "down.db")
+    migrate(engine)
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as c:
+        config.attributes["connection"] = c
+        command.downgrade(config, "0007")
+    inspector = inspect(engine)
+    assert "attendance" not in inspector.get_table_names()
+    assert "country" not in {col["name"] for col in inspector.get_columns("venue_location")}
     engine.dispose()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/07 10:03:59.395469
+Revised: 2026/10/07 16:17:25.902222
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -91,6 +91,11 @@ class RegionalFilters:
     """0 = any distance."""
     types: list[str] | None = None
     """Tournament types picked; ``None`` = every type."""
+    going: str = ""
+    """Who's going filter: empty = everything, ``GOING_ANYONE`` = any saved player, else one player's ID."""
+
+
+GOING_ANYONE = "*"
 
 
 @dataclass(slots=True)

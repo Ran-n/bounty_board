@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/06 11:06:27.226810
+Revised: 2026/10/07 16:17:24.339686
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -24,6 +24,7 @@ BCNF notes (see docs/design-decisions.md):
   link depend on the store alone, so they live in ``store``, not on each event.
   Fee amount/currency and latitude/longitude are pairs, both set or both NULL.
   ``starts_at`` is UTC; ``timezone`` is the store's, to show local times.
+- ``attendance`` is all key: a row says that player is going to that tournament.
 """
 
 import datetime as dt
@@ -154,7 +155,8 @@ class CheckRunRow(Base):
 
 
 class VenueLocationRow(Base):
-    """Geocoding cache. ``latitude``/``longitude`` are NULL when the lookup found nothing."""
+    """Geocoding cache. ``latitude``/``longitude`` are NULL when the lookup found nothing; ``country``
+    (ISO code) is empty when the lookup gave none and NULL for rows looked up before countries were kept."""
 
     __tablename__ = "venue_location"
 
@@ -162,6 +164,7 @@ class VenueLocationRow(Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     looked_up_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    country: Mapped[str | None] = mapped_column(String)
 
 
 class PrizeTierRow(Base):
@@ -223,6 +226,15 @@ class PlayerRow(Base):
     phone: Mapped[str] = mapped_column(String, nullable=False, default="")
     country: Mapped[str] = mapped_column(String, nullable=False, default="")
     birth_date: Mapped[str] = mapped_column(String, nullable=False, default="")
+
+
+class AttendanceRow(Base):
+    """A player going to a tournament (they got a ticket)."""
+
+    __tablename__ = "attendance"
+
+    regional_id: Mapped[int] = mapped_column(ForeignKey("regional.id", ondelete="CASCADE"), primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 class TicketPriceRow(Base):

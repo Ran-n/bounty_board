@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.406650
-Revised: 2026/10/04 16:56:00.541984
+Revised: 2026/10/07 16:17:25.196279
 
-Port: turning a place description into coordinates.
+Port: turning a place description into coordinates and its country.
 """
 
 from typing import Protocol
 
-from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.geo import Place
 
 
 class GeocodeError(Exception):
@@ -17,4 +17,4 @@ class GeocodeError(Exception):
 
 
 class Geocoder(Protocol):
-    def locate(self, query: str) -> Coordinates | None: ...
+    def locate(self, query: str) -> Place | None: ...

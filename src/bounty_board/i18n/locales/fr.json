@@ -474,5 +474,16 @@
       "folder_failed": "Impossible d'ouvrir le dossier : {error}",
       "note": "Option désactivée, fermer la fenêtre quitte Bounty Board et les alertes s'arrêtent jusqu'au prochain lancement. Option activée, utilisez Quitter dans le menu de la zone de notification."
     }
+  },
+  "going": {
+    "label": "Y vont :",
+    "mark": "Indiquer que {name} y va (a un billet)",
+    "unmark": "{name} y va ; cliquez si ce n'est plus le cas",
+    "filter": {
+      "all": "Tous les tournois",
+      "anyone": "Quelqu'un y va",
+      "tip": "Seulement les tournois où vont ces joueurs",
+      "needs_players": "Ajoutez des joueurs dans l'onglet Joueurs pour indiquer qui y va"
+    }
   }
 }
