@@ -1,0 +1,478 @@
+{
+  "common": {
+    "yes": "sì",
+    "no": "no",
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "delete": "Elimina",
+    "open_in_browser": "Apri nel browser",
+    "copied": "{what}: copiato",
+    "copy_what": "Copia {what_lower}",
+    "labelled": "{label}: {value}"
+  },
+  "number": {
+    "decimal_separator": ","
+  },
+  "unit": {
+    "km": "{value} km",
+    "days": "giorni",
+    "hours": "h",
+    "min": "min"
+  },
+  "date": {
+    "weekdays": "lunedì,martedì,mercoledì,giovedì,venerdì,sabato,domenica",
+    "weekdays_short": "lun,mar,mer,gio,ven,sab,dom",
+    "months": "gennaio,febbraio,marzo,aprile,maggio,giugno,luglio,agosto,settembre,ottobre,novembre,dicembre",
+    "months_short": "gen,feb,mar,apr,mag,giu,lug,ago,set,ott,nov,dic",
+    "month": "%b",
+    "month_year": "%B %Y",
+    "day_month": "%d %b",
+    "day_month_time": "%d %b %H:%M",
+    "date": "%d %b %Y",
+    "stamp": "%d %b %Y %H:%M",
+    "weekday_day_month": "%a %d %b",
+    "weekday_day_month_time": "%a %d %b · %H:%M",
+    "weekday_date_time": "%a %d %b %Y %H:%M",
+    "weekday_time": "%A %H:%M",
+    "weekday_long": "%A %e %B"
+  },
+  "time": {
+    "just_now": "proprio ora",
+    "minutes_ago": "{count} min fa",
+    "hours_ago": "{count} h fa",
+    "days_ago": "{count} g fa"
+  },
+  "count": {
+    "events": {"one": "{count} evento", "other": "{count} eventi"},
+    "tournaments": {"one": "{count} torneo", "other": "{count} tornei"},
+    "store_events": {"one": "{count} evento in negozio", "other": "{count} eventi in negozio"},
+    "stores": {"one": "{count} negozio", "other": "{count} negozi"},
+    "of": "{shown} di {total}"
+  },
+  "region": {
+    "Europe": "Europa",
+    "North America": "Nord America",
+    "Oceania": "Oceania",
+    "Latin America": "America Latina",
+    "Middle East": "Medio Oriente"
+  },
+  "field": {
+    "date_text": "Data",
+    "venue": "Sede",
+    "link": "Link di iscrizione",
+    "region": "Regione",
+    "registration_note": "Nota di iscrizione",
+    "title": "Titolo",
+    "kind": "Tipo",
+    "period": "Periodo",
+    "prizes": "Premi",
+    "starts_at": "Inizio",
+    "address": "Indirizzo",
+    "series": "Serie",
+    "entry_fee": "Quota di iscrizione",
+    "capacity": "Posti",
+    "lottery": "Sorteggio",
+    "registration_opens_at": "Apertura iscrizioni",
+    "cancelled": "Annullato"
+  },
+  "alert": {
+    "empty": "(vuoto)",
+    "change": "{field}: {old} → {new}",
+    "today": "OGGI",
+    "tomorrow": "DOMANI",
+    "in_days": "tra {days} g",
+    "new_event_headline": "NUOVO: {title} ({period})",
+    "with_place": "{text} - {place}",
+    "locations": {"one": "{count} luogo", "other": "{count} luoghi"},
+    "location_unread": "sconosciuto (impossibile leggere la pagina dell'evento)",
+    "location_missing": "non indicato nella pagina dell'evento",
+    "changed_headline": "MODIFICATO: {title}",
+    "removed_headline": "RIMOSSO: {title}",
+    "lottery_note": "(sorteggio)",
+    "site_warning": "Problema nel controllo del sito",
+    "test_headline": "Notifica di prova: funziona!",
+    "test_detail": "Notifica di prova da Bounty Board.",
+    "label": {
+      "new_event": "NUOVO EVENTO",
+      "event_changed": "EVENTO MODIFICATO",
+      "event_removed": "EVENTO RIMOSSO",
+      "new_tournament": "NUOVO {type}",
+      "tournament_changed": "{type} MODIFICATO",
+      "tournament_removed": "{type} RIMOSSO",
+      "back": "DI NUOVO IN ELENCO",
+      "soon": "A BREVE ({when})",
+      "registration_opens": "ISCRIZIONI DAL {when}",
+      "registration_open": "ISCRIZIONI APERTE",
+      "new_store_event": "NUOVO EVENTO IN NEGOZIO",
+      "cancelled": "ANNULLATO",
+      "changed": "MODIFICATO",
+      "removed": "RIMOSSO"
+    },
+    "line": {
+      "type": "Tipo: {value}",
+      "period": "Periodo: {value}",
+      "location": "Luogo: {value}",
+      "locations": "Luoghi:",
+      "date": "Data: {value}",
+      "venue": "Sede: {value}",
+      "note": "Nota: {value}",
+      "registration": "Iscrizione: {value}",
+      "info": "Info: {value}",
+      "when": "Quando: {value}",
+      "where": "Dove: {value}",
+      "entry": "Iscrizione: {value}",
+      "places": "Posti: {value}",
+      "registration_opens": "Apertura iscrizioni: {value}"
+    },
+    "summary": {
+      "intro": "Bounty Board è pronto. Prossimi tornei nelle tue regioni:",
+      "none": "(ancora nessuno)",
+      "pages": "Pagine degli eventi attuali:",
+      "headline": "Segue {events}, {tournaments}",
+      "events": {"one": "{count} evento", "other": "{count} eventi"},
+      "tournaments": {"one": "{count} torneo in arrivo", "other": "{count} tornei in arrivo"}
+    },
+    "missed": {
+      "venues": {"one": "{count} sede", "other": "{count} sedi"},
+      "headline": "Impossibile leggere {venues} su {title}",
+      "detail": "{title} cita {venues} che Bounty Board non è riuscito a leggere, quindi mancano nelle schede Tornei e Mappa. Il layout della pagina è nuovo per l'app; controlla tu stesso la pagina:\n  {url}"
+    }
+  },
+  "dispatch": {
+    "updates": {"one": "{count} novità", "other": "{count} novità"},
+    "all_events": "Tutti gli eventi: {link}"
+  },
+  "notify": {
+    "more": "+{count} altri",
+    "toast": {
+      "no_powershell": "impossibile avviare PowerShell: {error}",
+      "failed": "PowerShell è terminato con {code}: {error}"
+    },
+    "email": {
+      "unreadable": "impossibile leggere la password SMTP: {error}",
+      "no_password": "nessuna password SMTP salvata (Impostazioni → Email)",
+      "failed": "invio SMTP a {recipient} non riuscito: {error}"
+    },
+    "telegram": {
+      "unreadable": "impossibile leggere il token del bot: {error}",
+      "no_token": "nessun token del bot Telegram salvato (Impostazioni → Telegram)",
+      "failed": "Telegram {method} non riuscito: {error}",
+      "rejected": "Telegram {method} rifiutato: {reason}"
+    }
+  },
+  "tray": {
+    "open": "Apri Bounty Board",
+    "check": "Controlla ora",
+    "quit": "Esci"
+  },
+  "calendar": {
+    "description": "Organizzatore: {organizer}\nIscrizione: {link}",
+    "nothing": "Niente da esportare: nessun torneo con data in questo elenco.",
+    "save_title": "Salva file calendario",
+    "save_failed": "Impossibile salvare {name}: {error}",
+    "saved": "Salvato in {name}: {events}. Aprilo per aggiungerli al tuo calendario."
+  },
+  "home": {
+    "map_point": "Punto sulla mappa {lat}; {lon}"
+  },
+  "board": {
+    "undated": "Data da definire"
+  },
+  "store": {
+    "free": "Gratis"
+  },
+  "store_kind": {
+    "Other": "Altro"
+  },
+  "player": {
+    "unnamed": "Giocatore senza nome",
+    "field": {
+      "first_name": "Nome",
+      "last_name": "Cognome",
+      "bandai_id": "ID giocatore",
+      "username": "Nome utente",
+      "email": "Email",
+      "phone_country_code": "Prefisso internazionale",
+      "phone": "Telefono",
+      "country": "Paese",
+      "birth_date": "Data di nascita"
+    },
+    "error": {
+      "email": "Inserisci un'email come nome@esempio.com",
+      "phone_country": "Scegli il paese del telefono dall'elenco",
+      "country": "Scegli il paese dall'elenco",
+      "phone": "Usa cifre, spazi e un + iniziale facoltativo",
+      "bandai_id": "L'ID giocatore contiene solo cifre",
+      "birth_date": "Usa AAAA-MM-GG, ad es. 2001-04-23",
+      "future": "La data è nel futuro"
+    }
+  },
+  "tab": {
+    "tournaments": "Tornei",
+    "stores": "Negozi",
+    "events": "Tutti gli eventi",
+    "map": "Mappa",
+    "players": "Giocatori",
+    "alerts": "Avvisi",
+    "settings": "Impostazioni"
+  },
+  "shell": {
+    "check_now": "Controlla ora",
+    "checking": "Ricerca eventi…",
+    "background_error": "Errore in background: {error}",
+    "not_checked": "Non ancora controllato",
+    "check_failed": "Ultimo controllo non riuscito {ago}: {error}",
+    "checked": "Controllato {ago}",
+    "some_failed": "alcune pagine non riuscite",
+    "venue_not_on_map": "Questa sede non è ancora sulla mappa; la apro in Google Maps.",
+    "store_not_on_map": "Questo negozio non ha una posizione su TCG+; lo apro in Google Maps."
+  },
+  "badge": {
+    "today": "OGGI",
+    "tomorrow": "DOMANI",
+    "in_days": "tra {days} g",
+    "new": "NUOVO",
+    "changed": "MODIFICATO",
+    "removed": "RIMOSSO",
+    "cancelled": "ANNULLATO",
+    "lottery": "SORTEGGIO",
+    "on_now": "IN CORSO",
+    "entry": "Iscrizione {price}",
+    "places": "{count} posti",
+    "first_seen": "Visto la prima volta il {when}",
+    "changed_at": "Modificato il {when}",
+    "gone_since": "Sparito dal {when}",
+    "gone_from_site": "Non più sul sito dal {when}",
+    "gone_from_tcg_plus": "Non più su TCG+ dal {when}",
+    "registration_opens": "Iscrizioni dal {when}",
+    "registration_opened": "Iscrizioni aperte dal {when}",
+    "tournament_type": "Tipo di torneo",
+    "event_type": "Tipo di evento",
+    "distance": "Distanza da casa",
+    "entry_fee": "Quota di iscrizione",
+    "max_players": "Numero massimo di giocatori",
+    "lottery_tip": "I posti vengono sorteggiati tra chi si candida"
+  },
+  "price": {
+    "not_read": "Pagina dei biglietti non ancora letta",
+    "none": "Nessun prezzo sulla pagina dei biglietti (controllata il {checked})",
+    "found": "Dalla pagina dei biglietti, controllata il {checked}"
+  },
+  "filter": {
+    "all": "Tutti",
+    "show_past": "Mostra passati",
+    "show_removed": "Mostra rimossi",
+    "favourites_only": "Solo preferiti",
+    "any_distance": "Qualsiasi distanza",
+    "within_km": "Entro {km} km"
+  },
+  "card": {
+    "register": "Iscriviti",
+    "register_tip": "Apre la pagina di iscrizione e mostra i giocatori salvati da cui copiare i dati",
+    "map": "Mappa",
+    "prizes": "Premi",
+    "hide_prizes": "Nascondi premi",
+    "add_to_calendar": "Aggiungi al calendario",
+    "event_page": "Pagina dell'evento",
+    "history": "Cronologia",
+    "hide_history": "Nascondi cronologia",
+    "directions": "Indicazioni",
+    "open_in_tcg_plus": "Apri in TCG+",
+    "tcg_plus_tip": "Pagina dell'evento su Bandai TCG+, dove ti iscrivi",
+    "website": "Sito web"
+  },
+  "prizes": {
+    "none": "Ancora nessun elenco premi sulla pagina ufficiale.",
+    "more_pictures": "Altre immagini",
+    "view_bigger": "Ingrandisci"
+  },
+  "history": {
+    "none": "Nessuna modifica registrata."
+  },
+  "tournaments": {
+    "search": "Cerca città, paese, organizzatore…",
+    "export": "Esporta .ics",
+    "distance_needs_home": "Imposta la tua posizione di casa in Impostazioni per filtrare per distanza",
+    "empty": "Ancora nessun torneo. Il primo controllo parte subito dopo l'avvio.",
+    "no_match": "Nessun torneo corrisponde a questi filtri."
+  },
+  "events": {
+    "search": "Cerca eventi…",
+    "empty": "Ancora nessun evento.",
+    "no_match": "Nessun evento corrisponde."
+  },
+  "stores": {
+    "search": "Cerca negozio, città, serie, tipo…",
+    "back": "Torna a tutti gli eventi in negozio",
+    "none_upcoming": "Nessun evento in arrivo in questo negozio.",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "day_named": "{name} · {day}",
+    "past_events": "Eventi passati",
+    "upcoming_count": {"one": "{count} evento in arrivo", "other": "{count} eventi in arrivo"},
+    "past_count": {"one": "{count} evento passato", "other": "{count} eventi passati"},
+    "details_tip": "Dettagli del negozio e preferito",
+    "favourite": "Negozio preferito",
+    "favourite_tip": "I suoi eventi ti avvisano sempre. Clicca per toglierlo dai preferiti.",
+    "add_favourite": "Aggiungi ai negozi preferiti",
+    "add_favourite_tip": "Gli eventi dei negozi preferiti ti avvisano sempre, a qualsiasi distanza",
+    "alerts_favourite": "Negozio preferito: i suoi eventi ti avvisano sempre, a qualsiasi distanza.",
+    "alerts_near": "I suoi eventi ti avvisano: è entro la tua distanza di avviso ({km} km).",
+    "alerts_favourites_only": "I suoi eventi non ti avvisano: lo fanno solo i negozi preferiti (Impostazioni → Eventi in negozio).",
+    "alerts_far": "I suoi eventi non ti avvisano: è oltre la tua distanza di avviso ({km} km).",
+    "off": "Gli eventi in negozio sono disattivati (Impostazioni → Eventi in negozio).",
+    "needs_home": "Imposta la tua posizione di casa in Impostazioni per vedere gli eventi in negozio vicino a te.",
+    "empty": "Ancora nessun evento in negozio entro {km} km. Vengono cercati a ogni controllo.",
+    "no_match": "Nessun evento in negozio corrisponde a questi filtri.",
+    "next": "prossimo {when} · {events}"
+  },
+  "map": {
+    "store_events": "Eventi in negozio",
+    "pick_home": "Scegli casa sulla mappa: il punto di partenza per distanze ed eventi in negozio",
+    "picking": "Clicca sulla mappa dove si trova casa tua (✕ per annullare).",
+    "located": {"one": "{count} torneo in arrivo sulla mappa", "other": "{count} tornei in arrivo sulla mappa"},
+    "missing": {"one": "{count} non ancora localizzato (ricerca in background)", "other": "{count} non ancora localizzati (ricerca in background)"},
+    "store_summary": "{events} in {stores}",
+    "osm_contributors": "collaboratori di OpenStreetMap",
+    "zoom_in": "Ingrandisci",
+    "zoom_out": "Riduci",
+    "show_all": "Mostra tutti i segnaposto",
+    "home": "Casa: {place}",
+    "tba": "DA DEF.",
+    "from_day": "dal {day} · {events}",
+    "home_set": "Casa impostata qui. Distanze ed eventi in negozio ora partono da questo punto."
+  },
+  "players": {
+    "add": "Aggiungi giocatore",
+    "note": "Salvati solo su questo PC. Premi Iscriviti su un torneo per copiare questi dati nel suo modulo.",
+    "empty": "Ancora nessun giocatore. Aggiungi te stesso e chiunque iscrivi.",
+    "hint": {
+      "birth_date": "AAAA-MM-GG",
+      "bandai_id": "solo cifre",
+      "phone": "300 000 0000"
+    },
+    "phone_country": "Paese del telefono",
+    "pick_from_list": "Scegli dall'elenco",
+    "pick_country": "Scegli il paese",
+    "pick_date": "Scegli da un calendario",
+    "search_country": "Cerca paese o prefisso",
+    "empty_field": "{field} è vuoto",
+    "confirm_delete": "Eliminare {name}?",
+    "keep": "Mantieni",
+    "full_name": "Nome completo",
+    "full_phone": "Telefono completo",
+    "strip": {
+      "title": "Copia nel modulo di iscrizione",
+      "none": "Ancora nessun giocatore salvato. Aggiungili nella scheda Giocatori per copiarne qui i dati."
+    }
+  },
+  "alerts": {
+    "mark_all_read": "Segna tutto come letto",
+    "send_test": "Invia notifica di prova",
+    "empty": "Ancora nessun avviso.",
+    "open_link": "Apri link",
+    "marked_read": {"one": "{count} avviso segnato come letto.", "other": "{count} avvisi segnati come letti."},
+    "no_channel": "Registrato, ma nessun canale è attivo. Attivane uno in Impostazioni.",
+    "some_failed": "Alcuni canali non sono riusciti. {failures}",
+    "test_sent": "Prova inviata su: {channels}",
+    "delivered": "Consegnato"
+  },
+  "theme": {
+    "follows_system": "segue il sistema"
+  },
+  "settings": {
+    "saved": "Salvato",
+    "whole_number": "Inserisci un numero intero da {low} a {high}",
+    "reset": "Il file delle impostazioni era illeggibile ed è stato reimpostato (copia: {backup}).",
+    "remind_before": "Ricorda prima",
+    "appearance": {
+      "title": "Aspetto",
+      "note": "I temi con una palette chiara e una scura seguono l'impostazione chiaro/scuro di Windows."
+    },
+    "language": {
+      "label": "Lingua",
+      "system": "Sistema ({language})"
+    },
+    "theme": {
+      "selected": "{theme} (selezionato)",
+      "use": "Usa {theme}"
+    },
+    "following": {
+      "title": "Da seguire",
+      "all_regions": "Tutte le regioni",
+      "keywords": "Parole chiave degli eventi",
+      "keywords_hint": "ad es. treasure, regional, fest (vuoto = ogni nuovo evento)",
+      "note": "Le regioni filtrano gli avvisi sui tornei. Le parole chiave filtrano gli avvisi sulle nuove pagine di eventi."
+    },
+    "alerts": {
+      "title": "Avvisi",
+      "types": "Tipi di torneo che ti avvisano",
+      "note": "I tipi esclusi restano visibili nell'app e sulla mappa; semplicemente non inviano avvisi.",
+      "new_events": "Nuove pagine di eventi",
+      "new_regionals": "Nuovi tornei nelle mie regioni",
+      "changes": "Date, sedi o link cambiati",
+      "removals": "Eventi annullati o rimossi",
+      "reminders": "Promemoria prima di un torneo",
+      "registration_opening": "Apertura iscrizioni",
+      "heads_up": "Preavviso iscrizioni",
+      "check_every": "Controlla ogni"
+    },
+    "channels": {
+      "title": "Notifiche",
+      "note": "Ogni canale attivo riceve ogni gruppo di avvisi. Usa Avvisi → Invia notifica di prova per provarli.",
+      "toast": "Notifiche di Windows",
+      "email": "Email",
+      "from": "Da (login SMTP)",
+      "to": "A",
+      "smtp_host": "Server SMTP",
+      "port": "Porta",
+      "app_password": "Password per le app",
+      "telegram": "Telegram",
+      "bot_token": "Token del bot",
+      "chat_id": "ID chat",
+      "detect": "Rileva dall'ultimo messaggio",
+      "telegram_unreachable": "Impossibile raggiungere Telegram: {error}",
+      "no_messages": "Nessun messaggio trovato. Invia un messaggio qualsiasi al tuo bot, poi riprova.",
+      "chat_found": "Chat trovata e salvata."
+    },
+    "secret": {
+      "saved": "Salvato in Gestione credenziali di Windows (scrivi per sostituirlo)",
+      "not_saved": "Non ancora salvato",
+      "unavailable": "Archivio credenziali non disponibile: {error}",
+      "save_failed": "Impossibile salvare: {error}"
+    },
+    "home": {
+      "title": "Posizione di casa",
+      "field": "Casa (città, paese)",
+      "hint": "ad es. Vigo, Spagna",
+      "set": "Imposta",
+      "clear": "Cancella",
+      "not_set": "Non impostata",
+      "type_first": "Scrivi prima un luogo",
+      "unavailable": "Servizio di localizzazione non disponibile: {error}",
+      "not_found": "Luogo non trovato; prova «Città, Paese»",
+      "note": "Serve per i badge di distanza, il filtro per distanza, la mappa e la ricerca degli eventi in negozio. Cercata una volta tramite OpenStreetMap, oppure clicca il pulsante casa nella scheda Mappa per scegliere il punto."
+    },
+    "stores": {
+      "title": "Eventi in negozio",
+      "enabled": "Cerca eventi in negozio vicino a casa",
+      "alert_new": "Avvisa dei nuovi eventi in negozio",
+      "search_within": "Cerca entro",
+      "alert_within": "Avvisa entro",
+      "favourites": "Negozi preferiti (i loro eventi avvisano sempre)",
+      "none": "Ancora nessuno: nella scheda Negozi, clicca il nome di un negozio, poi «Aggiungi ai negozi preferiti».",
+      "store_id": "Negozio {id}",
+      "remove_favourite": "Togli dai preferiti",
+      "note": "Tornei in negozio da Bandai TCG+, intorno a casa tua. Gli eventi entro il raggio di avviso (0 = solo preferiti) inviano avvisi; modifiche, annullamenti, promemoria e aperture delle iscrizioni seguono gli interruttori in Avvisi."
+    },
+    "system": {
+      "title": "Sistema",
+      "close_to_tray": "Resta nell'area di notifica quando chiudo la finestra",
+      "start_at_logon": "Avvia all'accesso (nell'area di notifica)",
+      "open_folder": "Apri cartella dati",
+      "logon_failed": "Impossibile modificare l'avvio all'accesso: {error}",
+      "folder_failed": "Impossibile aprire la cartella: {error}",
+      "note": "Con l'opzione disattivata, chiudere la finestra chiude Bounty Board e gli avvisi si fermano finché non lo riapri. Con l'opzione attiva, usa Esci nel menu dell'area di notifica."
+    }
+  }
+}

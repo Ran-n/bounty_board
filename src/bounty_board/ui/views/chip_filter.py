@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.811611
-Revised: 2026/10/05 11:15:03.811611
+Revised: 2026/10/07 10:04:00.051759
 
 A row of filter chips: "All" plus one chip per option.
 
@@ -15,11 +15,18 @@ from collections.abc import Callable
 
 import flet as ft
 
-ALL = "All"
+from bounty_board.i18n import t
+
+ALL = "*"
+"""The chip that picks every option (shown as "All")."""
 
 
 class ChipFilter:
-    def __init__(self, saved: list[str] | None, on_change: Callable[[], None]) -> None:
+    def __init__(
+        self, saved: list[str] | None, on_change: Callable[[], None], label: Callable[[str], str] = str
+    ) -> None:
+        """``label`` names an option on its chip (options themselves are saved as given)."""
+        self._label = label
         self._picked: set[str] | None = set(saved) if saved is not None else None
         self._options: list[str] = []
         self._on_change = on_change
@@ -52,4 +59,5 @@ class ChipFilter:
         self._on_change()
 
     def _chip(self, label: str, selected: bool) -> ft.Chip:
-        return ft.Chip(label=label, selected=selected, on_select=lambda _: self.toggle(label))
+        text = t("filter.all") if label == ALL else self._label(label)
+        return ft.Chip(label=text, selected=selected, on_select=lambda _: self.toggle(label))

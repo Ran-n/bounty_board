@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/10/06 11:33:21.289666
+Revised: 2026/10/07 10:04:01.487340
 """
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
@@ -28,7 +28,7 @@ def test_first_run_sends_one_summary(wired):
     assert report.outcome.pages_found == 2 and report.outcome.regionals_found == 1
     assert len(wired.notifier.sent) == 1
     assert kinds(wired.board) == [AlertKind.SUMMARY.value]
-    assert "1 upcoming tournaments" in wired.notifier.sent[0].title
+    assert "1 upcoming tournament" in wired.notifier.sent[0].title
 
 
 def test_second_run_without_changes_is_quiet(wired):
@@ -52,12 +52,12 @@ def test_new_page_alert_says_where_it_is(wired):
     assert wired.source.located == []  # the summary needs no locations
     fest = "https://example.test/events/fest.html"
     wired.source.pages.append(page(fest, title="Fest", kind="Convention Event"))
-    wired.source.locations[fest] = "Messe Essen, Messeplatz 1, 45131 Essen, Germany"
+    wired.source.locations[fest] = ["Messe Essen, Messeplatz 1, 45131 Essen, Germany"]
     wired.check.run()
     assert wired.source.located == [fest]  # only the new page is read
     [n] = wired.board.notifications()[:1]
-    assert n.kind == "new_event" and n.title.endswith(" - Essen, Germany")
-    assert "Location: Messe Essen, Messeplatz 1, 45131 Essen, Germany" in n.body
+    assert n.kind == "new_event" and n.title.endswith("Essen, Germany")
+    assert "Messe Essen, Messeplatz 1, 45131 Essen, Germany" in n.body
 
 
 def test_unreadable_location_still_alerts_the_new_page(wired, caplog):
@@ -67,7 +67,7 @@ def test_unreadable_location_still_alerts_the_new_page(wired, caplog):
     wired.source.locations[fest] = SourceError("timeout")
     wired.check.run()
     [n] = wired.board.notifications()[:1]
-    assert n.kind == "new_event" and "Location" not in n.body
+    assert n.kind == "new_event" and len(n.body.splitlines()) == 5  # with a line saying the location is unknown
     assert "could not read the location" in caplog.text
 
 
@@ -77,6 +77,31 @@ def test_locations_are_not_read_when_new_event_alerts_are_off(wired, settings):
     wired.source.pages.append(page("https://example.test/events/fest.html", title="Fest"))
     wired.check.run()
     assert wired.source.located == []
+
+
+def test_missed_venues_warn_once_per_page_and_fail_every_run(wired, caplog):
+    first_run(wired)
+    wired.source.missed[REG_URL] = 2
+    report = wired.check.run()
+    assert "2 venue(s) not read on " + REG_URL in report.outcome.error
+    [n] = [n for n in wired.board.notifications() if n.kind == "site_warning"]
+    assert n.link == REG_URL
+    report = wired.check.run()
+    assert "not read" in report.outcome.error  # still reported, and logged, every run...
+    assert caplog.text.count("could not be parsed") == 2
+    assert [n.kind for n in wired.board.notifications()].count("site_warning") == 1  # ...but alerted once
+
+
+def test_missed_venues_are_alerted_on_the_first_run_too(wired):
+    wired.source.missed[REG_URL] = 1
+    first_run(wired)
+    assert sorted(kinds(wired.board)) == ["site_warning", "summary"]
+
+
+def test_page_listing_nothing_with_venues_named_is_a_problem(wired):
+    first_run(wired, [])
+    wired.source.missed[REG_URL] = 1
+    assert "not read" in wired.check.run().outcome.error
 
 
 def test_changes_and_removals(wired, clock):

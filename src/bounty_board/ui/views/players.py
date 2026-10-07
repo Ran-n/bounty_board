@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/10/05 15:19:32.472445
+Revised: 2026/10/07 10:04:00.493562
 
 Players tab: the people you register for tournaments. Every field is edited
 in place (saved on Enter or when you leave it) and has a copy button; the
@@ -17,13 +17,15 @@ import flet as ft
 from bounty_board.application.players import InvalidPlayerField
 from bounty_board.application.services import AppServices
 from bounty_board.domain.phone_countries import PhoneCountry, country_named
-from bounty_board.domain.players import PLAYER_FIELDS, Player
+from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
+from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
 from bounty_board.ui.views.settings.fields import text_setting
 
-HINTS = {"birth_date": "YYYY-MM-DD", "bandai_id": "digits only", "phone": "600 000 000"}
-EDITED_FIELDS = [(name, label) for name, label in PLAYER_FIELDS if name != "phone_country_code"]
+HINTS = {"birth_date": "players.hint.birth_date", "bandai_id": "players.hint.bandai_id", "phone": "players.hint.phone"}
+"""Catalog keys of the hints shown in empty fields."""
+EDITED_FIELDS = [name for name in PLAYER_FIELDS if name != "phone_country_code"]
 """The dialling code is not typed: it comes from the country picked inside the phone field."""
 OLDEST_BIRTH_DATE = dt.date(1900, 1, 1)
 
@@ -46,9 +48,9 @@ class PlayersView:
         self._s = services
         self._confirm_delete: int | None = None
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
-        add = ft.FilledTonalButton("Add player", icon=ft.Icons.PERSON_ADD_ALT_1, on_click=lambda _: self._add())
+        add = ft.FilledTonalButton(t("players.add"), icon=ft.Icons.PERSON_ADD_ALT_1, on_click=lambda _: self._add())
         note = ft.Text(
-            "Saved on this PC only. Press Register on a tournament to copy these details into its form.",
+            t("players.note"),
             size=12,
             color=tk.MUTED,
         )
@@ -57,12 +59,12 @@ class PlayersView:
     def refresh(self) -> None:
         players = self._s.players.all()
         self._list.controls = [self._card(p) for p in players] or [
-            tk.empty_state("No players yet. Add yourself and anyone you register for.", ft.Icons.GROUP_OUTLINED)
+            tk.empty_state(t("players.empty"), ft.Icons.GROUP_OUTLINED)
         ]
 
     def _card(self, player: Player) -> ft.Container:
         title = ft.Text(player.display_name, size=16, weight=ft.FontWeight.W_600, expand=True)
-        fields = [self._field(player, name, label, title) for name, label in EDITED_FIELDS]
+        fields = [self._field(player, name, title) for name in EDITED_FIELDS]
         return ft.Container(
             content=ft.Column(
                 [ft.Row([title, *self._delete_controls(player)]), ft.Row(fields, wrap=True, spacing=12, run_spacing=8)],
@@ -82,12 +84,13 @@ class PlayersView:
         title.value = saved.display_name
         return None
 
-    def _field(self, player: Player, name: str, label: str, title: ft.Text) -> ft.Row:
+    def _field(self, player: Player, name: str, title: ft.Text) -> ft.Row:
+        label = player_field_label(name)
         field = text_setting(
             label,
             getattr(player, name),
             lambda text: self._save(player, name, text, title),
-            hint=HINTS.get(name),
+            hint=t(HINTS[name]) if name in HINTS else None,
             width=240,
         )
         copy_button = self._copy_button(field, label)
@@ -109,7 +112,7 @@ class PlayersView:
             phone.update()
 
         phone.prefix = dial_prefix(player.phone_country)
-        phone.prefix_icon = CountryPicker(player.phone_country, pick, tooltip="Phone's country").control
+        phone.prefix_icon = CountryPicker(player.phone_country, pick, tooltip=t("players.phone_country")).control
 
     def _add_country(self, player: Player, field: ft.TextField) -> None:
         """Country is picked from the flag menu inside the field, never typed, so it always matches the list."""
@@ -120,9 +123,9 @@ class PlayersView:
 
         known = country_named(player.country)
         field.read_only = True
-        field.hint_text = "Pick from the list"
+        field.hint_text = t("players.pick_from_list")
         field.prefix_icon = CountryPicker(
-            known.code if known else "", pick, tooltip="Pick the country", dial_codes=False
+            known.code if known else "", pick, tooltip=t("players.pick_country"), dial_codes=False
         ).control
 
     def _add_calendar(self, field: ft.TextField) -> None:
@@ -151,13 +154,13 @@ class PlayersView:
                     entry_mode=ft.DatePickerEntryMode.CALENDAR,
                     # A birth date is usually decades back: start on the years, not this month.
                     date_picker_mode=ft.DatePickerMode.DAY if current else ft.DatePickerMode.YEAR,
-                    help_text="Date of birth",
+                    help_text=t("player.field.birth_date"),
                     on_change=pick,
                 )
             )
 
         field.suffix_icon = ft.IconButton(
-            ft.Icons.CALENDAR_MONTH, tooltip="Pick from a calendar", icon_size=18, on_click=open_calendar
+            ft.Icons.CALENDAR_MONTH, tooltip=t("players.pick_date"), icon_size=18, on_click=open_calendar
         )
 
     def _copy_button(self, field: ft.TextField, label: str) -> ft.IconButton:
@@ -166,17 +169,24 @@ class PlayersView:
             if value:
                 tk.copy_to_clipboard(self._page, value, label)
             else:
-                tk.show_message(self._page, f"{label} is empty", error=True)
+                tk.show_message(self._page, t("players.empty_field", field=label), error=True)
 
-        return ft.IconButton(ft.Icons.CONTENT_COPY, tooltip=f"Copy {label.lower()}", icon_size=18, on_click=copy)
+        return ft.IconButton(
+            ft.Icons.CONTENT_COPY,
+            tooltip=t("common.copy_what", what=label, what_lower=label.lower()),
+            icon_size=18,
+            on_click=copy,
+        )
 
     def _delete_controls(self, player: Player) -> list[ft.Control]:
         if self._confirm_delete != player.id:
-            return [ft.TextButton("Delete", icon=ft.Icons.DELETE_OUTLINE, on_click=lambda _: self._ask(player.id))]
+            return [
+                ft.TextButton(t("common.delete"), icon=ft.Icons.DELETE_OUTLINE, on_click=lambda _: self._ask(player.id))
+            ]
         return [
-            ft.Text(f"Delete {player.display_name}?", size=13),
-            ft.FilledTonalButton("Delete", icon=ft.Icons.DELETE, on_click=lambda _: self._delete(player.id)),
-            ft.TextButton("Keep", on_click=lambda _: self._ask(None)),
+            ft.Text(t("players.confirm_delete", name=player.display_name), size=13),
+            ft.FilledTonalButton(t("common.delete"), icon=ft.Icons.DELETE, on_click=lambda _: self._delete(player.id)),
+            ft.TextButton(t("players.keep"), on_click=lambda _: self._ask(None)),
         ]
 
     def _add(self) -> None:

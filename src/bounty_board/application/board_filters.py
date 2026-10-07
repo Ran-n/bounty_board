@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.000879
-Revised: 2026/10/05 11:14:41.318682
+Revised: 2026/10/07 10:03:58.954929
 
 Filtering and grouping of Regionals for display. Pure functions.
 """
@@ -12,8 +12,7 @@ from dataclasses import dataclass, field
 from itertools import groupby
 
 from bounty_board.application.board import RegionalView
-
-UNDATED = "Date TBA"
+from bounty_board.i18n import format_date, t
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +50,7 @@ def filter_regionals(views: list[RegionalView], f: RegionalFilter, today: dt.dat
 
 
 def group_by_month(views: list[RegionalView]) -> list[tuple[str, list[RegionalView]]]:
-    """Consecutive month groups, labelled like "November 2026"; undated events last."""
+    """Consecutive month groups, labelled like "November 2026" in the language in use; undated events last."""
     return [(label, list(items)) for label, items in groupby(sorted(views, key=_sort_key), key=_month_label)]
 
 
@@ -60,7 +59,12 @@ def _sort_key(v: RegionalView) -> tuple[int, dt.date, int]:
 
 
 def _month_label(v: RegionalView) -> str:
-    return f"{v.span.start:%B %Y}" if v.span else UNDATED
+    return format_date(v.span.start, "month_year") if v.span else undated_label()
+
+
+def undated_label() -> str:
+    """Heading of the group of tournaments without a date yet."""
+    return t("board.undated")
 
 
 def group_by_place(views: list[RegionalView]) -> list[list[RegionalView]]:

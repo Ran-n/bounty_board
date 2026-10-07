@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/06 12:38:11.629194
+Revised: 2026/10/07 10:04:00.630984
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, tournament types, regions, past/removed, distance) and the
@@ -20,12 +20,13 @@ from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import Player
 from bounty_board.domain.preferences import ALL_REGIONS, Settings
+from bounty_board.i18n import label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.calendar_export import export_calendar
 from bounty_board.ui.formatting import maps_link
 from bounty_board.ui.views.card_cache import CardCache
-from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.event_bits import picture_viewer
 from bounty_board.ui.views.regional_card import CardContext, regional_card
 
@@ -50,7 +51,7 @@ class RegionalsView:
         self._types = ChipFilter(saved.types, self._changed)
         self._search = ft.TextField(
             value=saved.query,
-            hint_text="Search city, country, organizer…",
+            hint_text=t("tournaments.search"),
             prefix_icon=ft.Icons.SEARCH,
             dense=True,
             expand=True,
@@ -58,14 +59,17 @@ class RegionalsView:
             on_blur=lambda _: self._save(),
             on_submit=lambda _: self._save(),
         )
-        self._past = ft.Switch(label="Show past", value=saved.show_past, on_change=lambda _: self._changed())
-        self._removed = ft.Switch(label="Show removed", value=saved.show_removed, on_change=lambda _: self._changed())
+        self._past = ft.Switch(label=t("filter.show_past"), value=saved.show_past, on_change=lambda _: self._changed())
+        self._removed = ft.Switch(
+            label=t("filter.show_removed"), value=saved.show_removed, on_change=lambda _: self._changed()
+        )
         self._distance = ft.Dropdown(
             value=str(saved.max_distance_km if saved.max_distance_km in DISTANCES else 0),
             dense=True,
             width=170,
             options=[
-                ft.DropdownOption(key=str(d), text="Any distance" if d == 0 else f"Within {d} km") for d in DISTANCES
+                ft.DropdownOption(key=str(d), text=t("filter.any_distance") if d == 0 else t("filter.within_km", km=d))
+                for d in DISTANCES
             ],
             on_select=lambda _: self._changed(),
         )
@@ -73,7 +77,7 @@ class RegionalsView:
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         export = ft.TextButton(
-            "Export .ics", icon=ft.Icons.CALENDAR_MONTH, on_click=lambda _: self._export(self._filtered())
+            t("tournaments.export"), icon=ft.Icons.CALENDAR_MONTH, on_click=lambda _: self._export(self._filtered())
         )
         self.control = ft.Column(
             [
@@ -122,15 +126,15 @@ class RegionalsView:
     def _render(self) -> None:
         home_set = self._s.settings.current.home.is_set
         self._distance.disabled = not home_set
-        self._distance.tooltip = None if home_set else "Set your home location in Settings to filter by distance"
+        self._distance.tooltip = None if home_set else t("tournaments.distance_needs_home")
         if not home_set:
             self._distance.value = "0"
         self._types.set_options(self._s.board.tournament_types(self._views))
-        self._chips.controls = [self._chip("All", set(self._regions) == self._selected)] + [
+        self._chips.controls = [self._chip(ALL, set(self._regions) == self._selected)] + [
             self._chip(r, r in (self._selected or ())) for r in self._regions
         ]
         shown = self._filtered()
-        self._count.value = f"{len(shown)} of {len(self._views)} tournaments"
+        self._count.value = t("count.of", shown=len(shown), total=tn("count.tournaments", len(self._views)))
         self._list.controls = self._items(shown) or [tk.empty_state(self._empty_text())]
 
     def _items(self, shown: list[RegionalView]) -> list[ft.Control]:
@@ -200,15 +204,16 @@ class RegionalsView:
 
     def _empty_text(self) -> str:
         if not self._views:
-            return "No tournaments yet. The first check runs right after start-up."
-        return "No tournaments match these filters."
+            return t("tournaments.empty")
+        return t("tournaments.no_match")
 
-    def _chip(self, label: str, selected: bool) -> ft.Chip:
-        return ft.Chip(label=label, selected=selected, on_select=lambda _: self._toggle_region(label))
+    def _chip(self, region: str, selected: bool) -> ft.Chip:
+        text = t("filter.all") if region == ALL else label("region", region)
+        return ft.Chip(label=text, selected=selected, on_select=lambda _: self._toggle_region(region))
 
     def _toggle_region(self, region: str) -> None:
         everything = set(self._regions)
-        if region == "All":
+        if region == ALL:
             self._selected = set() if self._selected == everything else everything
         else:
             self._selected = (self._selected or set()) ^ {region}

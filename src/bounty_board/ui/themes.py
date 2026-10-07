@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.676350
-Revised: 2026/10/05 11:19:49.849094
+Revised: 2026/10/07 10:03:59.840161
 
 Colour themes. A theme has a dark palette, a light one, or both; with both it
 follows the system light/dark setting. Gruvbox is the default.
@@ -14,6 +14,8 @@ built here, and status colours (NEW, CHANGED, …) from ``active().role(...)``.
 from dataclasses import dataclass
 
 import flet as ft
+
+from bounty_board.i18n import t
 
 DEFAULT_THEME = "gruvbox"
 
@@ -58,9 +60,15 @@ class Palette:
 @dataclass(frozen=True, slots=True)
 class Theme:
     id: str
-    label: str
+    name: str
     dark: Palette | None
     light: Palette | None
+    note: str | None = None
+    """Catalog key of a note shown after the name ("follows system")."""
+
+    @property
+    def label(self) -> str:
+        return f"{self.name} ({t(self.note)})" if self.note else self.name
 
     @property
     def follows_system(self) -> bool:
@@ -136,7 +144,7 @@ CRIMSON_LIGHT = Palette(
 THEMES: dict[str, Theme] = {
     t.id: t
     for t in (
-        Theme("gruvbox", "Gruvbox (follows system)", GRUVBOX_DARK, GRUVBOX_LIGHT),
+        Theme("gruvbox", "Gruvbox", GRUVBOX_DARK, GRUVBOX_LIGHT, "theme.follows_system"),
         Theme("gruvbox_dark", "Gruvbox Dark", GRUVBOX_DARK, None),
         Theme("gruvbox_light", "Gruvbox Light", None, GRUVBOX_LIGHT),
         Theme("catppuccin", "Catppuccin (Mocha / Latte)", CATPPUCCIN_MOCHA, CATPPUCCIN_LATTE),

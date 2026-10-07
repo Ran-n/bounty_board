@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/10/06 12:38:11.355715
+Revised: 2026/10/07 10:04:00.351730
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), and the side panel listing them. Store pins carry a shop icon
@@ -17,10 +17,11 @@ import flet as ft
 import flet_map as fm
 
 from bounty_board.application.board import StoreEventView
-from bounty_board.domain.store_events import fee_text
+from bounty_board.i18n import format_date, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label
+from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
 
 type StorePlace = tuple[StoreEventView, ...]
 """One store's upcoming events, soonest first (all at the store's coordinates)."""
@@ -48,7 +49,9 @@ def store_pin(place: StorePlace, selected: bool, labelled: bool, on_tap: Callabl
         alignment = ft.Alignment.TOP_CENTER
     else:
         content, width, height, alignment = _dot(fill), STORE_DOT, STORE_DOT, ft.Alignment.CENTER
-    content.tooltip = "\n".join(f"{v.event.store_name} · {v.event.starts_at:%a %d %b %H:%M}" for v in place)
+    content.tooltip = "\n".join(
+        f"{v.event.store_name} · {format_date(v.event.starts_at, 'weekday_day_month_time')}" for v in place
+    )
     where = first.event.coordinates
     return fm.Marker(
         content=ft.GestureDetector(
@@ -74,8 +77,8 @@ def _dot(fill: str) -> ft.Container:
 
 def _label(place: StorePlace, fill: str) -> ft.Column:
     palette, first = themes.active(), place[0].event
-    when = f"{first.starts_at:%d %b %H:%M}".upper()
-    bottom = when if len(place) == 1 else f"next {when} · {len(place)} events"
+    when = format_date(first.starts_at, "day_month_time").upper()
+    bottom = when if len(place) == 1 else t("stores.next", when=when, events=tn("count.events", len(place)))
     pill = ft.Container(
         content=ft.Row(
             [
@@ -112,26 +115,25 @@ def store_panel(
     toggle_favourite: Callable[[int], None],
     close: Callable[[], None],
 ) -> list[ft.Control]:
-    """Side panel body: the store, with a star, then each of its upcoming events."""
+    """Side panel body: the store, its favourite button, then each of its upcoming events."""
     first = place[0]
     store = first.event
-    star = ft.IconButton(
-        ft.Icons.STAR if first.favourite else ft.Icons.STAR_BORDER,
-        icon_color=tk.color("accent") if first.favourite else tk.MUTED,
-        tooltip="Favourite store: its events always alert" if first.favourite else "Mark as favourite store",
-        on_click=lambda _: toggle_favourite(store.store_id),
-    )
     header = ft.Row([
         ft.Text(store.store_name, size=17, weight=ft.FontWeight.W_600, expand=True),
-        star,
-        ft.IconButton(ft.Icons.CLOSE, tooltip="Close", on_click=lambda _: close()),
+        ft.IconButton(ft.Icons.CLOSE, tooltip=t("common.close"), on_click=lambda _: close()),
     ])
-    body: list[ft.Control] = [header, ft.Text(store.address, size=12, color=tk.MUTED, selectable=True)]
+    body: list[ft.Control] = [
+        header,
+        ft.Text(store.address, size=12, color=tk.MUTED, selectable=True),
+        ft.Row([favourite_store_button(first.favourite, lambda: toggle_favourite(store.store_id))]),
+    ]
     distance = distance_label(first.distance_km)
     if distance or store.store_link:
-        links: list[ft.Control] = [tk.badge(distance, tooltip="Distance from home")] if distance else []
+        links: list[ft.Control] = [tk.badge(distance, tooltip=t("badge.distance"))] if distance else []
         if store.store_link:
-            links.append(ft.TextButton("Store", icon=ft.Icons.LINK, on_click=lambda _: open_url(store.store_link)))
+            links.append(
+                ft.TextButton(t("card.website"), icon=ft.Icons.LINK, on_click=lambda _: open_url(store.store_link))
+            )
         body.append(ft.Row(links, spacing=6, wrap=True))
     for v in place:
         body += [ft.Divider(height=1), *_event_block(v, today, open_url)]
@@ -141,26 +143,20 @@ def store_panel(
 def _event_block(v: StoreEventView, today: dt.date, open_url: Callable[[str], None]) -> list[ft.Control]:
     e = v.event
     badges = [tk.badge(x) for x in (countdown(v.days_until(today)),) if x]
-    fee = fee_text(e.entry_fee)
-    if fee:
-        badges.append(tk.badge(fee if fee == "Free" else f"{fee} entry", tooltip="Entry fee"))
-    if e.capacity is not None:
-        badges.append(tk.badge(f"{e.capacity} places", tooltip="Maximum players"))
-    if e.lottery:
-        badges.append(tk.badge("LOTTERY", "info", "Places are drawn by lottery among those who apply"))
+    badges += store_badges(e)
     if e.cancelled:
-        badges.append(tk.badge("CANCELLED", "removed"))
+        badges.append(tk.badge(t("badge.cancelled"), "removed"))
     block: list[ft.Control] = [
-        ft.Text(f"{e.starts_at:%a %d %b · %H:%M}", size=14, weight=ft.FontWeight.W_600),
+        ft.Text(format_date(e.starts_at, "weekday_day_month_time"), size=14, weight=ft.FontWeight.W_600),
         ft.Text(e.series, size=13, color=tk.MUTED),
     ]
     if badges:
         block.append(ft.Row(badges, spacing=6, wrap=True))
     block.append(
         ft.FilledButton(
-            "Open in TCG+",
+            t("card.open_in_tcg_plus"),
             icon=ft.Icons.OPEN_IN_NEW,
-            tooltip="Event page on Bandai TCG+, where you register",
+            tooltip=t("card.tcg_plus_tip"),
             on_click=lambda _: open_url(e.link),
         )
     )

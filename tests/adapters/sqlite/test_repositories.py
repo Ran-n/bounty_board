@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/06 11:06:28.268225
+Revised: 2026/10/07 08:42:53.718146
 
 SQLite repositories against a real migrated database.
 """
@@ -444,6 +444,19 @@ def test_notifications_remember_store_events_and_survive_their_deletion(uow, eng
     with engine.begin() as c:
         c.execute(text("DELETE FROM store_event"))
         assert c.execute(text("SELECT COUNT(*) FROM notification WHERE store_event_id IS NULL")).scalar() == 1
+
+
+def test_notifications_remember_their_page(uow):
+    a, b = page(), page("https://example.test/events/other.html")
+    with uow() as u:
+        u.events.apply_page_diff(diff_pages({}, {a.url: a, b.url: b}), T0)
+        u.notifications.add(NewNotification("site_warning", "t", "b", page_url=a.url), T1)
+    with uow() as u:
+        assert u.notifications.sent_for_page("site_warning", a.url, None)
+        assert u.notifications.sent_for_page("site_warning", a.url, T1)
+        assert not u.notifications.sent_for_page("site_warning", a.url, T1 + dt.timedelta(seconds=1))
+        assert not u.notifications.sent_for_page("site_warning", b.url, None)
+        assert not u.notifications.sent_for_page("new_event", a.url, None)
 
 
 def test_run_outcome_keeps_the_store_event_count(uow):

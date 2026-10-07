@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/10/06 11:02:53.149494
+Revised: 2026/10/07 10:04:00.981963
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value
@@ -16,6 +16,7 @@ import flet as ft
 
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import parse_bounded_int
 
@@ -69,7 +70,7 @@ def text_setting(
         field.error = error
         if error is None:
             state["saved"] = current
-            field.helper = "Saved"
+            field.helper = t("settings.saved")
         field.update()
 
     field.on_blur = commit
@@ -83,7 +84,7 @@ def int_setting(
     def parse_and_save(text: str) -> str | None:
         number = parse_bounded_int(text, low, high)
         if number is None:
-            return f"Enter a whole number from {low} to {high}"
+            return t("settings.whole_number", low=low, high=high)
         save(number)
         return None
 

@@ -2,14 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/10/06 12:38:11.560907
+Revised: 2026/10/07 10:04:00.768025
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
 event series, time, address, distance, entry fee, places and registration
-opening. Search, "Favourites only" and "Show past" are remembered between runs.
-"Map" opens the app's Map tab on the store (Google Maps only when it has no
-coordinates).
+opening. Search, the event type chips, "Favourites only" and "Show past" are
+remembered between runs. "Map" opens the app's Map tab on the store (Google
+Maps only when it has no coordinates).
+
+Clicking a store's name opens its page in place of the list: address,
+distance, website, whether its events alert, the button that makes it a
+favourite, and all its events. The open store is remembered between runs.
 """
 
 import datetime as dt
@@ -22,12 +26,15 @@ from bounty_board.application.board import StoreEventView
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.preferences import Settings
-from bounty_board.domain.store_events import fee_text
+from bounty_board.domain.store_events import store_event_kinds
+from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label, local_stamp, maps_link
 from bounty_board.ui.views.card_cache import CardCache
+from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
+from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
 
 
 class StoresView:
@@ -41,9 +48,11 @@ class StoresView:
         saved = services.settings.current.view.stores
         self._views: list[StoreEventView] = []
         self._expanded: set[int] = set()
+        self._store: int | None = saved.open_store
+        """TCG+ ID of the store whose page is shown instead of the list."""
         self._search = ft.TextField(
             value=saved.query,
-            hint_text="Search store, town, series…",
+            hint_text=t("stores.search"),
             prefix_icon=ft.Icons.SEARCH,
             dense=True,
             expand=True,
@@ -52,23 +61,25 @@ class StoresView:
             on_submit=lambda _: self._save(),
         )
         self._favourites = ft.Switch(
-            label="Favourites only", value=saved.favourites_only, on_change=lambda _: self._changed()
+            label=t("filter.favourites_only"), value=saved.favourites_only, on_change=lambda _: self._changed()
         )
-        self._past = ft.Switch(label="Show past", value=saved.show_past, on_change=lambda _: self._changed())
+        self._past = ft.Switch(label=t("filter.show_past"), value=saved.show_past, on_change=lambda _: self._changed())
+        self._types = ChipFilter(saved.types, self._changed, kind_label)
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
-        self.control = ft.Column(
+        self._filters = ft.Column(
             [
                 ft.Row([self._search], spacing=8),
+                self._types.control,
                 ft.Row([self._favourites, self._past, ft.Container(expand=True), self._count]),
-                self._list,
             ],
-            expand=True,
             spacing=10,
         )
+        self.control = ft.Column([self._filters, self._list], expand=True, spacing=10)
 
     def refresh(self) -> None:
         self._views = self._s.board.store_events()
+        self._types.set_options(store_event_kinds(v.event for v in self._views))
         self._render()
 
     def save_into(self, s: Settings) -> None:
@@ -76,65 +87,160 @@ class StoresView:
         f.query = self._search.value or ""
         f.favourites_only = bool(self._favourites.value)
         f.show_past = bool(self._past.value)
+        f.types = self._types.saved
+        f.open_store = self._store
 
     def visible(self) -> list[StoreEventView]:
         now = self._s.board.now()
         needle = (self._search.value or "").strip().casefold()
+        kinds = self._types.selected
 
         def shown(v: StoreEventView) -> bool:
             e = v.event
             return (
                 (bool(self._past.value) or not v.is_past(now))
                 and (not self._favourites.value or v.favourite)
-                and (not needle or needle in f"{e.store_name} {e.address} {e.series}".casefold())
+                and e.kind in kinds
+                and (not needle or needle in f"{e.store_name} {e.address} {e.series} {e.kind}".casefold())
             )
 
         return [v for v in self._views if shown(v)]
 
-    def _render(self) -> None:
-        shown = self.visible()
-        self._count.value = f"{len(shown)} of {len(self._views)} store events"
-        self._list.controls = self._items(shown) or [tk.empty_state(self._empty_text(), ft.Icons.STOREFRONT_OUTLINED)]
+    def store_events(self, store_id: int) -> list[StoreEventView]:
+        """Every event of one store, soonest first, whatever the filters."""
+        return [v for v in self._views if v.event.store_id == store_id]
 
-    def _items(self, shown: list[StoreEventView]) -> list[ft.Control]:
+    def open_store(self, store_id: int | None) -> None:
+        """Show a store's page (``None``: back to the list)."""
+        self._store = store_id
+        self._changed()
+
+    def _render(self) -> None:
+        own = self.store_events(self._store) if self._store is not None else []
+        if not own:
+            self._store = None  # no longer listed near home: back to the list
+        self._filters.visible = not own
+        if own:
+            self._list.controls = self._store_page(own)
+        else:
+            shown = self.visible()
+            self._count.value = t("count.of", shown=len(shown), total=tn("count.store_events", len(self._views)))
+            self._list.controls = self._items(shown) or [
+                tk.empty_state(self._empty_text(), ft.Icons.STOREFRONT_OUTLINED)
+            ]
+        self._cards.done()
+
+    def _items(self, shown: list[StoreEventView], in_store: bool = False) -> list[ft.Control]:
         now, today = self._s.board.now(), self._s.board.today()
-        theme, remind = themes.active(), self._s.settings.current.stores.remind_days_before
         items: list[ft.Control] = []
         for day, views in groupby(shown, key=lambda v: v.event.starts_at.date()):
-            title = _day_title(day, today)
-            items.append(
-                self._cards.get(
-                    ("day", title, theme),
-                    lambda title=title: ft.Container(tk.section_title(title), padding=ft.Padding.only(top=8)),
-                )
-            )
-            for v in views:
-                history = self._s.board.store_event_changes(v.event.id) if v.event.id in self._expanded else None
-                opens = v.event.registration_opens_at
-                key = (
-                    v,
-                    today,
-                    theme,
-                    remind,
-                    v.is_new(now),
-                    v.is_changed(now),
-                    v.is_past(now),
-                    opens is not None and opens <= now,
-                    tuple(history) if history is not None else None,
-                )
-                items.append(self._cards.get(key, lambda v=v, h=history: self._card(v, now, today, h)))
-        self._cards.done()
+            items.append(self._section(_day_title(day, today)))
+            items += [self._cached_card(v, now, today, in_store) for v in views]
         return items
+
+    def _section(self, title: str) -> ft.Control:
+        return self._cards.get(
+            ("day", title, themes.active()),
+            lambda: ft.Container(tk.section_title(title), padding=ft.Padding.only(top=8)),
+        )
+
+    def _cached_card(self, v: StoreEventView, now: dt.datetime, today: dt.date, in_store: bool) -> ft.Control:
+        history = self._s.board.store_event_changes(v.event.id) if v.event.id in self._expanded else None
+        opens = v.event.registration_opens_at
+        key = (
+            v,
+            in_store,
+            today,
+            themes.active(),
+            self._s.settings.current.stores.remind_days_before,
+            v.is_new(now),
+            v.is_changed(now),
+            v.is_past(now),
+            opens is not None and opens <= now,
+            tuple(history) if history is not None else None,
+        )
+        return self._cards.get(key, lambda: self._card(v, now, today, history, in_store))
+
+    def _store_page(self, own: list[StoreEventView]) -> list[ft.Control]:
+        """The open store: its details, then its upcoming events by day, then its past ones (latest first)."""
+        now, today = self._s.board.now(), self._s.board.today()
+        upcoming = [v for v in own if not v.is_past(now)]
+        past = [v for v in own if v.is_past(now)]
+        items: list[ft.Control] = [self._store_header(own, len(upcoming), len(past))]
+        items += self._items(upcoming, in_store=True) or [
+            tk.empty_state(t("stores.none_upcoming"), ft.Icons.EVENT_BUSY_OUTLINED)
+        ]
+        if past:
+            items.append(self._section(t("stores.past_events")))
+            items += [self._cached_card(v, now, today, in_store=True) for v in reversed(past)]
+        return items
+
+    def _store_header(self, own: list[StoreEventView], upcoming: int, past: int) -> ft.Container:
+        first = own[0]
+        store = first.event
+        addresses = list(dict.fromkeys(v.event.address for v in own if v.event.address))
+        facts: list[ft.Control] = [tk.badge(tn("stores.upcoming_count", upcoming), "info")]
+        if past:
+            facts.append(tk.badge(tn("stores.past_count", past)))
+        distance = distance_label(first.distance_km)
+        if distance:
+            facts.append(tk.badge(distance, tooltip=t("badge.distance")))
+        facts += [
+            tk.badge(kind_label(k), tooltip=t("badge.event_type")) for k in store_event_kinds(v.event for v in own)
+        ]
+        actions: list[ft.Control] = [
+            favourite_store_button(first.favourite, lambda: self._toggle_favourite(store.store_id)),
+            ft.TextButton(t("card.map"), icon=ft.Icons.MAP_OUTLINED, on_click=lambda _: self._show_on_map(first)),
+        ]
+        if store.store_link:
+            actions.append(
+                ft.TextButton(t("card.website"), icon=ft.Icons.LINK, on_click=lambda _: self._open(store.store_link))
+            )
+        title = ft.Row(
+            [
+                ft.IconButton(ft.Icons.ARROW_BACK, tooltip=t("stores.back"), on_click=lambda _: self._back()),
+                ft.Icon(ft.Icons.STOREFRONT, color=tk.color("accent") if first.favourite else tk.MUTED),
+                ft.Text(store.store_name, size=20, weight=ft.FontWeight.BOLD, selectable=True, expand=True),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        return ft.Container(
+            ft.Column(
+                [
+                    title,
+                    *(ft.Text(a, size=13, color=tk.MUTED, selectable=True) for a in addresses),
+                    ft.Row(facts, spacing=6, wrap=True),
+                    ft.Text(self._alert_note(first), size=13, color=tk.MUTED),
+                    ft.Row(actions, spacing=6, wrap=True),
+                ],
+                spacing=6,
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=12,
+            padding=14,
+        )
+
+    def _alert_note(self, v: StoreEventView) -> str:
+        stores = self._s.settings.current.stores
+        if v.favourite:
+            return t("stores.alerts_favourite")
+        if stores.alerts_for(v.event.store_id, v.distance_km):
+            return t("stores.alerts_near", km=stores.alert_radius_km)
+        if stores.alert_radius_km == 0:
+            return t("stores.alerts_favourites_only")
+        return t("stores.alerts_far", km=stores.alert_radius_km)
 
     def _empty_text(self) -> str:
         stores = self._s.settings.current
         if not stores.stores.enabled:
-            return "Store events are turned off (Settings → Store events)."
+            return t("stores.off")
         if not stores.home.is_set:
-            return "Set your home location in Settings to see store events near you."
+            return t("stores.needs_home")
         if not self._views:
-            return f"No store events within {stores.stores.radius_km} km yet. They are looked up with every check."
-        return "No store events match these filters."
+            return t("stores.empty", km=stores.stores.radius_km)
+        return t("stores.no_match")
 
     def _card(
         self,
@@ -142,56 +248,79 @@ class StoresView:
         now: dt.datetime,
         today: dt.date,
         history: list[tuple[dt.datetime, FieldChange]] | None,
+        in_store: bool = False,
     ) -> ft.Container:
         e = v.event
         removed = v.removed_at is not None
         crossed = ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH) if removed or e.cancelled else None
-        star = ft.IconButton(
-            ft.Icons.STAR if v.favourite else ft.Icons.STAR_BORDER,
-            icon_color=tk.color("accent") if v.favourite else tk.MUTED,
-            tooltip="Favourite store: its events always alert" if v.favourite else "Mark as favourite store",
-            on_click=lambda _, store=e.store_id: self._toggle_favourite(store),
-        )
-        title = ft.Row(
-            [ft.Text(e.store_name, size=16, weight=ft.FontWeight.W_600, style=crossed, expand=True), star],
-            spacing=4,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        )
+        if in_store:  # the store is the page's header; lead with the event itself
+            heading: list[ft.Control] = [
+                ft.Text(e.series, size=15, weight=ft.FontWeight.W_600, style=crossed),
+                ft.Text(format_date(e.starts_at, "weekday_time"), size=13, color=tk.MUTED),
+            ]
+        else:
+            heading = [
+                self._store_link(v, crossed),
+                ft.Text(f"{format_date(e.starts_at, 'weekday_time')} · {e.series}", size=13, color=tk.MUTED),
+                ft.Text(e.address, size=13, color=tk.MUTED, selectable=True),
+            ]
         body = ft.Column(
             [
-                title,
-                ft.Text(f"{e.starts_at:%A %H:%M} · {e.series}", size=13, color=tk.MUTED),
-                ft.Text(e.address, size=13, color=tk.MUTED, selectable=True),
+                *heading,
                 ft.Row(
                     _badges(v, now, today, self._s.settings.current.stores.remind_days_before), spacing=6, wrap=True
                 ),
-                self._actions(v, history is not None),
+                self._actions(v, history is not None, in_store),
                 *([history_panel(history)] if history is not None else []),
             ],
             spacing=3,
             expand=True,
         )
         faded = removed or e.cancelled or v.is_past(now)
-        return event_card(date_block(str(e.starts_at.day), f"{e.starts_at:%b}".upper()), body, faded)
+        return event_card(date_block(str(e.starts_at.day), format_date(e.starts_at, "month").upper()), body, faded)
 
-    def _actions(self, v: StoreEventView, history_open: bool) -> ft.Row:
+    def _store_link(self, v: StoreEventView, style: ft.TextStyle | None) -> ft.Control:
+        """The store's name, opening its page; a ★ when it is a favourite."""
+        e = v.event
+        parts: list[ft.Control] = [
+            ft.Icon(ft.Icons.STOREFRONT_OUTLINED, size=18, color=tk.MUTED),
+            ft.Text(e.store_name, size=16, weight=ft.FontWeight.W_600, style=style),
+        ]
+        if v.favourite:
+            parts.append(ft.Icon(ft.Icons.STAR, size=18, color=tk.color("accent"), tooltip=t("stores.favourite")))
+        parts.append(ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=tk.MUTED))
+        return ft.GestureDetector(
+            content=ft.Container(
+                ft.Row(parts, spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                tooltip=t("stores.details_tip"),
+            ),
+            mouse_cursor=ft.MouseCursor.CLICK,
+            on_tap=lambda _: self.open_store(e.store_id),
+        )
+
+    def _actions(self, v: StoreEventView, history_open: bool, in_store: bool) -> ft.Row:
         e = v.event
         buttons: list[ft.Control] = [
             ft.FilledTonalButton(
-                "Open in TCG+",
+                t("card.open_in_tcg_plus"),
                 icon=ft.Icons.OPEN_IN_NEW,
                 disabled=v.removed_at is not None,
-                tooltip="Event page on Bandai TCG+, where you register",
+                tooltip=t("card.tcg_plus_tip"),
                 on_click=lambda _: self._open(e.link),
             ),
-            ft.TextButton("Map", icon=ft.Icons.MAP_OUTLINED, on_click=lambda _: self._show_on_map(v)),
         ]
-        if e.store_link:
-            buttons.append(ft.TextButton("Store", icon=ft.Icons.LINK, on_click=lambda _: self._open(e.store_link)))
+        if not in_store:  # the store page has these once, in its header
+            buttons.append(
+                ft.TextButton(t("card.map"), icon=ft.Icons.MAP_OUTLINED, on_click=lambda _: self._show_on_map(v))
+            )
+            if e.store_link:
+                buttons.append(
+                    ft.TextButton(t("card.website"), icon=ft.Icons.LINK, on_click=lambda _: self._open(e.store_link))
+                )
         if v.last_changed_at is not None:
             buttons.append(
                 ft.TextButton(
-                    "Hide history" if history_open else "History",
+                    t("card.hide_history") if history_open else t("card.history"),
                     icon=ft.Icons.HISTORY,
                     on_click=lambda _: self._toggle_history(e.id),
                 )
@@ -205,6 +334,9 @@ class StoresView:
         self._s.stores.toggle_favourite(store_id)
         self._views = self._s.board.store_events()
         self._render_and_update()
+
+    def _back(self) -> None:
+        self.open_store(None)
 
     def _toggle_history(self, event_id: int) -> None:
         self._expanded ^= {event_id}
@@ -222,38 +354,43 @@ class StoresView:
         self._page.update()
 
 
+def kind_label(kind: str) -> str:
+    """A store event type as shown: the official names stay, "Other" is translated."""
+    return label("store_kind", kind)
+
+
 def _day_title(day: dt.date, today: dt.date) -> str:
-    named = {0: "Today", 1: "Tomorrow"}.get((day - today).days)
-    return f"{named} · {day:%a %d %b}" if named else f"{day:%A %d %B}"
+    named = {0: "stores.today", 1: "stores.tomorrow"}.get((day - today).days)
+    if named:
+        return t("stores.day_named", name=t(named), day=format_date(day, "weekday_day_month"))
+    return format_date(day, "weekday_long")
 
 
 def _badges(v: StoreEventView, now: dt.datetime, today: dt.date, remind_days: int) -> list[ft.Control]:
     e = v.event
     out: list[ft.Control] = []
     if v.removed_at is not None:
-        out.append(tk.badge("REMOVED", "removed", f"Gone from TCG+ since {local_stamp(v.removed_at)}"))
+        out.append(
+            tk.badge(t("badge.removed"), "removed", t("badge.gone_from_tcg_plus", when=local_stamp(v.removed_at)))
+        )
     if e.cancelled:
-        out.append(tk.badge("CANCELLED", "removed"))
+        out.append(tk.badge(t("badge.cancelled"), "removed"))
     if v.is_new(now):
-        out.append(tk.badge("NEW", "new", f"First seen {local_stamp(v.first_seen)}"))
+        out.append(tk.badge(t("badge.new"), "new", t("badge.first_seen", when=local_stamp(v.first_seen))))
     if v.is_changed(now):
-        out.append(tk.badge("CHANGED", "changed", f"Changed {local_stamp(v.last_changed_at)}"))
+        out.append(tk.badge(t("badge.changed"), "changed", t("badge.changed_at", when=local_stamp(v.last_changed_at))))
     days = v.days_until(today)
-    label = None if v.is_past(now) else countdown(days)
-    if label:
-        out.append(tk.badge(label, "soon" if days <= remind_days else None))
+    soon = None if v.is_past(now) else countdown(days)
+    if soon:
+        out.append(tk.badge(soon, "soon" if days <= remind_days else None))
     opens = e.registration_opens_at
     if opens is not None and not v.is_past(now):
-        verb = "Registration opened" if opens <= now else "Registration opens"
-        out.append(tk.badge(f"{verb} {opens.astimezone():%d %b %H:%M}", "info"))
-    fee = fee_text(e.entry_fee)
-    if fee:
-        out.append(tk.badge(fee if fee == "Free" else f"{fee} entry", tooltip="Entry fee"))
-    if e.capacity is not None:
-        out.append(tk.badge(f"{e.capacity} places", tooltip="Maximum players"))
-    if e.lottery:
-        out.append(tk.badge("LOTTERY", "info", "Places are drawn by lottery among those who apply"))
+        when = format_date(opens.astimezone(), "day_month_time")
+        key = "badge.registration_opened" if opens <= now else "badge.registration_opens"
+        out.append(tk.badge(t(key, when=when), "info"))
+    out.append(tk.badge(kind_label(e.kind), tooltip=t("badge.event_type")))
+    out += store_badges(e)
     distance = distance_label(v.distance_km)
     if distance:
-        out.append(tk.badge(distance, tooltip="Distance from home"))
+        out.append(tk.badge(distance, tooltip=t("badge.distance")))
     return out

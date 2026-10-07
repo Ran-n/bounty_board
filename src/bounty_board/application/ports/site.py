@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.636289
-Revised: 2026/10/06 11:33:20.565682
+Revised: 2026/10/07 08:42:53.164403
 
 Port: where event data comes from.
 """
@@ -24,11 +24,16 @@ class SiteLayoutError(SourceError):
 
 @dataclass(frozen=True, slots=True)
 class RegionalsPage:
-    """What one tournament page lists: its events, and the prize table and pictures they share."""
+    """What one tournament page lists: its events, and the prize table and pictures they share.
+
+    ``missed`` counts the venues the page names that did not become events: a layout the parser
+    doesn't know. It is never silently zero for such a page; the check reports it.
+    """
 
     regionals: list[Regional]
     prizes: PrizeTable = ()
     pictures: PrizeGallery = ()
+    missed: int = 0
 
 
 class EventSource(Protocol):
@@ -43,6 +48,6 @@ class EventSource(Protocol):
 
     def fetch_regionals(self, page_url: str) -> RegionalsPage: ...
 
-    def fetch_location(self, page_url: str) -> str:
-        """Where the event a page describes takes place; ``""`` when the page doesn't say."""
+    def fetch_locations(self, page_url: str) -> list[str]:
+        """Where the event a page describes takes place, one address per venue; empty when the page doesn't say."""
         ...

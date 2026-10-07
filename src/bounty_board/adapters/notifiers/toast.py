@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.083079
-Revised: 2026/10/04 16:55:58.685728
+Revised: 2026/10/07 10:03:58.448915
 
 Windows toast notifications through the WinRT API, driven by PowerShell.
 
@@ -18,6 +18,7 @@ import sys
 
 from bounty_board.application.ports.notify import Message, NotifyError
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.adapters.notifiers.toast")
 
@@ -57,16 +58,16 @@ class ToastNotifier:
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except (OSError, subprocess.TimeoutExpired) as ex:
-            raise NotifyError(f"could not start PowerShell: {ex}") from ex
+            raise NotifyError(t("notify.toast.no_powershell", error=ex)) from ex
         if result.returncode != 0:
-            raise NotifyError(f"PowerShell exited with {result.returncode}: {result.stderr.strip()[:300]}")
+            raise NotifyError(t("notify.toast.failed", code=result.returncode, error=result.stderr.strip()[:300]))
         logger.info("toast shown: %s", message.title)
 
 
 def toast_xml(message: Message) -> str:
     lines = list(message.headlines[:MAX_LINES])
     if len(message.headlines) > MAX_LINES:
-        lines.append(f"+{len(message.headlines) - MAX_LINES} more")
+        lines.append(t("notify.more", count=len(message.headlines) - MAX_LINES))
     body = "\n".join(lines)[:MAX_BODY]
     launch = f' activationType="protocol" launch="{html.escape(message.link)}"' if message.link else ""
     return (

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/05 15:19:32.900538
+Revised: 2026/10/07 10:04:01.854823
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -17,7 +17,7 @@ import pytest
 
 from bounty_board.domain.geo import Coordinates
 from bounty_board.ui.shell import TAB_IDS, Shell
-from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
 from bounty_board.ui.views.players import PlayersView, picked_day
@@ -67,9 +67,9 @@ def test_chip_filter_all_none_and_back():
     assert chips.selected == {"A"} and chips.saved == ["A"]
     chips.toggle("B")  # every option picked again → "all", so new options show up too
     assert chips.saved is None
-    chips.toggle("All")
+    chips.toggle(ALL)
     assert chips.selected == frozenset() and chips.saved == []
-    chips.toggle("All")
+    chips.toggle(ALL)
     assert chips.saved is None and changed.call_count == 4
 
 

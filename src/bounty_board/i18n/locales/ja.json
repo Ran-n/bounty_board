@@ -1,0 +1,478 @@
+{
+  "common": {
+    "yes": "はい",
+    "no": "いいえ",
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "delete": "削除",
+    "open_in_browser": "ブラウザで開く",
+    "copied": "{what}をコピーしました",
+    "copy_what": "{what}をコピー",
+    "labelled": "{label}: {value}"
+  },
+  "number": {
+    "decimal_separator": "."
+  },
+  "unit": {
+    "km": "{value} km",
+    "days": "日",
+    "hours": "時間",
+    "min": "分"
+  },
+  "date": {
+    "weekdays": "月曜日,火曜日,水曜日,木曜日,金曜日,土曜日,日曜日",
+    "weekdays_short": "月,火,水,木,金,土,日",
+    "months": "1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月",
+    "months_short": "1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月",
+    "month": "%b",
+    "month_year": "%Y年%n月",
+    "day_month": "%n月%e日",
+    "day_month_time": "%n月%e日 %H:%M",
+    "date": "%Y年%n月%e日",
+    "stamp": "%Y年%n月%e日 %H:%M",
+    "weekday_day_month": "%n月%e日(%a)",
+    "weekday_day_month_time": "%n月%e日(%a) %H:%M",
+    "weekday_date_time": "%Y年%n月%e日(%a) %H:%M",
+    "weekday_time": "%A %H:%M",
+    "weekday_long": "%n月%e日 %A"
+  },
+  "time": {
+    "just_now": "たった今",
+    "minutes_ago": "{count}分前",
+    "hours_ago": "{count}時間前",
+    "days_ago": "{count}日前"
+  },
+  "count": {
+    "events": {"one": "{count}件のイベント", "other": "{count}件のイベント"},
+    "tournaments": {"one": "{count}件の大会", "other": "{count}件の大会"},
+    "store_events": {"one": "{count}件の店舗イベント", "other": "{count}件の店舗イベント"},
+    "stores": {"one": "{count}店舗", "other": "{count}店舗"},
+    "of": "{shown} / {total}"
+  },
+  "region": {
+    "Europe": "ヨーロッパ",
+    "North America": "北米",
+    "Oceania": "オセアニア",
+    "Latin America": "中南米",
+    "Middle East": "中東"
+  },
+  "field": {
+    "date_text": "日付",
+    "venue": "会場",
+    "link": "参加申込リンク",
+    "region": "地域",
+    "registration_note": "申込の注記",
+    "title": "タイトル",
+    "kind": "種類",
+    "period": "期間",
+    "prizes": "賞品",
+    "starts_at": "開始",
+    "address": "住所",
+    "series": "シリーズ",
+    "entry_fee": "参加費",
+    "capacity": "定員",
+    "lottery": "抽選",
+    "registration_opens_at": "申込開始",
+    "cancelled": "中止"
+  },
+  "alert": {
+    "empty": "(空)",
+    "change": "{field}: {old} → {new}",
+    "today": "今日",
+    "tomorrow": "明日",
+    "in_days": "{days}日後",
+    "new_event_headline": "新規: {title} ({period})",
+    "with_place": "{text} - {place}",
+    "locations": {"one": "{count}か所", "other": "{count}か所"},
+    "location_unread": "不明 (イベントページを読み込めませんでした)",
+    "location_missing": "イベントページに記載なし",
+    "changed_headline": "変更: {title}",
+    "removed_headline": "削除: {title}",
+    "lottery_note": "(抽選)",
+    "site_warning": "サイト確認の問題",
+    "test_headline": "テスト通知: 動作しています!",
+    "test_detail": "Bounty Board からのテスト通知です。",
+    "label": {
+      "new_event": "新規イベント",
+      "event_changed": "イベント変更",
+      "event_removed": "イベント削除",
+      "new_tournament": "新規 {type}",
+      "tournament_changed": "{type} 変更",
+      "tournament_removed": "{type} 削除",
+      "back": "リストに復帰",
+      "soon": "まもなく ({when})",
+      "registration_opens": "申込開始 {when}",
+      "registration_open": "申込受付中",
+      "new_store_event": "新規店舗イベント",
+      "cancelled": "中止",
+      "changed": "変更",
+      "removed": "削除"
+    },
+    "line": {
+      "type": "種類: {value}",
+      "period": "期間: {value}",
+      "location": "場所: {value}",
+      "locations": "場所:",
+      "date": "日付: {value}",
+      "venue": "会場: {value}",
+      "note": "注記: {value}",
+      "registration": "参加申込: {value}",
+      "info": "詳細: {value}",
+      "when": "日時: {value}",
+      "where": "場所: {value}",
+      "entry": "参加費: {value}",
+      "places": "定員: {value}",
+      "registration_opens": "申込開始: {value}"
+    },
+    "summary": {
+      "intro": "Bounty Board の準備ができました。あなたの地域の今後の大会:",
+      "none": "(まだありません)",
+      "pages": "現在のイベントページ:",
+      "headline": "{events}、{tournaments}を監視中",
+      "events": {"one": "{count}件のイベント", "other": "{count}件のイベント"},
+      "tournaments": {"one": "今後の大会{count}件", "other": "今後の大会{count}件"}
+    },
+    "missed": {
+      "venues": {"one": "{count}か所の会場", "other": "{count}か所の会場"},
+      "headline": "{title} の{venues}を読み込めませんでした",
+      "detail": "{title} には Bounty Board が読み込めなかった{venues}があるため、大会タブと地図タブに表示されていません。このページのレイアウトはアプリにとって新しいものです。ページを直接確認してください:\n  {url}"
+    }
+  },
+  "dispatch": {
+    "updates": {"one": "{count}件の更新", "other": "{count}件の更新"},
+    "all_events": "すべてのイベント: {link}"
+  },
+  "notify": {
+    "more": "ほか{count}件",
+    "toast": {
+      "no_powershell": "PowerShell を起動できませんでした: {error}",
+      "failed": "PowerShell がコード {code} で終了しました: {error}"
+    },
+    "email": {
+      "unreadable": "SMTP パスワードを読み込めませんでした: {error}",
+      "no_password": "SMTP パスワードが保存されていません (設定 → メール)",
+      "failed": "{recipient} への SMTP 送信に失敗しました: {error}"
+    },
+    "telegram": {
+      "unreadable": "ボットトークンを読み込めませんでした: {error}",
+      "no_token": "Telegram ボットトークンが保存されていません (設定 → Telegram)",
+      "failed": "Telegram {method} に失敗しました: {error}",
+      "rejected": "Telegram {method} が拒否されました: {reason}"
+    }
+  },
+  "tray": {
+    "open": "Bounty Board を開く",
+    "check": "今すぐ確認",
+    "quit": "終了"
+  },
+  "calendar": {
+    "description": "主催: {organizer}\n参加申込: {link}",
+    "nothing": "書き出すものがありません: この一覧に日付のある大会がありません。",
+    "save_title": "カレンダーファイルを保存",
+    "save_failed": "{name} を保存できませんでした: {error}",
+    "saved": "{events}を {name} に保存しました。開いてカレンダーに追加してください。"
+  },
+  "home": {
+    "map_point": "地図上の地点 {lat}; {lon}"
+  },
+  "board": {
+    "undated": "日付未定"
+  },
+  "store": {
+    "free": "無料"
+  },
+  "store_kind": {
+    "Other": "その他"
+  },
+  "player": {
+    "unnamed": "名前のないプレイヤー",
+    "field": {
+      "first_name": "名",
+      "last_name": "姓",
+      "bandai_id": "プレイヤーID",
+      "username": "ユーザー名",
+      "email": "メール",
+      "phone_country_code": "国番号",
+      "phone": "電話番号",
+      "country": "国",
+      "birth_date": "生年月日"
+    },
+    "error": {
+      "email": "name@example.com のようなメールアドレスを入力してください",
+      "phone_country": "電話番号の国を一覧から選んでください",
+      "country": "国を一覧から選んでください",
+      "phone": "数字、スペース、先頭の + (任意) を使ってください",
+      "bandai_id": "プレイヤーIDは数字のみです",
+      "birth_date": "YYYY-MM-DD 形式で入力してください (例: 2001-04-23)",
+      "future": "未来の日付です"
+    }
+  },
+  "tab": {
+    "tournaments": "大会",
+    "stores": "店舗",
+    "events": "全イベント",
+    "map": "地図",
+    "players": "プレイヤー",
+    "alerts": "通知",
+    "settings": "設定"
+  },
+  "shell": {
+    "check_now": "今すぐ確認",
+    "checking": "イベントを確認中…",
+    "background_error": "バックグラウンドエラー: {error}",
+    "not_checked": "まだ確認していません",
+    "check_failed": "前回の確認 ({ago}) に失敗しました: {error}",
+    "checked": "{ago}に確認",
+    "some_failed": "一部のページで失敗",
+    "venue_not_on_map": "この会場はまだ地図にありません。代わりに Google マップで開きます。",
+    "store_not_on_map": "この店舗は TCG+ に位置情報がありません。代わりに Google マップで開きます。"
+  },
+  "badge": {
+    "today": "今日",
+    "tomorrow": "明日",
+    "in_days": "{days}日後",
+    "new": "新規",
+    "changed": "変更",
+    "removed": "削除",
+    "cancelled": "中止",
+    "lottery": "抽選",
+    "on_now": "開催中",
+    "entry": "参加費 {price}",
+    "places": "定員{count}名",
+    "first_seen": "初回確認 {when}",
+    "changed_at": "変更 {when}",
+    "gone_since": "{when}から掲載なし",
+    "gone_from_site": "{when}からサイトに掲載なし",
+    "gone_from_tcg_plus": "{when}から TCG+ に掲載なし",
+    "registration_opens": "申込開始 {when}",
+    "registration_opened": "申込開始済み {when}",
+    "tournament_type": "大会の種類",
+    "event_type": "イベントの種類",
+    "distance": "自宅からの距離",
+    "entry_fee": "参加費",
+    "max_players": "最大参加人数",
+    "lottery_tip": "参加枠は応募者の中から抽選で決まります"
+  },
+  "price": {
+    "not_read": "チケットページはまだ読み込んでいません",
+    "none": "チケットページに価格の記載なし ({checked} に確認)",
+    "found": "チケットページより ({checked} に確認)"
+  },
+  "filter": {
+    "all": "すべて",
+    "show_past": "過去分を表示",
+    "show_removed": "削除分を表示",
+    "favourites_only": "お気に入りのみ",
+    "any_distance": "距離指定なし",
+    "within_km": "{km} km 以内"
+  },
+  "card": {
+    "register": "参加申込",
+    "register_tip": "申込ページを開き、コピー用に保存済みのプレイヤーを表示します",
+    "map": "地図",
+    "prizes": "賞品",
+    "hide_prizes": "賞品を隠す",
+    "add_to_calendar": "カレンダーに追加",
+    "event_page": "イベントページ",
+    "history": "履歴",
+    "hide_history": "履歴を隠す",
+    "directions": "経路",
+    "open_in_tcg_plus": "TCG+ で開く",
+    "tcg_plus_tip": "Bandai TCG+ のイベントページ (ここで申し込みます)",
+    "website": "ウェブサイト"
+  },
+  "prizes": {
+    "none": "公式ページにはまだ賞品リストがありません。",
+    "more_pictures": "その他の画像",
+    "view_bigger": "拡大表示"
+  },
+  "history": {
+    "none": "記録された変更はありません。"
+  },
+  "tournaments": {
+    "search": "都市、国、主催者を検索…",
+    "export": ".ics を書き出す",
+    "distance_needs_home": "距離で絞り込むには設定で自宅の場所を設定してください",
+    "empty": "まだ大会がありません。最初の確認は起動直後に行われます。",
+    "no_match": "この条件に合う大会はありません。"
+  },
+  "events": {
+    "search": "イベントを検索…",
+    "empty": "まだイベントがありません。",
+    "no_match": "一致するイベントはありません。"
+  },
+  "stores": {
+    "search": "店舗、地域、シリーズ、種類を検索…",
+    "back": "すべての店舗イベントに戻る",
+    "none_upcoming": "この店舗の今後のイベントはありません。",
+    "today": "今日",
+    "tomorrow": "明日",
+    "day_named": "{name} · {day}",
+    "past_events": "過去のイベント",
+    "upcoming_count": {"one": "今後のイベント{count}件", "other": "今後のイベント{count}件"},
+    "past_count": {"one": "過去のイベント{count}件", "other": "過去のイベント{count}件"},
+    "details_tip": "店舗の詳細とお気に入り",
+    "favourite": "お気に入り店舗",
+    "favourite_tip": "この店舗のイベントは常に通知されます。クリックするとお気に入りから外します。",
+    "add_favourite": "お気に入り店舗に追加",
+    "add_favourite_tip": "お気に入り店舗のイベントは距離に関係なく常に通知されます",
+    "alerts_favourite": "お気に入り店舗: 距離に関係なく、イベントは常に通知されます。",
+    "alerts_near": "この店舗のイベントは通知されます: 通知距離 ({km} km) 以内です。",
+    "alerts_favourites_only": "この店舗のイベントは通知されません: 通知されるのはお気に入り店舗のみです (設定 → 店舗イベント)。",
+    "alerts_far": "この店舗のイベントは通知されません: 通知距離 ({km} km) より遠くにあります。",
+    "off": "店舗イベントはオフになっています (設定 → 店舗イベント)。",
+    "needs_home": "近くの店舗イベントを見るには設定で自宅の場所を設定してください。",
+    "empty": "{km} km 以内の店舗イベントはまだありません。確認のたびに検索されます。",
+    "no_match": "この条件に合う店舗イベントはありません。",
+    "next": "次回 {when} · {events}"
+  },
+  "map": {
+    "store_events": "店舗イベント",
+    "pick_home": "地図で自宅を選択: 距離と店舗イベントの基準になります",
+    "picking": "地図上で自宅の場所をクリックしてください (✕ でキャンセル)。",
+    "located": {"one": "地図上の今後の大会 {count}件", "other": "地図上の今後の大会 {count}件"},
+    "missing": {"one": "{count}件はまだ位置未確定 (バックグラウンドで検索中)", "other": "{count}件はまだ位置未確定 (バックグラウンドで検索中)"},
+    "store_summary": "{stores}で{events}",
+    "osm_contributors": "OpenStreetMap 協力者",
+    "zoom_in": "拡大",
+    "zoom_out": "縮小",
+    "show_all": "すべてのピンを表示",
+    "home": "自宅: {place}",
+    "tba": "未定",
+    "from_day": "{day}から · {events}",
+    "home_set": "ここを自宅に設定しました。距離と店舗イベントはこの地点が基準になります。"
+  },
+  "players": {
+    "add": "プレイヤーを追加",
+    "note": "この PC にのみ保存されます。大会の「参加申込」を押すと、これらの情報を申込フォームにコピーできます。",
+    "empty": "まだプレイヤーがいません。自分と、申し込む相手を追加してください。",
+    "hint": {
+      "birth_date": "YYYY-MM-DD",
+      "bandai_id": "数字のみ",
+      "phone": "090 0000 0000"
+    },
+    "phone_country": "電話番号の国",
+    "pick_from_list": "一覧から選択",
+    "pick_country": "国を選択",
+    "pick_date": "カレンダーから選択",
+    "search_country": "国または国番号を検索",
+    "empty_field": "{field}が空です",
+    "confirm_delete": "{name} を削除しますか?",
+    "keep": "残す",
+    "full_name": "氏名",
+    "full_phone": "電話番号 (国番号付き)",
+    "strip": {
+      "title": "申込フォームにコピー",
+      "none": "保存済みのプレイヤーはまだいません。プレイヤータブで追加すると、ここで情報をコピーできます。"
+    }
+  },
+  "alerts": {
+    "mark_all_read": "すべて既読にする",
+    "send_test": "テスト通知を送信",
+    "empty": "まだ通知はありません。",
+    "open_link": "リンクを開く",
+    "marked_read": {"one": "{count}件の通知を既読にしました。", "other": "{count}件の通知を既読にしました。"},
+    "no_channel": "記録しましたが、有効な通知チャネルがありません。設定で有効にしてください。",
+    "some_failed": "一部のチャネルで失敗しました。{failures}",
+    "test_sent": "テスト送信先: {channels}",
+    "delivered": "配信済み"
+  },
+  "theme": {
+    "follows_system": "システムに従う"
+  },
+  "settings": {
+    "saved": "保存しました",
+    "whole_number": "{low}から{high}までの整数を入力してください",
+    "reset": "設定ファイルを読み込めなかったため、初期化しました (バックアップ: {backup})。",
+    "remind_before": "事前リマインド",
+    "appearance": {
+      "title": "外観",
+      "note": "ライトとダークの両方のパレットを持つテーマは、Windows のライト/ダーク設定に従います。"
+    },
+    "language": {
+      "label": "言語",
+      "system": "システム ({language})"
+    },
+    "theme": {
+      "selected": "{theme} (選択中)",
+      "use": "{theme} を使う"
+    },
+    "following": {
+      "title": "フォロー",
+      "all_regions": "すべての地域",
+      "keywords": "イベントのキーワード",
+      "keywords_hint": "例: treasure, regional, fest (空欄 = すべての新しいイベント)",
+      "note": "地域で大会の通知を絞り込みます。キーワードで新しいイベントページの通知を絞り込みます。"
+    },
+    "alerts": {
+      "title": "通知",
+      "types": "通知する大会の種類",
+      "note": "オフにした種類もアプリと地図には表示されます。通知が送られないだけです。",
+      "new_events": "新しいイベントページ",
+      "new_regionals": "自分の地域の新しい大会",
+      "changes": "日付・会場・リンクの変更",
+      "removals": "中止・削除されたイベント",
+      "reminders": "大会前のリマインダー",
+      "registration_opening": "申込開始",
+      "heads_up": "申込開始の事前通知",
+      "check_every": "確認間隔"
+    },
+    "channels": {
+      "title": "通知チャネル",
+      "note": "有効なチャネルすべてに通知がまとめて届きます。通知 → テスト通知を送信 で試せます。",
+      "toast": "Windows の通知",
+      "email": "メール",
+      "from": "送信元 (SMTP ログイン)",
+      "to": "宛先",
+      "smtp_host": "SMTP サーバー",
+      "port": "ポート",
+      "app_password": "アプリパスワード",
+      "telegram": "Telegram",
+      "bot_token": "ボットトークン",
+      "chat_id": "チャット ID",
+      "detect": "最新のメッセージから検出",
+      "telegram_unreachable": "Telegram に接続できませんでした: {error}",
+      "no_messages": "メッセージが見つかりません。ボットに何かメッセージを送ってから、もう一度お試しください。",
+      "chat_found": "チャットを見つけて保存しました。"
+    },
+    "secret": {
+      "saved": "Windows 資格情報マネージャーに保存済み (入力すると置き換え)",
+      "not_saved": "まだ保存されていません",
+      "unavailable": "資格情報ストアを利用できません: {error}",
+      "save_failed": "保存できませんでした: {error}"
+    },
+    "home": {
+      "title": "自宅の場所",
+      "field": "自宅 (都市、国)",
+      "hint": "例: Vigo, Spain",
+      "set": "設定",
+      "clear": "クリア",
+      "not_set": "未設定",
+      "type_first": "先に場所を入力してください",
+      "unavailable": "位置情報サービスを利用できません: {error}",
+      "not_found": "場所が見つかりません。「都市, 国」の形式でお試しください",
+      "note": "距離の表示、距離での絞り込み、地図、店舗イベントの検索に使います。OpenStreetMap で一度だけ検索します。地図タブの自宅ボタンで地点を選ぶこともできます。"
+    },
+    "stores": {
+      "title": "店舗イベント",
+      "enabled": "自宅近くの店舗イベントを検索",
+      "alert_new": "新しい店舗イベントを通知",
+      "search_within": "検索範囲",
+      "alert_within": "通知範囲",
+      "favourites": "お気に入り店舗 (イベントは常に通知)",
+      "none": "まだありません: 店舗タブで店舗名をクリックし、「お気に入り店舗に追加」を押してください。",
+      "store_id": "店舗 {id}",
+      "remove_favourite": "お気に入りから外す",
+      "note": "自宅周辺の Bandai TCG+ 店舗大会です。通知範囲内のイベント (0 = お気に入りのみ) が通知されます。変更・中止・リマインダー・申込開始は「通知」のスイッチに従います。"
+    },
+    "system": {
+      "title": "システム",
+      "close_to_tray": "ウィンドウを閉じてもタスクトレイで動作し続ける",
+      "start_at_logon": "ログオン時に起動 (タスクトレイ)",
+      "open_folder": "データフォルダーを開く",
+      "logon_failed": "ログオン時の起動を変更できませんでした: {error}",
+      "folder_failed": "フォルダーを開けませんでした: {error}",
+      "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。"
+    }
+  }
+}

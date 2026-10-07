@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/06 12:38:11.775102
+Revised: 2026/10/07 10:03:59.763591
 
 App frame: navigation rail, header with check status and "Check now", and
 the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -16,6 +16,7 @@ import flet as ft
 from bounty_board.application.board import RegionalView, StoreEventView
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import maps_link, relative_time
 from bounty_board.ui.views.alerts import AlertsView
@@ -44,16 +45,20 @@ class Shell:
         self._map = MapView(page, services)
         self._tabs = [
             (
-                "Tournaments",
+                t("tab.tournaments"),
                 ft.Icons.EMOJI_EVENTS_OUTLINED,
                 RegionalsView(page, services, show_on_map=self.show_on_map),
             ),
-            ("Stores", ft.Icons.STOREFRONT_OUTLINED, StoresView(page, services, show_on_map=self.show_store_on_map)),
-            ("All events", ft.Icons.VIEW_MODULE_OUTLINED, EventsView(page, services)),
-            ("Map", ft.Icons.MAP_OUTLINED, self._map),
-            ("Players", ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
-            ("Alerts", ft.Icons.NOTIFICATIONS_OUTLINED, AlertsView(page, services, on_read=self.refresh_status)),
-            ("Settings", ft.Icons.SETTINGS_OUTLINED, SettingsView(page, services)),
+            (
+                t("tab.stores"),
+                ft.Icons.STOREFRONT_OUTLINED,
+                StoresView(page, services, show_on_map=self.show_store_on_map),
+            ),
+            (t("tab.events"), ft.Icons.VIEW_MODULE_OUTLINED, EventsView(page, services)),
+            (t("tab.map"), ft.Icons.MAP_OUTLINED, self._map),
+            (t("tab.players"), ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
+            (t("tab.alerts"), ft.Icons.NOTIFICATIONS_OUTLINED, AlertsView(page, services, on_read=self.refresh_status)),
+            (t("tab.settings"), ft.Icons.SETTINGS_OUTLINED, SettingsView(page, services)),
         ]
         saved_tab = services.settings.current.view.tab
         self._index = TAB_IDS.index(saved_tab) if saved_tab in TAB_IDS else 0
@@ -67,7 +72,7 @@ class Shell:
         self._title = ft.Text(size=22, weight=ft.FontWeight.BOLD)
         self._status = ft.Text(size=12, color=tk.MUTED)
         self._spinner = ft.ProgressRing(width=16, height=16, stroke_width=2, visible=False)
-        self._check = ft.FilledButton("Check now", icon=ft.Icons.REFRESH, on_click=lambda _: self.check_now())
+        self._check = ft.FilledButton(t("shell.check_now"), icon=ft.Icons.REFRESH, on_click=lambda _: self.check_now())
         self._content = ft.Container(expand=True)
         header = ft.Row(
             [self._title, ft.Container(expand=True), self._spinner, self._status, self._check],
@@ -97,7 +102,7 @@ class Shell:
     def show_on_map(self, v: RegionalView) -> None:
         """Map tab focused on ``v``; Google Maps when the venue couldn't be placed."""
         if v.coordinates is None:
-            tk.show_message(self._page, "This venue isn't on the map yet; opening it in Google Maps instead.")
+            tk.show_message(self._page, t("shell.venue_not_on_map"))
             tk.open_url(self._page, maps_link(v.regional.venue))
             return
         self._map.focus(v.id)
@@ -112,7 +117,7 @@ class Shell:
     def show_store_on_map(self, v: StoreEventView) -> None:
         """Map tab focused on the store of ``v``; Google Maps when TCG+ gave no coordinates."""
         if v.event.coordinates is None:
-            tk.show_message(self._page, "This store has no map position on TCG+; opening it in Google Maps instead.")
+            tk.show_message(self._page, t("shell.store_not_on_map"))
             tk.open_url(self._page, maps_link(v.event.address))
             return
         self._map.focus_store(v.event.store_id)
@@ -141,9 +146,10 @@ class Shell:
         self._check.disabled = scheduler.checking
         self._status.color = tk.MUTED
         if scheduler.checking:
-            self._status.value = "Checking for events…"
+            self._status.value = t("shell.checking")
         elif scheduler.last_error:
-            self._status.value, self._status.color = f"Background error: {scheduler.last_error}", tk.color("danger")
+            self._status.value = t("shell.background_error", error=scheduler.last_error)
+            self._status.color = tk.color("danger")
         else:
             self._status.value, self._status.color = self._last_run_text()
         unread = board.unread_count()
@@ -154,15 +160,20 @@ class Shell:
     def _last_run_text(self) -> tuple[str, str]:
         run = self._s.board.last_run()
         if run is None or run.outcome is None:
-            return "Not checked yet", tk.MUTED
+            return t("shell.not_checked"), tk.MUTED
         ago = relative_time(run.started_at, self._s.board.now())
         if not run.outcome.ok:
-            return f"Last check failed {ago}: {run.outcome.error[:120]}", tk.color("danger")
-        text = f"Checked {ago} · {run.outcome.pages_found} events · {run.outcome.regionals_found} tournaments"
+            return t("shell.check_failed", ago=ago, error=run.outcome.error[:120]), tk.color("danger")
+        parts = [
+            t("shell.checked", ago=ago),
+            tn("count.events", run.outcome.pages_found),
+            tn("count.tournaments", run.outcome.regionals_found),
+        ]
         if run.outcome.store_events_found:
-            text += f" · {run.outcome.store_events_found} store events"
+            parts.append(tn("count.store_events", run.outcome.store_events_found))
         if run.outcome.error:
-            return text + " · some pages failed", tk.color("changed")
+            return " · ".join([*parts, t("shell.some_failed")]), tk.color("changed")
+        text = " · ".join(parts)
         return text, tk.MUTED
 
     def _navigate(self, e) -> None:

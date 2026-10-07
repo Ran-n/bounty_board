@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/10/06 11:06:26.325518
+Revised: 2026/10/07 08:42:50.144300
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -18,10 +18,13 @@ from bounty_board.domain.events import FieldChange
 from bounty_board.domain.preferences import StoreEventSettings, from_dict, to_dict
 from bounty_board.domain.pricing import Money
 from bounty_board.domain.store_events import (
+    OTHER_KIND,
     StoredStoreEvent,
     diff_store_events,
     fee_text,
     store_event_changes,
+    store_event_kind,
+    store_event_kinds,
 )
 from tests.fakes import MADRID, store_event
 
@@ -132,3 +135,41 @@ def test_removed_and_registration_alerts():
     assert alerts.store_event_removed(store_event()).kind is AlertKind.STORE_EVENT_REMOVED
     opening = alerts.store_registration_opening(store_event(opens_at=dt.datetime(2026, 10, 1, 14, tzinfo=dt.UTC)))
     assert opening.kind is AlertKind.STORE_REGISTRATION_OPENING and "REGISTRATION OPENS" in opening.headline
+
+
+@pytest.mark.parametrize(
+    ("series", "kind"),
+    [
+        ("[October 2026] OP Store Tournament Event", "Store Tournament"),
+        ("CS26-27 Store Championship October (Season 2) [EU]", "Store Championship"),
+        ("Pirates Party 2026 Vol.3", "Pirates Party"),
+        ("ONE PIECE CARD GAME Extra Grand Battle for Stores 2026 September-October", "Extra Grand Battle"),
+        ("OP-14 Pre-Release Event", "Pre-release"),
+        ("OP14 Prerelease", "Pre-release"),
+        ("OP-14 Release Event", "Release Event"),
+        ("Treasure Cup 2026", "Treasure Cup"),
+        ("Standard Battle October", "Store Tournament"),
+        ("Learn to play day", OTHER_KIND),
+        ("", OTHER_KIND),
+    ],
+)
+def test_series_title_gives_the_event_type(series, kind):
+    assert store_event_kind(series) == kind
+    assert store_event(series=series).kind == kind
+
+
+def test_types_present_come_in_display_order_other_last():
+    events = [
+        store_event(1, series="Pirates Party 2026 Vol.3"),
+        store_event(2, series="Learn to play day"),
+        store_event(3),
+        store_event(4),
+    ]
+    assert store_event_kinds(events) == ["Store Tournament", "Pirates Party", OTHER_KIND]
+    assert store_event_kinds([]) == []
+
+
+def test_store_filters_round_trip_types_and_open_store():
+    data = to_dict(from_dict({"view": {"stores": {"types": ["Pirates Party"], "open_store": 30}}}))
+    assert data["view"]["stores"]["types"] == ["Pirates Party"] and data["view"]["stores"]["open_store"] == 30
+    assert to_dict(from_dict({}))["view"]["stores"]["open_store"] is None

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.232063
-Revised: 2026/10/06 11:33:20.422536
+Revised: 2026/10/07 08:42:52.745862
 
 HTML parsing for the official site (en.onepiece-cardgame.com).
 
@@ -10,15 +10,17 @@ There is no API; the pages are static and server-rendered.
 
 - /events/: each event is ``<a href=... class="linkCard">`` with ``<h4>`` title,
   ``<span class="type">`` kinds and ``<p class="linkCardDate">`` period.
-- Tournament pages (Regionals, Treasure Cup, Extra Grand Battle): a run of ``<h5>`` blocks. An ``<h5>`` followed by
-  ``Date:`` is one event whose heading is the organizer; any other ``<h5>`` is
-  a region header (North America, Europe, ...).
-- Single-venue pages (conventions, BANDAI CARD GAMES Fest) have no ``<h5>``
-  events. Their venue is either a ``<h4>Location</h4>`` block next to
-  ``<h4>Date</h4>`` (one address line per ``<br>``, "Booth:" lines included),
-  or ``Date:`` / ``Venue:`` / ``Address:`` lines. Such a page with a date and a
-  venue is one event, organised by the page itself (its ``<h2>`` title), in the
-  region its address's country belongs to.
+- Tournament pages (Regionals, Treasure Cup, Extra Grand Battle, Finals): a run of ``<h5>`` blocks. An
+  ``<h5>`` followed by ``Date:`` is one event whose heading is the organizer (or, when a ``<strong>`` name
+  follows it in bold, as on the Finals pages' "[Season 1]" headings, that name); any other ``<h5>`` is a region
+  header (North America, Europe, ...). ``<h4>`` headings naming a known region are region headers too.
+- Pages without such blocks (conventions, BANDAI CARD GAMES Fest, Official Shop qualifiers) give their
+  venues as a ``Location`` / ``Venue`` ``<h4>`` block (one address line per ``<br>``, or one venue per
+  ``<li>``; "Booth:" lines dropped) next to a ``Date`` / ``Period`` one, or as ``Date:`` / ``Venue:`` /
+  ``Address:`` / ``Location:`` lines. Each venue is one event, organised by the page itself (its ``<h2>``
+  title), in the region its address's country belongs to.
+- Every venue a page names should become an event. ``venue_count`` counts them independently of the
+  event parsing, so a layout the parser doesn't know shows up as missed venues instead of passing silently.
 - Regionals prizes: the ``<h3>Prize</h3>`` section, one ``<h4>`` placing
   followed by a ``<ul>`` of items each. ``<h4>`` captions without a list
   (card images further down) are not tiers: they are picture captions, each
@@ -30,7 +32,9 @@ import re
 from urllib.parse import urljoin
 
 from bounty_board.adapters.html_text import text_of, visible_text
+from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.events import EventPage, Regional
+from bounty_board.domain.preferences import KNOWN_REGIONS
 from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
 from bounty_board.domain.registration import find_registration_note
 from bounty_board.domain.world_regions import region_of
@@ -45,10 +49,19 @@ _KIND = re.compile(r'<span class="type">(.*?)</span>', re.S)
 _REGISTRATION_LINK = re.compile(r'href="([^"]+)"[^>]*>\s*Registration\s*<', re.S)
 _TICKET_LINK = re.compile(r'href="([^"]+)"[^>]*>\s*(?:<span>\s*)?(?:Tournament\s+)?Tickets?\s*<', re.S | re.I)
 _PAGE_TITLE = re.compile(r"<h2[^>]*>(.*?)</h2>", re.S)
-_DETAIL = r"<h4[^>]*>\s*{}\s*</h4>(.*?)(?=<h[1-6]\b|$)"
-_DETAIL_DATE = re.compile(_DETAIL.format("Dates?"), re.S | re.I)
-_DETAIL_LOCATION = re.compile(_DETAIL.format("Location"), re.S | re.I)
+_H4 = re.compile(r"<h4[^>]*>(.*?)</h4>", re.S)
+_H5 = re.compile(r"<h5>")
+_LEAD_NAME = re.compile(r"\s*<(strong|b)\b[^>]*>(.*?)</\1>", re.S)
+_DETAIL = re.compile(r"<h4[^>]*>(.*?)</h4>(.*?)(?=<h[1-4]\b|$)", re.S)
+_SUBHEADING = re.compile(r"<h[5-6]\b")
+_LOCATION_HEADINGS = {"location", "locations", "venue", "venues"}
+_DATE_HEADINGS = {"date", "dates", "period"}
+_VENUE_LABEL = re.compile(r"\bVenue:")
 _BOOTH = re.compile(r"^booth\b", re.I)
+_NEW_BADGE = re.compile(r"\s+NEW!?$")
+"""The "NEW!" a venue list puts after a venue just added ("Official Shop Gurnee IL NEW!")."""
+_STORE_SEARCH = re.compile(r"\b(?:local|participating) stores?\b|\bTCG\+", re.I)
+"""Pages for events held at any store say where to search for one instead of giving a venue."""
 _PRIZE_SECTION = re.compile(r"<h3[^>]*>\s*Prizes?\s*</h3>(.*?)(?=<h3[^>]*>|$)", re.S | re.I)
 _PRIZE_TIER = re.compile(r"<h4[^>]*>(.*?)</h4>\s*(?:<section[^>]*>\s*)?<ul[^>]*>(.*?)</ul>", re.S)
 _ITEM = re.compile(r"<li[^>]*>(.*?)</li>", re.S)
@@ -77,66 +90,86 @@ def is_tournament_page(page: EventPage) -> bool:
 
 
 def parse_regionals(page: str, page_url: str) -> list[Regional]:
-    """The events a tournament page lists; a single-venue page yields its one event (see the module doc)."""
-    return _listed_regionals(page, page_url) or _single_venue_event(page, page_url)
+    """The events a tournament page lists; a page without listed events yields one per venue it names."""
+    return _listed_regionals(page, page_url) or _page_venue_events(page, page_url)
 
 
-def parse_page_location(page: str) -> str:
-    """Where a single-venue page takes place, as one comma-separated address; ``""`` when it doesn't say."""
-    block = _DETAIL_LOCATION.search(page)
-    if block:
-        lines = [line.removeprefix("Venue:").strip() for line in text_of(block.group(1)).splitlines()]
-        # " - " separates address parts on some pages ("Convention Center - Dubai Outlet Mall").
-        parts = [part.strip() for line in lines if not _BOOTH.match(line) for part in line.split(" - ")]
-        return ", ".join(part for part in parts if part)
-    lines = visible_text(page).splitlines()
-    return ", ".join(part for part in (_field(lines, "Venue"), _field(lines, "Address")) if part)
+def venue_count(page: str) -> int:
+    """How many venues a page names, counted without parsing its events: what ``parse_regionals`` should find."""
+    # Every "Venue:" counts, wherever it sits: a layout that runs two venues into one line must not hide one.
+    listed = len(_VENUE_LABEL.findall(visible_text(page)))
+    return max(listed, len(parse_page_locations(page)))
+
+
+def parse_page_locations(page: str) -> list[str]:
+    """The venues a page without listed events gives, each as one comma-separated address."""
+    block = _detail(page, _LOCATION_HEADINGS, stop_at_subheadings=True)
+    if block is not None:
+        items = _ITEM.findall(block)
+        if len(items) > 1:
+            found = [_address(text_of(item).splitlines()) for item in items]
+        else:
+            found = [_address(text_of(block).splitlines())]
+    else:
+        lines = visible_text(page).splitlines()
+        found = [_address([line]) for line in _fields(lines, "Location")] or [
+            _address([_field(lines, "Venue") or "", _field(lines, "Address") or ""])
+        ]
+    return [venue for venue in found if venue]
 
 
 def parse_page_date(page: str) -> str:
-    """The date a single-venue page gives; ``""`` when it doesn't say."""
-    block = _DETAIL_DATE.search(page)
-    if block:
-        return " ".join(text_of(block.group(1)).split())
+    """The date a page without listed events gives; ``""`` when it doesn't say."""
+    block = _detail(page, _DATE_HEADINGS, stop_at_subheadings=False)
+    if block is not None:
+        lines = text_of(block).splitlines()
+        # A "Period" block may name its stages before each date ("Store Qualifier", "August 8, 2026").
+        return next((line for line in lines if parse_date_range(line)), " ".join(" ".join(lines).split()))
     return _field(visible_text(page).splitlines(), "Date") or ""
 
 
-def _single_venue_event(page: str, page_url: str) -> list[Regional]:
-    date, venue = parse_page_date(page), parse_page_location(page)
-    if not date or not venue:
+def _page_venue_events(page: str, page_url: str) -> list[Regional]:
+    date = parse_page_date(page)
+    if not date:
         return []
     title = _PAGE_TITLE.search(page)
+    organizer = _one_line(title.group(1)) if title else page_url
     link = _TICKET_LINK.search(page) or _REGISTRATION_LINK.search(page)
     return [
         Regional(
             page_url=page_url,
             region=region_of(venue),
-            organizer=_one_line(title.group(1)) if title else page_url,
+            organizer=organizer,
             date_text=date,
             venue=venue,
             link=html.unescape(link.group(1)) if link else page_url,
         )
+        for venue in parse_page_locations(page)
     ]
 
 
 def _listed_regionals(page: str, page_url: str) -> list[Regional]:
-    regionals, region = [], ""
-    for part in page.split("<h5>")[1:]:
-        heading, _, rest = part.partition("</h5>")
+    regions = [(m.start(), name) for m in _H4.finditer(page) if (name := _one_line(m.group(1))) in KNOWN_REGIONS]
+    starts = [m.end() for m in _H5.finditer(page)]
+    regionals = []
+    for start, end in zip(starts, [*starts[1:], len(page)], strict=False):
+        heading, _, body = page[start:end].partition("</h5>")
         name = text_of(heading).replace("\n", " ")
-        body = rest.split("<h5>")[0]
+        lead = _LEAD_NAME.match(body)
+        if lead:
+            name, body = _one_line(lead.group(2)), body[lead.end() :]
         # Each event sits in its own container; anything after it belongs to the next block.
         lines = text_of(body.split("</div>")[0]).splitlines()
         date = _field(lines, "Date")
         if date is None:
-            region = name
+            regions.append((start, name))
             continue
         venue = _field(lines, "Venue") or ""
         link = _REGISTRATION_LINK.search(body)
         regionals.append(
             Regional(
                 page_url=page_url,
-                region=region,
+                region=max(((pos, r) for pos, r in regions if pos < start), default=(0, ""))[1],
                 organizer=name,
                 date_text=date,
                 venue=venue.split("Link:")[0].strip().rstrip("."),
@@ -145,6 +178,25 @@ def _listed_regionals(page: str, page_url: str) -> list[Regional]:
             )
         )
     return regionals
+
+
+def _detail(page: str, headings: set[str], stop_at_subheadings: bool) -> str | None:
+    """The content under the first ``<h4>`` whose text is one of ``headings``, up to the next heading."""
+    for m in _DETAIL.finditer(page):
+        if _one_line(m.group(1)).casefold() in headings:
+            body = m.group(2)
+            return _SUBHEADING.split(body, maxsplit=1)[0] if stop_at_subheadings else body
+    return None
+
+
+def _address(lines: list[str]) -> str:
+    """One venue from its address lines: labels and booth numbers dropped, " - " read as a separator."""
+    lines = [line.removeprefix("Venue:").strip() for line in lines]
+    if any(_STORE_SEARCH.search(line) for line in lines):
+        return ""
+    lines = [_NEW_BADGE.sub("", line) for line in lines if not _BOOTH.match(line)]
+    parts = [part.strip() for line in lines for part in line.split(" - ")]
+    return ", ".join(part for part in parts if part)
 
 
 def parse_prizes(page: str) -> PrizeTable:
@@ -182,8 +234,9 @@ def _one_line(fragment: str) -> str:
 
 
 def _field(lines: list[str], label: str) -> str | None:
+    return next(iter(_fields(lines, label)), None)
+
+
+def _fields(lines: list[str], label: str) -> list[str]:
     prefix = label + ":"
-    for line in lines:
-        if line.startswith(prefix):
-            return line[len(prefix) :].strip()
-    return None
+    return [line[len(prefix) :].strip() for line in lines if line.startswith(prefix)]

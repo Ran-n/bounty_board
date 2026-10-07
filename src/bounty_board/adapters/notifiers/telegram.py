@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.008915
-Revised: 2026/10/04 16:55:58.610855
+Revised: 2026/10/07 10:03:58.377983
 
 Telegram notifications through the Bot API.
 
@@ -17,6 +17,7 @@ import httpx
 from bounty_board.application.ports.notify import Message, NotifyError
 from bounty_board.application.ports.settings import TELEGRAM_TOKEN, SecretVault, SecretVaultError
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.adapters.notifiers.telegram")
 
@@ -60,14 +61,15 @@ class TelegramNotifier:
         try:
             token = self._secrets.get(TELEGRAM_TOKEN)
         except SecretVaultError as ex:
-            raise NotifyError(f"could not read the bot token: {ex}") from ex
+            raise NotifyError(t("notify.telegram.unreadable", error=ex)) from ex
         if not token:
-            raise NotifyError("no Telegram bot token saved (Settings → Telegram)")
+            raise NotifyError(t("notify.telegram.no_token"))
         try:
             response = self._client.post(API.format(token=token, method=method), json=payload, timeout=30)
             data = response.json()
         except (httpx.HTTPError, ValueError) as ex:
-            raise NotifyError(f"Telegram {method} failed: {type(ex).__name__}") from ex
+            raise NotifyError(t("notify.telegram.failed", method=method, error=type(ex).__name__)) from ex
         if not data.get("ok"):
-            raise NotifyError(f"Telegram {method} rejected: {data.get('description', response.status_code)}")
+            reason = data.get("description", response.status_code)
+            raise NotifyError(t("notify.telegram.rejected", method=method, reason=reason))
         return data["result"]

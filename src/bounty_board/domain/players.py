@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/10/05 15:19:32.613822
+Revised: 2026/10/07 10:03:59.317080
 
 Players whose details get typed into tournament registration forms.
 
@@ -15,20 +15,27 @@ import re
 from dataclasses import dataclass, fields, replace
 
 from bounty_board.domain.phone_countries import country_named, phone_country
+from bounty_board.i18n import t
 
 PLAYER_FIELDS = (
-    ("first_name", "First name"),
-    ("last_name", "Last name"),
-    ("bandai_id", "Player ID"),
-    ("username", "Username"),
-    ("email", "Email"),
-    ("phone_country_code", "Phone country code"),
-    ("phone", "Phone"),
-    ("country", "Country"),
-    ("birth_date", "Date of birth"),
+    "first_name",
+    "last_name",
+    "bandai_id",
+    "username",
+    "email",
+    "phone_country_code",
+    "phone",
+    "country",
+    "birth_date",
 )
-"""Copyable fields with their labels, in the order registration forms usually ask for them.
+"""Copyable fields, in the order registration forms usually ask for them.
 ``phone_country_code`` is derived from ``phone_country``, the field actually saved."""
+
+
+def player_field_label(name: str) -> str:
+    """Display name of a player field in the language in use."""
+    return t(f"player.field.{name}")
+
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _PHONE = re.compile(r"\+?[\d ()./-]{6,20}")
@@ -53,7 +60,7 @@ class Player:
 
     @property
     def display_name(self) -> str:
-        return self.full_name or self.username or "Unnamed player"
+        return self.full_name or self.username or t("player.unnamed")
 
     @property
     def full_name(self) -> str:
@@ -82,20 +89,20 @@ def field_error(name: str, value: str, today: dt.date) -> str | None:
     if not value:
         return None
     if name == "email" and not _EMAIL.fullmatch(value):
-        return "Enter an email like name@example.com"
+        return t("player.error.email")
     if name == "phone_country" and phone_country(value) is None:
-        return "Pick the phone's country from the list"
+        return t("player.error.phone_country")
     if name == "country" and country_named(value) is None:
-        return "Pick the country from the list"
+        return t("player.error.country")
     if name == "phone" and not _PHONE.fullmatch(value):
-        return "Use digits, spaces and an optional leading +"
+        return t("player.error.phone")
     if name == "bandai_id" and not value.isdigit():
-        return "The player ID is digits only"
+        return t("player.error.bandai_id")
     if name == "birth_date":
         try:
             born = dt.date.fromisoformat(value)
         except ValueError:
-            return "Use YYYY-MM-DD, e.g. 2001-04-23"
+            return t("player.error.birth_date")
         if born > today:
-            return "The date is in the future"
+            return t("player.error.future")
     return None

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/06 11:06:27.079869
+Revised: 2026/10/07 10:03:58.589150
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
@@ -13,6 +13,7 @@ check history.
 import datetime as dt
 from dataclasses import dataclass
 
+from bounty_board import i18n
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import NotificationRecord, RunRecord, UnitOfWorkFactory
@@ -216,7 +217,7 @@ class Board:
                 end=v.span.end,
                 summary=f"{v.tournament} - {v.city}",
                 location=v.regional.venue,
-                description=f"Organizer: {v.regional.organizer}\nRegistration: {v.regional.link}",
+                description=i18n.t("calendar.description", organizer=v.regional.organizer, link=v.regional.link),
                 url=v.regional.link,
             )
             for v in views

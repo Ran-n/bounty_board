@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/06 12:38:11.492000
+Revised: 2026/10/07 10:04:00.281512
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -35,6 +35,7 @@ from bounty_board.application.board_filters import RegionalFilter, filter_region
 from bounty_board.application.services import AppServices
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label, maps_link, price_label
@@ -62,8 +63,6 @@ PIN_WIDTH, PIN_HEIGHT = 200, 60
 PIN_TYPE_NAMES = {"Extra Grand Battle": "EGB"}
 """Shorter tournament type names where pin space is tight."""
 DOT_SIZE = 18
-PICK_HOME_TIP = "Pick home on the map: the base for distances and store events"
-PICKING_TEXT = "Click the map where your home base is (click ✕ to cancel)."
 PANEL_WIDTH = 360
 _SHADOW = ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK), offset=ft.Offset(0, 2))
 
@@ -74,13 +73,13 @@ class MapView:
         self._s = services
         saved = services.settings.current.view.map
         self._types = ChipFilter(saved.types, self._filters_changed)
-        self._regions = ChipFilter(saved.regions, self._filters_changed)
+        self._regions = ChipFilter(saved.regions, self._filters_changed, lambda r: label("region", r))
         self._places: list[list[RegionalView]] = []
         self._focus_id: int | None = None
         self._selected: int | None = None
         """ID of the first Regional at the pin whose panel is open."""
         self._stores_chip = ft.Chip(
-            label="Store events",
+            label=t("map.store_events"),
             leading=ft.Icon(ft.Icons.STOREFRONT_OUTLINED),
             selected=saved.stores,
             on_select=lambda _: self._filters_changed(),
@@ -102,7 +101,7 @@ class MapView:
         self._pick_button = ft.IconButton(
             ft.Icons.ADD_HOME_OUTLINED,
             selected_icon=ft.Icons.CLOSE,
-            tooltip=PICK_HOME_TIP,
+            tooltip=t("map.pick_home"),
             on_click=lambda _: self._toggle_picking(),
         )
         self._map_dark: bool | None = None
@@ -148,15 +147,16 @@ class MapView:
         ]
         located = sum(len(p) for p in self._places)
         missing = len(upcoming) - located
-        self._status.value = f"{located} upcoming tournaments on the map" + (
-            f" · {missing} not located yet (looked up in the background)" if missing else ""
-        )
+        parts = [tn("map.located", located)]
+        if missing:
+            parts.append(tn("map.missing", missing))
         if stores_on:
             events = sum(len(p) for p in self._store_places)
-            self._status.value += f" · {events} store events at {len(self._store_places)} stores"
-        self._status.color = tk.MUTED
+            stores = tn("count.stores", len(self._store_places))
+            parts.append(t("map.store_summary", events=tn("count.store_events", events), stores=stores))
+        self._status.value, self._status.color = " · ".join(parts), tk.MUTED
         if self._picking_home:
-            self._status.value, self._status.color = PICKING_TEXT, tk.color("info")
+            self._status.value, self._status.color = t("map.picking"), tk.color("info")
         if self._rebuild or self._map is None or self._map_dark != themes.active().dark:
             self._holder.content = self._build_map()
             self._rebuild = self._move_pending = False
@@ -229,7 +229,7 @@ class MapView:
             attributions=[
                 fm.TextSourceAttribution(ESRI_ATTRIBUTION, text_style=style, on_click=lambda _: self._open(ESRI_TERMS)),
                 fm.TextSourceAttribution(
-                    "OpenStreetMap contributors", text_style=style, on_click=lambda _: self._open(OSM_COPYRIGHT)
+                    t("map.osm_contributors"), text_style=style, on_click=lambda _: self._open(OSM_COPYRIGHT)
                 ),
             ],
             alignment=fm.AttributionAlignment.BOTTOM_RIGHT,
@@ -248,9 +248,13 @@ class MapView:
         return ft.Container(
             content=ft.Column(
                 [
-                    ft.IconButton(ft.Icons.ADD, tooltip="Zoom in", on_click=lambda _: run(lambda m: m.zoom_in())),
-                    ft.IconButton(ft.Icons.REMOVE, tooltip="Zoom out", on_click=lambda _: run(lambda m: m.zoom_out())),
-                    ft.IconButton(ft.Icons.FIT_SCREEN, tooltip="Show every pin", on_click=lambda _: self._fit_all()),
+                    ft.IconButton(
+                        ft.Icons.ADD, tooltip=t("map.zoom_in"), on_click=lambda _: run(lambda m: m.zoom_in())
+                    ),
+                    ft.IconButton(
+                        ft.Icons.REMOVE, tooltip=t("map.zoom_out"), on_click=lambda _: run(lambda m: m.zoom_out())
+                    ),
+                    ft.IconButton(ft.Icons.FIT_SCREEN, tooltip=t("map.show_all"), on_click=lambda _: self._fit_all()),
                     self._pick_button,
                 ],
                 spacing=0,
@@ -275,7 +279,7 @@ class MapView:
                     border=ft.Border.all(2, palette.bg),
                     border_radius=15,
                     alignment=ft.Alignment.CENTER,
-                    tooltip=f"Home: {home.label}",
+                    tooltip=t("map.home", place=home.label),
                     shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK)),
                 ),
                 coordinates=fm.MapLatitudeLongitude(home.latitude, home.longitude),
@@ -348,10 +352,10 @@ class MapView:
         """Zoomed in: a pill with city and type over date and price (or the event count), pointing at the venue."""
         palette, first = themes.active(), place[0]
         town = first.city.split(",")[0]
-        day = f"{first.span.start:%d %b}".upper() if first.span else "TBA"
+        day = format_date(first.span.start, "day_month").upper() if first.span else t("map.tba")
         kinds = " + ".join(dict.fromkeys(PIN_TYPE_NAMES.get(v.tournament, v.tournament) for v in place))
         if len(place) > 1:
-            top, bottom = f"{town} · {kinds}", f"from {day} · {len(place)} events"
+            top, bottom = f"{town} · {kinds}", t("map.from_day", day=day, events=tn("count.events", len(place)))
         else:
             price = price_label(first.price)
             top, bottom = f"{town} · {kinds}", f"{day} · {price}" if price else day
@@ -415,7 +419,7 @@ class MapView:
     def _toggle_picking(self) -> None:
         self._picking_home = not self._picking_home
         self._pick_button.selected = self._picking_home
-        self._pick_button.tooltip = "Cancel" if self._picking_home else PICK_HOME_TIP
+        self._pick_button.tooltip = t("common.cancel") if self._picking_home else t("map.pick_home")
         self._refresh_and_update()
 
     def _on_tap(self, e: fm.MapTapEvent) -> None:
@@ -425,7 +429,7 @@ class MapView:
         self._s.geocoding.set_home_at(point)
         self._toggle_picking()
         self._s.scheduler.trigger_check()  # search store events around the new home now
-        tk.show_message(self._page, "Home set here. Distances and store events now start from this point.")
+        tk.show_message(self._page, t("map.home_set"))
 
     # ------------------------------------------------------------- panel
 
@@ -446,7 +450,7 @@ class MapView:
         today = self._s.board.today()
         header = ft.Row([
             ft.Text(place[0].city, size=17, weight=ft.FontWeight.W_600, expand=True),
-            ft.IconButton(ft.Icons.CLOSE, tooltip="Close", on_click=lambda _: self._select(None)),
+            ft.IconButton(ft.Icons.CLOSE, tooltip=t("common.close"), on_click=lambda _: self._select(None)),
         ])
         body: list[ft.Control] = [header]
         for v in place:
@@ -467,8 +471,8 @@ class MapView:
         badges += [tk.badge(x) for x in (countdown(v.days_until(today)), distance_label(v.distance_km)) if x]
         prizes_open = v.id in self._prizes_open
         block: list[ft.Control] = [
-            ft.Row([tk.badge(v.tournament.upper(), "accent", "Tournament type")]),
-            ft.Text(f"{r.date_text} · {r.region}", size=14, weight=ft.FontWeight.W_600),
+            ft.Row([tk.badge(v.tournament.upper(), "accent", t("badge.tournament_type"))]),
+            ft.Text(f"{r.date_text} · {label('region', r.region)}", size=14, weight=ft.FontWeight.W_600),
             ft.Text(r.organizer, size=13, color=tk.MUTED),
             ft.Text(r.venue, size=12, color=tk.MUTED, selectable=True),
         ]
@@ -476,22 +480,24 @@ class MapView:
             block.append(ft.Row(badges, spacing=6, wrap=True))
         block += [
             ft.FilledButton(
-                "Register",
+                t("card.register"),
                 icon=ft.Icons.OPEN_IN_NEW,
-                tooltip="Open the registration page and show your saved players to copy from",
+                tooltip=t("card.register_tip"),
                 on_click=lambda _: self._register(v),
             ),
             ft.Row(
                 [
                     ft.TextButton(
-                        "Hide prizes" if prizes_open else "Prizes",
+                        t("card.hide_prizes") if prizes_open else t("card.prizes"),
                         icon=ft.Icons.EMOJI_EVENTS_OUTLINED,
                         on_click=lambda _: self._toggle_prizes(v.id),
                     ),
                     ft.TextButton(
-                        "Directions", icon=ft.Icons.DIRECTIONS, on_click=lambda _: self._open(maps_link(r.venue))
+                        t("card.directions"),
+                        icon=ft.Icons.DIRECTIONS,
+                        on_click=lambda _: self._open(maps_link(r.venue)),
                     ),
-                    ft.TextButton("Event page", icon=ft.Icons.LINK, on_click=lambda _: self._open(r.page_url)),
+                    ft.TextButton(t("card.event_page"), icon=ft.Icons.LINK, on_click=lambda _: self._open(r.page_url)),
                 ],
                 spacing=0,
                 wrap=True,

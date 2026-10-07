@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/06 12:38:11.843010
+Revised: 2026/10/07 10:03:59.550574
 
-The Flet window: theme, close behaviour (quit, or hide to the tray when the
+The Flet window: theme, language (the whole window is rebuilt when it
+changes), close behaviour (quit, or hide to the tray when the
 "close to tray" setting is on), window placement and tab filters restored at
 start and saved on the way out, and thread-safe show/quit hooks for the tray
 icon and the single-instance listener.
@@ -18,6 +19,7 @@ from pathlib import Path
 
 import flet as ft
 
+from bounty_board import i18n
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings, WindowPlacement
 from bounty_board.ui import themes
@@ -51,6 +53,8 @@ class DesktopApp:
         page.title = TITLE
         self._theme_id = self._s.settings.current.theme
         themes.apply(page, self._theme_id)
+        self._language = i18n.language()
+        page.locale_configuration = _locales(self._language)
         page.on_platform_brightness_change = self._on_brightness_change
         page.padding = 0
         self._restore_placement(page.window)
@@ -148,6 +152,9 @@ class DesktopApp:
         if settings.theme != self._theme_id:
             self._theme_id = settings.theme
             self._retheme()
+        if i18n.language() != self._language:
+            self._language = i18n.language()
+            self._relabel()
 
     def _on_brightness_change(self, _) -> None:
         if themes.get(self._theme_id).follows_system:
@@ -160,6 +167,15 @@ class DesktopApp:
         self._page.update()
         logger.info("theme applied: %s", self._theme_id)
 
+    def _relabel(self) -> None:
+        """Every label is baked into controls, so the whole window is rebuilt; filters and tab come from settings."""
+        self._page.locale_configuration = _locales(self._language)
+        self._shell = Shell(self._page, self._s)
+        self._page.controls = [self._shell.control]
+        self._shell.start()
+        self._page.update()
+        logger.info("language applied: %s", self._language)
+
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
         if e.type in PLACEMENT_EVENTS:
             self._track_placement(self._page.window)
@@ -171,3 +187,10 @@ class DesktopApp:
             logger.info("window closed: still running in the tray")
             self._page.window.visible = False
             self._page.update()
+
+
+def _locales(language: str) -> ft.LocaleConfiguration:
+    """Flet's own texts (date picker, tooltips) in the app's language."""
+    return ft.LocaleConfiguration(
+        supported_locales=[ft.Locale(code) for code in i18n.LANGUAGES], current_locale=ft.Locale(language)
+    )

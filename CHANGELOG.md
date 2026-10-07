@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/07 08:24:26.828270 )
+[//]: # (+ Revised: 	2026/10/07 10:28:56.794475 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,32 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a warning when a tournament page names venues the app couldn't read (a page layout it doesn't know yet): logged and shown as **some pages failed** on every check, and sent once per page as an alert linking to it
+- Added Championship Finals pages (organizer names in bold under region headings) and Official Shop qualifier pages (one venue per listed shop, dated from the **Period** block) as tournaments
+- Added every venue to new event alerts for pages with several (a mall tour), and an explicit **Location** line when the page gives none or couldn't be read
+- Added a live contract test (`uv run pytest -m live`) checking that every venue on every real page becomes a tournament; deselected by default
+- Added English, Spanish, Galician, French, German, Italian and Japanese: the window, the tray menu, alerts (toast, email, Telegram), dates, month and weekday names, plurals and decimal separators
+- Added a **Language** picker under Settings → Appearance; **System** (the default) follows the Windows display language, and the choice is saved in `settings.json` (`language`) and applied at once, without a restart
+- Added store event type chips on the Stores tab (Store Tournament, Store Championship, Pre-release, Release Event, Pirates Party, Extra Grand Battle, Treasure Cup, Other), read from each event's title and remembered between runs
+- Added a page per store on the Stores tab (click its name): address, distance, event types, whether its events alert you, and all its upcoming and past events; the open store is remembered
+- Added the `bounty_board.i18n` package (JSON catalogs in `i18n/locales/`, English as source and fallback) and tests that keep every catalog's keys and placeholders in step with English
+
+### Changed
+
+- Changed the favourite ☆ on store cards and map pins to a labelled **Add to favourite stores** / **Favourite store** button on the store's page and map panel
+- Changed the store link button from **Store** to **Website**
+- Changed store event change records to a language-neutral form, so switching language never shows up as a change; the history shows them in the language in use
+- Changed the summary, map and count texts to proper singular/plural forms ("1 upcoming tournament")
+- Changed the "Remind before" switch label and the Following note to say "tournament" instead of "Regional", since they cover every tournament type
+- Changed the coordinates of a home picked on the map to `lat; lon`, so decimal commas stay readable
+
+### Fixed
+
+- Fixed the Season 1 and Season 2 Finals (Dallas, Utrecht, Santiago, Orlando, London, Puebla, Melbourne) missing from the Tournaments and Map tabs
+- Fixed tournament pages without venue blocks being skipped silently instead of reported
 
 ## [0.3.0] - 2026-10-07
 

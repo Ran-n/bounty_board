@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/06 11:08:47.253122 )
+[//]: # (+ Revised: 	2026/10/07 10:06:25.796285 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -52,13 +52,13 @@ uv sync
 uv run bounty-board
 ```
 
-The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks every few hours while it runs. It remembers your tab, filters and window between runs.
+The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks every few hours while it runs. It remembers your tab, filters, window and every setting (language and theme included) between runs.
 
 Then open **Settings** to:
 - pick your regions;
 - turn on email or Telegram;
 - set your home town for distances;
-- choose a theme (Gruvbox by default);
+- choose a language (English, Spanish, Galician, French, German, Italian or Japanese; it follows Windows by default) and a theme (Gruvbox by default);
 - keep it running in the tray when you close the window, or make it start with Windows.
 
 ## Learn more

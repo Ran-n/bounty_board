@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/10/06 12:38:11.424297
+Revised: 2026/10/07 08:42:50.065703
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
@@ -92,9 +92,11 @@ def test_tapping_a_store_pin_opens_its_panel(fake_page, services, stocked):
     opens = [c for c in walk(view._panel) if isinstance(c, ft.FilledButton) and c.content == "Open in TCG+"]
     assert view._panel.visible and "Dragon Cards" in shown and len(opens) == 2
     assert "[October 2026] OP Store Tournament Event" in shown
-    star = next(c for c in walk(view._panel) if isinstance(c, ft.IconButton) and c.icon == ft.Icons.STAR_BORDER)
+    star = next(c for c in walk(view._panel) if isinstance(c, ft.OutlinedButton))
+    assert star.content == "Add to favourite stores"
     star.on_click(None)
     assert services.settings.current.stores.favourite_stores == [7]
+    assert any(isinstance(c, ft.FilledTonalButton) and c.content == "Favourite store" for c in walk(view._panel))
     next(c for c in walk(view._panel) if isinstance(c, ft.IconButton) and c.tooltip == "Close").on_click(None)
     assert not view._panel.visible
 

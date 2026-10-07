@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.295082
-Revised: 2026/10/05 15:19:32.544962
+Revised: 2026/10/07 10:04:00.422911
 
 Country picker, built into a text field like a standard phone input: a
 flag and an arrow in front of the value open a menu of countries with a
@@ -15,6 +15,7 @@ from collections.abc import Callable
 import flet as ft
 
 from bounty_board.domain.phone_countries import PHONE_COUNTRIES, PhoneCountry, phone_country, search_phone_countries
+from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.flags import flag
 
@@ -54,7 +55,7 @@ class CountryPicker:
         self._rows = {c.code: self._row(c) for c in PHONE_COUNTRIES}
         self._list = ft.ListView(controls=list(self._rows.values()), height=LIST_HEIGHT, width=MENU_WIDTH)
         self._search = ft.TextField(
-            hint_text="Search country or code",
+            hint_text=t("players.search_country"),
             prefix_icon=ft.Icons.SEARCH,
             dense=True,
             autofocus=True,

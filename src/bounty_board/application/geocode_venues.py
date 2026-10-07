@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.293342
-Revised: 2026/10/06 11:26:59.092809
+Revised: 2026/10/07 10:03:59.108571
 
 Use case: locate venues (cached) and the user's home location.
 """
@@ -15,6 +15,7 @@ from bounty_board.application.ports.geocoding import GeocodeError, Geocoder
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
 from bounty_board.domain.geo import Coordinates
+from bounty_board.i18n import decimal, t
 
 logger = logging.getLogger("bounty_board.application.geocode_venues")
 
@@ -65,7 +66,7 @@ class GeocodeVenues:
 
     def set_home_at(self, where: Coordinates) -> None:
         """Save a point picked on the map as home; its label is its coordinates."""
-        self._save_home(f"Map point {where.latitude:.4f}, {where.longitude:.4f}", where)
+        self._save_home(t("home.map_point", lat=decimal(where.latitude, 4), lon=decimal(where.longitude, 4)), where)
         logger.info("home location picked on the map")
 
     def _save_home(self, label: str, where: Coordinates) -> None:

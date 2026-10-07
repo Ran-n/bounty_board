@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/06 11:02:53.426824
+Revised: 2026/10/07 10:04:01.926703
 """
 
 from types import SimpleNamespace
@@ -124,7 +124,9 @@ def test_settings_theme_swatch_and_switch_save(fake_page, services):
     nord = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Use Nord")
     nord.on_click(None)
     assert services.settings.current.theme == "nord"
-    toggle = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label == "Reminder before a Regional")
+    toggle = next(
+        c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label == "Reminder before a tournament"
+    )
     toggle.value = False
     toggle.on_change(SimpleNamespace(control=toggle))
     assert services.settings.current.alerts.reminders is False

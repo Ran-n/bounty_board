@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/06 11:33:21.038903
+Revised: 2026/10/07 10:04:01.710008
 """
 
 import datetime as dt
@@ -42,23 +42,48 @@ def test_registration_opening_mentions_local_time():
 
 def test_page_alerts():
     p = page(title="Treasure Cup December 2026", period="December 2026 onwards")
-    assert alerts.new_event(p).headline == "NEW: Treasure Cup December 2026 (December 2026 onwards)"
     assert alerts.event_removed(p).kind is AlertKind.EVENT_REMOVED
     assert "Title: A → B" in alerts.event_changed(p, (FieldChange("title", "A", "B"),)).detail
-    assert "Location" not in alerts.new_event(p).detail
+
+
+DUBAI = "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates"
 
 
 def test_new_event_says_where_it_is():
     p = page(title="tabletop.me 2026", period="November 6 - 8, 2026")
-    a = alerts.new_event(p, "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates")
-    assert a.headline == "NEW: tabletop.me 2026 (November 6 - 8, 2026) - Dubai, United Arab Emirates"
-    assert "  Location: The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates\n" in a.detail
+    a = alerts.new_event(p, [DUBAI])
+    assert a.kind is AlertKind.NEW_EVENT and a.page_url == p.url
+    assert "tabletop.me 2026" in a.headline and a.headline.endswith("Dubai, United Arab Emirates")
+    assert f"  {DUBAI}" in a.detail or DUBAI in a.detail.splitlines()[3]
     assert a.detail.endswith(p.url)
+
+
+def test_new_event_lists_every_location_and_counts_them_in_the_headline():
+    venues = ["5 Woodfield Mall, Schaumburg, IL 60173", "3333 Buford Dr, Buford, GA"]
+    a = alerts.new_event(page(), venues)
+    lines = a.detail.splitlines()
+    assert lines[-3:-1] == [f"    {v}" for v in venues] and lines[-1] == f"  {page().url}"
+    assert "Schaumburg" not in a.headline and "2" in a.headline.removeprefix(alerts.new_event(page(), []).headline)
+
+
+def test_new_event_never_leaves_an_unknown_location_out():
+    """A page with no location, or one that couldn't be read, still gets a location line saying so."""
+    plain = alerts.new_event(page(), [])
+    unread = alerts.new_event(page(), None)
+    assert len(plain.detail.splitlines()) == len(unread.detail.splitlines()) == 5
+    assert plain.detail != unread.detail
+    assert plain.headline == unread.headline
+
+
+def test_missed_venues_warning_points_at_the_page():
+    a = alerts.missed_venues("Finals Season 1", "https://p.test/finals.html", 3)
+    assert a.kind is AlertKind.SITE_WARNING and a.page_url == a.link == "https://p.test/finals.html"
+    assert "https://p.test/finals.html" in a.detail and "Finals Season 1" in a.headline
 
 
 def test_summary_lists_upcoming_or_says_none():
     s = alerts.summary([page()], [(regional(), "Treasure Cup")])
-    assert s.headline == "Watching 1 events, 1 upcoming tournaments"
+    assert s.headline == "Watching 1 event, 1 upcoming tournament"
     assert "IFA, Elx, Spain" in s.detail and "Treasure Cup" in s.detail
     assert "(none listed yet)" in alerts.summary([], []).detail
 

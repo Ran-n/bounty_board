@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/06 11:06:27.694353
+Revised: 2026/10/07 10:03:59.976896
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -13,6 +13,7 @@ import flet as ft
 from bounty_board.application.ports.store import NotificationRecord
 from bounty_board.application.services import AppServices
 from bounty_board.domain.alerts import AlertKind
+from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp, relative_time
 
@@ -44,15 +45,15 @@ class AlertsView:
         self._records: list[NotificationRecord] = []
         self._open: set[int] = set()
         self._list = ft.ListView(expand=True, spacing=8, padding=ft.Padding.only(right=12, bottom=20))
-        self._mark_read = ft.TextButton("Mark all read", icon=ft.Icons.DONE_ALL, on_click=self._mark_all_read)
-        self._test = ft.TextButton("Send test notification", icon=ft.Icons.SEND, on_click=self._send_test)
+        self._mark_read = ft.TextButton(t("alerts.mark_all_read"), icon=ft.Icons.DONE_ALL, on_click=self._mark_all_read)
+        self._test = ft.TextButton(t("alerts.send_test"), icon=ft.Icons.SEND, on_click=self._send_test)
         self.control = ft.Column([ft.Row([self._mark_read, self._test]), self._list], expand=True, spacing=8)
 
     def refresh(self) -> None:
         self._records = self._s.board.notifications()
         self._mark_read.disabled = all(r.read for r in self._records)
         if not self._records:
-            self._list.controls = [tk.empty_state("No alerts yet.", ft.Icons.NOTIFICATIONS_NONE)]
+            self._list.controls = [tk.empty_state(t("alerts.empty"), ft.Icons.NOTIFICATIONS_NONE)]
             return
         now = self._s.board.now()
         self._list.controls = [self._entry(r, now) for r in self._records]
@@ -75,7 +76,9 @@ class AlertsView:
             if r.link:
                 rows.append(
                     ft.TextButton(
-                        "Open link", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: tk.open_url(self._page, r.link)
+                        t("alerts.open_link"),
+                        icon=ft.Icons.OPEN_IN_NEW,
+                        on_click=lambda _: tk.open_url(self._page, r.link),
                     )
                 )
         return ft.Container(
@@ -97,7 +100,7 @@ class AlertsView:
         self.refresh()
         if self._on_read:
             self._on_read()
-        tk.show_message(self._page, f"Marked {count} alert(s) as read.")
+        tk.show_message(self._page, tn("alerts.marked_read", count))
         self._page.update()
 
     def _send_test(self, _) -> None:
@@ -108,12 +111,12 @@ class AlertsView:
         finally:
             self._test.disabled = False
         if not result.deliveries:
-            tk.show_message(self._page, "Logged, but no channel is enabled. Turn one on in Settings.", error=True)
+            tk.show_message(self._page, t("alerts.no_channel"), error=True)
         elif result.failures:
             failed = "; ".join(f"{d.channel}: {d.error}" for d in result.failures)
-            tk.show_message(self._page, f"Some channels failed. {failed}", error=True)
+            tk.show_message(self._page, t("alerts.some_failed", failures=failed), error=True)
         else:
-            tk.show_message(self._page, "Test sent on: " + ", ".join(d.channel for d in result.deliveries))
+            tk.show_message(self._page, t("alerts.test_sent", channels=", ".join(d.channel for d in result.deliveries)))
         self.refresh()
         if self._on_read:
             self._on_read()
@@ -131,5 +134,5 @@ def _delivery_chip(channel: str, ok: bool, error: str) -> ft.Container:
     return tk.badge(
         f"{channel} {'✓' if ok else '✗'}",
         None if ok else "danger",
-        tooltip="Delivered" if ok else error,
+        tooltip=t("alerts.delivered") if ok else error,
     )

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/06 12:38:11.911113
+Revised: 2026/10/07 10:03:59.395469
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -104,6 +104,10 @@ class StoreFilters:
     query: str = ""
     favourites_only: bool = False
     show_past: bool = False
+    types: list[str] | None = None
+    """Store event types picked; ``None`` = every type."""
+    open_store: int | None = None
+    """TCG+ ID of the store whose page is open on the Stores tab; ``None`` = the event list."""
 
 
 @dataclass(slots=True)
@@ -153,6 +157,8 @@ class Settings:
     close_to_tray: bool = False
     """Closing the window hides it to the tray instead of quitting."""
     theme: str = "gruvbox"
+    language: str = ""
+    """Language code (``en``, ``es``...); empty = follow the system language."""
     view: ViewState = field(default_factory=ViewState)
 
     def follows_region(self, region: str) -> bool:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/05 12:50:19.031337
+Revised: 2026/10/07 08:34:35.575450
 
 Background worker: checks the site every N hours (sooner after a failure),
 sends timed alerts every minute, and after each check looks things up in the
@@ -103,10 +103,11 @@ class Scheduler:
         return self._clock() - last.started_at >= wait
 
     def _missing_prizes(self) -> bool:
-        """A listed tournament's page has no stored prizes (data from before they were read, see migrations)."""
+        """Tournaments are listed but no prizes are stored at all: data from before prizes were read (migration 0003
+        cleared them all). One page without a prize table (a festival page) is normal and doesn't count."""
         with self._uow() as uow:
             tracked, prizes = uow.events.regionals(), uow.prizes.all()
-        return any(t.removed_at is None and t.regional.page_url not in prizes for t in tracked)
+        return not prizes and any(t.removed_at is None for t in tracked)
 
     def run_once(self) -> None:
         """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""

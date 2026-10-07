@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/06 11:06:26.772134
+Revised: 2026/10/07 08:42:53.238632
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -124,6 +124,8 @@ class NotificationLog(Protocol):
     def sent_since(self, kind: str, regional_id: int, since: dt.datetime | None) -> bool: ...
 
     def sent_for_store_event(self, kind: str, event_id: int, since: dt.datetime | None) -> bool: ...
+
+    def sent_for_page(self, kind: str, page_url: str, since: dt.datetime | None) -> bool: ...
 
     def recent(self, limit: int) -> list[NotificationRecord]: ...
 

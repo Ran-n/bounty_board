@@ -2,37 +2,33 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/06 11:33:20.802089
+Revised: 2026/10/07 10:03:59.247724
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
+Written in the language in use when the alert is made; the notification log
+keeps that text as it was sent.
 """
 
 import datetime as dt
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
 from bounty_board.domain.events import REGIONAL, EventPage, FieldChange, Regional, city_of
-from bounty_board.domain.store_events import StoreEvent, fee_text
+from bounty_board.domain.store_events import StoreEvent, fee_text, shown_value
+from bounty_board.i18n import format_date, label, t, tn
 
-FIELD_LABELS = {
-    "date_text": "Date",
-    "venue": "Venue",
-    "link": "Registration link",
-    "region": "Region",
-    "registration_note": "Registration note",
-    "title": "Title",
-    "kind": "Type",
-    "period": "Period",
-    "prizes": "Prizes",
-    "starts_at": "Start",
-    "address": "Address",
-    "series": "Series",
-    "entry_fee": "Entry fee",
-    "capacity": "Places",
-    "lottery": "Lottery",
-    "registration_opens_at": "Registration opens",
-    "cancelled": "Cancelled",
-}
+
+def field_label(name: str) -> str:
+    """Display name of a tracked field (``date_text`` → "Date")."""
+    return label("field", name)
+
+
+def change_line(c: FieldChange) -> str:
+    """One field change as "Field: old → new", values in the language in use."""
+    empty = t("alert.empty")
+    old, new = shown_value(c.field, c.old), shown_value(c.field, c.new)
+    return t("alert.change", field=field_label(c.field), old=old or empty, new=new or empty)
 
 
 class AlertKind(StrEnum):
@@ -66,70 +62,86 @@ class Alert:
     store_event_id: int | None = None
 
 
-def new_event(page: EventPage, location: str = "") -> Alert:
-    """``location`` is where the page says the event takes place; the event list itself doesn't say."""
-    where = f" - {city_of(location)}" if location else ""
+def new_event(page: EventPage, locations: Sequence[str] | None) -> Alert:
+    """``locations`` are the venues the page itself names (the event list doesn't); ``None`` when it couldn't be read.
+
+    An unknown location is said outright, never left out, so a page the app can't read doesn't pass unnoticed.
+    """
+    headline = t("alert.new_event_headline", title=page.title, period=page.period)
+    if locations is None:
+        lines = ["  " + t("alert.line.location", value=t("alert.location_unread"))]
+    elif not locations:
+        lines = ["  " + t("alert.line.location", value=t("alert.location_missing"))]
+    elif len(locations) == 1:
+        headline = t("alert.with_place", text=headline, place=city_of(locations[0]))
+        lines = ["  " + t("alert.line.location", value=locations[0])]
+    else:
+        headline = t("alert.with_place", text=headline, place=tn("alert.locations", len(locations)))
+        lines = ["  " + t("alert.line.locations")] + [f"    {venue}" for venue in locations]
     return Alert(
         AlertKind.NEW_EVENT,
-        f"NEW: {page.title} ({page.period}){where}",
-        _page_detail("NEW EVENT", page, location),
+        headline,
+        _page_detail(t("alert.label.new_event"), page, lines),
         page.url,
         page_url=page.url,
     )
 
 
 def event_changed(page: EventPage, changes: tuple[FieldChange, ...]) -> Alert:
-    detail = _page_detail("EVENT CHANGED", page) + "\n" + _changes_text(changes)
-    return Alert(AlertKind.EVENT_CHANGED, f"CHANGED: {page.title}", detail, page.url, page_url=page.url)
+    detail = _page_detail(t("alert.label.event_changed"), page) + "\n" + _changes_text(changes)
+    headline = t("alert.changed_headline", title=page.title)
+    return Alert(AlertKind.EVENT_CHANGED, headline, detail, page.url, page_url=page.url)
 
 
 def event_removed(page: EventPage) -> Alert:
     return Alert(
         AlertKind.EVENT_REMOVED,
-        f"REMOVED: {page.title}",
-        _page_detail("EVENT REMOVED", page),
+        t("alert.removed_headline", title=page.title),
+        _page_detail(t("alert.label.event_removed"), page),
         page.url,
         page_url=page.url,
     )
 
 
 def new_regional(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
-    return _regional_alert(AlertKind.NEW_REGIONAL, f"NEW {tournament.upper()}", regional_id, r, tournament)
+    heading = t("alert.label.new_tournament", type=tournament.upper())
+    return _regional_alert(AlertKind.NEW_REGIONAL, heading, regional_id, r, tournament)
 
 
 def regional_changed(
     regional_id: int, r: Regional, changes: tuple[FieldChange, ...], restored: bool, tournament: str = REGIONAL
 ) -> Alert:
-    label = "BACK ON THE LIST" if restored else f"{tournament.upper()} CHANGED"
-    alert = _regional_alert(AlertKind.REGIONAL_CHANGED, label, regional_id, r, tournament)
+    heading = t("alert.label.back") if restored else t("alert.label.tournament_changed", type=tournament.upper())
+    alert = _regional_alert(AlertKind.REGIONAL_CHANGED, heading, regional_id, r, tournament)
     if changes:
         alert = Alert(alert.kind, alert.headline, alert.detail + "\n" + _changes_text(changes), alert.link, regional_id)
     return alert
 
 
 def regional_removed(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
-    return _regional_alert(AlertKind.REGIONAL_REMOVED, f"{tournament.upper()} REMOVED", regional_id, r, tournament)
+    heading = t("alert.label.tournament_removed", type=tournament.upper())
+    return _regional_alert(AlertKind.REGIONAL_REMOVED, heading, regional_id, r, tournament)
 
 
 def reminder(regional_id: int, r: Regional, days_left: int, tournament: str = REGIONAL) -> Alert:
-    when = "TODAY" if days_left == 0 else f"in {days_left}d"
-    return _regional_alert(AlertKind.REMINDER, f"SOON ({when})", regional_id, r, tournament)
+    when = t("alert.today") if days_left == 0 else t("alert.in_days", days=days_left)
+    return _regional_alert(AlertKind.REMINDER, t("alert.label.soon", when=when), regional_id, r, tournament)
 
 
 def registration_opening(regional_id: int, r: Regional, opens_at: dt.datetime, tournament: str = REGIONAL) -> Alert:
-    local = opens_at.astimezone()
-    label = f"REGISTRATION OPENS {local:%d %b %H:%M}"
-    return _regional_alert(AlertKind.REGISTRATION_OPENING, label, regional_id, r, tournament)
+    heading = t("alert.label.registration_opens", when=format_date(opens_at.astimezone(), "day_month_time"))
+    return _regional_alert(AlertKind.REGISTRATION_OPENING, heading, regional_id, r, tournament)
 
 
 def new_store_event(e: StoreEvent) -> Alert:
-    return _store_alert(AlertKind.NEW_STORE_EVENT, "NEW STORE EVENT", e)
+    return _store_alert(AlertKind.NEW_STORE_EVENT, t("alert.label.new_store_event"), e)
 
 
 def store_event_changed(e: StoreEvent, changes: tuple[FieldChange, ...], restored: bool) -> Alert:
     if e.cancelled and any(c.field == "cancelled" for c in changes):
-        return _store_alert(AlertKind.STORE_EVENT_CANCELLED, "CANCELLED", e)
-    alert = _store_alert(AlertKind.STORE_EVENT_CHANGED, "BACK ON THE LIST" if restored else "CHANGED", e)
+        return _store_alert(AlertKind.STORE_EVENT_CANCELLED, t("alert.label.cancelled"), e)
+    heading = t("alert.label.back") if restored else t("alert.label.changed")
+    alert = _store_alert(AlertKind.STORE_EVENT_CHANGED, heading, e)
     if not changes:
         return alert
     detail = alert.detail + "\n" + _changes_text(changes)
@@ -137,74 +149,103 @@ def store_event_changed(e: StoreEvent, changes: tuple[FieldChange, ...], restore
 
 
 def store_event_removed(e: StoreEvent) -> Alert:
-    return _store_alert(AlertKind.STORE_EVENT_REMOVED, "REMOVED", e)
+    return _store_alert(AlertKind.STORE_EVENT_REMOVED, t("alert.label.removed"), e)
 
 
 def store_reminder(e: StoreEvent, days_left: int) -> Alert:
-    when = {0: "TODAY", 1: "TOMORROW"}.get(days_left, f"in {days_left}d")
-    return _store_alert(AlertKind.STORE_REMINDER, f"SOON ({when})", e)
+    if days_left == 0:
+        when = t("alert.today")
+    elif days_left == 1:
+        when = t("alert.tomorrow")
+    else:
+        when = t("alert.in_days", days=days_left)
+    return _store_alert(AlertKind.STORE_REMINDER, t("alert.label.soon", when=when), e)
 
 
 def store_registration_opening(e: StoreEvent) -> Alert:
     opens = e.registration_opens_at
-    label = f"REGISTRATION OPENS {opens.astimezone():%d %b %H:%M}" if opens else "REGISTRATION OPEN"
-    return _store_alert(AlertKind.STORE_REGISTRATION_OPENING, label, e)
+    if opens:
+        heading = t("alert.label.registration_opens", when=format_date(opens.astimezone(), "day_month_time"))
+    else:
+        heading = t("alert.label.registration_open")
+    return _store_alert(AlertKind.STORE_REGISTRATION_OPENING, heading, e)
 
 
 def summary(pages: list[EventPage], upcoming: list[tuple[Regional, str]]) -> Alert:
     """First-run message; ``upcoming`` pairs each tournament with its type."""
-    lines = ["Bounty Board is set up. Upcoming tournaments in your regions:", ""]
-    lines += [f"  {r.date_text:<24} {t:<18} {r.venue}  ({r.organizer})" for r, t in upcoming] or ["  (none listed yet)"]
-    lines += ["", "Current event pages:"] + [f"  {p.title} - {p.period}" for p in pages]
-    headline = f"Watching {len(pages)} events, {len(upcoming)} upcoming tournaments"
+    lines = [t("alert.summary.intro"), ""]
+    lines += [f"  {r.date_text:<24} {kind:<18} {r.venue}  ({r.organizer})" for r, kind in upcoming] or [
+        "  " + t("alert.summary.none")
+    ]
+    lines += ["", t("alert.summary.pages")] + [f"  {p.title} - {p.period}" for p in pages]
+    headline = t(
+        "alert.summary.headline",
+        events=tn("alert.summary.events", len(pages)),
+        tournaments=tn("alert.summary.tournaments", len(upcoming)),
+    )
     return Alert(AlertKind.SUMMARY, headline, "\n".join(lines))
 
 
 def site_warning(problem: str) -> Alert:
-    return Alert(AlertKind.SITE_WARNING, "Site check problem", problem)
+    return Alert(AlertKind.SITE_WARNING, t("alert.site_warning"), problem)
+
+
+def missed_venues(page_title: str, page_url: str, missed: int) -> Alert:
+    """A tournament page names venues the app couldn't turn into events: its layout is new to the parser."""
+    venues = tn("alert.missed.venues", missed)
+    detail = t("alert.missed.detail", title=page_title, venues=venues, url=page_url)
+    headline = t("alert.missed.headline", venues=venues, title=page_title)
+    return Alert(AlertKind.SITE_WARNING, headline, detail, page_url, page_url=page_url)
 
 
 def test() -> Alert:
-    return Alert(AlertKind.TEST, "Test notification: it works!", "Test notification from Bounty Board.")
+    return Alert(AlertKind.TEST, t("alert.test_headline"), t("alert.test_detail"))
 
 
-def _regional_alert(kind: AlertKind, label: str, regional_id: int, r: Regional, tournament: str) -> Alert:
-    detail = (
-        f"{label} [{r.region}] {tournament} - {r.organizer}\n"
-        f"  Date: {r.date_text}\n"
-        f"  Venue: {r.venue}\n"
-        + (f"  Note: {r.registration_note}\n" if r.registration_note else "")
-        + f"  Registration: {r.link}\n"
-        f"  Info: {r.page_url}"
-    )
-    return Alert(kind, f"{label}: {r.date_text} - {city_of(r.venue)}", detail, r.link, regional_id)
+def _regional_alert(kind: AlertKind, heading: str, regional_id: int, r: Regional, tournament: str) -> Alert:
+    lines = [
+        f"{heading} [{r.region}] {tournament} - {r.organizer}",
+        "  " + t("alert.line.date", value=r.date_text),
+        "  " + t("alert.line.venue", value=r.venue),
+    ]
+    if r.registration_note:
+        lines.append("  " + t("alert.line.note", value=r.registration_note))
+    lines += ["  " + t("alert.line.registration", value=r.link), "  " + t("alert.line.info", value=r.page_url)]
+    headline = f"{heading}: {r.date_text} - {city_of(r.venue)}"
+    return Alert(kind, headline, "\n".join(lines), r.link, regional_id)
 
 
-def _store_alert(kind: AlertKind, label: str, e: StoreEvent) -> Alert:
+def _store_alert(kind: AlertKind, heading: str, e: StoreEvent) -> Alert:
     fee = fee_text(e.entry_fee)
     lines = [
-        f"{label}: {e.store_name} - {e.series}",
-        f"  When: {e.starts_at:%a %d %b %Y %H:%M}",
-        f"  Where: {e.address}",
+        f"{heading}: {e.store_name} - {e.series}",
+        "  " + t("alert.line.when", value=format_date(e.starts_at, "weekday_date_time")),
+        "  " + t("alert.line.where", value=e.address),
     ]
     if fee:
-        lines.append(f"  Entry: {fee}")
+        lines.append("  " + t("alert.line.entry", value=fee))
     if e.capacity is not None:
-        lines.append(f"  Places: {e.capacity}" + (" (lottery)" if e.lottery else ""))
+        places = str(e.capacity) + (" " + t("alert.lottery_note") if e.lottery else "")
+        lines.append("  " + t("alert.line.places", value=places))
     if e.registration_opens_at is not None:
-        lines.append(f"  Registration opens: {e.registration_opens_at.astimezone():%d %b %H:%M}")
+        opens = format_date(e.registration_opens_at.astimezone(), "day_month_time")
+        lines.append("  " + t("alert.line.registration_opens", value=opens))
     lines.append(f"  TCG+: {e.link}")
-    detail = "\n".join(lines)
-    headline = f"{label}: {e.store_name} {e.starts_at:%d %b %H:%M}"
-    return Alert(kind, headline, detail, e.link, store_event_id=e.id)
+    headline = f"{heading}: {e.store_name} {format_date(e.starts_at, 'day_month_time')}"
+    return Alert(kind, headline, "\n".join(lines), e.link, store_event_id=e.id)
 
 
-def _page_detail(label: str, page: EventPage, location: str = "") -> str:
-    where = f"  Location: {location}\n" if location else ""
-    return f"{label}: {page.title}\n  Type: {page.kind}\n  Period: {page.period}\n{where}  {page.url}"
+def _page_detail(heading: str, page: EventPage, extra: Sequence[str] = ()) -> str:
+    """``extra`` holds whole indented lines, shown before the URL."""
+    lines = [
+        f"{heading}: {page.title}",
+        "  " + t("alert.line.type", value=page.kind),
+        "  " + t("alert.line.period", value=page.period),
+        *extra,
+        f"  {page.url}",
+    ]
+    return "\n".join(lines)
 
 
 def _changes_text(changes: tuple[FieldChange, ...]) -> str:
-    return "\n".join(
-        f"  {FIELD_LABELS.get(c.field, c.field)}: {c.old or '(empty)'} → {c.new or '(empty)'}" for c in changes
-    )
+    return "\n".join("  " + change_line(c) for c in changes)

@@ -46,10 +46,11 @@ exclude = ["**/__pycache__"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -m 'not live'"
 markers = [
     "property: hypothesis-driven property-based test",
     "ui: builds real Flet control trees against a fake Page",
+    "live: reads the real official site; deselected unless run with -m live",
 ]
 
 [tool.coverage.run]

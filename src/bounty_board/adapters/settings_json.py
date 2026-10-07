@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.333532
-Revised: 2026/10/05 09:28:46.074945
+Revised: 2026/10/07 10:03:58.237477
 
 ``SettingsRepository`` persisted as JSON in the app data folder.
 
 Writes are atomic (temp file + replace). An unreadable file is moved aside to
 ``settings.json.bad`` and defaults are used; ``load_error`` tells the UI so it
-can say so instead of silently resetting.
+can say so instead of silently resetting (in the language in use when it is
+shown, which the settings themselves decide).
 """
 
 import json
@@ -18,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from bounty_board.domain.preferences import Settings, from_dict, to_dict
+from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.adapters.settings_json")
 
@@ -27,7 +29,8 @@ class JsonSettingsRepository:
         self._path = path
         self._lock = threading.Lock()
         self._listeners: list[Callable[[Settings], None]] = []
-        self._load_error = ""
+        self._backup = ""
+        """Name the unreadable file was moved to; empty when it loaded fine."""
         self._settings = self._load()
 
     @property
@@ -36,7 +39,7 @@ class JsonSettingsRepository:
 
     @property
     def load_error(self) -> str:
-        return self._load_error
+        return t("settings.reset", backup=self._backup) if self._backup else ""
 
     def subscribe(self, listener: Callable[[Settings], None]) -> None:
         self._listeners.append(listener)
@@ -64,7 +67,7 @@ class JsonSettingsRepository:
             backup = self._path.with_suffix(".json.bad")
             logger.error("settings file %s is unreadable (%s); moved to %s, using defaults", self._path, ex, backup)
             self._path.replace(backup)
-            self._load_error = f"Settings file was unreadable and has been reset (backup: {backup.name})."
+            self._backup = backup.name
             return Settings()
 
     def _write(self, settings: Settings) -> None:

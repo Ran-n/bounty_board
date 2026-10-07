@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/06 11:33:20.963223
+Revised: 2026/10/07 08:42:53.397146
 
 Test doubles for the application ports.
 """
@@ -98,7 +98,8 @@ class FakeSource:
         self.pages: list[EventPage] | Exception = []
         self.regionals: dict[str, list[Regional] | Exception] = {}
         self.prizes: dict[str, PrizeTable] = {}
-        self.locations: dict[str, str | Exception] = {}
+        self.locations: dict[str, list[str] | Exception] = {}
+        self.missed: dict[str, int] = {}
         self.located: list[str] = []
         """Pages whose location was asked for, in order."""
 
@@ -118,14 +119,14 @@ class FakeSource:
         found = self.regionals.get(page_url, [])
         if isinstance(found, Exception):
             raise found
-        return RegionalsPage(list(found), self.prizes.get(page_url, PRIZES), PICTURES)
+        return RegionalsPage(list(found), self.prizes.get(page_url, PRIZES), PICTURES, self.missed.get(page_url, 0))
 
-    def fetch_location(self, page_url: str) -> str:
+    def fetch_locations(self, page_url: str) -> list[str]:
         self.located.append(page_url)
-        found = self.locations.get(page_url, "")
+        found = self.locations.get(page_url, [])
         if isinstance(found, Exception):
             raise found
-        return found
+        return list(found)
 
 
 class FakeStoreSource:

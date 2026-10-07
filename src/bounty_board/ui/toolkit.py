@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/05 12:50:19.297197
+Revised: 2026/10/07 10:03:59.908489
 
 Small shared widgets and helpers used across views.
 """
@@ -11,6 +11,7 @@ import logging
 
 import flet as ft
 
+from bounty_board.i18n import t
 from bounty_board.ui import themes
 
 logger = logging.getLogger("bounty_board.ui.toolkit")
@@ -88,8 +89,10 @@ def show_picture(page: ft.Page, url: str, caption: str, src: str | bytes) -> Non
                 min_scale=1,
             ),
             actions=[
-                ft.TextButton("Open in browser", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: open_url(page, url)),
-                ft.FilledTonalButton("Close", on_click=lambda _: page.pop_dialog()),
+                ft.TextButton(
+                    t("common.open_in_browser"), icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: open_url(page, url)
+                ),
+                ft.FilledTonalButton(t("common.close"), on_click=lambda _: page.pop_dialog()),
             ],
             inset_padding=24,
         )
@@ -103,4 +106,4 @@ def copy_to_clipboard(page: ft.Page, text: str, what: str) -> None:
         await ft.Clipboard().set(text)
 
     page.run_task(copy)
-    show_message(page, f"{what} copied")
+    show_message(page, t("common.copied", what=what))

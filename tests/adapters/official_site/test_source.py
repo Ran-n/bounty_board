@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.409529
-Revised: 2026/10/06 11:33:21.191476
+Revised: 2026/10/07 08:42:53.631589
 """
 
 import httpx
@@ -67,23 +67,39 @@ def test_fetch_regionals_with_prizes(site, fixture_html):
 
 
 @respx.mock
-def test_fetch_location(site, fixture_html):
+def test_fetch_locations(site, fixture_html):
     url = "https://en.onepiece-cardgame.com/events/02_483.html"
     respx.get(url).respond(200, text=fixture_html("convention.html"))
-    assert site.fetch_location(url) == "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates"
+    assert site.fetch_locations(url) == [
+        "The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates"
+    ]
 
 
 @respx.mock
-def test_fetch_location_of_a_page_that_gives_none(site, fixture_html):
+def test_fetch_locations_of_a_page_that_gives_none(site):
     respx.get(REG_URL).respond(200, text="<h3>Rules</h3>")
-    assert site.fetch_location(REG_URL) == ""
+    assert site.fetch_locations(REG_URL) == []
 
 
 @respx.mock
-def test_fetch_location_failure_becomes_source_error(site):
+def test_fetch_locations_failure_becomes_source_error(site):
     respx.get(REG_URL).respond(500)
     with pytest.raises(SourceError):
-        site.fetch_location(REG_URL)
+        site.fetch_locations(REG_URL)
+
+
+@respx.mock
+def test_fully_read_pages_miss_nothing(site, fixture_html):
+    respx.get(REG_URL).respond(200, text=fixture_html("regional.html"))
+    assert site.fetch_regionals(REG_URL).missed == 0
+
+
+@respx.mock
+def test_venues_in_an_unknown_layout_are_counted_as_missed(site):
+    page = "<table><tr><td>Venue: Hall A, Essen, Germany</td></tr><tr><td>Venue: Hall B, Lyon, France</td></tr></table>"
+    respx.get(REG_URL).respond(200, text=page)
+    found = site.fetch_regionals(REG_URL)
+    assert found.regionals == [] and found.missed == 2
 
 
 def test_events_url(site):

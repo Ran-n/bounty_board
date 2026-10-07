@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/06 11:33:20.634373
+Revised: 2026/10/07 08:42:53.088445
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -26,7 +26,7 @@ from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.domain import alerts
-from bounty_board.domain.alerts import Alert
+from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.diff import diff_pages, diff_regionals
 from bounty_board.domain.events import EventPage, tournament_type
@@ -78,16 +78,18 @@ class CheckSite:
             self._dispatcher.dispatch(stores.alerts)
             return self._finish(run_id, _failed(str(ex), stores.found), first_run)
 
-        found, regional_count, problems = self._update(pages, self._clock(), self._settings.current, first_run)
+        found, warnings, regional_count, problems = self._update(
+            pages, self._clock(), self._settings.current, first_run
+        )
         if stores.problem:
             problems.append(stores.problem)
         if first_run:
             # Store events found before the official site was ever read can't wait for the summary.
-            self._dispatcher.dispatch(stores.alerts)
+            self._dispatcher.dispatch(stores.alerts + warnings)
             self._first_run_summary(pages)
-            sent = 1 + len(stores.alerts)
+            sent = 1 + len(stores.alerts) + len(warnings)
         else:
-            found += stores.alerts + self._timed.due()
+            found += warnings + stores.alerts + self._timed.due()
             self._dispatcher.dispatch(found)
             sent = len(found)
         outcome = RunOutcome(True, len(pages), regional_count, sent, "\n".join(problems), stores.found)
@@ -95,7 +97,9 @@ class CheckSite:
 
     def _update(
         self, pages: list[EventPage], now: dt.datetime, settings: Settings, first_run: bool
-    ) -> tuple[list[Alert], int, list[str]]:
+    ) -> tuple[list[Alert], list[Alert], int, list[str]]:
+        """Record what changed; returns its alerts, warnings about pages the parser couldn't fully read,
+        the number of tournaments found and the problems met."""
         with self._uow() as uow:
             stored = uow.events.stored_pages()
             page_diff = diff_pages(stored, {p.url: p for p in pages})
@@ -103,7 +107,7 @@ class CheckSite:
         # The first run sends a summary instead of per-page alerts, so it needs no locations.
         locations = {} if first_run or not settings.alerts.new_events else self._locations(page_diff.added)
         found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings, locations)
-        regional_count, problems = 0, []
+        regional_count, problems, warnings = 0, [], []
         titles = {p.url: p.title for p in pages}
         for url in self._source.tournament_pages(pages):
             try:
@@ -111,6 +115,10 @@ class CheckSite:
             except SourceError as ex:
                 problems.append(str(ex))
                 continue
+            if listing.missed:
+                warning = self._missed_venues(titles[url], url, listing.missed, problems)
+                if warning is not None:
+                    warnings.append(warning)
             with self._uow() as uow:
                 stored_regionals = uow.events.stored_regionals(url)
             scraped = listing.regionals
@@ -139,14 +147,24 @@ class CheckSite:
             previous = {s.id: s.regional for s in stored_regionals}
             found += regional_alerts(regional_diff, new_ids, previous, settings, tournament_type(titles[url]))
             regional_count += len(scraped)
-        return found, regional_count, problems
+        return found, warnings, regional_count, problems
 
-    def _locations(self, pages: list[EventPage]) -> dict[str, str]:
-        """Where each new page takes place; a page that can't be read is alerted without one."""
+    def _missed_venues(self, title: str, url: str, missed: int, problems: list[str]) -> Alert | None:
+        """Report venues a page names but the parser couldn't read: every run in the log and the run's
+        problems, and once per page as an alert (``None`` once that was sent)."""
+        logger.warning("%d venue(s) on %s could not be parsed; the page layout is new", missed, url)
+        problems.append(f"{missed} venue(s) not read on {url}")
+        with self._uow() as uow:
+            if uow.notifications.sent_for_page(AlertKind.SITE_WARNING.value, url, None):
+                return None
+        return alerts.missed_venues(title, url, missed)
+
+    def _locations(self, pages: list[EventPage]) -> dict[str, list[str]]:
+        """The venues of each new page; a page that can't be read is left out, and its alert says so."""
         found = {}
         for page in pages:
             try:
-                found[page.url] = self._source.fetch_location(page.url)
+                found[page.url] = self._source.fetch_locations(page.url)
             except SourceError as ex:
                 logger.warning("could not read the location of %s: %s", page.url, ex)
         return found

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/10/06 11:33:20.495227
+Revised: 2026/10/07 08:42:52.818743
 
 ``EventSource`` for the official English site: download with ``SiteClient``,
 parse with ``parser``.
@@ -15,10 +15,11 @@ from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
     is_tournament_page,
     parse_event_pages,
-    parse_page_location,
+    parse_page_locations,
     parse_prize_pictures,
     parse_prizes,
     parse_regionals,
+    venue_count,
 )
 from bounty_board.application.ports.site import RegionalsPage, SiteLayoutError
 from bounty_board.domain.events import EventPage
@@ -46,11 +47,13 @@ class OfficialSite:
 
     def fetch_regionals(self, page_url: str) -> RegionalsPage:
         page = self._client.fetch(page_url)
-        found = RegionalsPage(parse_regionals(page, page_url), parse_prizes(page), parse_prize_pictures(page))
+        regionals = parse_regionals(page, page_url)
+        missed = max(0, venue_count(page) - len(regionals))
+        found = RegionalsPage(regionals, parse_prizes(page), parse_prize_pictures(page), missed)
         logger.info("found %d regionals and %d prize tiers on %s", len(found.regionals), len(found.prizes), page_url)
         return found
 
-    def fetch_location(self, page_url: str) -> str:
-        location = parse_page_location(self._client.fetch(page_url))
-        logger.info("location of %s: %r", page_url, location)
-        return location
+    def fetch_locations(self, page_url: str) -> list[str]:
+        locations = parse_page_locations(self._client.fetch(page_url))
+        logger.info("locations of %s: %r", page_url, locations)
+        return locations

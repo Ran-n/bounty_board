@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/10/06 11:06:27.006948
+Revised: 2026/10/07 10:03:59.031487
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
@@ -18,6 +18,7 @@ from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import Delivery, NewNotification, UnitOfWorkFactory
 from bounty_board.domain.alerts import Alert
 from bounty_board.domain.preferences import Settings
+from bounty_board.i18n import t, tn
 
 logger = logging.getLogger("bounty_board.application.dispatch")
 
@@ -88,8 +89,8 @@ def compose(alerts: list[Alert], fallback_link: str) -> Message:
     if len(alerts) == 1:
         alert = alerts[0]
         return Message(f"{APP_TITLE}: {alert.headline}", (alert.headline,), alert.detail, alert.link or fallback_link)
-    title = f"{APP_TITLE}: {len(alerts)} event updates"
-    body = "\n\n".join(a.detail for a in alerts) + f"\n\nAll events: {fallback_link}"
+    title = f"{APP_TITLE}: {tn('dispatch.updates', len(alerts))}"
+    body = "\n\n".join(a.detail for a in alerts) + "\n\n" + t("dispatch.all_events", link=fallback_link)
     return Message(title, tuple(a.headline for a in alerts), body, fallback_link)
 
 

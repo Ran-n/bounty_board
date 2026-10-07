@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.375914
-Revised: 2026/10/06 11:06:27.765816
+Revised: 2026/10/07 10:04:00.130503
 
 Pieces of a tournament shared by the list card and the map panel: the price
 badge, the prize table with its pictures, and the
@@ -16,11 +16,12 @@ from collections.abc import Callable
 
 import flet as ft
 
-from bounty_board.domain.alerts import FIELD_LABELS
+from bounty_board.domain.alerts import change_line
 from bounty_board.domain.events import FieldChange
-from bounty_board.domain.players import PLAYER_FIELDS, Player
+from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable, pictures_for, unmatched
+from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp, price_label, price_note
 
@@ -31,7 +32,7 @@ def price_badge(price: TicketPrice | None) -> ft.Container | None:
     label = price_label(price)
     if label is None:
         return None
-    return tk.badge(f"{label} entry", tooltip=price_note(price))
+    return tk.badge(t("badge.entry", price=label), tooltip=price_note(price))
 
 
 type PictureViewer = Callable[[str, str], None]
@@ -51,7 +52,7 @@ def prize_table(
 ) -> ft.Container:
     """Champion first; each item with its pictures (click one to view it big), then any pictures left over."""
     if not table:
-        body: list[ft.Control] = [ft.Text("No prize list on the official page yet.", size=12)]
+        body: list[ft.Control] = [ft.Text(t("prizes.none"), size=12)]
     else:
         body = [
             ft.Row(
@@ -67,7 +68,7 @@ def prize_table(
         ]
         extra = unmatched(table, gallery)
         if extra:
-            body.append(ft.Text("More pictures", size=12, weight=ft.FontWeight.W_600))
+            body.append(ft.Text(t("prizes.more_pictures"), size=12, weight=ft.FontWeight.W_600))
             body += [
                 ft.Column([ft.Text(p.caption, size=12), _thumbnails(p.urls, p.caption, show_picture, image)], spacing=2)
                 for p in extra
@@ -92,7 +93,7 @@ def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer
         [
             ft.Container(
                 content=ft.Image(src=image(url), height=THUMB_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=4),
-                tooltip="View bigger",
+                tooltip=t("prizes.view_bigger"),
                 on_click=lambda _, url=url: show_picture(url, caption),
                 ink=True,
                 border_radius=4,
@@ -107,14 +108,12 @@ def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer
 def player_strip(players: list[Player], copy: Callable[[str, str], None], on_close: Callable[[], None]) -> ft.Container:
     """Saved players' details, one click per field to copy into the registration form."""
     if not players:
-        rows: list[ft.Control] = [
-            ft.Text("No saved players yet. Add them in the Players tab to copy their details here.", size=12)
-        ]
+        rows: list[ft.Control] = [ft.Text(t("players.strip.none"), size=12)]
     else:
         rows = [_player_row(p, copy) for p in players]
     header = ft.Row([
-        ft.Text("Copy into the registration form", size=12, weight=ft.FontWeight.W_600, expand=True),
-        ft.IconButton(ft.Icons.CLOSE, tooltip="Close", icon_size=18, on_click=lambda _: on_close()),
+        ft.Text(t("players.strip.title"), size=12, weight=ft.FontWeight.W_600, expand=True),
+        ft.IconButton(ft.Icons.CLOSE, tooltip=t("common.close"), icon_size=18, on_click=lambda _: on_close()),
     ])
     return ft.Container(
         content=ft.Column([header, *rows], spacing=6),
@@ -128,10 +127,14 @@ def player_strip(players: list[Player], copy: Callable[[str, str], None], on_clo
 def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:
     chips: list[ft.Control] = []
     if player.full_name:
-        chips.append(_copy_chip("Full name", player.full_name, copy))
+        chips.append(_copy_chip(t("players.full_name"), player.full_name, copy))
     if player.phone_country_code and player.phone:
-        chips.append(_copy_chip("Full phone", player.full_phone, copy))
-    chips += [_copy_chip(label, getattr(player, name), copy) for name, label in PLAYER_FIELDS if getattr(player, name)]
+        chips.append(_copy_chip(t("players.full_phone"), player.full_phone, copy))
+    chips += [
+        _copy_chip(player_field_label(name), getattr(player, name), copy)
+        for name in PLAYER_FIELDS
+        if getattr(player, name)
+    ]
     return ft.Column(
         [ft.Text(player.display_name, size=13, weight=ft.FontWeight.W_600), ft.Row(chips, spacing=6, wrap=True)],
         spacing=2,
@@ -140,9 +143,9 @@ def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:
 
 def _copy_chip(label: str, value: str, copy: Callable[[str, str], None]) -> ft.Chip:
     return ft.Chip(
-        label=ft.Text(f"{label}: {value}", size=12),
+        label=ft.Text(t("common.labelled", label=label, value=value), size=12),
         leading=ft.Icon(ft.Icons.CONTENT_COPY, size=14),
-        tooltip=f"Copy {label.lower()}",
+        tooltip=t("common.copy_what", what=label, what_lower=label.lower()),
         on_click=lambda _: copy(value, label),
     )
 
@@ -175,14 +178,14 @@ def date_block(day: str, below: str) -> ft.Container:
 def history_panel(history: list[tuple[dt.datetime, FieldChange]]) -> ft.Container:
     rows = [
         ft.Text(
-            f"{local_stamp(at)}  {FIELD_LABELS.get(c.field, c.field)}: {c.old or '(empty)'} → {c.new or '(empty)'}",
+            f"{local_stamp(at)}  {change_line(c)}",
             size=12,
             selectable=True,
         )
         for at, c in history
     ]
     return ft.Container(
-        content=ft.Column(rows or [ft.Text("No recorded changes.", size=12)], spacing=2),
+        content=ft.Column(rows or [ft.Text(t("history.none"), size=12)], spacing=2),
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border_radius=8,
         padding=10,

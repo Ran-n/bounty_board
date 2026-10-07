@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.335248
-Revised: 2026/10/04 16:56:06.652907
+Revised: 2026/10/07 10:04:01.342187
 
 Dependency direction of the hexagonal layout (see docs/architecture.md):
 
-    domain      ← imports nothing from the app
-    application ← domain only
+    i18n        ← imports nothing from the app (shared kernel: every layer may use it)
+    domain      ← i18n only
+    application ← domain (+ i18n)
     adapters    ← domain + application (never ui or bootstrap)
     ui          ← domain + application (never adapters or bootstrap)
     bootstrap   ← anything (composition root)
@@ -21,10 +22,11 @@ import pytest
 SRC = Path(__file__).resolve().parents[1] / "src" / "bounty_board"
 
 ALLOWED = {
-    "domain": {"domain"},
-    "application": {"domain", "application"},
-    "adapters": {"domain", "application", "adapters"},
-    "ui": {"domain", "application", "ui"},
+    "i18n": {"i18n"},
+    "domain": {"domain", "i18n"},
+    "application": {"domain", "application", "i18n"},
+    "adapters": {"domain", "application", "adapters", "i18n"},
+    "ui": {"domain", "application", "ui", "i18n"},
 }
 
 

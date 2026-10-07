@@ -2,18 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/10/05 14:34:23.922157
+Revised: 2026/10/07 10:04:01.415350
 """
 
 import datetime as dt
 
 from bounty_board.application.board import RECENT
 from bounty_board.application.board_filters import (
-    UNDATED,
     RegionalFilter,
     filter_regionals,
     group_by_month,
     group_by_place,
+    undated_label,
 )
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.pricing import Money, TicketPrice
@@ -84,7 +84,7 @@ def test_filters_and_grouping(wired, clock):
     assert [v.regional.organizer for v in filter_regionals(views, RegionalFilter(query="bordeaux"), today)] == ["Later"]
     assert filter_regionals(views, RegionalFilter(max_distance_km=100), today) == []
     groups = group_by_month(europe)
-    assert [label for label, _ in groups] == ["October 2026", "November 2026", UNDATED]
+    assert [label for label, _ in groups] == ["October 2026", "November 2026", undated_label()]
 
 
 def test_views_carry_price_and_prizes(wired, uow, clock):

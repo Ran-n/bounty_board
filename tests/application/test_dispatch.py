@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.774799
-Revised: 2026/10/04 16:56:05.376502
+Revised: 2026/10/07 10:04:01.560187
 """
 
 from bounty_board.application.dispatch import Dispatcher, compose
@@ -16,7 +16,7 @@ def test_compose_single_uses_its_link():
 
 
 def test_compose_many_batches():
-    message = compose([alerts.new_event(page()), alerts.test()], EVENTS_URL)
+    message = compose([alerts.new_event(page(), None), alerts.test()], EVENTS_URL)
     assert message.title == "Bounty Board: 2 event updates" and len(message.headlines) == 2
     assert message.body.endswith(f"All events: {EVENTS_URL}")
 

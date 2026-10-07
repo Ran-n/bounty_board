@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/06 11:26:59.266104
+Revised: 2026/10/07 10:04:01.634278
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -67,7 +67,7 @@ def test_home_picked_on_the_map(wired, settings):
     wired.geocoding.set_home_at(Coordinates(42.24061, -8.72071))
     home = settings.current.home
     assert (home.latitude, home.longitude) == (42.24061, -8.72071)
-    assert home.label == "Map point 42.2406, -8.7207" and wired.geocoder.queries == []
+    assert home.label == "Map point 42.2406; -8.7207" and wired.geocoder.queries == []
 
 
 # ---------------------------------------------------------------- notification setup
@@ -215,3 +215,13 @@ def test_start_does_not_force_a_check_when_prizes_are_stored(wired):
     seed(wired, regional())
     assert not wired.scheduler._missing_prizes()
     assert not wired.scheduler._force_check
+
+
+def test_a_page_without_a_prize_table_does_not_force_a_check_at_every_start(wired):
+    fest = "https://example.test/events/treasure-fest.html"
+    wired.source.pages = [page(), page(fest, title="Fest London")]
+    wired.source.regionals = {REG_URL: [regional()], fest: [regional(organizer="Fest", page_url=fest)]}
+    wired.source.prizes = {fest: ()}  # festival pages list a venue but no prizes
+    wired.check.run()
+    assert {v.regional.page_url for v in wired.board.regionals() if not v.prizes} == {fest}
+    assert not wired.scheduler._missing_prizes()

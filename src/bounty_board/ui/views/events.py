@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/10/06 12:38:11.706106
+Revised: 2026/10/07 10:04:00.209022
 
 All events tab: every event page from the official list, as cards. The
 search and "Show removed" are remembered between runs.
@@ -16,6 +16,7 @@ from bounty_board.application.board import RECENT
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
 from bounty_board.domain.tracking import TrackedPage
+from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp
@@ -31,7 +32,7 @@ class EventsView:
         saved = services.settings.current.view.events
         self._search = ft.TextField(
             value=saved.query,
-            hint_text="Search events…",
+            hint_text=t("events.search"),
             prefix_icon=ft.Icons.SEARCH,
             dense=True,
             expand=True,
@@ -39,7 +40,7 @@ class EventsView:
             on_blur=lambda _: self._save(),
             on_submit=lambda _: self._save(),
         )
-        self._removed = ft.Switch(label="Show removed", value=saved.show_removed, on_change=self._toggled)
+        self._removed = ft.Switch(label=t("filter.show_removed"), value=saved.show_removed, on_change=self._toggled)
         self._grid = ft.ResponsiveRow(spacing=10, run_spacing=10)
         self.control = ft.Column(
             [ft.Row([self._search, self._removed]), ft.Column([self._grid], scroll=ft.ScrollMode.AUTO, expand=True)],
@@ -64,7 +65,7 @@ class EventsView:
     def _render(self) -> None:
         shown = self.visible()
         if not shown:
-            text = "No events yet." if not self._pages else "No events match."
+            text = t("events.empty") if not self._pages else t("events.no_match")
             self._grid.controls = [ft.Container(tk.empty_state(text), col=12)]
             return
         now, theme = self._s.board.now(), themes.active()
@@ -80,11 +81,17 @@ class EventsView:
         page = tracked.page
         badges: list[ft.Control] = []
         if tracked.removed_at is not None:
-            badges.append(tk.badge("REMOVED", "removed", f"Gone since {local_stamp(tracked.removed_at)}"))
+            badges.append(
+                tk.badge(t("badge.removed"), "removed", t("badge.gone_since", when=local_stamp(tracked.removed_at)))
+            )
         if now - tracked.first_seen <= RECENT:
-            badges.append(tk.badge("NEW", "new", f"First seen {local_stamp(tracked.first_seen)}"))
+            badges.append(tk.badge(t("badge.new"), "new", t("badge.first_seen", when=local_stamp(tracked.first_seen))))
         if _recently_changed(tracked, now):
-            badges.append(tk.badge("CHANGED", "changed", f"Changed {local_stamp(tracked.last_changed_at)}"))
+            badges.append(
+                tk.badge(
+                    t("badge.changed"), "changed", t("badge.changed_at", when=local_stamp(tracked.last_changed_at))
+                )
+            )
         badges += [tk.badge(kind.strip()) for kind in page.kind.split(",") if kind.strip()]
         return ft.Container(
             content=ft.Column(

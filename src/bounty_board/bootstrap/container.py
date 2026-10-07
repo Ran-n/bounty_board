@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/06 11:06:27.533592
+Revised: 2026/10/07 10:03:59.178831
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy import Engine
 
+from bounty_board import i18n
 from bounty_board.adapters.keyring_vault import KeyringVault
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
 from bounty_board.adapters.notifiers.email_smtp import EmailNotifier
@@ -26,6 +27,7 @@ from bounty_board.adapters.picture_files import HttpPictureFiles
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
+from bounty_board.adapters.system_locale import system_locale_tag
 from bounty_board.adapters.tcg_plus.source import TcgPlusEvents
 from bounty_board.adapters.ticket_pages import HttpTicketPages
 from bounty_board.adapters.windows.autostart import RegistryAutostart
@@ -67,6 +69,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     uow = SqlUnitOfWorkFactory(engine)
     http = httpx.Client()
     settings = JsonSettingsRepository(settings_file)
+    _follow_language(settings)
     vault = KeyringVault()
     site_client = SiteClient(http)
     source = OfficialSite(site_client)
@@ -96,3 +99,13 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     )
     logger.info("services built (database %s)", db_file)
     return Container(services, engine, http)
+
+
+def _follow_language(settings: JsonSettingsRepository) -> None:
+    """Use the saved language (or the system's) now and after every settings change.
+
+    Subscribed before the window, so the language is switched by the time the window rebuilds.
+    """
+    i18n.configure(system_locale_tag())
+    i18n.choose(settings.current.language)
+    settings.subscribe(lambda s: i18n.choose(s.language))

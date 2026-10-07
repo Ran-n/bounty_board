@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.895018
-Revised: 2026/10/06 11:33:21.116181
+Revised: 2026/10/07 08:42:53.550086
 
 Parser tests against saved copies of the real pages (tests/fixtures, 2026-10-04).
 """
@@ -13,10 +13,11 @@ from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
     is_tournament_page,
     parse_event_pages,
-    parse_page_location,
+    parse_page_locations,
     parse_prize_pictures,
     parse_prizes,
     parse_regionals,
+    venue_count,
 )
 from bounty_board.domain.prizes import PrizeTier
 
@@ -83,9 +84,57 @@ def test_location_drops_booth_lines_and_venue_label():
         "<h2>Show</h2><h4>Date</h4><p>May 1, 2026</p>"
         "<h4>Location</h4><p>Venue: <br> Hall A<br> Booth: F69<br>Messeplatz 1, Essen, Germany</p><h4>Admission</h4>x"
     )
-    assert parse_page_location(html) == "Hall A, Messeplatz 1, Essen, Germany"
+    assert parse_page_locations(html) == ["Hall A, Messeplatz 1, Essen, Germany"]
     [r] = parse_regionals(html, "https://p.test")
     assert r.venue == "Hall A, Messeplatz 1, Essen, Germany" and r.date_text == "May 1, 2026" and r.organizer == "Show"
+
+
+def test_finals_page_names_organizers_in_bold_under_region_headings(fixture_html):
+    regionals = parse_regionals(fixture_html("finals.html"), "https://p.test")
+    assert [(r.region, r.organizer, r.date_text) for r in regionals] == [
+        ("North America", "Play!TCG", "January 9-10, 2027"),
+        ("Europe", "CS-International", "January 16-17, 2027"),
+        ("Latin America", "Sang Sang", "January 30-31, 2027"),
+        ("Oceania", "Tak Games", "January 22-24, 2027"),
+    ]
+    assert regionals[1].venue == "ExCel London Hall 1-11" and regionals[3].venue == "Melbourne, Australia"
+
+
+def test_shop_qualifier_page_is_one_event_per_listed_shop(fixture_html):
+    regionals = parse_regionals(fixture_html("shop_qualifier.html"), "https://p.test")
+    assert len(regionals) == 9
+    assert {r.date_text for r in regionals} == {"August 8, 2026"}  # the first dated stage of the "Period" block
+    assert regionals[0].venue == "ONE PIECE CARD GAME Official Shop Plano TX"
+    assert regionals[-1].venue == "ONE PIECE CARD GAME Official Shop Gurnee IL"  # "NEW!" badge dropped
+    assert {r.region for r in regionals} == {"North America"}
+
+
+def test_location_lines_give_one_venue_each(fixture_html):
+    assert parse_page_locations(fixture_html("mall_tour.html")) == [
+        "5 Woodfield Mall, Schaumburg, IL 60173",
+        "3333 Buford Dr, Buford, GA",
+        "2131 Lindau Lane Bloomington, MN 55425",
+    ]
+
+
+def test_store_search_pages_name_no_venue():
+    html = "<h4>Date</h4><p>May 1, 2026</p><h4>Location</h4><p>Search for a local store on TCG+!</p>"
+    assert parse_page_locations(html) == [] and parse_regionals(html, "x") == [] and venue_count(html) == 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["regional.html", "regional_side.html", "convention.html", "fest.html", "finals.html", "shop_qualifier.html"],
+)
+def test_every_venue_a_saved_page_names_becomes_an_event(fixture_html, name):
+    """The guard behind the "couldn't read N venues" warning: on every known layout it finds nothing missed."""
+    page = fixture_html(name)
+    assert venue_count(page) == len(parse_regionals(page, "https://p.test"))
+
+
+def test_venues_in_an_unknown_layout_are_counted_but_not_parsed():
+    html = "<table><tr><td>Venue: Hall A, Essen, Germany</td></tr></table>"
+    assert venue_count(html) == 1 and parse_regionals(html, "x") == []
 
 
 def test_listed_events_win_over_page_details():
@@ -100,7 +149,7 @@ def test_listed_events_win_over_page_details():
 def test_page_without_date_or_location_has_no_single_event():
     assert parse_regionals("<h4>Location</h4><p>Hall, Essen, Germany</p>", "x") == []
     assert parse_regionals("<h4>Date</h4><p>May 1, 2026</p>", "x") == []
-    assert parse_page_location("<h3>Rules</h3>") == ""
+    assert parse_page_locations("<h3>Rules</h3>") == []
 
 
 def test_relative_card_urls_are_made_absolute():

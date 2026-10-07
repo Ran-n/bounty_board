@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.612163
-Revised: 2026/10/06 11:06:25.612163
+Revised: 2026/10/07 10:03:59.477814
 
 Store events: tournaments local game stores list on Bandai TCG+ (Store
 Tournaments, Store Championships, Extra Grand Battles for stores, ...).
@@ -14,15 +14,41 @@ record reads the same as what the user saw.
 """
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from bounty_board.domain.diff import Diff, Match
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.pricing import Money
+from bounty_board.i18n import format_date, t
 
 TCG_PLUS_EVENT_URL = "https://www.bandai-tcg-plus.com/event/{}"
+
+STORE_EVENT_KINDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Store Tournament", ("store tournament", "standard battle")),
+    ("Store Championship", ("store championship",)),
+    ("Pre-release", ("pre-release", "prerelease", "pre release")),
+    ("Release Event", ("release event", "launch event")),
+    ("Pirates Party", ("pirates party",)),
+    ("Extra Grand Battle", ("extra grand battle",)),
+    ("Treasure Cup", ("treasure cup",)),
+)
+"""Event types in display order, each with the words that give it away in a series title (first match wins)."""
+OTHER_KIND = "Other"
+"""Type of a series none of ``STORE_EVENT_KINDS`` matches."""
+
+
+def store_event_kind(series: str) -> str:
+    """Event type of a series title, e.g. "Pirates Party 2026 Vol.3" → "Pirates Party"."""
+    text = series.casefold()
+    return next((kind for kind, words in STORE_EVENT_KINDS if any(w in text for w in words)), OTHER_KIND)
+
+
+def store_event_kinds(events: Iterable[StoreEvent]) -> list[str]:
+    """Types present among ``events``, in display order, "Other" last."""
+    present = {e.kind for e in events}
+    return [k for k, _ in STORE_EVENT_KINDS if k in present] + ([OTHER_KIND] if OTHER_KIND in present else [])
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +80,11 @@ class StoreEvent:
     def link(self) -> str:
         return TCG_PLUS_EVENT_URL.format(self.id)
 
+    @property
+    def kind(self) -> str:
+        """Event type read from the series title (see ``STORE_EVENT_KINDS``)."""
+        return store_event_kind(self.series)
+
 
 @dataclass(frozen=True, slots=True)
 class StoredStoreEvent:
@@ -69,31 +100,69 @@ class TrackedStoreEvent:
     last_changed_at: dt.datetime | None
 
 
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_FREE, _YES, _NO = "Free", "yes", "no"
+
+
 def fee_text(fee: Money | None) -> str:
+    """The entry fee as shown, in the language in use ("Free" for zero)."""
+    return shown_value("entry_fee", _fee(fee))
+
+
+def _fee(fee: Money | None) -> str:
     if fee is None:
         return ""
-    return "Free" if fee.amount_minor == 0 else fee.label()
+    return _FREE if fee.amount_minor == 0 else fee.label()
 
 
 def _when(moment: dt.datetime | None) -> str:
-    return "" if moment is None else f"{moment:%a %d %b %Y %H:%M}"
+    """Language-neutral form ("Sat 04 Oct 2026 10:00"), whatever the system locale."""
+    if moment is None:
+        return ""
+    return f"{_WEEKDAYS[moment.weekday()]} {moment.day:02d} {_MONTHS[moment.month - 1]} {moment:%Y %H:%M}"
 
 
 def _yes_no(value: bool) -> str:
-    return "yes" if value else "no"
+    return _YES if value else _NO
 
 
 STORE_EVENT_FIELDS: dict[str, Callable[[StoreEvent], str]] = {
     "starts_at": lambda e: _when(e.starts_at),
     "address": lambda e: e.address,
     "series": lambda e: e.series,
-    "entry_fee": lambda e: fee_text(e.entry_fee),
+    "entry_fee": lambda e: _fee(e.entry_fee),
     "capacity": lambda e: "" if e.capacity is None else str(e.capacity),
     "lottery": lambda e: _yes_no(e.lottery),
     "registration_opens_at": lambda e: _when(e.registration_opens_at),
     "cancelled": lambda e: _yes_no(e.cancelled),
 }
-"""Tracked fields and how each is shown; a change is recorded when the shown text changes."""
+"""Tracked fields and their stored form; a change is recorded when that form changes.
+
+The stored form is the same in every language, so switching language never
+looks like a change; ``shown_value`` turns it into the language in use."""
+
+
+def shown_value(name: str, stored: str) -> str:
+    """A stored field value (see ``STORE_EVENT_FIELDS``) in the language in use; other values unchanged."""
+    if stored == _FREE and name == "entry_fee":
+        return t("store.free")
+    if stored in (_YES, _NO) and name in ("lottery", "cancelled"):
+        return t("common.yes" if stored == _YES else "common.no")
+    if stored and name in ("starts_at", "registration_opens_at"):
+        moment = _parse_when(stored)
+        return format_date(moment, "weekday_date_time") if moment else stored
+    return stored
+
+
+def _parse_when(text: str) -> dt.datetime | None:
+    try:
+        weekday, day, month, year, clock = text.split()
+        hour, minute = clock.split(":")
+        moment = dt.datetime(int(year), _MONTHS.index(month) + 1, int(day), int(hour), int(minute))
+    except ValueError:
+        return None
+    return moment if _WEEKDAYS[moment.weekday()] == weekday else None
 
 
 def store_event_changes(old: StoreEvent, new: StoreEvent) -> tuple[FieldChange, ...]:

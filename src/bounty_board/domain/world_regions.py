@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:33:20.285037
-Revised: 2026/10/06 11:33:20.285037
+Revised: 2026/10/07 08:42:53.322766
 
 World region of a venue address, for pages that list one venue without a region header.
 
@@ -10,8 +10,8 @@ Tournament pages group their events under region headings (Europe, North
 America, ...); single-venue pages (conventions, BANDAI CARD GAMES Fest) don't,
 so the region is inferred from the country the address ends with. The regions
 are the ones the official English site covers. Addresses without a known
-country get ``OTHER_REGION``, except US ("Orlando, FL 32819") and UK ("London
-E16 1XL") ones, recognised by their postal codes.
+country get ``OTHER_REGION``, except US ("Orlando, FL 32819", "Shop Plano TX")
+and UK ("London E16 1XL") ones, recognised by their state or postal codes.
 """
 
 import re
@@ -34,6 +34,12 @@ _REGION_COUNTRIES = {
 _BY_CODE = {code: region for region, codes in _REGION_COUNTRIES.items() for code in codes.split()}
 _ALIASES = {"usa": "US", "u.s.a": "US", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "uae": "AE"}
 _US_STATE_ZIP = re.compile(r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?$")
+_US_STATE_CODES = (
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK "
+    "OR PA RI SC SD TN TX UT VT VA WA WV WI WY"
+)
+_US_STATES = frozenset(_US_STATE_CODES.split())
+"""Postal abbreviations ("Official Shop Plano TX"); matched case-sensitively, as the last word only."""
 _UK_POSTCODE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}$")
 
 
@@ -43,7 +49,7 @@ def region_of(address: str) -> str:
     if not parts:
         return OTHER_REGION
     last = parts[-1]
-    if _US_STATE_ZIP.search(last):
+    if _US_STATE_ZIP.search(last) or last.rsplit(maxsplit=1)[-1] in _US_STATES:
         return "North America"
     if _UK_POSTCODE.search(last):
         return "Europe"

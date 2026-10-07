@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.021694
-Revised: 2026/10/05 15:19:32.755944
+Revised: 2026/10/07 10:04:01.783668
 
 Player details and their validation.
 """
@@ -45,7 +45,7 @@ def test_cleaned_upper_cases_the_phone_country():
 
 
 def test_every_copyable_field_exists_on_player():
-    assert all(hasattr(Player(), name) for name, _ in PLAYER_FIELDS)
+    assert all(hasattr(Player(), name) for name in PLAYER_FIELDS)
 
 
 @pytest.mark.parametrize(

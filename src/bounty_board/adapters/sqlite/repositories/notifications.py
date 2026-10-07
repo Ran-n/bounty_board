@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.593918
-Revised: 2026/10/06 11:06:27.379965
+Revised: 2026/10/07 08:42:52.932974
 
 Persistence for sent notifications and their per-channel delivery results.
 """
@@ -51,6 +51,9 @@ class SqlNotificationLog:
 
     def sent_for_store_event(self, kind: str, event_id: int, since: dt.datetime | None) -> bool:
         return self._sent(NotificationRow.store_event_id == event_id, kind, since)
+
+    def sent_for_page(self, kind: str, page_url: str, since: dt.datetime | None) -> bool:
+        return self._sent(NotificationRow.page_url == page_url, kind, since)
 
     def _sent(self, about: ColumnElement[bool], kind: str, since: dt.datetime | None) -> bool:
         """Whether an alert of ``kind`` matching ``about`` was logged at or after ``since`` (ever, when ``None``)."""

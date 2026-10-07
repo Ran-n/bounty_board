@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/06 11:08:47.411246 )
+[//]: # (+ Revised: 	2026/10/07 10:06:26.004257 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -28,8 +28,10 @@ src/bounty_board/
     nominatim/       OpenStreetMap geocoding              → Geocoder
     settings_json.py                                      → SettingsRepository
     keyring_vault.py                                      → SecretVault
+    system_locale.py Windows display language (else the process locale) → i18n.configure
     windows/         Run-key autostart, tray, single instance, icon
   ui/            Flet views (a driving adapter); talks to application/ only
+  i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
   bootstrap/     composition root: paths, logging, wiring
   __main__.py    entry point and shutdown
 ```
@@ -40,10 +42,11 @@ Enforced by `tests/test_architecture.py`:
 
 | Package | May import |
 |---|---|
-| `domain` | nothing from the app; no flet/sqlalchemy/httpx/keyring/pystray/alembic/smtplib/subprocess/socket |
-| `application` | `domain` |
-| `adapters` | `domain`, `application` (to implement its ports) |
-| `ui` | `domain`, `application` |
+| `i18n` | nothing from the app (a shared kernel every layer may use) |
+| `domain` | `i18n`; no flet/sqlalchemy/httpx/keyring/pystray/alembic/smtplib/subprocess/socket |
+| `application` | `domain`, `i18n` |
+| `adapters` | `domain`, `application` (to implement its ports), `i18n` |
+| `ui` | `domain`, `application`, `i18n` |
 | `bootstrap`, `__main__` | everything |
 
 Inside each layer, modules are named after the domain (Screaming Architecture): `check_site`, `timed_alerts`, `dispatch`, `board`, rather than `services` or `utils`.
@@ -62,7 +65,7 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `Players` | The saved players copied into registration forms; validates each field as it is saved and never logs the values. |
 | `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price and prizes; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
-| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when stored Regionals have no prizes yet), timed alerts every minute, background lookups (geocoding, ticket prices, then prize pictures) after checks. |
+| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, as after the upgrade that started reading them), timed alerts every minute, background lookups (geocoding, ticket prices, then prize pictures) after checks. |
 
 ## Change detection
 
@@ -128,6 +131,14 @@ Every quit path (window closed, tray Quit, Ctrl+C, fatal error) goes through the
 4. release the instance lock.
 
 Closing the window quits, unless the "close to tray" setting is on; then it only hides the window.
+
+## Languages
+
+`i18n/` holds one JSON catalog per language (`en` is the source and the fallback for any missing key). Nested objects become dotted keys; a leaf with `one`/`other` is a plural, picked by `tn()` with each language's rule (French counts 0 as singular, Japanese has no plural). `format_date()` takes a style (`day_month`, `stamp`, `weekday_long`...) whose pattern each catalog sets, with month and weekday names from the catalog, so dates never depend on the OS locale. Values that are names of things (regions, tracked fields, "Other" store events) go through `label()`, which keeps unknown names as they are. Official names (Regional, Treasure Cup, store event series, country names copied into registration forms) and site data stay as published.
+
+The language is process-wide. `bootstrap.container` reads the Windows display language (`adapters/system_locale.py`), applies `Settings.language` (empty = follow the system) and subscribes to settings changes before the window does, so the language has switched by the time `DesktopApp` rebuilds the whole shell. Filters and the open tab are restored from settings, as on start-up. Flet's own texts (date picker) follow through `page.locale_configuration`; the tray menu reads its labels each time it opens.
+
+Alerts are written in the language in use when made, and the notification log keeps that text. Store event change records are stored in a language-neutral form (`STORE_EVENT_FIELDS`), so switching language is never a change; `shown_value()` turns them into the language in use for the history and alerts. `tests/i18n/` checks every catalog has the English keys, uses only the placeholders the code fills, has 7 weekdays and 12 months, and formats every date style.
 
 ## Theming
 
