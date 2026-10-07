@@ -1,6 +1,6 @@
 [project]
 name = "bounty-board"
-version = "0.4.0"
+version = "0.5.0"
 description = "Desktop app that watches official trading card game events and alerts you about new, changed and upcoming ones."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
