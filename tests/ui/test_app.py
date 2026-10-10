@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/10/06 12:38:11.982806
+Revised: 2026/10/10 01:50:53.053547
 
 The window: close behaviour (quit or hide to the tray), and window placement
 restored at start and saved on the way out, and the thread-safe hooks that stop

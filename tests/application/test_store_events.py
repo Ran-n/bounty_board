@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.471343
-Revised: 2026/10/06 11:06:26.471343
+Revised: 2026/10/09 12:49:34.733579
 
 Store events use case: searching around home, storing quietly what merely came
 into range, alerting about what is new, changed, cancelled or gone, and the
@@ -89,6 +89,29 @@ def test_only_favourites_and_events_within_the_alert_radius_alert(wired, at_home
     at_home.update(lambda s: setattr(s.stores, "favourite_stores", [40]))
     wired.store_source.returns(store_event(1), near, town, liked)
     assert [a.store_event_id for a in wired.stores.update().alerts] == [2, 4]
+
+
+def test_only_the_store_event_types_picked_alert(wired, at_home):
+    first_sync(wired, store_event(1))
+    at_home.update(
+        lambda s: (setattr(s.stores, "alert_kinds", ["Pre-release"]), setattr(s.stores, "favourite_stores", [7]))
+    )
+    wired.store_source.returns(store_event(1), store_event(2), store_event(3, series="OP-13 Pre-release Event"))
+    assert [a.store_event_id for a in wired.stores.update().alerts] == [3]
+
+
+def test_store_event_types_turned_off_send_no_change_or_removal_alerts(wired, at_home):
+    first_sync(wired, store_event(1), store_event(2))
+    at_home.update(lambda s: setattr(s.stores, "alert_kinds", []))
+    wired.store_source.returns(store_event(1, fee=Money(800, "EUR")))
+    assert wired.stores.update().alerts == []
+
+
+def test_store_event_types_turned_off_send_no_reminders(wired, at_home):
+    at_home.update(lambda s: setattr(s.stores, "remind_days_before", 7))
+    first_sync(wired, store_event(1), store_event(2, series="Pirates Party 2026 Vol.3"))
+    at_home.update(lambda s: setattr(s.stores, "alert_kinds", ["Pirates Party"]))
+    assert [a.store_event_id for a in wired.stores.due()] == [2]
 
 
 def test_new_store_event_alerts_can_be_turned_off(wired, at_home):

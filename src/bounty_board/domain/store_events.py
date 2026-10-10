@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.612163
-Revised: 2026/10/07 10:03:59.477814
+Revised: 2026/10/09 12:59:38.498583
 
 Store events: tournaments local game stores list on Bandai TCG+ (Store
 Tournaments, Store Championships, Extra Grand Battles for stores, ...).
@@ -14,6 +14,7 @@ record reads the same as what the user saw.
 """
 
 import datetime as dt
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
@@ -36,19 +37,52 @@ STORE_EVENT_KINDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 """Event types in display order, each with the words that give it away in a series title (first match wins)."""
 OTHER_KIND = "Other"
-"""Type of a series none of ``STORE_EVENT_KINDS`` matches."""
+"""Type of a series none of ``STORE_EVENT_KINDS`` matches and whose title names nothing once dates are gone.
+
+In the alert settings it also stands for every type named from its own title."""
+ALL_STORE_EVENT_KINDS = (*(kind for kind, _ in STORE_EVENT_KINDS), OTHER_KIND)
+"""Every store event type the alert settings list, in display order, "Other" last."""
+
+_MONTH = (
+    r"january|february|march|april|may|june|july|august|september|october|november|december"
+    r"|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
+)
+_TITLE_NOISE = re.compile(
+    r"\[[^\]]*\]|\([^)]*\)"  # [October 2026], [Official Shop], (Season 2), [EU]
+    r"|\b(?:19|20)\d{2}\b|\bvol\.?\s*\d+\b"  # 2026, Vol.3
+    rf"|\b(?:{_MONTH})\b(?:\s*[-–]\s*\b(?:{_MONTH})\b)?"  # October, Oct-Dec, September-October
+    r"|\bone piece card game\b|\bOP\b|\bfor stores?\b",
+    re.IGNORECASE,
+)
+_TITLE_EDGES = " -–:|·,."
 
 
 def store_event_kind(series: str) -> str:
-    """Event type of a series title, e.g. "Pirates Party 2026 Vol.3" → "Pirates Party"."""
+    """Event type of a series title, e.g. "Pirates Party 2026 Vol.3" → "Pirates Party".
+
+    A title none of ``STORE_EVENT_KINDS`` matches is its own type, named by
+    the title without its dates and tags ("Girls Cup 2026 Vol.1" → "Girls
+    Cup"), so a new kind of event shows by name instead of as "Other".
+    """
     text = series.casefold()
-    return next((kind for kind, words in STORE_EVENT_KINDS if any(w in text for w in words)), OTHER_KIND)
+    known = next((kind for kind, words in STORE_EVENT_KINDS if any(w in text for w in words)), None)
+    if known is not None:
+        return known
+    named = " ".join(_TITLE_NOISE.sub(" ", series).split()).strip(_TITLE_EDGES)
+    return named or OTHER_KIND
+
+
+def alert_kind(kind: str) -> str:
+    """The type as the alert settings list it: a type named from its own title counts as "Other"."""
+    return kind if kind in ALL_STORE_EVENT_KINDS else OTHER_KIND
 
 
 def store_event_kinds(events: Iterable[StoreEvent]) -> list[str]:
-    """Types present among ``events``, in display order, "Other" last."""
+    """Types present among ``events``: the known ones in display order, then the named ones A-Z, "Other" last."""
     present = {e.kind for e in events}
-    return [k for k, _ in STORE_EVENT_KINDS if k in present] + ([OTHER_KIND] if OTHER_KIND in present else [])
+    known = [k for k, _ in STORE_EVENT_KINDS if k in present]
+    named = sorted(present - set(ALL_STORE_EVENT_KINDS), key=str.casefold)
+    return known + named + ([OTHER_KIND] if OTHER_KIND in present else [])
 
 
 @dataclass(frozen=True, slots=True)

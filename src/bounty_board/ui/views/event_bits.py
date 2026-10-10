@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.375914
-Revised: 2026/10/07 18:34:26.895837
+Revised: 2026/10/10 00:27:08.367822
 
 Pieces of a tournament shared by the list card and the map panel: the price
 badge, the prize table with its pictures, the
-strip of saved players' details to copy while registering, and the row of
-players marking who is going. Also the card
+strip of saved players (mark who is going, copy details while registering)
+and the read-only line of who is going. Also the card
 frame, date block and change history every event card uses (tournaments and
 store events).
 """
@@ -17,6 +17,7 @@ from collections.abc import Callable
 
 import flet as ft
 
+from bounty_board.application.browsers import Browsers
 from bounty_board.domain.alerts import change_line
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
@@ -39,13 +40,13 @@ def price_badge(price: TicketPrice | None) -> ft.Container | None:
 type PictureViewer = Callable[[str, str], None]
 """Shows one picture (URL first) big inside the app, under a caption (second)."""
 
-type PictureSource = Callable[[str], str | bytes]
+type PictureSource = Callable[[str], str]
 """What an ``ft.Image`` shows for a picture URL: its saved copy, or the URL itself."""
 
 
-def picture_viewer(page: ft.Page, image: PictureSource) -> PictureViewer:
+def picture_viewer(page: ft.Page, browsers: Browsers, image: PictureSource) -> PictureViewer:
     """A ``PictureViewer`` that opens the saved copy when there is one."""
-    return lambda url, caption: tk.show_picture(page, url, caption, image(url))
+    return lambda url, caption: tk.show_picture(page, browsers, url, caption, image(url))
 
 
 def prize_table(
@@ -106,12 +107,18 @@ def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer
     )
 
 
-def player_strip(players: list[Player], copy: Callable[[str, str], None], on_close: Callable[[], None]) -> ft.Container:
-    """Saved players' details, one click per field to copy into the registration form."""
+def player_strip(
+    players: list[Player],
+    going: frozenset[int],
+    toggle_going: Callable[[int, bool], None],
+    copy: Callable[[str, str], None],
+    on_close: Callable[[], None],
+) -> ft.Container:
+    """Saved players: a chip to mark each one as going, and one click per field to copy into the registration form."""
     if not players:
         rows: list[ft.Control] = [ft.Text(t("players.strip.none"), size=12)]
     else:
-        rows = [_player_row(p, copy) for p in players]
+        rows = [_player_row(p, p.id in going, toggle_going, copy) for p in players if p.id is not None]
     header = ft.Row([
         ft.Text(t("players.strip.title"), size=12, weight=ft.FontWeight.W_600, expand=True),
         ft.IconButton(ft.Icons.CLOSE, tooltip=t("common.close"), icon_size=18, on_click=lambda _: on_close()),
@@ -125,28 +132,34 @@ def player_strip(players: list[Player], copy: Callable[[str, str], None], on_clo
     )
 
 
-def going_row(players: list[Player], going: frozenset[int], toggle: Callable[[int, bool], None]) -> ft.Row:
-    """One chip per saved player (by handle), picked when they are going (got a ticket); a click flips it in place."""
-    chips: list[ft.Control] = [
-        ft.Chip(
-            label=ft.Text(p.handle, size=12),
-            selected=p.id in going,
-            show_checkmark=False,
-            tooltip=t("going.unmark" if p.id in going else "going.mark", name=p.handle),
-            on_select=lambda _, pid=p.id, now=p.id in going: toggle(pid, not now),
-        )
-        for p in players
-        if p.id is not None
-    ]
-    label = ft.Row(
-        [ft.Icon(ft.Icons.CONFIRMATION_NUMBER_OUTLINED, size=16, color=tk.MUTED), ft.Text(t("going.label"), size=12)],
+def going_line(players: list[Player], going: frozenset[int]) -> ft.Row | None:
+    """Who is going (by handle, in saved order), read-only; ``None`` when nobody is, so the card stays short."""
+    handles = [p.handle for p in players if p.id in going]
+    if not handles:
+        return None
+    return ft.Row(
+        [
+            ft.Icon(ft.Icons.CONFIRMATION_NUMBER_OUTLINED, size=16, color=tk.MUTED),
+            ft.Text(t("going.label"), size=12),
+            ft.Text(", ".join(handles), size=12, weight=ft.FontWeight.W_600, expand=True),
+        ],
         spacing=4,
-        tight=True,
     )
-    return ft.Row([label, *chips], spacing=6, wrap=True)
 
 
-def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:
+def going_button(players_open: bool, toggle: Callable[[], None]) -> ft.TextButton:
+    """Opens (or hides) the players strip, where who is going gets marked."""
+    return ft.TextButton(
+        t("card.hide_going") if players_open else t("card.going"),
+        icon=ft.Icons.CONFIRMATION_NUMBER_OUTLINED,
+        tooltip=t("card.going_tip"),
+        on_click=lambda _: toggle(),
+    )
+
+
+def _player_row(
+    player: Player, going: bool, toggle_going: Callable[[int, bool], None], copy: Callable[[str, str], None]
+) -> ft.Control:
     chips: list[ft.Control] = []
     if player.full_name:
         chips.append(_copy_chip(t("players.full_name"), player.full_name, copy))
@@ -157,8 +170,20 @@ def _player_row(player: Player, copy: Callable[[str, str], None]) -> ft.Control:
         for name in PLAYER_FIELDS
         if getattr(player, name)
     ]
+    going_chip = ft.Chip(
+        label=ft.Text(t("going.chip"), size=12),
+        leading=ft.Icon(ft.Icons.CONFIRMATION_NUMBER_OUTLINED, size=14),
+        selected=going,
+        show_checkmark=False,
+        tooltip=t("going.unmark" if going else "going.mark", name=player.handle),
+        on_select=lambda _, pid=player.id: toggle_going(pid, not going),
+    )
+    name = ft.Text(player.display_name, size=13, weight=ft.FontWeight.W_600)
     return ft.Column(
-        [ft.Text(player.display_name, size=13, weight=ft.FontWeight.W_600), ft.Row(chips, spacing=6, wrap=True)],
+        [
+            ft.Row([name, going_chip], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Row(chips, spacing=6, wrap=True),
+        ],
         spacing=2,
     )
 

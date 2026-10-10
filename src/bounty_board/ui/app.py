@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/07 10:03:59.550574
+Revised: 2026/10/10 01:50:52.960887
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the

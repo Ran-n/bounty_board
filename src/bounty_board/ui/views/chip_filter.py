@@ -2,13 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.811611
-Revised: 2026/10/07 10:04:00.051759
+Revised: 2026/10/09 12:59:38.345564
 
-A row of filter chips: "All" plus one chip per option.
-
-The selection is either ``None`` (every option, including ones that appear
-later, e.g. a new region) or an explicit set. Picking every option one by one
-goes back to ``None``.
+A row of filter chips: "All" plus one chip per option (selection rules in
+``OptionFilter``).
 """
 
 from collections.abc import Callable
@@ -16,48 +13,21 @@ from collections.abc import Callable
 import flet as ft
 
 from bounty_board.i18n import t
+from bounty_board.ui.views.option_filter import ALL, OptionFilter
 
-ALL = "*"
-"""The chip that picks every option (shown as "All")."""
+__all__ = ["ALL", "ChipFilter"]
 
 
-class ChipFilter:
+class ChipFilter(OptionFilter):
     def __init__(
         self, saved: list[str] | None, on_change: Callable[[], None], label: Callable[[str], str] = str
     ) -> None:
-        """``label`` names an option on its chip (options themselves are saved as given)."""
-        self._label = label
-        self._picked: set[str] | None = set(saved) if saved is not None else None
-        self._options: list[str] = []
-        self._on_change = on_change
+        super().__init__(saved, on_change, label)
         self.control = ft.Row(spacing=6, wrap=True)
 
-    @property
-    def selected(self) -> frozenset[str]:
-        """Options currently shown."""
-        return frozenset(self._options if self._picked is None else self._picked & set(self._options))
+    def _render(self) -> None:
+        self.control.controls = [self._chip(o) for o in (ALL, *self._options)]
 
-    @property
-    def saved(self) -> list[str] | None:
-        """What to remember: ``None`` for every option, otherwise the picked ones."""
-        return sorted(self._picked) if self._picked is not None else None
-
-    def set_options(self, options: list[str]) -> None:
-        self._options = list(options)
-        self.control.controls = [self._chip(ALL, self._picked is None)] + [
-            self._chip(o, self._picked is None or o in self._picked) for o in self._options
-        ]
-
-    def toggle(self, label: str) -> None:
-        if label == ALL:
-            self._picked = set() if self._picked is None else None
-        else:
-            current = set(self._options) if self._picked is None else self._picked
-            picked = current ^ {label}
-            self._picked = None if picked >= set(self._options) else picked
-        self.set_options(self._options)
-        self._on_change()
-
-    def _chip(self, label: str, selected: bool) -> ft.Chip:
-        text = t("filter.all") if label == ALL else self._label(label)
-        return ft.Chip(label=text, selected=selected, on_select=lambda _: self.toggle(label))
+    def _chip(self, option: str) -> ft.Chip:
+        text = t("filter.all") if option == ALL else self._label(option)
+        return ft.Chip(label=text, selected=self.is_on(option), on_select=lambda _: self.toggle(option))

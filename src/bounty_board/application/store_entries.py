@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/08 13:25:33.309621
+Revised: 2026/10/10 01:55:05.618605
+
+Use case: enter store events on Bandai TCG+, each saved player with their
+own TCG+ account.
+
+Signing a player in means handing over the session token TCG+ keeps for the
+account (its ``userToken``). Bandai Namco ID only ever sends players back to
+its own registered pages, so the app can't receive the sign-in the usual way;
+instead the user signs in to the TCG+ site in a sign-in window
+(``SignInWindow``) and the token is read from there, or copies it over by
+hand from a normal browser. The token is the account's own credential and
+carries no password. It then lives in the OS credential store under that
+player. When TCG+ stops accepting it, it is renewed once; if that fails too,
+the player is signed out.
+
+A token names the Bandai Namco ID it belongs to, so a token already used by
+another saved player is refused (``AccountTakenError``) instead of being
+kept twice.
+
+Before registering, the event's entry conditions are read from TCG+ and
+anything the app can't do (``domain.store_entries.entry_blocker``) is
+answered without trying. Nothing is ever entered unless the user asks.
+
+Which events each player has entered is read from TCG+ after signing in,
+after each check (``refresh``), and kept up to date after every entry or
+cancellation.
+"""
+
+import json
+import logging
+import threading
+from collections.abc import Callable
+
+from bounty_board.application.clock import Clock
+from bounty_board.application.ports.settings import SecretVault, SecretVaultError, tcg_plus_account, tcg_plus_token
+from bounty_board.application.ports.site import SourceError
+from bounty_board.application.ports.store import UnitOfWorkFactory
+from bounty_board.application.ports.store_entries import (
+    Area,
+    Session,
+    SignedOutError,
+    SignInWindow,
+    TcgPlusAccountApi,
+)
+from bounty_board.domain.store_entries import EntryOutcome, EntryResult, TcgPlusAccount, entry_blocker
+
+logger = logging.getLogger("bounty_board.application.store_entries")
+
+
+class AccountTakenError(Exception):
+    """The TCG+ account is already signed in for another saved player."""
+
+    def __init__(self, player_id: int) -> None:
+        super().__init__(f"TCG+ account already used by player {player_id}")
+        self.player_id = player_id
+
+
+class StoreEntries:
+    def __init__(
+        self,
+        api: TcgPlusAccountApi,
+        window: SignInWindow,
+        vault: SecretVault,
+        uow: UnitOfWorkFactory,
+        clock: Clock,
+    ) -> None:
+        self._api = api
+        self._window = window
+        self._vault = vault
+        self._uow = uow
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._accounts: dict[int, TcgPlusAccount] | None = None
+        """Signed-in players; read from the vault on first use."""
+        self._entered: dict[int, frozenset[int]] = {}
+        """Per player, the events entered; missing until read from TCG+."""
+
+    # ------------------------------------------------------------- accounts
+
+    def accounts(self) -> dict[int, TcgPlusAccount]:
+        """Signed-in saved players and their accounts. Raises ``SecretVaultError``."""
+        if self._accounts is None:
+            with self._uow() as uow:
+                ids = [p.id for p in uow.players.all() if p.id is not None]
+            found = {}
+            for player_id in ids:
+                if self._vault.get(tcg_plus_token(player_id)):
+                    found[player_id] = _account(self._vault.get(tcg_plus_account(player_id)))
+            self._accounts = found
+        return dict(self._accounts)
+
+    def account(self, player_id: int) -> TcgPlusAccount | None:
+        return self.accounts().get(player_id)
+
+    def sign_in_with_token(self, player_id: int, token: str) -> TcgPlusAccount:
+        """Use a session token copied from the TCG+ site.
+
+        Raises ``SignedOutError`` when TCG+ doesn't accept it, ``AccountTakenError`` when another player uses it.
+        """
+        token = token.strip()
+        account = self._api.account(token)
+        self._keep(player_id, Session(token, account))
+        self._refresh_player(player_id)
+        return account
+
+    def sign_in_with_window(self, player_id: int, over: Area | None = None) -> TcgPlusAccount | None:
+        """Open the sign-in window (centred ``over`` the app) and use the token read from it; ``None`` when it
+        was closed first.
+
+        Raises ``SignInWindowError`` when the window can't be shown, then as ``sign_in_with_token``.
+        """
+        token = self._window.capture(over)
+        if token is None:
+            logger.info("player %d not signed in: the sign-in window was closed", player_id)
+            return None
+        return self.sign_in_with_token(player_id, token)
+
+    def close_sign_in_window(self) -> None:
+        """Close the sign-in window if one is open (``sign_in_with_window`` then returns ``None``)."""
+        self._window.close()
+
+    def sign_out(self, player_id: int) -> None:
+        """Forget the player's session (also when the player is deleted). Safe when not signed in."""
+        self._forget(player_id)
+        logger.info("player %d signed out of TCG+", player_id)
+
+    # ------------------------------------------------------------- entries
+
+    def entered(self, player_id: int, event_id: int) -> bool | None:
+        """Whether the player has entered the event; ``None`` when not known (signed out, not read yet)."""
+        events = self._entered.get(player_id)
+        return None if events is None else event_id in events
+
+    def refresh(self, stop: threading.Event | None = None) -> bool:
+        """Read every signed-in player's entries from TCG+; returns whether any changed.
+
+        Shaped as a background lookup: failures are logged, not raised.
+        """
+        try:
+            players = list(self.accounts())
+        except SecretVaultError as ex:  # a background lookup logs instead of raising
+            logger.error("reading the TCG+ sessions failed: %s", ex)
+            return False
+        before = dict(self._entered)
+        for player_id in players:
+            if stop is not None and stop.is_set():
+                break
+            self._refresh_player(player_id)
+        return self._entered != before
+
+    def register(self, player_id: int, event_id: int) -> EntryResult:
+        """Enter the player, unless the event's conditions say the app can't.
+
+        Raises ``SignedOutError`` / ``SourceError``.
+        """
+        conditions = self._call(player_id, lambda token: self._api.conditions(token, event_id))
+        blocked = entry_blocker(conditions, self._clock())
+        if blocked is not None:
+            logger.info("player %d not entered in TCG+ event %d: %s", player_id, event_id, blocked.outcome)
+            return blocked
+        result = self._call(player_id, lambda token: self._api.register(token, event_id))
+        logger.info("player %d, TCG+ event %d: %s %s", player_id, event_id, result.outcome, result.detail)
+        if result.outcome.entered:
+            self._mark(player_id, event_id, True)
+        return result
+
+    def cancel(self, player_id: int, event_id: int) -> EntryResult:
+        """Withdraw the player from the event. Raises ``SignedOutError`` / ``SourceError``."""
+        result = self._call(player_id, lambda token: self._api.cancel(token, event_id))
+        logger.info("player %d, TCG+ event %d: %s %s", player_id, event_id, result.outcome, result.detail)
+        if result.outcome is EntryOutcome.CANCELLED:
+            self._mark(player_id, event_id, False)
+        return result
+
+    # ------------------------------------------------------------- internals
+
+    def _call[T](self, player_id: int, request: Callable[[str], T]) -> T:
+        """Run ``request`` with the player's token, renewing it once if TCG+ turns it down."""
+        token = self._vault.get(tcg_plus_token(player_id))
+        if not token:
+            raise SignedOutError(f"player {player_id} is not signed in to TCG+")
+        try:
+            return request(token)
+        except SignedOutError:
+            logger.info("TCG+ turned player %d's session down; renewing it", player_id)
+        try:
+            token = self._api.renew(token)
+            self._vault.set(tcg_plus_token(player_id), token)
+            return request(token)
+        except SignedOutError:
+            self._forget(player_id)
+            logger.warning("player %d's TCG+ session expired; signed out", player_id)
+            raise
+
+    def _refresh_player(self, player_id: int) -> None:
+        try:
+            entered = frozenset(self._call(player_id, self._api.entered))
+        except SignedOutError:
+            return  # already forgotten by _call
+        except SourceError as ex:
+            logger.warning("reading player %d's TCG+ entries failed: %s", player_id, ex)
+            return
+        with self._lock:
+            self._entered[player_id] = entered
+        logger.info("TCG+: player %d entered in %d upcoming event(s)", player_id, len(entered))
+
+    def _mark(self, player_id: int, event_id: int, entered: bool) -> None:
+        with self._lock:
+            known = self._entered.get(player_id, frozenset())
+            self._entered[player_id] = known | {event_id} if entered else known - {event_id}
+
+    def _keep(self, player_id: int, session: Session) -> None:
+        account = session.account
+        if account.account_id:
+            other = next(
+                (p for p, a in self.accounts().items() if p != player_id and a.account_id == account.account_id), None
+            )
+            if other is not None:
+                logger.warning("TCG+ account for player %d is already player %d's; not kept", player_id, other)
+                raise AccountTakenError(other)
+        self._vault.set(tcg_plus_token(player_id), session.token)
+        stored = json.dumps({"name": account.player_name, "id": account.account_id})
+        self._vault.set(tcg_plus_account(player_id), stored)
+        accounts = self.accounts()
+        with self._lock:
+            self._accounts = accounts | {player_id: account}
+            self._entered.pop(player_id, None)
+        logger.info("player %d signed in to TCG+", player_id)
+
+    def _forget(self, player_id: int) -> None:
+        self._vault.set(tcg_plus_token(player_id), "")
+        self._vault.set(tcg_plus_account(player_id), "")
+        with self._lock:
+            if self._accounts is not None:
+                self._accounts.pop(player_id, None)
+            self._entered.pop(player_id, None)
+
+
+def _account(stored: str) -> TcgPlusAccount:
+    """The account kept beside a token (``{"name", "id"}``); a damaged entry still counts as signed in."""
+    try:
+        data = json.loads(stored) if stored else {}
+    except ValueError:
+        logger.warning("a saved TCG+ account entry is unreadable; showing it without a name")
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    return TcgPlusAccount(str(data.get("name") or ""), str(data.get("id") or ""))

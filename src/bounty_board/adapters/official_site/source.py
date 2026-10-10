@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/10/07 08:42:52.818743
+Revised: 2026/10/09 15:48:41.610418
 
-``EventSource`` for the official English site: download with ``SiteClient``,
-parse with ``parser``.
+``EventSource`` and ``ProductSource`` for the official English site: download
+with ``SiteClient``, parse with ``parser`` (events) and ``products``.
 """
 
 import logging
@@ -21,10 +21,21 @@ from bounty_board.adapters.official_site.parser import (
     parse_regionals,
     venue_count,
 )
+from bounty_board.adapters.official_site.products import (
+    PRODUCTS_URL,
+    page_count,
+    page_url,
+    parse_product_page,
+    parse_products,
+)
 from bounty_board.application.ports.site import RegionalsPage, SiteLayoutError
 from bounty_board.domain.events import EventPage
+from bounty_board.domain.products import Product, ProductDetails
 
 logger = logging.getLogger("bounty_board.adapters.official_site.source")
+
+MAX_PRODUCT_PAGES = 60
+"""Pages of the product list read at most (it had 18 in October 2026), so a broken pager can't loop for long."""
 
 
 class OfficialSite:
@@ -57,3 +68,28 @@ class OfficialSite:
         locations = parse_page_locations(self._client.fetch(page_url))
         logger.info("locations of %s: %r", page_url, locations)
         return locations
+
+    def fetch_products(self) -> list[Product]:
+        first = self._client.fetch(PRODUCTS_URL)
+        pages = page_count(first)
+        if pages > MAX_PRODUCT_PAGES:
+            logger.warning("the product list has %d pages; reading the first %d", pages, MAX_PRODUCT_PAGES)
+            pages = MAX_PRODUCT_PAGES
+        products = parse_products(first)
+        for number in range(2, pages + 1):
+            products += parse_products(self._client.fetch(page_url(number)))
+        if not products:
+            raise SiteLayoutError(f"no products found on {PRODUCTS_URL}; the site layout may have changed")
+        logger.info("found %d products on %d pages", len(products), pages)
+        return products
+
+    def fetch_details(self, link: str) -> ProductDetails:
+        details = parse_product_page(self._client.fetch(link), link)
+        logger.info(
+            "product page %s: %d pictures, %d facts, %d lines of text",
+            link,
+            len(details.pictures),
+            len(details.facts),
+            len(details.lead),
+        )
+        return details

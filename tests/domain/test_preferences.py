@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.048077
-Revised: 2026/10/05 11:14:45.747208
+Revised: 2026/10/10 00:27:08.889315
 """
 
 import pytest
@@ -13,6 +13,8 @@ from bounty_board.domain.preferences import Settings, from_dict, to_dict
 def test_defaults():
     s = Settings()
     assert s.regions == ["Europe"] and s.remind_days_before == 14 and s.theme == "gruvbox"
+    assert s.alerts.product_releases and s.release_remind_days_before == 1
+    assert s.browser == ""  # the Windows default browser
 
 
 def test_round_trip():
@@ -97,3 +99,20 @@ def test_alerts_follow_region_and_tournament_type():
     assert not s.alerts_for("Oceania", "Regional")
     s.alerts.tournament_types.append("Treasure Cup")
     assert s.alerts_for("Europe", "Treasure Cup")
+
+
+def test_product_filters_and_alert_round_trip():
+    s = Settings()
+    assert s.alerts.new_products and s.view.products.categories is None and not s.view.products.upcoming_only
+    s.alerts.new_products = False
+    s.view.products.query, s.view.products.categories, s.view.products.upcoming_only = "op-18", ["boosters"], True
+    back = from_dict(to_dict(s))
+    assert back.view.products == s.view.products and not back.alerts.new_products
+
+
+def test_settings_from_before_products_still_load():
+    old = to_dict(Settings())
+    del old["view"]["products"]
+    del old["alerts"]["new_products"]
+    loaded = from_dict(old)
+    assert loaded.view.products.query == "" and loaded.alerts.new_products

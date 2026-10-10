@@ -2,21 +2,36 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/10/07 10:04:01.054283
+Revised: 2026/10/10 00:12:52.668825
 
-Settings: what to follow (regions, event keywords) and which alerts to get.
+Settings: what to follow (regions, event keywords) and which alerts to get
+(tournament and store event types, switches, timings).
 """
+
+from collections.abc import Callable, Sequence
 
 import flet as ft
 
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import TOURNAMENT_TYPES
-from bounty_board.domain.preferences import ALL_REGIONS, KNOWN_REGIONS
+from bounty_board.domain.preferences import ALL_REGIONS, KNOWN_REGIONS, Settings
+from bounty_board.domain.store_events import ALL_STORE_EVENT_KINDS
 from bounty_board.i18n import label, t
 from bounty_board.ui.formatting import parse_keywords
-from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting, text_setting
+from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_grid, switch_setting, text_setting
+from bounty_board.ui.views.stores import kind_label
 
-ALERT_TOGGLES = ("new_events", "new_regionals", "changes", "removals", "reminders", "registration_opening")
+ALERT_TOGGLES = (
+    "new_events",
+    "new_regionals",
+    "new_products",
+    "product_releases",
+    "new_store_events",
+    "changes",
+    "removals",
+    "reminders",
+    "registration_opening",
+)
 """Alert switches; each is labelled by ``settings.alerts.<name>`` in the catalog."""
 
 
@@ -72,27 +87,55 @@ def following_section(page: ft.Page, services: AppServices) -> ft.Container:
     )
 
 
+def type_chips(
+    page: ft.Page,
+    services: AppServices,
+    options: Sequence[str],
+    chosen_list: Callable[[Settings], list[str]],
+    save: Callable[[Settings, list[str]], None],
+    shown: Callable[[str], str] = str,
+) -> ft.Row:
+    """One chip per option, selected when it is in ``chosen_list``; clicking one adds or removes it and saves."""
+    settings = services.settings
+    row = ft.Row(spacing=6, wrap=True)
+
+    def render() -> None:
+        chosen = chosen_list(settings.current)
+        row.controls = [
+            ft.Chip(label=shown(o), selected=o in chosen, on_select=lambda _, o=o: toggle(o)) for o in options
+        ]
+
+    def toggle(option: str) -> None:
+        def change(s: Settings) -> None:
+            chosen = chosen_list(s)
+            save(s, [o for o in chosen if o != option] if option in chosen else [*chosen, option])
+
+        settings.update(change)
+        render()
+        page.update()
+
+    render()
+    return row
+
+
 def alerts_section(page: ft.Page, services: AppServices) -> ft.Container:
     settings = services.settings
     current = settings.current
-    types = ft.Row(spacing=6, wrap=True)
-
-    def render_types() -> None:
-        chosen = settings.current.alerts.tournament_types
-        types.controls = [
-            ft.Chip(label=t, selected=t in chosen, on_select=lambda _, t=t: toggle_type(t)) for t in TOURNAMENT_TYPES
-        ]
-
-    def toggle_type(kind: str) -> None:
-        def change(s) -> None:
-            chosen = s.alerts.tournament_types
-            s.alerts.tournament_types = [t for t in chosen if t != kind] if kind in chosen else [*chosen, kind]
-
-        settings.update(change)
-        render_types()
-        page.update()
-
-    render_types()
+    tournament_types = type_chips(
+        page,
+        services,
+        TOURNAMENT_TYPES,
+        lambda s: s.alerts.tournament_types,
+        lambda s, chosen: setattr(s.alerts, "tournament_types", chosen),
+    )
+    store_types = type_chips(
+        page,
+        services,
+        ALL_STORE_EVENT_KINDS,
+        lambda s: s.stores.alert_kinds,
+        lambda s, chosen: setattr(s.stores, "alert_kinds", chosen),
+        kind_label,
+    )
     toggles = [
         switch_setting(t(f"settings.alerts.{attr}"), getattr(current.alerts, attr), saver(settings, f"alerts.{attr}"))
         for attr in ALERT_TOGGLES
@@ -105,6 +148,14 @@ def alerts_section(page: ft.Page, services: AppServices) -> ft.Container:
                 0,
                 90,
                 saver(settings, "remind_days_before"),
+                t("unit.days"),
+            ),
+            int_setting(
+                t("settings.alerts.release_remind_before"),
+                current.release_remind_days_before,
+                0,
+                30,
+                saver(settings, "release_remind_days_before"),
                 t("unit.days"),
             ),
             int_setting(
@@ -130,8 +181,10 @@ def alerts_section(page: ft.Page, services: AppServices) -> ft.Container:
     return section(
         t("settings.alerts.title"),
         ft.Text(t("settings.alerts.types"), size=13),
-        types,
-        ft.Column(toggles, spacing=4),
+        tournament_types,
+        ft.Text(t("settings.alerts.store_types"), size=13),
+        store_types,
+        switch_grid(toggles),
         numbers,
         note=t("settings.alerts.note"),
     )

@@ -6,6 +6,7 @@
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "open_in_browser": "Abrir no navegador",
+    "browser_failed": "Non se puido abrir {error}. Abriuse no navegador predeterminado.",
     "copied": "{what}: copiado",
     "copy_what": "Copiar {what_lower}",
     "labelled": "{label}: {value}"
@@ -43,6 +44,8 @@
     "days_ago": "hai {count} d"
   },
   "count": {
+    "products": {"one": "{count} produto", "other": "{count} produtos"},
+    "places": {"one": "{count} lugar", "other": "{count} lugares"},
     "events": {"one": "{count} evento", "other": "{count} eventos"},
     "tournaments": {"one": "{count} torneo", "other": "{count} torneos"},
     "store_events": {"one": "{count} evento de tenda", "other": "{count} eventos de tenda"},
@@ -57,6 +60,9 @@
     "Middle East": "Oriente Medio"
   },
   "field": {
+    "price": "Prezo",
+    "release_date": "Data de saída",
+    "category": "Categoría",
     "date_text": "Data",
     "venue": "Sede",
     "link": "Ligazón de inscrición",
@@ -76,6 +82,7 @@
     "cancelled": "Cancelado"
   },
   "alert": {
+    "release_unknown": "data de saída sen anunciar",
     "empty": "(baleiro)",
     "change": "{field}: {old} → {new}",
     "today": "HOXE",
@@ -93,6 +100,9 @@
     "test_headline": "Notificación de proba: funciona!",
     "test_detail": "Notificación de proba de Bounty Board.",
     "label": {
+      "product_changed": "PRODUTO CAMBIADO",
+      "new_product": "NOVO PRODUTO",
+      "released": "SAE HOXE",
       "new_event": "NOVO EVENTO",
       "event_changed": "EVENTO CAMBIADO",
       "event_removed": "EVENTO ELIMINADO",
@@ -109,6 +119,9 @@
       "removed": "ELIMINADO"
     },
     "line": {
+      "sold_at": "Véndese en: {value}",
+      "price": "Prezo: {value}",
+      "release": "Saída: {value}",
       "type": "Tipo: {value}",
       "period": "Período: {value}",
       "location": "Localización: {value}",
@@ -208,6 +221,7 @@
     }
   },
   "tab": {
+    "products": "Produtos",
     "tournaments": "Torneos",
     "stores": "Tendas",
     "events": "Eventos",
@@ -260,6 +274,10 @@
   },
   "filter": {
     "all": "Todos",
+    "type": "Tipo",
+    "none": "Ningún",
+    "some": "{shown} de {total}",
+    "titled": "{title}: {value}",
     "show_past": "Ver pasados",
     "show_removed": "Ver eliminados",
     "favourites_only": "Só favoritas",
@@ -270,6 +288,9 @@
     "register": "Inscribirse",
     "register_tip": "Abre a páxina de inscrición e mostra os teus xogadores gardados para copiar os seus datos",
     "map": "Mapa",
+    "going": "Quen vai",
+    "hide_going": "Ocultar quen vai",
+    "going_tip": "Marca quen vai e copia os datos dos xogadores",
     "prizes": "Premios",
     "hide_prizes": "Agochar premios",
     "add_to_calendar": "Engadir ao calendario",
@@ -301,6 +322,39 @@
     "empty": "Aínda non hai eventos.",
     "no_match": "Ningún evento coincide."
   },
+  "product_category": {
+    "others": "Outros",
+    "decks": "Barallas",
+    "boosters": "Sobres"
+  },
+  "products": {
+    "order_switch": "Preme para ordenar por: {order}",
+    "back": "Volver a todos os produtos",
+    "loading": "Lendo a páxina do produto…",
+    "details_failed": "Non se puido ler a páxina do produto: {error}",
+    "show_picture": "Ver esta imaxe",
+    "order_coming_soon": "Próximos primeiro",
+    "order_announced": "Anunciados recentemente",
+    "recently_announced": "Anunciados recentemente",
+    "no_price": "Sen prezo",
+    "check": "Comprobar produtos",
+    "check_tip": "Ler agora a lista oficial de produtos",
+    "checking": "Lendo a lista de produtos…",
+    "last_read": "Lista de produtos lida {ago}",
+    "never_read": "A lista de produtos aínda non se leu.",
+    "read_failed": "Non se puido ler a lista de produtos: {error}",
+    "category": "Categoría do produto",
+    "product_page": "Páxina do produto",
+    "released_on": "Saíu o {date}",
+    "out_on": "Sae o {date}",
+    "no_release_date": "Data de saída sen anunciar",
+    "out_now": "Xa á venda",
+    "coming_soon": "Proximamente",
+    "no_match": "Ningún produto coincide con estes filtros.",
+    "empty": "Aínda non hai produtos. Preme Comprobar produtos para ler a lista agora; cada comprobación tamén a le.",
+    "upcoming_only": "Só próximos",
+    "search": "Buscar produtos…"
+  },
   "stores": {
     "search": "Buscar tenda, localidade, serie, tipo…",
     "back": "Volver a todos os eventos de tenda",
@@ -316,6 +370,7 @@
     "favourite_tip": "Os seus eventos sempre te avisan. Fai clic para quitala das túas favoritas.",
     "add_favourite": "Engadir ás tendas favoritas",
     "add_favourite_tip": "Os eventos das tendas favoritas sempre te avisan, estean á distancia que estean",
+    "alerts_kind_off": "Os eventos {type} non te avisan: ese tipo está desactivado en Axustes.",
     "alerts_favourite": "Tenda favorita: os seus eventos sempre te avisan, estean á distancia que estean.",
     "alerts_near": "Os seus eventos avísante: está dentro da túa distancia de aviso ({km} km).",
     "alerts_favourites_only": "Os seus eventos non te avisan: só avisan as tendas favoritas (Axustes → Eventos de tenda).",
@@ -340,6 +395,7 @@
     "home": "Casa: {place}",
     "tba": "POR CONF.",
     "from_day": "desde {day} · {events}",
+    "more": {"one": "+{count} máis", "other": "+{count} máis"},
     "home_set": "Casa fixada aquí. As distancias e os eventos de tenda parten agora deste punto."
   },
   "players": {
@@ -362,8 +418,29 @@
     "full_name": "Nome completo",
     "full_phone": "Teléfono completo",
     "strip": {
-      "title": "Copiar no formulario de inscrición",
+      "title": "Marca quen vai ou copia os datos no formulario de inscrición",
       "none": "Aínda non hai xogadores gardados. Engádeos na lapela Xogadores para copiar aquí os seus datos."
+    },
+    "tcg_plus": {
+      "label": "TCG+",
+      "signed_out": "Sen sesión iniciada",
+      "signed_in": "Sesión iniciada como {name}",
+      "signed_in_unnamed": "Sesión iniciada",
+      "sign_in": "Iniciar sesión",
+      "sign_in_tip": "Abre a web de TCG+ nunha xanela propia. Inicia sesión alí coma sempre; a xanela péchase soa ao entrar. A aplicación nunca ve o teu contrasinal.",
+      "window_title": "Bounty Board – inicio de sesión en TCG+",
+      "waiting": "Inicia sesión na xanela de TCG+…",
+      "loading": "Cargando TCG+…",
+      "window_failed": "Non se puido amosar a xanela de inicio de sesión ({error}). Usa un token.",
+      "use_token": "Usar un token",
+      "sign_out": "Pechar sesión",
+      "token": "Token de sesión",
+      "token_hint": "userToken do almacenamento local do navegador na web de TCG+",
+      "token_refused": "TCG+ non aceptou este token.",
+      "failed": "Non se puido iniciar sesión: {error}",
+      "done": "{player}: {account}.",
+      "taken": "Esa conta de TCG+ xa é de {other}. Cada xogador precisa o seu propio Bandai Namco ID; inicia sesión de {player} con outra conta.",
+      "use_token_tip": "Inicia sesión na web de TCG+ e copia o valor userToken do almacenamento local do navegador (DevTools → Aplicación → Almacenamento local). A app nunca ve o teu contrasinal."
     }
   },
   "alerts": {
@@ -405,11 +482,16 @@
       "note": "As rexións filtran os avisos de torneos. As palabras clave filtran os avisos de novas páxinas de eventos."
     },
     "alerts": {
+      "new_products": "Produtos novos",
+      "product_releases": "Lanzamentos de produtos",
+      "release_remind_before": "Lembrar antes dun lanzamento",
       "title": "Avisos",
       "types": "Tipos de torneo que te avisan",
+      "store_types": "Tipos de evento de tenda que te avisan",
       "note": "Os tipos desactivados seguen aparecendo na aplicación e no mapa; só deixan de avisar.",
       "new_events": "Novas páxinas de eventos",
       "new_regionals": "Novos torneos nas miñas rexións",
+      "new_store_events": "Novos eventos de tenda preto de min",
       "changes": "Cambios de data, sede ou ligazón",
       "removals": "Eventos cancelados ou eliminados",
       "reminders": "Lembranza antes dun torneo",
@@ -456,14 +538,13 @@
     "stores": {
       "title": "Eventos de tenda",
       "enabled": "Buscar eventos de tenda preto da casa",
-      "alert_new": "Avisar de novos eventos de tenda",
       "search_within": "Buscar a menos de",
       "alert_within": "Avisar a menos de",
-      "favourites": "Tendas favoritas (os seus eventos sempre avisan)",
+      "favourites": "Tendas favoritas (os seus eventos avisan a calquera distancia)",
       "none": "Ningunha aínda: na lapela Tendas, fai clic no nome dunha tenda e despois en «Engadir ás tendas favoritas».",
       "store_id": "Tenda {id}",
       "remove_favourite": "Quitar das favoritas",
-      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; os cambios, cancelacións, lembranzas e aperturas de inscrición seguen os interruptores de Avisos."
+      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; que tipos avisan, e os cambios, cancelacións, lembranzas e aperturas de inscrición, seguen os axustes de Avisos."
     },
     "system": {
       "title": "Sistema",
@@ -472,11 +553,41 @@
       "open_folder": "Abrir cartafol de datos",
       "logon_failed": "Non se puido cambiar o inicio con Windows: {error}",
       "folder_failed": "Non se puido abrir o cartafol: {error}",
-      "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa."
+      "browser": "Abrir as ligazóns en",
+      "browser_default": "Navegador predeterminado de Windows",
+      "browser_missing": "O navegador que escolliches xa non está instalado. As ligazóns ábrense no navegador predeterminado de Windows.",
+      "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa. Ao premer nunha notificación ábrese sempre o navegador predeterminado de Windows."
+    }
+  },
+  "entry": {
+    "register": "Inscribirse",
+    "register_tip": "Inscribirse en Bandai TCG+",
+    "sign_in_first": "Inicia sesión en TCG+ cun xogador na lapela Xogadores para inscribilo desde aquí.",
+    "row_tip": "Inscrición en TCG+: preme un xogador para inscribilo e outra vez para cancelar",
+    "register_player": "Inscribir a {name} en Bandai TCG+",
+    "cancel_tip": "{name} está inscrito. Preme para cancelar a súa inscrición",
+    "working": "{name}…",
+    "confirm_cancel": "Cancelar a inscrición de {name}?",
+    "cancel": "Cancelar inscrición",
+    "keep": "Manter inscrición",
+    "signed_out": "TCG+ pechou a sesión de {name}. Volve iniciala na lapela Xogadores.",
+    "failed": "Non se puido contactar con TCG+: {error}",
+    "outcome": {
+      "registered": "{name} está inscrito en {store}, {when}.",
+      "waitlisted": "{store} está completo o {when}: {name} está na lista de espera.",
+      "cancelled": "Inscrición de {name} en {store}, {when}, cancelada.",
+      "at_store": "{store} xestiona as inscricións pola súa conta, non a través de TCG+. Pregunta na tenda.",
+      "not_open": "A inscrición para {store}, {when}, aínda non está aberta.",
+      "closed": "TCG+ non admite inscricións para {store}, {when} (pechada, completa ou non dispoñible para a conta de {name}).",
+      "event_cancelled": "{store} cancelou este evento.",
+      "needs_site": "Este evento precisa un paso que só se pode facer na web de TCG+ (un cuestionario, un equipo, unha verificación de identidade ou novas condicións). Abríndoo en TCG+.",
+      "needs_address": "TCG+ precisa antes o enderezo de {name} no seu perfil. Abrindo TCG+.",
+      "refused": "TCG+ rexeitou a {name}: {detail}"
     }
   },
   "going": {
     "label": "Van:",
+    "chip": "Vai",
     "mark": "Marcar que {name} vai (ten entrada)",
     "unmark": "{name} vai; preme se xa non",
     "filter": {

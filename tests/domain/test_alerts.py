@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/07 10:04:01.710008
+Revised: 2026/10/10 00:12:52.925622
 """
 
 import datetime as dt
@@ -10,7 +10,7 @@ import datetime as dt
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.events import FieldChange
-from tests.fakes import page, regional
+from tests.fakes import page, product, regional
 
 
 def test_new_regional_headline_uses_city():
@@ -91,3 +91,35 @@ def test_summary_lists_upcoming_or_says_none():
 def test_site_warning_and_test():
     assert alerts.site_warning("boom").detail == "boom"
     assert alerts.test().kind is AlertKind.TEST
+
+
+def test_new_product_alert_gives_release_price_and_shops():
+    a = alerts.new_product(product(tags=("PREMIUM BANDAI",)))
+    assert a.kind is AlertKind.NEW_PRODUCT and a.link == product().link
+    assert a.headline == "NEW PRODUCT: BOOSTER PACK -THE DOMINANCE OF GOD- [OP-18] - 20 Nov 2026"
+    assert "Type: Boosters" in a.detail and "Release: 20 Nov 2026" in a.detail
+    assert "Price: USD $4.99 per pack" in a.detail and "Sold at: PREMIUM BANDAI" in a.detail
+    assert a.regional_id is None and a.store_event_id is None
+
+
+def test_new_product_alert_says_when_release_date_and_price_are_unknown():
+    a = alerts.new_product(product(release_date=None, price=""))
+    assert a.headline.endswith("release date not announced")
+    assert "Release: release date not announced" in a.detail and "Price:" not in a.detail and "Sold at:" not in a.detail
+
+
+def test_product_release_alerts_say_when_and_point_at_the_product():
+    soon = alerts.product_release_soon(7, product(), 3)
+    assert soon.kind is AlertKind.PRODUCT_RELEASE_SOON and soon.product_id == 7
+    assert soon.headline == f"SOON (in 3d): {product().title} - 20 Nov 2026"
+    assert "TOMORROW" in alerts.product_release_soon(7, product(), 1).headline
+    out = alerts.product_released(7, product())
+    assert out.kind is AlertKind.PRODUCT_RELEASED and out.product_id == 7 and out.link == product().link
+    assert out.headline.startswith("OUT TODAY: ") and "Release: 20 Nov 2026" in out.detail
+
+
+def test_product_changed_alert_shows_values_as_the_user_reads_them():
+    changes = (FieldChange("category", "others", "decks"), FieldChange("release_date", "", "2026-12-04"))
+    a = alerts.product_changed(product(), changes)
+    assert a.kind is AlertKind.PRODUCT_CHANGED and a.headline.startswith("PRODUCT CHANGED: ")
+    assert "Category: Other → Decks" in a.detail and "Release date: (empty) → 04 Dec 2026" in a.detail

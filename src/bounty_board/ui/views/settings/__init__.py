@@ -2,9 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/10/06 11:06:27.913592
+Revised: 2026/10/09 19:17:17.512924
 
-Settings tab: every preference, edited in place.
+Settings tab: every preference, edited in place. Sections run from where
+you are and what you follow, to what alerts and how it reaches you, to the
+app itself.
 """
 
 import flet as ft
@@ -33,11 +35,11 @@ class SettingsView:
         warning = s.settings.load_error
         self._body.controls = [
             *([ft.Text(warning, color=tk.color("danger"))] if warning else []),
-            appearance_section(s),
+            home_section(page, s),
             following_section(page, s),
+            store_events_section(page, s),
             alerts_section(page, s),
             channels_section(page, s),
-            home_section(page, s),
-            store_events_section(page, s),
+            appearance_section(s),
             system_section(page, s),
         ]

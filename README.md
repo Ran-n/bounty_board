@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/07 16:17:23.618406 )
+[//]: # (+ Revised: 	2026/10/10 00:27:09.339441 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -27,7 +27,8 @@ Bounty Board sits in your system tray and keeps an eye on the official events pa
 ## What it does
 
 - **Spots new events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
-- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. Star your favourite stores so their events always alert you.
+- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. Register (and cancel) each player with their own TCG+ account in one click. Star your favourite stores so their events alert you at any distance, and pick which event types alert at all.
+- **Shows new products:** boosters, decks and other goods from the official product list, with picture, release date and price; coming soon first. You get an alert when a new one is announced, when a release date or price changes, the day before it comes out and on release day.
 - **Tracks changes:** moved dates, new venues, cancellations, and events that come back.
 - **Reminds you:** a few days before each Regional, and just before registration opens.
 - **Shows it all in one place:** a list grouped by month, a map, the distance from home, the prizes with pictures and the entry price.
@@ -60,6 +61,7 @@ Then open **Settings** to:
 - turn on email or Telegram;
 - set your home town for distances;
 - choose a language (English, Spanish, Galician, French, German, Italian or Japanese; it follows Windows by default) and a theme (Gruvbox by default);
+- open links in the browser of your choice;
 - keep it running in the tray when you close the window, or make it start with Windows.
 
 ## Learn more

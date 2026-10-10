@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.690751
-Revised: 2026/10/05 12:50:31.114045
+Revised: 2026/10/09 18:29:36.668044
 
-Port: local copies of prize pictures, so they show without the official site.
+Port: local copies of pictures (prizes, products), so they show without the official site.
 """
 
 from typing import Protocol
@@ -21,6 +21,9 @@ class PictureFiles(Protocol):
         """Save the picture at ``url``; raises ``PictureError`` when that fails."""
         ...
 
-    def read(self, url: str) -> bytes | None:
-        """The saved picture, or ``None`` when there is no (readable) copy."""
+    def local_path(self, url: str) -> str | None:
+        """Where the saved picture is (an absolute path the window can load), or ``None`` when there is none.
+
+        A path rather than the bytes: the window reads the file itself, so a tab of many pictures doesn't send
+        every one of them through the app."""
         ...

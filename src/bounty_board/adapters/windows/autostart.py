@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.960807
-Revised: 2026/10/04 16:55:59.941093
+Revised: 2026/10/10 01:54:49.323458
 
 ``Autostart`` through the per-user Run key (no admin rights needed).
 """
 
 import logging
-import sys
-from pathlib import Path
+
+from bounty_board.adapters.windows.self_launch import app_argv
 
 logger = logging.getLogger("bounty_board.adapters.windows.autostart")
 
@@ -19,11 +19,8 @@ VALUE_NAME = "BountyBoard"
 
 def launch_command() -> str:
     """Command that starts the app hidden in the tray, without a console window."""
-    if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --minimized'
-    exe = Path(sys.executable)
-    windowless = exe.with_name("pythonw.exe")
-    return f'"{windowless if windowless.exists() else exe}" -m bounty_board --minimized'
+    exe, *args = app_argv("--minimized")
+    return " ".join([f'"{exe}"', *args])  # the shape older versions saved, so they still count as enabled
 
 
 class RegistryAutostart:

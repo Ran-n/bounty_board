@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/07 16:17:28.333345
+Revised: 2026/10/09 23:59:46.438840
 """
 
 from types import SimpleNamespace
@@ -16,6 +16,7 @@ from bounty_board.ui.shell import SETTINGS_TAB, Shell
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import MapView
+from bounty_board.ui.views.products import ProductsView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.ui.conftest import texts, walk
@@ -23,7 +24,7 @@ from tests.ui.conftest import texts, walk
 pytestmark = pytest.mark.ui
 
 
-@pytest.mark.parametrize("view_cls", [RegionalsView, EventsView, MapView, AlertsView, SettingsView])
+@pytest.mark.parametrize("view_cls", [RegionalsView, EventsView, ProductsView, MapView, AlertsView, SettingsView])
 def test_every_view_builds_on_an_empty_database(view_cls, fake_page, services):
     view = view_cls(fake_page, services)
     view.refresh()
@@ -132,6 +133,28 @@ def test_settings_theme_swatch_and_switch_save(fake_page, services):
     assert services.settings.current.alerts.reminders is False
 
 
+def test_settings_sections_run_from_where_and_what_to_alerts_to_the_app(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    order = ["HOME LOCATION", "FOLLOWING", "STORE EVENTS", "ALERTS", "NOTIFICATIONS", "APPEARANCE", "SYSTEM"]
+    assert [t for t in texts(view.control) if t in order] == order
+
+
+def test_settings_alert_switches_share_a_grid_of_columns(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    grid = next(
+        c
+        for c in walk(view.control)
+        if isinstance(c, ft.ResponsiveRow)
+        and any(isinstance(s, ft.Switch) and s.label == "New products" for s in walk(c))
+    )
+    labels = [s.label for s in walk(grid) if isinstance(s, ft.Switch)]
+    assert labels[:3] == ["New event pages", "New tournaments in my regions", "New products"]
+    assert "Registration opening" in labels
+    assert all(cell.col == {"xs": 12, "md": 6, "xl": 4} for cell in grid.controls)
+
+
 def test_settings_region_chips(fake_page, services):
     view = SettingsView(fake_page, services)
     view.refresh()
@@ -150,6 +173,19 @@ def test_shell_navigates_and_shows_status(fake_page, services, seeded):
     shell.refresh()  # Settings tab is left untouched
     shell.check_now()
     assert shell._check.disabled and shell._spinner.visible
+
+
+def test_visited_tabs_stay_in_the_page_and_only_the_open_one_shows(fake_page, services, seeded):
+    shell = Shell(fake_page, services)
+    shell.start()
+    assert len(shell._content.controls) == 1
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=SETTINGS_TAB)))
+    tournaments, settings = shell._content.controls
+    assert not tournaments.visible and settings.visible
+    assert settings.content is shell._tabs[SETTINGS_TAB][2].control
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=0)))
+    assert shell._content.controls == [tournaments, settings]
+    assert tournaments.visible and not settings.visible
 
 
 def test_badges_use_active_theme_colours(fake_page, services, seeded):

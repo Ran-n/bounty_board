@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.039214
-Revised: 2026/10/06 11:06:26.039214
+Revised: 2026/10/08 13:28:06.464799
 
 Bandai TCG+ event list JSON → ``StoreEvent``.
 
@@ -65,18 +65,18 @@ def parse_event(raw: dict[str, Any]) -> StoreEvent | None:
     return StoreEvent(
         id=int(raw["id"]),
         store_id=int(raw["organizer_id"]),
-        store_name=_text(raw.get("organizer_name")),
-        series=_text(raw.get("event_series_title")),
+        store_name=clean_text(raw.get("organizer_name")),
+        series=clean_text(raw.get("event_series_title")),
         starts_at=dt.datetime.fromisoformat(raw["start_datetime"]).replace(tzinfo=zone),
         address=_address(raw),
         coordinates=_coordinates(raw.get("event_place_geo")) or _coordinates(raw.get("place_geo")),
         entry_fee=_fee(raw.get("entryFee"), raw.get("entry_fee_currency_code")),
         capacity=None if raw.get("is_capacity_hidden") else _positive(raw.get("max_join_count")),
         lottery=raw.get("is_arriving_first") is False,
-        registration_opens_at=_moment(raw.get("apply_start_datetime")),
+        registration_opens_at=moment(raw.get("apply_start_datetime")),
         cancelled=bool(raw.get("is_canceled")),
-        store_link=_text(raw.get("organizer_url")) or _text(raw.get("organizer_sns_url")),
-        listed_at=_moment(raw.get("event_created_at")),
+        store_link=clean_text(raw.get("organizer_url")) or clean_text(raw.get("organizer_sns_url")),
+        listed_at=moment(raw.get("event_created_at")),
     )
 
 
@@ -84,13 +84,14 @@ def _id_of(raw: Any) -> str:
     return str(raw.get("id")) if isinstance(raw, dict) else "?"
 
 
-def _text(value: Any) -> str:
+def clean_text(value: Any) -> str:
+    """The value as one line of text, runs of whitespace collapsed; "" for nothing."""
     return " ".join(str(value).split()) if value else ""
 
 
 def _address(raw: dict[str, Any]) -> str:
-    town = " ".join(p for p in (_text(raw.get("postcode")), _text(raw.get("city_code"))) if p)
-    return ", ".join(p for p in (_text(raw.get("street_address")), town) if p)
+    town = " ".join(p for p in (clean_text(raw.get("postcode")), clean_text(raw.get("city_code"))) if p)
+    return ", ".join(p for p in (clean_text(raw.get("street_address")), town) if p)
 
 
 def _coordinates(geo: Any) -> Coordinates | None:
@@ -106,7 +107,7 @@ def _coordinates(geo: Any) -> Coordinates | None:
 
 
 def _fee(amount: Any, currency: Any) -> Money | None:
-    code = _currency(_text(currency))
+    code = _currency(clean_text(currency))
     if amount in (None, "") or not code:
         return None
     try:
@@ -128,8 +129,9 @@ def _positive(value: Any) -> int | None:
     return number if number > 0 else None
 
 
-def _moment(value: Any) -> dt.datetime | None:
+def moment(value: Any) -> dt.datetime | None:
+    """An ISO date-time (UTC when it has no offset); None for nothing. Raises ValueError when unreadable."""
     if not value:
         return None
-    moment = dt.datetime.fromisoformat(str(value))
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.UTC)
+    parsed = dt.datetime.fromisoformat(str(value))
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=dt.UTC)

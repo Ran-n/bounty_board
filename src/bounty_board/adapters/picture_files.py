@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.826269
-Revised: 2026/10/07 14:44:36.828412
+Revised: 2026/10/09 18:29:36.743864
 
-``PictureFiles`` on disk: one file per picture URL, named by the URL's BLAKE3
+``PictureFiles`` on disk (one folder per kind of picture): one file per picture URL, named by the URL's BLAKE3
 hash plus the URL's extension, written atomically (temp file, then rename).
 """
 
@@ -27,10 +27,14 @@ _EXTENSION = re.compile(r"^\.[a-z0-9]{1,5}$")
 
 
 class HttpPictureFiles:
-    def __init__(self, directory: Path, client: httpx.Client, timeout_s: float = TIMEOUT_S) -> None:
+    def __init__(
+        self, directory: Path, client: httpx.Client, timeout_s: float = TIMEOUT_S, kind: str = "prize picture"
+    ) -> None:
+        """``kind`` names the pictures in the log ("prize picture", "product picture")."""
         self._dir = directory
         self._client = client
         self._timeout = timeout_s
+        self._kind = kind
 
     def has(self, url: str) -> bool:
         return self.path_for(url).is_file()
@@ -43,7 +47,7 @@ class HttpPictureFiles:
             response.raise_for_status()
         except httpx.HTTPError as ex:
             reason = one_line(ex)
-            logger.warning("prize picture %s unavailable: %s", url, reason)
+            logger.warning("%s %s unavailable: %s", self._kind, url, reason)
             raise PictureError(f"{url}: {reason}") from ex
         target = self.path_for(url)
         partial = target.with_name(target.name + ".part")
@@ -52,19 +56,13 @@ class HttpPictureFiles:
             partial.write_bytes(response.content)
             partial.replace(target)
         except OSError as ex:
-            logger.error("saving prize picture %s to %s failed: %s", url, target, ex)
+            logger.error("saving %s %s to %s failed: %s", self._kind, url, target, ex)
             raise PictureError(f"{url}: {ex}") from ex
-        logger.debug("saved prize picture %s (%d bytes)", url, len(response.content))
+        logger.debug("saved %s %s (%d bytes)", self._kind, url, len(response.content))
 
-    def read(self, url: str) -> bytes | None:
+    def local_path(self, url: str) -> str | None:
         path = self.path_for(url)
-        if not path.is_file():
-            return None
-        try:
-            return path.read_bytes()
-        except OSError as ex:
-            logger.warning("reading saved prize picture %s failed: %s", path, ex)
-            return None
+        return str(path.resolve()) if path.is_file() else None
 
     def path_for(self, url: str) -> Path:
         suffix = PurePosixPath(urlsplit(url).path).suffix.lower()

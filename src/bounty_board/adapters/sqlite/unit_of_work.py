@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.889115
-Revised: 2026/10/07 16:17:24.487172
+Revised: 2026/10/09 14:51:29.054476
 
 SQLAlchemy implementation of the ``UnitOfWork`` port: one session, all
 repositories sharing it, commit on clean exit, rollback when an exception escapes.
@@ -20,6 +20,7 @@ from bounty_board.adapters.sqlite.repositories.notifications import SqlNotificat
 from bounty_board.adapters.sqlite.repositories.players import SqlPlayerStore
 from bounty_board.adapters.sqlite.repositories.prices import SqlTicketPriceStore
 from bounty_board.adapters.sqlite.repositories.prizes import SqlPrizeStore
+from bounty_board.adapters.sqlite.repositories.products import SqlProductStore
 from bounty_board.adapters.sqlite.repositories.runs import SqlRunLog
 from bounty_board.adapters.sqlite.repositories.store_events import SqlStoreEventStore
 from bounty_board.adapters.sqlite.repositories.venues import SqlVenueCache
@@ -42,6 +43,7 @@ class SqlUnitOfWork:
         self.prices = SqlTicketPriceStore(session)
         self.players = SqlPlayerStore(session)
         self.attendance = SqlAttendanceStore(session)
+        self.products = SqlProductStore(session)
         return self
 
     def __exit__(

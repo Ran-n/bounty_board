@@ -12,6 +12,33 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Added a **Products** tab with the official product list (boosters, decks, other goods): picture, category, shop tags, release date and price, sorted **Coming soon first** or **Recently announced**, with search, category chips and **Upcoming only**
+- Added a page per product: every picture on its official page, description, details, fine print, change history and **Product page**
+- Added new product alerts, release date and price change alerts, a reminder before release (`release_remind_days_before`, 1 day by default) and a release day alert
+- Added **Check products** to read the product list on its own; product pictures are saved to `product_pictures\` and shown offline
+- Added TCG+ sign-in per player on the Players tab, in an app window (pywebview, Edge WebView2) or with a pasted `userToken`; tokens are kept in Windows Credential Manager and an account another player already uses is refused
+- Added store event registration: a chip per signed-in player on store event cards and map panels registers that player, a highlighted chip cancels the entry after a confirm, with the reason shown when TCG+ won't take it
+- Added which store event types alert you, under Settings → Alerts (all on by default)
+- Added a **Type** checklist menu on the Stores tab with a count per type; titles that aren't a known type are listed under their own name (a "Girls Cup")
+- Added a browser picker under Settings → System for opening links (the Windows default unless one is picked)
+- Added a **Who's going** button on tournament cards and map panels, and a **Going:** line listing who has a ticket
+- Added Alembic migrations `0009` (products) and `0010` (product release alerts)
+- Added desktop tests that drive the real window with the mouse (`uv run pytest -m desktop`, deselected by default)
+- Added `TODO.md` as the project backlog
+
+### Changed
+
+- Changed zoomed-out map pins to small location markers (a cup for tournaments, a shop for stores), with venues on the same spot stacked into one numbered pin; zoomed in, overlapping pins merge into one with their flags and count; click a merged pin to zoom in on it
+- Changed tabs to stay built once opened and cards to be reused until they change, so switching tabs and filtering are faster
+- Changed saved pictures to be shown from their file path instead of their bytes, so a tab of many pictures renders
+- Changed the Settings sections order to Home location, Following, Store events, Alerts, Notifications, Appearance, System
+
+### Fixed
+
+- Fixed the app sometimes never exiting after the window closed, when the Flet client reset its socket on Windows
+
 ## [0.5.0] - 2026-10-07
 
 ### Added

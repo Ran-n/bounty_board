@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/10/06 11:06:25.753159
+Revised: 2026/10/09 12:49:34.341512
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -15,7 +15,8 @@ it after the previous search. Events that merely came into range (first
 search, a bigger radius, a new home) are stored quietly instead of arriving
 as a burst of alerts.
 
-Alerts go out for favourite stores and for events within the alert radius.
+Alerts go out for the event types picked in settings, at favourite stores
+and within the alert radius.
 Reminders and registration openings are clock-driven (``due``), sent once
 per start time / opening time, like the Regional ones.
 """
@@ -111,7 +112,7 @@ class StoreEvents:
         )
 
         def wanted(e: StoreEvent) -> bool:
-            return settings.stores.alerts_for(e.store_id, distance_from(origin, e))
+            return settings.stores.alerts_for(e.store_id, distance_from(origin, e), e.kind)
 
         def newly_listed(e: StoreEvent) -> bool:
             return previous_sync is not None and (e.listed_at is None or e.listed_at >= previous_sync - LISTED_SLACK)
@@ -156,7 +157,7 @@ class StoreEvents:
                 e = t.event
                 if t.removed_at is not None or e.cancelled or e.starts_at <= now:
                     continue
-                if not settings.stores.alerts_for(e.store_id, distance_from(origin, e)):
+                if not settings.stores.alerts_for(e.store_id, distance_from(origin, e), e.kind):
                     continue
                 days_left = (e.starts_at.date() - today).days
                 if (

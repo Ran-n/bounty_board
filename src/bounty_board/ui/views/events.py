@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/10/07 10:04:00.209022
+Revised: 2026/10/10 00:27:07.991379
 
 All events tab: every event page from the official list, as cards. The
 search and "Show removed" are remembered between runs.
@@ -109,7 +109,7 @@ class EventsView:
             padding=14,
             opacity=0.5 if tracked.removed_at is not None else 1.0,
             tooltip=page.url,
-            on_click=lambda _, url=page.url: tk.open_url(self._page, url),
+            on_click=lambda _, url=page.url: tk.open_url(self._page, self._s.browsers, url),
             ink=True,
         )
 

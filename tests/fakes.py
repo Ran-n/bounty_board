@@ -2,24 +2,29 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/07 16:17:27.900060
+Revised: 2026/10/10 01:54:49.784295
 
 Test doubles for the application ports.
 """
 
 import datetime as dt
+import threading
 from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
+from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
 from bounty_board.application.ports.notify import Message, NotifyError
 from bounty_board.application.ports.pictures import PictureError
-from bounty_board.application.ports.site import RegionalsPage
+from bounty_board.application.ports.site import RegionalsPage, SourceError
+from bounty_board.application.ports.store_entries import Area, SignedOutError
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.events import EventPage, Regional
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.preferences import HomeLocation, Settings, from_dict, to_dict
 from bounty_board.domain.pricing import Money
 from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
+from bounty_board.domain.products import Product, ProductDetails
+from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
 from bounty_board.domain.store_events import StoreEvent, StoreListing
 
 MADRID = ZoneInfo("Europe/Madrid")
@@ -146,6 +151,29 @@ class FakeStoreSource:
         self.result = StoreListing(list(events), complete)
 
 
+class FakeProductSource:
+    """The product list; ``result`` may be an exception to raise. Reads are counted."""
+
+    def __init__(self) -> None:
+        self.result: list[Product] | Exception = []
+        self.reads = 0
+        self.details: dict[str, ProductDetails | Exception] = {}
+        self.pages_read: list[str] = []
+
+    def fetch_products(self) -> list[Product]:
+        self.reads += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return list(self.result)
+
+    def fetch_details(self, link: str) -> ProductDetails:
+        self.pages_read.append(link)
+        found = self.details.get(link, ProductDetails())
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
 class FakeTicketPages:
     """Ticket page text per URL; a missing URL raises ``TicketPageError`` like an unreachable page."""
 
@@ -178,8 +206,8 @@ class FakePictureFiles:
             raise PictureError(f"{url}: unreachable")
         self.saved[url] = b"image:" + url.encode()
 
-    def read(self, url: str) -> bytes | None:
-        return self.saved.get(url)
+    def local_path(self, url: str) -> str | None:
+        return f"C:/saved/{abs(hash(url))}.webp" if url in self.saved else None
 
 
 class FakeVault:
@@ -194,6 +222,88 @@ class FakeVault:
             self.values[name] = value
         else:
             self.values.pop(name, None)
+
+
+class FakeTcgPlusApi:
+    """TCG+ with two accounts, one per token. ``valid`` tokens are accepted; ``renewals`` maps an expired
+    token to its renewal; ``entries`` holds each account's entered events, by account ID."""
+
+    def __init__(self) -> None:
+        self.accounts = {"token-1": TcgPlusAccount("Ran", "bnid-1"), "token-2": TcgPlusAccount("Ana", "bnid-2")}
+        self.valid = set(self.accounts)
+        self.renewals: dict[str, str] = {}
+        self.conditions_for: dict[int, EntryConditions] = {}
+        self.answer = EntryResult(EntryOutcome.REGISTERED)
+        self.entries: dict[str, set[int]] = {}
+        self.down: SourceError | None = None
+        self.calls: list[tuple[str, str, int]] = []
+        """(action, account name, event ID)."""
+
+    def renew(self, token: str) -> str:
+        self._reachable()
+        if token not in self.renewals:
+            raise SignedOutError("expired")
+        fresh = self.renewals.pop(token)
+        self.accounts[fresh] = self.accounts[token]
+        self.valid.add(fresh)
+        return fresh
+
+    def account(self, token: str) -> TcgPlusAccount:
+        return self._check(token)
+
+    def conditions(self, token: str, event_id: int) -> EntryConditions:
+        self._check(token)
+        return self.conditions_for.get(event_id, EntryConditions())
+
+    def register(self, token: str, event_id: int) -> EntryResult:
+        account = self._check(token)
+        self.calls.append(("register", account.player_name, event_id))
+        if self.answer.outcome.entered:
+            self.entries.setdefault(account.account_id, set()).add(event_id)
+        return self.answer
+
+    def cancel(self, token: str, event_id: int) -> EntryResult:
+        account = self._check(token)
+        self.calls.append(("cancel", account.player_name, event_id))
+        self.entries.get(account.account_id, set()).discard(event_id)
+        return EntryResult(EntryOutcome.CANCELLED)
+
+    def entered(self, token: str) -> set[int]:
+        return set(self.entries.get(self._check(token).account_id, set()))
+
+    def _reachable(self) -> None:
+        if self.down is not None:
+            raise self.down
+
+    def _check(self, token: str) -> TcgPlusAccount:
+        self._reachable()
+        if token not in self.valid:
+            raise SignedOutError("token turned down")
+        return self.accounts[token]
+
+
+class FakeSignInWindow:
+    """The sign-in window: ``capture`` returns ``token`` (``None`` = closed first) or raises ``error``."""
+
+    def __init__(self) -> None:
+        self.token: str | None = "token-1"
+        self.error: Exception | None = None
+        self.opened: list[Area | None] = []
+        """Where each window opened over."""
+        self.closed = 0
+        self.hold: threading.Event | None = None
+        """When set, the window stays "open" until this event is set."""
+
+    def capture(self, over: Area | None = None) -> str | None:
+        self.opened.append(over)
+        if self.hold is not None:
+            self.hold.wait(5)
+        if self.error is not None:
+            raise self.error
+        return self.token
+
+    def close(self) -> None:
+        self.closed += 1
 
 
 class FakeGeocoder:
@@ -240,6 +350,23 @@ class FakeAutostart:
     def disable(self) -> None:
         self.calls.append("disable")
         self.enabled = False
+
+
+class FakeBrowserCatalog:
+    """Installed browsers kept in a list; launches are recorded, or fail with ``error``."""
+
+    def __init__(self, browsers: list[InstalledBrowser] | None = None) -> None:
+        self.browsers = browsers or []
+        self.launched: list[tuple[str, str]] = []
+        self.error: BrowserLaunchError | None = None
+
+    def installed(self) -> list[InstalledBrowser]:
+        return list(self.browsers)
+
+    def launch(self, browser: InstalledBrowser, url: str) -> None:
+        if self.error:
+            raise self.error
+        self.launched.append((browser.key, url))
 
 
 def page(url: str = REG_URL, title: str = "Regionals A", kind: str = "Tournament", period: str = "2026") -> EventPage:
@@ -295,4 +422,25 @@ def store_event(
         cancelled=cancelled,
         store_link="https://dragon.test",
         listed_at=listed_at,
+    )
+
+
+def product(
+    link: str = "https://example.test/products/op18.html",
+    title: str = "BOOSTER PACK -THE DOMINANCE OF GOD- [OP-18]",
+    category: str = "boosters",
+    release_date: dt.date | None = dt.date(2026, 11, 20),
+    price: str = "USD $4.99 per pack",
+    tags: tuple[str, ...] = (),
+    listed_on: dt.date | None = None,
+) -> Product:
+    return Product(
+        link=link,
+        title=title,
+        category=category,
+        release_date=release_date,
+        price=price,
+        image="https://example.test/img/op18.webp",
+        tags=tags,
+        listed_on=listed_on,
     )

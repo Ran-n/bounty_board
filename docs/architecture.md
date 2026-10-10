@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/07 16:17:23.759791 )
+[//]: # (+ Revised: 	2026/10/10 01:56:13.409967 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -16,10 +16,13 @@ Bounty Board is a single-process desktop app with a hexagonal (ports and adapter
 src/bounty_board/
   domain/        pure rules and value objects; no I/O, no framework imports
   application/   use cases + the ports (interfaces) they need
-    ports/       site, store_events, store, notify, geocoding, tickets, pictures, settings, system
+    ports/       site, products, store_events, store_entries, store, notify, geocoding, tickets, pictures, settings, system
   adapters/      implementations of the ports
     official_site/   httpx client + HTML parser          → EventSource (tournaments + prize table and pictures)
+                     product list parser (products.py)    → ProductSource (every page of /products/, one product's page)
     tcg_plus/        Bandai TCG+ event search JSON        → StoreEventSource (store events near home)
+                     the user's TCG+ account (account.py) → TcgPlusAccountApi (token sign-in, enter, cancel, entries)
+                     sign-in window (sign_in_window.py)   → SignInWindow (pywebview, in a second process)
     ticket_pages.py  organizers' ticket pages             → TicketPages
     picture_files.py prize pictures saved on disk          → PictureFiles
     html_text.py     HTML → plain text, shared by the page readers
@@ -29,7 +32,7 @@ src/bounty_board/
     settings_json.py                                      → SettingsRepository
     keyring_vault.py                                      → SecretVault
     system_locale.py Windows display language (else the process locale) → i18n.configure
-    windows/         Run-key autostart, tray, single instance, icon
+    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), installed browsers (StartMenuInternet) → BrowserCatalog
   ui/            Flet views (a driving adapter); talks to application/ only
   i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
   bootstrap/     composition root: paths, logging, wiring
@@ -56,16 +59,19 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | Use case | What it does |
 |---|---|
 | `CheckSite` | Fetch the event list and every Regionals page, diff against storage, store changes (including a changed prize table, as an `event_page_change` row with field `prizes`), build alerts per the preferences (`alert_policy`), dispatch. The first run sends one summary. Store events are updated first in the same run, so an official-site outage doesn't hold their alerts back. |
-| `StoreEvents` | Search TCG+ around home (radius 1–50 km, next 60 days), diff by TCG+ ID, store changes, and alert about new / changed / cancelled / removed events at favourite stores or within the alert radius. An event counts as new only when TCG+ says it was listed after the previous search, so events that merely come into range are stored quietly. Also the clock-driven store reminders and registration openings (`due`), and favourite stores. |
-| `TimedAlerts` | Reminders N days before an event and registration-opening alerts, plus other clock-driven sources passed as `also` (store events). Each one is deduplicated against the notification log since the last change of the relevant field. |
+| `StoreEvents` | Search TCG+ around home (radius 1–50 km, next 60 days), diff by TCG+ ID, store changes, and alert about new / changed / cancelled / removed events of the alerting types (`StoreEventSettings.alert_kinds`) at favourite stores or within the alert radius. An event counts as new only when TCG+ says it was listed after the previous search, so events that merely come into range are stored quietly. Also the clock-driven store reminders and registration openings (`due`), and favourite stores. |
+| `Products` | Read every page of the official product list in the same check (after store events, before the event list, so an event list outage doesn't hold its alerts back) and diff it (`domain.products.diff_products`): a product is its link + title; a new title alone on its link on both sides is a rename. Nothing is ever reported removed: the paged list's order shifts between pages, so any read misses a few products. The first read is stored quietly. After that a product seen for the first time is news only when `is_announcement` says so: put up since the previous read (the day in its picture's path, when the list has one, with a day of slack) or, without that day, not out yet. Only news alerts (`alerts.new_products`) and shows as NEW; changed title, category, release date or price alert under `alerts.changes`. Also the clock-driven release alerts (`due`, under `alerts.product_releases`): a reminder `release_remind_days_before` days ahead and one on release day, each once per release date. `details(link)` reads a product's own page (description, facts, fine print, every picture) when the user opens the product, kept in memory for the session and never stored. |
+| `StoreEntries` | Each saved player's own TCG+ account: sign in with the session token read from the sign-in window (`SignInWindow`), or one the user copies from the TCG+ site (Bandai Namco ID only returns to its own registered pages, so the app can't receive the sign-in itself); keep the token per player in the `SecretVault` (`tcg_plus_token_<player id>`, the account beside it); refuse an account another player already uses (`AccountTakenError`, by the Bandai Namco ID in the token); renew a token once when TCG+ turns it down, sign that player out when that fails. Sessions of deleted players are ignored and signed out on delete. Register a player only after reading the event's entry conditions (`domain.store_entries.entry_blocker`: store takes entries itself, not open, closed, questionnaire/team/ID check); cancel; each player's entered events, read after sign-in and as a scheduler lookup. Never enters anything on its own. Tokens are never logged. |
+| `TimedAlerts` | Reminders N days before an event and registration-opening alerts, plus other clock-driven sources passed as `also` (store events, product releases). Each one is deduplicated against the notification log since the last change of the relevant field. |
 | `Dispatcher` | Log alerts, then send one batched message per enabled channel; record each channel's result. |
 | `GeocodeVenues` | Fill the venue cache (coordinates and country) in the background, asking again for venues located before countries were kept, and set the home location. |
 | `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`). Prices only come from ticket pages. |
-| `PrizePictures` | Save a local copy of every stored prize picture in the background (`prize_pictures\` in the data folder, named by the URL's BLAKE3 hash); the UI shows the saved copy when there is one, else the URL. Copies are never deleted. |
+| `PrizePictures`, `ProductPictures` | Save a local copy of every stored prize picture, every product's list picture and the pictures of product pages read this session, in the background (`prize_pictures\`, `product_pictures\` in the data folder, named by the URL's BLAKE3 hash; shared logic in `SavedPictures`). The UI shows the saved copy, by its file path, when there is one, else the URL: a path lets the window read the file itself, where the bytes would go through the app (a tab of 200 product pictures, 13 MB, didn't render). Copies are never deleted. |
 | `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
 | `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
-| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, as after the upgrade that started reading them), timed alerts every minute, background lookups (geocoding, ticket prices, then prize pictures) after checks. |
+| `Browsers` | Which installed browser opens links (`BrowserCatalog`); none saved, or the saved one uninstalled, means the Windows default. The UI's `toolkit.open_url` asks it first and falls back to Flet's `launch_url`. |
+| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, or a check has run but no product list is stored, as after the upgrades that started reading them), timed alerts every minute, background lookups (geocoding, ticket prices, prize pictures, then those passed as `also`: product pictures, the user's TCG+ entries) after checks. |
 
 ## Change detection
 
@@ -89,12 +95,15 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 | `event_page_change` | `id` | page_url, field, old/new value, detected_at |
 | `regional` | `id` | page_url, region, organizer, date_text, venue, link, registration_note, first/last seen, removed_at |
 | `regional_change` | `id` | regional_id, field, old/new value, detected_at |
-| `notification` | `id` | kind, title, body, link, optional regional_id / page_url / store_event_id, read_at |
+| `notification` | `id` | kind, title, body, link, optional regional_id / page_url / store_event_id / product_id, read_at |
 | `delivery` | (`notification_id`, `channel`) | ok, error, attempted_at |
 | `check_run` | `id` | started/finished, ok, counts (pages, tournaments, store events, alerts), error |
 | `store` | `id` (TCG+ organizer ID) | name, link |
 | `store_event` | `id` (TCG+ event ID) | store_id, series, starts_at (UTC) + timezone, address, latitude/longitude, fee_minor/fee_currency, capacity, lottery, registration_opens_at, cancelled, listed_at, first/last seen, removed_at |
 | `store_event_change` | `id` | event_id, field, old/new value (as shown), detected_at |
+| `product` | `id` (also unique: `link` + `title`) | category (the site's key), release_date (NULL = not given), price (as published), image, announced (news when first seen), first/last seen |
+| `product_tag` | (`product_id`, `position`) | tag ("PREMIUM BANDAI"), unique per product |
+| `product_change` | `id` | product_id, field, old/new value (language-neutral: ISO date, category key), detected_at |
 | `venue_location` | `query` | latitude/longitude (NULL = looked up, not found), country (ISO code; empty = none given, NULL = looked up before countries were kept) |
 | `prize_tier` | (`page_url`, `position`) | label ("Top 8") |
 | `prize_item` | (`page_url`, `tier_position`, `position`) | text; FK to its tier |
@@ -112,26 +121,31 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 - "reminder already sent" comes from the notification log;
 - a player's dialling code comes from `phone_country` (`domain.phone_countries`); the country is stored, not the code, because several countries share one (+1, +44, +7).
 
-`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string. Prizes and their pictures belong to the tournament page (every event on it shares them), so they hang off `event_page`, not `regional`, and each item or image is its own row rather than a list in one column. A tournament's type (Regional, Treasure Cup, Extra Grand Battle) is derived from its page's title (`domain.events.tournament_type`), never stored. The `regional` table and `Regional` class keep their original name although they now hold every tournament type. A CHECK keeps `ticket_price.amount_minor` and `currency` both set or both NULL. A store's name and link depend on the store alone, so they live in `store`, not on each `store_event`; CHECKs keep a store event's fee amount/currency and latitude/longitude pairs both set or both NULL. The time of the latest store search is `MAX(store_event.last_seen)`, not a stored value.
+`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string. Prizes and their pictures belong to the tournament page (every event on it shares them), so they hang off `event_page`, not `regional`, and each item or image is its own row rather than a list in one column. A tournament's type (Regional, Treasure Cup, Extra Grand Battle) is derived from its page's title (`domain.events.tournament_type`), never stored. The `regional` table and `Regional` class keep their original name although they now hold every tournament type. A CHECK keeps `ticket_price.amount_minor` and `currency` both set or both NULL. A store's name and link depend on the store alone, so they live in `store`, not on each `store_event`; CHECKs keep a store event's fee amount/currency and latitude/longitude pairs both set or both NULL. The time of the latest store search is `MAX(store_event.last_seen)`, not a stored value. A product has two candidate keys, our `id` and (`link`, `title`); every other column depends on either. Its shop tags are rows of `product_tag`, not a list in one column. The day a product was put up is read from its picture's path at read time and not stored (it would depend on `image`, which is no key); `announced` keeps the decision made with it, which can't be made again later. The time of the latest product read is `MAX(product.last_seen)`.
 
 ## Threads and shutdown
 
 | Thread | Owner |
 |---|---|
 | Flet event loop | `ui.app.DesktopApp`. Worker threads reach it only through `page.run_task`. |
-| `bounty-board-scheduler` | `application.scheduler.Scheduler` |
-| `bounty-board-lookups` | started by the scheduler after each check: geocoding, ticket prices, then prize pictures; stops between lookups when told to |
+| `bounty-board-scheduler` | `application.scheduler.Scheduler`; also reads the product list on its own when the Products tab asks (`trigger_products_check`) |
+| `bounty-board-lookups` | started by the scheduler after each check: geocoding, ticket prices, prize pictures, then product pictures and the user's TCG+ entries; stops between lookups when told to |
+| `bounty-board-sign-in-window` | `ui.views.player_account` while a TCG+ sign-in window is open; hands the result back with `page.run_task` |
+| `bounty-board-product-page` | `ui.views.products` while reading an opened product's page; hands the result back with `page.run_task` |
 | `bounty-board-tray` | `adapters.windows.tray.TrayIcon` |
 | `bounty-board-ipc` | `adapters.windows.single_instance.SingleInstance` (second launch → show window) |
 
 Every quit path (window closed, tray Quit, Ctrl+C, fatal error) goes through the same `finally` in `__main__.run()`. Window close and tray Quit first save the window placement, the open tab and every tab's filters in one `settings.json` write.
 
 1. stop the tray;
-2. stop the scheduler and the lookup thread (joined with a timeout, logged if one hangs);
-3. close the HTTP client and the database engine;
-4. release the instance lock.
+2. close the TCG+ sign-in window if one is open (`StoreEntries.close_sign_in_window`, ending its process);
+3. stop the scheduler and the lookup thread (joined with a timeout, logged if one hangs);
+4. close the HTTP client and the database engine;
+5. release the instance lock.
 
 Closing the window quits, unless the "close to tray" setting is on; then it only hides the window.
+
+On Windows the Flet client can reset its socket as the window is destroyed. The standard library's proactor transport then fails in `sock.shutdown()` before detaching from Flet's server, and `ft.run()` would wait for that server forever. `adapters.windows.socket_close.install()` runs just before `ft.run()` and swaps in a copy of that clean-up that logs the reset on one line and finishes.
 
 ## Languages
 
@@ -139,7 +153,11 @@ Closing the window quits, unless the "close to tray" setting is on; then it only
 
 The language is process-wide. `bootstrap.container` reads the Windows display language (`adapters/system_locale.py`), applies `Settings.language` (empty = follow the system) and subscribes to settings changes before the window does, so the language has switched by the time `DesktopApp` rebuilds the whole shell. Filters and the open tab are restored from settings, as on start-up. Flet's own texts (date picker) follow through `page.locale_configuration`; the tray menu reads its labels each time it opens.
 
-Alerts are written in the language in use when made, and the notification log keeps that text. Store event change records are stored in a language-neutral form (`STORE_EVENT_FIELDS`), so switching language is never a change; `shown_value()` turns them into the language in use for the history and alerts. `tests/i18n/` checks every catalog has the English keys, uses only the placeholders the code fills, has 7 weekdays and 12 months, and formats every date style.
+Alerts are written in the language in use when made, and the notification log keeps that text. Store event and product change records are stored in a language-neutral form (`STORE_EVENT_FIELDS`, `PRODUCT_FIELDS`: ISO dates, category keys), so switching language is never a change; each module's `shown_value()` turns them into the language in use for the history and alerts. Product categories are the site's keys (`boosters`, `decks`, `others`) shown through `label("product_category", …)`; product titles, prices and shop tags stay as published. `tests/i18n/` checks every catalog has the English keys, uses only the placeholders the code fills, has 7 weekdays and 12 months, and formats every date style.
+
+## Rendering speed
+
+Flet sends the window every control it hasn't seen before, so the UI keeps what it already sent. The shell keeps each tab in the page once it has been opened and only toggles which one is visible, so going back to a tab sends just what changed. List tabs (Tournaments, Stores, Events, Products, Players, map pins) reuse each card through `views/card_cache.CardCache` until something it shows changes. Map pins have two levels of detail, switched at `DETAIL_ZOOM`. Zoomed out, every venue is a compact location marker (`views/map_dots`); `map_clusters.stack` groups venues whose markers would sit on top of each other into one marker at their Web Mercator `centroid`, with a count badge. Zoomed in, venues are labelled pills and `map_clusters.cluster` merges pills that would overlap (greedy, in Web Mercator pixels). The Map tab re-groups on each camera move and only updates the window when pins merge, split or change level; neither the map nor its tiles are rebuilt. Country menus (`views/phone_country.CountryPicker`) build their rows, one flag picture per country, only while open. Filters over a changing set of options share `views/option_filter.OptionFilter` ("All" or an explicit set, saved as `None` or a list); `ChipFilter` draws it as a row of chips (regions, tournament types, product categories), `CheckMenu` as one dropdown checklist with a count per option (store event types, whose list grows with each kind of event TCG+ lists), changing its rows in place so a click on an open menu isn't lost.
 
 ## Theming
 

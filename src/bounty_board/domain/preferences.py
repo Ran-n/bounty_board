@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/07 16:17:25.902222
+Revised: 2026/10/10 00:27:07.311667
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
 from bounty_board.domain.events import REGIONAL
+from bounty_board.domain.store_events import ALL_STORE_EVENT_KINDS, alert_kind
 
 KNOWN_REGIONS = ("Europe", "North America", "Oceania", "Latin America", "Middle East")
 ALL_REGIONS = "*"
@@ -55,6 +56,9 @@ class AlertSettings:
     tournament_types: list[str] = field(default_factory=lambda: [REGIONAL])
     """Tournament types that alert (Regional, Treasure Cup, ...); the others only show in the app."""
     new_store_events: bool = True
+    new_products: bool = True
+    product_releases: bool = True
+    """A reminder before a product comes out, and an alert on its release day."""
 
 
 STORE_SEARCH_RADII_KM = (5, 10, 25, 50)
@@ -71,10 +75,20 @@ class StoreEventSettings:
     alert_radius_km: int = 10
     """Events this close to home alert; 0 = only favourite stores alert."""
     favourite_stores: list[int] = field(default_factory=list)
-    """TCG+ organizer IDs whose events always alert, whatever the distance."""
+    """TCG+ organizer IDs whose events alert whatever the distance."""
     remind_days_before: int = 1
+    alert_kinds: list[str] = field(default_factory=lambda: list(ALL_STORE_EVENT_KINDS))
+    """Store event types that alert (Store Tournament, Pre-release, ...), favourite stores included."""
 
-    def alerts_for(self, store_id: int, distance_km: float | None) -> bool:
+    def alerts_for(self, store_id: int, distance_km: float | None, kind: str) -> bool:
+        return self.kind_alerts(kind) and self.near_enough(store_id, distance_km)
+
+    def kind_alerts(self, kind: str) -> bool:
+        """Whether events of this type alert; a type named from its own title follows "Other"."""
+        return alert_kind(kind) in self.alert_kinds
+
+    def near_enough(self, store_id: int, distance_km: float | None) -> bool:
+        """Whether the store is a favourite or within the alert radius, whatever the event type."""
         if store_id in self.favourite_stores:
             return True
         return self.alert_radius_km > 0 and distance_km is not None and distance_km <= self.alert_radius_km
@@ -115,6 +129,22 @@ class StoreFilters:
     """TCG+ ID of the store whose page is open on the Stores tab; ``None`` = the event list."""
 
 
+PRODUCT_ORDERS = ("coming_soon", "announced")
+
+
+@dataclass(slots=True)
+class ProductFilters:
+    query: str = ""
+    categories: list[str] | None = None
+    """Product categories picked; ``None`` = every category."""
+    upcoming_only: bool = False
+    """Only products not out yet."""
+    order: str = "coming_soon"
+    """``PRODUCT_ORDERS``: "coming_soon" (not out yet first, by release date) or "announced" (newest first)."""
+    open_product: int | None = None
+    """ID of the product whose page is open on the Products tab; ``None`` = the list."""
+
+
 @dataclass(slots=True)
 class MapFilters:
     regions: list[str] | None = None
@@ -141,6 +171,7 @@ class ViewState:
     regionals: RegionalFilters = field(default_factory=RegionalFilters)
     events: EventFilters = field(default_factory=EventFilters)
     stores: StoreFilters = field(default_factory=StoreFilters)
+    products: ProductFilters = field(default_factory=ProductFilters)
     map: MapFilters = field(default_factory=MapFilters)
     window: WindowPlacement = field(default_factory=WindowPlacement)
 
@@ -150,6 +181,8 @@ class Settings:
     regions: list[str] = field(default_factory=lambda: ["Europe"])
     event_keywords: list[str] = field(default_factory=list)
     remind_days_before: int = 14
+    release_remind_days_before: int = 1
+    """Days before a product comes out to remind; 0 = only the release day alert."""
     check_interval_hours: int = 6
     registration_lead_minutes: int = 30
     toast_enabled: bool = True
@@ -164,6 +197,8 @@ class Settings:
     theme: str = "gruvbox"
     language: str = ""
     """Language code (``en``, ``es``...); empty = follow the system language."""
+    browser: str = ""
+    """Registry key of the browser that opens links (StartMenuInternet); empty = the Windows default."""
     view: ViewState = field(default_factory=ViewState)
 
     def follows_region(self, region: str) -> bool:

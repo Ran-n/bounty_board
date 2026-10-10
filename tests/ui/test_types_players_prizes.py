@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/07 16:17:28.187302
+Revised: 2026/10/10 00:18:37.858084
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
 """
 
+import asyncio
 import datetime as dt
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -17,6 +18,7 @@ import pytest
 
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.ui.shell import TAB_IDS, Shell
+from bounty_board.ui.views import phone_country
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
@@ -24,7 +26,9 @@ from bounty_board.ui.views.players import PlayersView, picked_day
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import texts, walk, zoom_map
+
+STRIP_TITLE = "Mark who's going, or copy details into the registration form"
 
 pytestmark = pytest.mark.ui
 
@@ -146,13 +150,13 @@ def test_register_shows_saved_players_to_copy(fake_page, services, with_cup):
     view = RegionalsView(fake_page, services)
     view.refresh()
     first(view.control, ft.FilledTonalButton, content="Register").on_click(None)
-    assert "Copy into the registration form" in texts(view.control)
+    assert STRIP_TITLE in texts(view.control)
     email = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.tooltip == "Copy email")
     email.on_click(None)
     assert "Email copied" in fake_page.show_dialog.call_args.args[0].content.value
     close = next(c for c in walk(view.control) if isinstance(c, ft.IconButton) and c.tooltip == "Close")
     close.on_click(None)
-    assert "Copy into the registration form" not in texts(view.control)
+    assert STRIP_TITLE not in texts(view.control)
 
 
 def test_register_without_players_points_to_the_players_tab(fake_page, services, with_cup):
@@ -180,7 +184,7 @@ def test_map_panel_register_shows_players(fake_page, services, with_cup):
     view.refresh()
     view._markers.markers[0].content.on_tap(None)
     first(view._panel, ft.FilledButton, content="Register").on_click(None)
-    assert "Copy into the registration form" in texts(view._panel) and "Unnamed player" in texts(view._panel)
+    assert STRIP_TITLE in texts(view._panel) and "Unnamed player" in texts(view._panel)
 
 
 def test_map_panel_prize_pictures_open_big_in_app(fake_page, services, with_cup):
@@ -266,7 +270,9 @@ def test_shared_pin_names_every_type_there(fake_page, services, wired, uow, cloc
     with uow() as u:
         u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
     view = MapView(fake_page, services)
-    view.refresh()
+    view.refresh()  # zoomed out: one compact pin, its tooltip naming both types
+    assert view._markers.markers[0].content.content.tooltip == "Porto · Regional + EGB · 07 NOV"
+    zoom_map(view, 6)
     assert texts(view._markers.markers[0].content) == ["Porto", "Regional + EGB", "from 07 NOV · 2 events"]
 
 
@@ -278,7 +284,7 @@ def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, se
     view.refresh()
     first(view.control, ft.TextButton, content="Prizes").on_click(None)
     thumb = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger")
-    assert isinstance(thumb.content.src, bytes)
+    assert thumb.content.src.startswith("C:/saved/")  # the saved file, by path
     thumb.on_click(None)
     dialog = shown_picture(fake_page)
     assert first(dialog.content, ft.Image).src == thumb.content.src
@@ -288,7 +294,7 @@ def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, se
 
 def _phone_picker(view):
     phone = first(view.control, ft.TextField, label="Phone")
-    return phone, phone.prefix_icon.content
+    return phone, phone.prefix_icon.content.controls[0]
 
 
 def _no_updates(*controls):
@@ -302,6 +308,7 @@ def test_phone_country_picker_sits_inside_the_phone_field(fake_page, services):
     view.refresh()
     phone, button = _phone_picker(view)
     assert isinstance(button, ft.SubmenuButton) and button.tooltip == "Phone's country"
+    assert isinstance(phone.prefix_icon.content, ft.MenuBar)  # top-level: opens on click, not hover
     assert phone.prefix is None and isinstance(button.content.controls[0].content, ft.Icon)
     assert all_of(view.control, ft.Dropdown) == []
     assert all_of(view.control, ft.TextField, label="Phone country code") == []
@@ -339,6 +346,81 @@ def test_phone_country_search_is_cleared_when_the_menu_reopens(fake_page, servic
     assert search.value == "" and len(rows.controls) > 200
 
 
+def _opened_phone_menu(view, services):
+    services.players.add()
+    view.refresh()
+    phone, button = _phone_picker(view)
+    rows = first(button, ft.ListView)
+    _no_updates(phone, button, rows)
+    button.on_open(None)
+    return button, rows
+
+
+@pytest.fixture
+def no_close_grace(monkeypatch):
+    monkeypatch.setattr(phone_country, "CLOSE_GRACE", 0)
+
+
+def test_country_menus_hold_no_rows_until_opened_and_drop_them_on_close(fake_page, services, no_close_grace):
+    button, rows = _opened_phone_menu(PlayersView(fake_page, services), services)
+    assert len(rows.controls) > 200
+    asyncio.run(button.on_close(None))
+    assert rows.controls == []
+
+
+def test_a_click_that_arrives_just_after_the_menu_shuts_still_picks_the_country(fake_page, services):
+    """Flutter reports the close before the click that caused it; the row must still be there."""
+    button, rows = _opened_phone_menu(PlayersView(fake_page, services), services)
+    portugal = next(r for r in rows.controls if first(r, ft.Text).value == "Portugal")
+
+    async def close_then_click():
+        closing = asyncio.create_task(button.on_close(None))
+        await asyncio.sleep(0)
+        assert portugal in rows.controls
+        portugal.on_click(None)
+        await closing
+
+    asyncio.run(close_then_click())
+    assert services.players.all()[0].phone_country == "PT"
+    assert rows.controls == []
+
+
+def test_reopening_a_menu_before_its_rows_go_keeps_them(fake_page, services, monkeypatch):
+    monkeypatch.setattr(phone_country, "CLOSE_GRACE", 0.01)
+    button, rows = _opened_phone_menu(PlayersView(fake_page, services), services)
+
+    async def close_and_reopen():
+        closing = asyncio.create_task(button.on_close(None))
+        await asyncio.sleep(0)
+        button.on_open(None)
+        await closing
+
+    asyncio.run(close_and_reopen())
+    assert len(rows.controls) > 200
+
+
+def test_a_players_page_stays_small_however_many_players(fake_page, services):
+    view = PlayersView(fake_page, services)
+    for _ in range(5):
+        services.players.add()
+    view.refresh()
+    pickers = [f.prefix_icon for f in all_of(view.control, ft.TextField) if f.prefix_icon is not None]
+    assert len(pickers) == 10
+    assert all(all_of(first(p, ft.SubmenuButton), ft.ListView)[0].controls == [] for p in pickers)
+
+
+def test_player_cards_are_reused_until_their_player_changes(fake_page, services):
+    view = PlayersView(fake_page, services)
+    ana, bo = services.players.add(), services.players.add()
+    view.refresh()
+    before = list(view._list.controls)
+    services.players.set_field(bo.id, "first_name", "Bo")
+    view.refresh()
+    assert view._list.controls[0] is before[0] and view._list.controls[1] is not before[1]
+    view._ask(ana.id)
+    assert view._list.controls[0] is not before[0] and view._list.controls[1] is not before[1]
+
+
 def test_phone_country_flag_is_small_and_not_stretched_by_the_field():
     box = flag_image("ES")
     assert box.alignment == ft.Alignment.CENTER
@@ -365,7 +447,7 @@ def test_country_is_picked_from_the_list_not_typed(fake_page, services):
     services.players.add()
     view.refresh()
     field = first(view.control, ft.TextField, label="Country")
-    button = field.prefix_icon.content
+    button = field.prefix_icon.content.controls[0]
     assert field.read_only and button.tooltip == "Pick the country"
     search = first(button, ft.TextField)
     rows = first(button, ft.ListView)
@@ -384,7 +466,7 @@ def test_saved_country_shows_its_flag(fake_page, services):
     services.players.set_field(ana.id, "country", "Portugal")
     view = PlayersView(fake_page, services)
     view.refresh()
-    button = first(view.control, ft.TextField, label="Country").prefix_icon.content
+    button = first(view.control, ft.TextField, label="Country").prefix_icon.content.controls[0]
     assert isinstance(button.content.controls[0].content, ft.Image)
 
 

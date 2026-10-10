@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.893003
-Revised: 2026/10/05 12:50:31.311812
+Revised: 2026/10/09 18:29:37.720994
 
 ``PrizePictures``: local copies of prize pictures.
 """
@@ -49,7 +49,7 @@ def test_image_is_the_saved_copy_else_the_url(wired):
     url = ALL_URLS[0]
     assert wired.pictures.image(url) == url
     wired.pictures.fill_missing(threading.Event())
-    assert wired.pictures.image(url) == b"image:" + url.encode()
+    assert wired.pictures.image(url) == wired.picture_files.local_path(url) != url
 
 
 def test_nothing_to_save_without_prizes(wired):

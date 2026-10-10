@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/10/07 16:17:28.043454
+Revised: 2026/10/10 00:18:37.702680
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
@@ -20,7 +20,7 @@ from bounty_board.ui.views.map_stores import store_places
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, MADRID, NEAR, TOWN, store_event
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import texts, walk, zoom_map
 
 pytestmark = pytest.mark.ui
 
@@ -41,8 +41,9 @@ def stocked(wired, settings):
 
 
 def store_markers(view):
-    return [m for m in view._markers.markers if "Dragon Cards" in m.content.content.tooltip
-            or "Hobby Port" in m.content.content.tooltip]  # fmt: skip
+    """Store pins, labelled or compact (the home pin has no tap and no store name)."""
+    tips = [(m, getattr(getattr(m.content, "content", None), "tooltip", None) or "") for m in view._markers.markers]
+    return [m for m, tip in tips if "Dragon Cards" in tip or "Hobby Port" in tip]
 
 
 def tap(marker):
@@ -77,6 +78,7 @@ def test_store_pins_follow_the_chip_and_it_is_remembered(fake_page, services, st
     assert store_markers(view) == [] and "store events" not in view._status.value
     view._stores_chip.selected = True
     view._stores_chip.on_select(None)
+    zoom_map(view, 12)  # close enough for the two stores' pins to stand apart
     assert len(store_markers(view)) == 2 and "3 store events at 2 stores" in view._status.value
     assert services.settings.current.view.map.stores is True
     assert MapView(fake_page, services)._stores_chip.selected is True
@@ -88,8 +90,9 @@ def test_tapping_a_store_pin_opens_its_panel(fake_page, services, stocked):
     view.refresh()
     tap(next(m for m in store_markers(view) if "Dragon Cards" in m.content.content.tooltip))
     shown = texts(view._panel)
-    opens = [c for c in walk(view._panel) if isinstance(c, ft.FilledButton) and c.content == "Open in TCG+"]
-    assert view._panel.visible and "Dragon Cards" in shown and len(opens) == 2
+    opens = [c for c in walk(view._panel) if isinstance(c, ft.FilledTonalButton) and c.content == "Open in TCG+"]
+    registers = [c for c in walk(view._panel) if isinstance(c, ft.FilledButton) and c.content == "Register"]
+    assert view._panel.visible and "Dragon Cards" in shown and len(opens) == 2 and len(registers) == 2
     assert "[October 2026] OP Store Tournament Event" in shown
     star = next(c for c in walk(view._panel) if isinstance(c, ft.OutlinedButton))
     assert star.content == "Add to favourite stores"
@@ -106,6 +109,17 @@ def test_store_pins_are_always_labelled(fake_page, services, stocked):
     view.refresh()
     labels = [t for m in store_markers(view) for t in texts(m.content)]
     assert "Dragon Cards" in labels and any(t.startswith("next 10 OCT 17:00") for t in labels)
+
+
+def test_store_places_show_as_compact_store_pins_zoomed_out(fake_page, services, stocked):
+    services.settings.update(lambda s: setattr(s.view.map, "stores", True))
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)  # Dragon Cards and Hobby Port share a spot this far out
+    [shared] = store_markers(view)
+    assert texts(shared.content) == ["2"]
+    assert any(isinstance(c, ft.Icon) and c.icon == ft.Icons.STOREFRONT for c in walk(shared.content))
+    assert "Dragon Cards · 10 OCT" in shared.content.content.tooltip
 
 
 def test_stores_map_button_focuses_the_store_in_the_app(fake_page, services, stocked):

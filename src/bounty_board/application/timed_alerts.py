@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/10/06 11:06:26.854175
+Revised: 2026/10/10 00:12:52.594880
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -12,7 +12,7 @@ Use case: alerts that depend on the clock rather than on site changes.
   from the page's note. Sent once per note; still sent up to ``GRACE`` late
   when the PC was off at the time.
 
-Other clock-driven alerts (store events) plug in through ``also``.
+Other clock-driven alerts (store events, product releases) plug in through ``also``.
 """
 
 import datetime as dt

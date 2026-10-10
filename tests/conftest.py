@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/07 10:04:01.268767
+Revised: 2026/10/10 01:54:49.860201
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
@@ -28,7 +28,10 @@ from bounty_board.application.check_site import CheckSite  # noqa: E402
 from bounty_board.application.dispatch import Dispatcher  # noqa: E402
 from bounty_board.application.geocode_venues import GeocodeVenues  # noqa: E402
 from bounty_board.application.prize_pictures import PrizePictures  # noqa: E402
+from bounty_board.application.product_pictures import ProductPictures  # noqa: E402
+from bounty_board.application.products import Products  # noqa: E402
 from bounty_board.application.scheduler import Scheduler  # noqa: E402
+from bounty_board.application.store_entries import StoreEntries  # noqa: E402
 from bounty_board.application.store_events import StoreEvents  # noqa: E402
 from bounty_board.application.ticket_prices import TicketPrices  # noqa: E402
 from bounty_board.application.timed_alerts import TimedAlerts  # noqa: E402
@@ -38,10 +41,14 @@ from tests.fakes import (  # noqa: E402
     FakeGeocoder,
     FakeNotifier,
     FakePictureFiles,
+    FakeProductSource,
     FakeSettings,
+    FakeSignInWindow,
     FakeSource,
     FakeStoreSource,
+    FakeTcgPlusApi,
     FakeTicketPages,
+    FakeVault,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -94,6 +101,8 @@ class Wired:
     source: FakeSource
     store_source: FakeStoreSource
     stores: StoreEvents
+    product_source: FakeProductSource
+    products: Products
     notifier: FakeNotifier
     geocoder: FakeGeocoder
     dispatcher: Dispatcher
@@ -105,7 +114,13 @@ class Wired:
     prices: TicketPrices
     picture_files: FakePictureFiles
     pictures: PrizePictures
+    product_picture_files: FakePictureFiles
+    product_pictures: ProductPictures
     scheduler: Scheduler
+    tcg_plus: FakeTcgPlusApi
+    sign_in_window: FakeSignInWindow
+    vault: FakeVault
+    entries: StoreEntries
 
 
 @pytest.fixture
@@ -113,21 +128,41 @@ def wired(uow, settings, clock):
     source, notifier, geocoder = FakeSource(), FakeNotifier(), FakeGeocoder()
     store_source = FakeStoreSource()
     stores = StoreEvents(uow, store_source, settings, clock)
+    product_source = FakeProductSource()
+    products = Products(uow, product_source, settings, clock)
     dispatcher = Dispatcher(uow, [notifier], settings, clock, fallback_link=EVENTS_URL)
-    timed = TimedAlerts(uow, settings, clock, also=(stores,))
-    check = CheckSite(uow, source, stores, dispatcher, timed, settings, clock)
+    timed = TimedAlerts(uow, settings, clock, also=(stores, products))
+    check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, clock)
     geocoding = GeocodeVenues(uow, geocoder, settings, clock)
     ticket_pages = FakeTicketPages()
     prices = TicketPrices(uow, ticket_pages, clock)
     picture_files = FakePictureFiles()
     pictures = PrizePictures(uow, picture_files)
+    product_picture_files = FakePictureFiles()
+    product_pictures = ProductPictures(uow, product_picture_files, products)
+    tcg_plus, vault = FakeTcgPlusApi(), FakeVault()
+    sign_in_window = FakeSignInWindow()
+    entries = StoreEntries(tcg_plus, sign_in_window, vault, uow, clock)
     scheduler = Scheduler(
-        uow, check, timed, dispatcher, geocoding, prices, pictures, settings, clock, tick_seconds=0.01
+        uow,
+        check,
+        timed,
+        dispatcher,
+        geocoding,
+        prices,
+        pictures,
+        products,
+        settings,
+        clock,
+        tick_seconds=0.01,
+        also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
     )
     return Wired(
         source=source,
         store_source=store_source,
         stores=stores,
+        product_source=product_source,
+        products=products,
         notifier=notifier,
         geocoder=geocoder,
         dispatcher=dispatcher,
@@ -139,5 +174,11 @@ def wired(uow, settings, clock):
         prices=prices,
         picture_files=picture_files,
         pictures=pictures,
+        product_picture_files=product_picture_files,
+        product_pictures=product_pictures,
         scheduler=scheduler,
+        tcg_plus=tcg_plus,
+        sign_in_window=sign_in_window,
+        vault=vault,
+        entries=entries,
     )

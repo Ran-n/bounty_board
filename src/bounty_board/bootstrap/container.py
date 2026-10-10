@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/07 10:03:59.178831
+Revised: 2026/10/10 01:54:49.631483
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -28,10 +28,15 @@ from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
 from bounty_board.adapters.system_locale import system_locale_tag
+from bounty_board.adapters.tcg_plus.account import TcgPlusAccounts
+from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, AppSignInWindow
 from bounty_board.adapters.tcg_plus.source import TcgPlusEvents
 from bounty_board.adapters.ticket_pages import HttpTicketPages
 from bounty_board.adapters.windows.autostart import RegistryAutostart
+from bounty_board.adapters.windows.browsers import RegistryBrowsers
+from bounty_board.adapters.windows.self_launch import app_argv
 from bounty_board.application.board import Board
+from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
 from bounty_board.application.clock import utc_now
 from bounty_board.application.dispatch import Dispatcher
@@ -39,12 +44,17 @@ from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.prize_pictures import PrizePictures
+from bounty_board.application.product_pictures import ProductPictures
+from bounty_board.application.products import Products
 from bounty_board.application.scheduler import Scheduler
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
+from bounty_board.application.store_entries import StoreEntries
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.bootstrap import paths
+from bounty_board.ui.views.player_account import sign_in_window_look
 
 logger = logging.getLogger("bounty_board.bootstrap.container")
 
@@ -57,6 +67,7 @@ class Container:
 
     def close(self) -> None:
         """Stop background work and release resources. Safe to call more than once."""
+        self.services.entries.close_sign_in_window()
         self.services.scheduler.stop()
         self.http.close()
         self.engine.dispose()
@@ -74,16 +85,38 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     site_client = SiteClient(http)
     source = OfficialSite(site_client)
     stores = StoreEvents(uow, TcgPlusEvents(site_client), settings, utc_now)
+    products = Products(uow, source, settings, utc_now)
     telegram = TelegramNotifier(vault, http)
     dispatcher = Dispatcher(
         uow, [ToastNotifier(), EmailNotifier(vault), telegram], settings, utc_now, fallback_link=source.events_url
     )
-    timed = TimedAlerts(uow, settings, utc_now, also=(stores,))
-    check = CheckSite(uow, source, stores, dispatcher, timed, settings, utc_now)
+    timed = TimedAlerts(uow, settings, utc_now, also=(stores, products))
+    check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, utc_now)
     geocoding = GeocodeVenues(uow, NominatimGeocoder(http), settings, utc_now)
     prices = TicketPrices(uow, HttpTicketPages(http), utc_now)
     pictures = PrizePictures(uow, HttpPictureFiles(data_dir / "prize_pictures", http))
-    scheduler = Scheduler(uow, check, timed, dispatcher, geocoding, prices, pictures, settings, utc_now)
+    product_files = HttpPictureFiles(data_dir / "product_pictures", http, kind="product picture")
+    product_pictures = ProductPictures(uow, product_files, products)
+    window = AppSignInWindow(
+        lambda: app_argv(SIGN_IN_FLAG),
+        sign_in_window_look,
+        data_dir / "tcg_plus_window",
+        paths.log_dir() / "sign-in-window.log",
+    )
+    entries = StoreEntries(TcgPlusAccounts(http), window, vault, uow, utc_now)
+    scheduler = Scheduler(
+        uow,
+        check,
+        timed,
+        dispatcher,
+        geocoding,
+        prices,
+        pictures,
+        products,
+        settings,
+        utc_now,
+        also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
+    )
     services = AppServices(
         board=Board(uow, settings, utc_now),
         scheduler=scheduler,
@@ -93,8 +126,12 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         pictures=pictures,
         players=Players(uow, utc_now),
         stores=stores,
+        products=products,
+        product_pictures=product_pictures,
+        entries=entries,
         notification_setup=NotificationSetup(dispatcher, vault, telegram, settings),
         start_at_logon=StartAtLogon(RegistryAutostart(), settings),
+        browsers=Browsers(RegistryBrowsers(), settings),
         data_dir=data_dir,
     )
     logger.info("services built (database %s)", db_file)

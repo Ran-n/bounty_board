@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/07 16:17:24.339686
+Revised: 2026/10/10 00:12:51.917300
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -10,8 +10,8 @@ BCNF notes (see docs/design-decisions.md):
 - Derived values are never stored: a regional's start/end come from
   ``date_text``, its registration opening from ``registration_note``, and
   "last changed" from ``regional_change``.
-- ``notification`` rows carry an optional ``regional_id`` / ``page_url``
-  reference only; titles and bodies are what was actually sent (a historical
+- ``notification`` rows carry an optional ``regional_id`` / ``page_url`` /
+  ``store_event_id`` / ``product_id`` reference only; titles and bodies are what was actually sent (a historical
   record), not copies of the current event data.
 - Prizes belong to the tournament *page* (every event on it shares them), so
   ``prize_tier`` / ``prize_item`` and ``prize_picture`` / ``prize_picture_image``
@@ -25,6 +25,11 @@ BCNF notes (see docs/design-decisions.md):
   Fee amount/currency and latitude/longitude are pairs, both set or both NULL.
   ``starts_at`` is UTC; ``timezone`` is the store's, to show local times.
 - ``attendance`` is all key: a row says that player is going to that tournament.
+- Products have no ID on the site; ``id`` is ours and (``link``, ``title``) is the
+  other candidate key. Their shop tags are rows of ``product_tag`` (site order
+  in ``position``), not a list in one column. ``announced`` records whether the
+  product was news when first seen, decided then (it can't be told later). The
+  time of the latest read of the list is ``MAX(product.last_seen)``.
 """
 
 import datetime as dt
@@ -32,6 +37,7 @@ import datetime as dt
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -40,6 +46,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -127,6 +134,7 @@ class NotificationRow(Base):
     regional_id: Mapped[int | None] = mapped_column(ForeignKey("regional.id", ondelete="SET NULL"), index=True)
     page_url: Mapped[str | None] = mapped_column(ForeignKey("event_page.url", ondelete="SET NULL"))
     store_event_id: Mapped[int | None] = mapped_column(ForeignKey("store_event.id", ondelete="SET NULL"), index=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id", ondelete="SET NULL"), index=True)
     read_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
 
 
@@ -293,6 +301,47 @@ class StoreEventChangeRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     event_id: Mapped[int] = mapped_column(ForeignKey("store_event.id", ondelete="CASCADE"), nullable=False, index=True)
+    field: Mapped[str] = mapped_column(String, nullable=False)
+    old_value: Mapped[str] = mapped_column(Text, nullable=False)
+    new_value: Mapped[str] = mapped_column(Text, nullable=False)
+    detected_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class ProductRow(Base):
+    """One product of the official product list. ``release_date`` is NULL while the site gives none;
+    ``announced`` says whether it was news when first seen."""
+
+    __tablename__ = "product"
+    __table_args__ = (UniqueConstraint("link", "title", name="uq_product_link_title"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    link: Mapped[str] = mapped_column(String, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    category: Mapped[str] = mapped_column(String, nullable=False)
+    release_date: Mapped[dt.date | None] = mapped_column(Date)
+    price: Mapped[str] = mapped_column(String, nullable=False, default="")
+    image: Mapped[str] = mapped_column(String, nullable=False, default="")
+    announced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    first_seen: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    last_seen: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class ProductTagRow(Base):
+    """Where a product is sold ("PREMIUM BANDAI"), in the site's order."""
+
+    __tablename__ = "product_tag"
+    __table_args__ = (UniqueConstraint("product_id", "tag", name="uq_product_tag"),)
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("product.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tag: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class ProductChangeRow(Base):
+    __tablename__ = "product_change"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("product.id", ondelete="CASCADE"), nullable=False, index=True)
     field: Mapped[str] = mapped_column(String, nullable=False)
     old_value: Mapped[str] = mapped_column(Text, nullable=False)
     new_value: Mapped[str] = mapped_column(Text, nullable=False)

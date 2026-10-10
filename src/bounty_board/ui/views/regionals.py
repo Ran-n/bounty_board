@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/07 18:39:34.598474
+Revised: 2026/10/10 00:27:08.293667
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, distance, who's going, tournament types, regions, past/removed) and
@@ -39,7 +39,7 @@ class RegionalsView:
     ) -> None:
         self._page = page
         self._s = services
-        self._show_on_map = show_on_map or (lambda v: tk.open_url(page, maps_link(v.regional.venue)))
+        self._show_on_map = show_on_map or (lambda v: tk.open_url(page, services.browsers, maps_link(v.regional.venue)))
         saved = services.settings.current.view.regionals
         self._views: list[RegionalView] = []
         self._regions: list[str] = []
@@ -215,12 +215,12 @@ class RegionalsView:
             now=now,
             today=today,
             remind_days=self._s.settings.current.remind_days_before,
-            open_url=lambda url: tk.open_url(self._page, url),
+            open_url=lambda url: tk.open_url(self._page, self._s.browsers, url),
             add_to_calendar=lambda one: self._export([one]),
             toggle_history=lambda rid: self._toggle(self._expanded, rid),
             history=history,
             show_on_map=self._show_on_map,
-            show_picture=picture_viewer(self._page, self._s.pictures.image),
+            show_picture=picture_viewer(self._page, self._s.browsers, self._s.pictures.image),
             picture_src=self._s.pictures.image,
             toggle_prizes=lambda rid: self._toggle(self._prizes_open, rid),
             prizes_open=v.id in self._prizes_open,

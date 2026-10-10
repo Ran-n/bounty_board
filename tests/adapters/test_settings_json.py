@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.071185
-Revised: 2026/10/05 11:14:44.826576
+Revised: 2026/10/10 00:27:08.817282
 """
 
 import json
@@ -74,3 +74,16 @@ def test_view_state_survives_a_restart(tmp_path):
     JsonSettingsRepository(path).update(change)
     reloaded = JsonSettingsRepository(path).current.view
     assert (reloaded.tab, reloaded.regionals.query, reloaded.window.width) == ("map", "utrecht", 1400.0)
+
+
+def test_the_chosen_browser_round_trips(tmp_path):
+    path = tmp_path / "settings.json"
+    JsonSettingsRepository(path).update(lambda s: setattr(s, "browser", "FIREFOX.EXE"))
+    assert JsonSettingsRepository(path).current.browser == "FIREFOX.EXE"
+
+
+def test_an_older_settings_file_without_a_browser_uses_the_default(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"theme": "gruvbox"}), encoding="utf-8")
+    repo = JsonSettingsRepository(path)
+    assert repo.current.browser == "" and repo.load_error == ""

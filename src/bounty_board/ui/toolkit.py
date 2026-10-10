@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/07 14:46:46.155424
+Revised: 2026/10/10 00:27:07.772772
 
 Small shared widgets and helpers used across views.
 """
@@ -11,6 +11,8 @@ import logging
 
 import flet as ft
 
+from bounty_board.application.browsers import Browsers
+from bounty_board.application.ports.browsers import BrowserLaunchError
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 
@@ -79,15 +81,23 @@ def show_message(page: ft.Page, text: str, error: bool = False) -> None:
     )
 
 
-def open_url(page: ft.Page, url: str) -> None:
+def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:
+    """Open ``url`` in the browser picked in Settings, or the Windows default (also when the picked one fails)."""
+
     async def launch() -> None:
         await page.launch_url(url)
 
     logger.debug("opening %s", url)
+    try:
+        if browsers.open(url):
+            return
+    except BrowserLaunchError as ex:
+        logger.error("could not open %s in the chosen browser: %s", url, ex)
+        show_message(page, t("common.browser_failed", error=str(ex)), error=True)
     page.run_task(launch)
 
 
-def show_picture(page: ft.Page, url: str, caption: str, src: str | bytes) -> None:
+def show_picture(page: ft.Page, browsers: Browsers, url: str, caption: str, src: str) -> None:
     """Big in-app view of one picture (``src``: its saved copy or ``url``): scroll or pinch to zoom, drag to pan."""
     width = (getattr(page, "width", None) or 1000) * 0.85
     height = (getattr(page, "height", None) or 800) * 0.75
@@ -102,7 +112,9 @@ def show_picture(page: ft.Page, url: str, caption: str, src: str | bytes) -> Non
             ),
             actions=[
                 ft.TextButton(
-                    t("common.open_in_browser"), icon=ft.Icons.OPEN_IN_NEW, on_click=lambda _: open_url(page, url)
+                    t("common.open_in_browser"),
+                    icon=ft.Icons.OPEN_IN_NEW,
+                    on_click=lambda _: open_url(page, browsers, url),
                 ),
                 ft.FilledTonalButton(t("common.close"), on_click=lambda _: page.pop_dialog()),
             ],

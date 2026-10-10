@@ -2,19 +2,27 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.295082
-Revised: 2026/10/07 16:17:26.469270
+Revised: 2026/10/08 13:03:55.729723
 
 Country picker, built into a text field like a standard phone input: a
 flag and an arrow in front of the value open a menu of countries with a
-search box. The phone field shows the chosen country's dialling code before
+search box. The menu opens on click, not on hover. The phone field shows the chosen country's dialling code before
 the number; the Country field shows its name.
+
+The menu's rows (one flag picture each, a few hundred in all) exist only
+while it is open: built every time, a page with a couple of pickers per
+player sent thousands of controls to the window and took seconds to show.
+They go a moment after the menu shuts, not at once: Flutter reports the
+close before the click that caused it, and a click on a row that has
+already left the page is dropped, so the pick would be lost.
 """
 
+import asyncio
 from collections.abc import Callable
 
 import flet as ft
 
-from bounty_board.domain.phone_countries import PHONE_COUNTRIES, PhoneCountry, phone_country, search_phone_countries
+from bounty_board.domain.phone_countries import PhoneCountry, phone_country, search_phone_countries
 from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.flags import flag
@@ -24,6 +32,8 @@ FLAG_WIDTH = 20
 FLAG_HEIGHT = 15
 MENU_WIDTH = 280
 LIST_HEIGHT = 320
+CLOSE_GRACE = 0.5
+"""Seconds a shut menu keeps its rows, so the click that shut it still reaches its row."""
 
 
 def flag_picture(code: str, width: float = FLAG_WIDTH) -> ft.Image | None:
@@ -58,8 +68,10 @@ class CountryPicker:
     ) -> None:
         self._on_pick = on_pick
         self._dial_codes = dial_codes
-        self._rows = {c.code: self._row(c) for c in PHONE_COUNTRIES}
-        self._list = ft.ListView(controls=list(self._rows.values()), height=LIST_HEIGHT, width=MENU_WIDTH)
+        self._rows: dict[str, ft.MenuItemButton] = {}
+        self._opened = 0
+        """Times the menu has opened; a pending drop of the rows is skipped once it opens again."""
+        self._list = ft.ListView(height=LIST_HEIGHT, width=MENU_WIDTH)
         self._search = ft.TextField(
             hint_text=t("players.search_country"),
             prefix_icon=ft.Icons.SEARCH,
@@ -77,9 +89,20 @@ class CountryPicker:
                 padding=ft.Padding.only(left=4, right=2),
                 shape=ft.RoundedRectangleBorder(radius=4),
             ),
-            on_open=lambda _: self._reset(),
+            on_open=lambda _: self._open(),
+            on_close=self._close,
         )
-        self.control = ft.Container(self._button, width=FLAG_WIDTH + 36)
+        # A lone SubmenuButton opens on hover; as the top item of a menu bar it opens on click.
+        bar = ft.MenuBar(
+            controls=[self._button],
+            style=ft.MenuStyle(
+                bgcolor=ft.Colors.TRANSPARENT,
+                shadow_color=ft.Colors.TRANSPARENT,
+                elevation=0,
+                padding=0,
+            ),
+        )
+        self.control = ft.Container(bar, width=FLAG_WIDTH + 36)
 
     @staticmethod
     def _face(code: str) -> ft.Row:
@@ -102,14 +125,32 @@ class CountryPicker:
         )
 
     def _filter(self, query: str) -> None:
-        self._list.controls = [self._rows[c.code] for c in search_phone_countries(query)]
+        self._list.controls = [self._country_row(c) for c in search_phone_countries(query)]
         self._list.update()
 
-    def _reset(self) -> None:
+    def _country_row(self, country: PhoneCountry) -> ft.MenuItemButton:
+        row = self._rows.get(country.code)
+        if row is None:
+            row = self._rows[country.code] = self._row(country)
+        return row
+
+    def _open(self) -> None:
+        """Fill the menu with every country, search cleared."""
+        self._opened += 1
         if self._search.value:
             self._search.value = ""
             self._search.update()
-            self._filter("")
+        self._filter("")
+
+    async def _close(self, _: ft.Event[ft.SubmenuButton] | None) -> None:
+        """Empty the menu, after ``CLOSE_GRACE``, so its rows aren't part of the page while it is shut."""
+        opened = self._opened
+        await asyncio.sleep(CLOSE_GRACE)
+        if opened != self._opened:
+            return
+        self._list.controls = []
+        self._rows.clear()
+        self._list.update()
 
     def _pick(self, country: PhoneCountry) -> None:
         self._button.content = self._face(country.code)

@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.249938
-Revised: 2026/10/07 10:04:01.199333
+Revised: 2026/10/09 19:08:55.135461
 
-Settings: store events from Bandai TCG+ (search radius, which ones alert,
-favourite stores).
+Settings: store events from Bandai TCG+ (search radius, alert radius,
+favourite stores). Which store event types alert is under Alerts.
 """
 
 import flet as ft
@@ -82,11 +82,6 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
     return section(
         t("settings.stores.title"),
         switch_setting(t("settings.stores.enabled"), current.enabled, saver(settings, "stores.enabled")),
-        switch_setting(
-            t("settings.stores.alert_new"),
-            settings.current.alerts.new_store_events,
-            saver(settings, "alerts.new_store_events"),
-        ),
         numbers,
         ft.Text(t("settings.stores.favourites"), size=13),
         favourites,

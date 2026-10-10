@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/07 16:17:27.480531
+Revised: 2026/10/09 15:18:56.635293
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -18,7 +18,7 @@ from bounty_board.application.ports.settings import SMTP_PASSWORD, TELEGRAM_TOKE
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.domain.geo import Coordinates, Place
-from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, regional
+from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, product, regional
 
 
 def seed(wired, *regionals):
@@ -241,3 +241,51 @@ def test_a_page_without_a_prize_table_does_not_force_a_check_at_every_start(wire
     wired.check.run()
     assert {v.regional.page_url for v in wired.board.regionals() if not v.prizes} == {fest}
     assert not wired.scheduler._missing_prizes()
+
+
+def test_start_checks_at_once_when_the_product_list_was_never_read(wired):
+    seed(wired, regional())  # a check from before products were read: none stored
+    assert wired.scheduler._products_never_read()
+    wired.product_source.result = [product()]
+    stored = threading.Event()
+    wired.scheduler.subscribe(lambda: stored.set() if wired.products.listing() else None)
+    wired.scheduler.start()
+    try:
+        assert stored.wait(timeout=5)  # the forced check read the list
+    finally:
+        wired.scheduler.stop(timeout=5)
+
+
+def test_no_forced_check_once_products_are_stored_or_before_any_check(wired):
+    assert not wired.scheduler._products_never_read()  # fresh install: the first check is due anyway
+    wired.product_source.result = [product()]
+    wired.check.run()
+    assert not wired.scheduler._products_never_read()
+
+
+def test_products_check_reads_only_the_product_list_and_sends_its_alerts(wired, clock):
+    seed(wired, regional())  # also the first, quiet product read (an empty list)
+    wired.product_source.result = [product()]
+    wired.products.update()
+    clock.advance(minutes=5)
+    reads, pages_before = wired.product_source.reads, len(wired.board.pages())
+    wired.product_source.result = [
+        product(),
+        product(link="https://example.test/p/eb05.html", title="EB-05", release_date=None),
+    ]
+    seen = []
+    wired.scheduler.subscribe(lambda: seen.append(wired.scheduler.checking_products))
+    wired.scheduler.trigger_products_check()
+    wired.scheduler.run_once()
+    assert wired.product_source.reads == reads + 1
+    assert seen == [True, False] and not wired.scheduler.checking
+    assert wired.board.notifications()[0].kind == "new_product"
+    assert len(wired.board.pages()) == pages_before
+
+
+def test_a_due_full_check_also_covers_a_requested_products_check(wired):
+    wired.scheduler.trigger_products_check()
+    wired.scheduler.run_once()  # nothing checked yet: the full check is due and reads products too
+    assert wired.product_source.reads == 1
+    wired.scheduler.run_once()
+    assert wired.product_source.reads == 1  # the request was served by the full check

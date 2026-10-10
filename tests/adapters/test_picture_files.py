@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.960517
-Revised: 2026/10/07 14:44:37.067318
+Revised: 2026/10/09 18:29:37.616251
 
 ``HttpPictureFiles`` against mocked HTTP and a temporary folder.
 """
@@ -29,11 +29,11 @@ def files(tmp_path):
 @respx.mock
 def test_download_saves_under_the_urls_blake3_name(files, tmp_path):
     route = respx.get(URL).respond(200, content=b"\x89img")
-    assert not files.has(URL) and files.read(URL) is None
+    assert not files.has(URL) and files.local_path(URL) is None
     files.download(URL)
     path = tmp_path / "pictures" / (blake3(URL.encode()).hexdigest() + ".webp")
     assert files.path_for(URL) == path and path.read_bytes() == b"\x89img"
-    assert files.has(URL) and files.read(URL) == b"\x89img"
+    assert files.has(URL) and files.local_path(URL) == str(path.resolve())
     assert route.calls.last.request.headers["User-Agent"] == USER_AGENT
     assert not list(path.parent.glob("*.part"))
 
@@ -77,13 +77,18 @@ def test_unwritable_folder_raises(tmp_path):
         HttpPictureFiles(blocker, client).download(URL)
 
 
-def test_unreadable_copy_reads_as_missing(files, monkeypatch):
+def test_a_half_written_copy_is_not_a_saved_picture(files):
     path = files.path_for(URL)
     path.parent.mkdir(parents=True)
-    path.write_bytes(b"img")
+    path.with_name(path.name + ".part").write_bytes(b"im")
+    assert files.local_path(URL) is None and not files.has(URL)
 
-    def broken(self):
-        raise OSError("locked")
 
-    monkeypatch.setattr(type(path), "read_bytes", broken)
-    assert files.read(URL) is None
+@respx.mock
+def test_the_kind_of_picture_is_named_in_the_log(tmp_path, caplog):
+    respx.get(URL).respond(404)
+    with httpx.Client() as client:
+        files = HttpPictureFiles(tmp_path / "products", client, kind="product picture")
+        with pytest.raises(PictureError):
+            files.download(URL)
+    assert caplog.records[-1].getMessage() == f"product picture {URL} unavailable: HTTP 404 Not Found"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/10/07 08:42:50.144300
+Revised: 2026/10/09 12:59:38.738817
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -18,8 +18,10 @@ from bounty_board.domain.events import FieldChange
 from bounty_board.domain.preferences import StoreEventSettings, from_dict, to_dict
 from bounty_board.domain.pricing import Money
 from bounty_board.domain.store_events import (
+    ALL_STORE_EVENT_KINDS,
     OTHER_KIND,
     StoredStoreEvent,
+    alert_kind,
     diff_store_events,
     fee_text,
     store_event_changes,
@@ -27,6 +29,8 @@ from bounty_board.domain.store_events import (
     store_event_kinds,
 )
 from tests.fakes import MADRID, store_event
+
+ST = "Store Tournament"
 
 
 def always(_):
@@ -84,19 +88,42 @@ def test_store_name_and_coordinates_are_not_tracked_changes():
 
 def test_favourite_stores_always_alert_others_by_distance():
     s = StoreEventSettings(alert_radius_km=10, favourite_stores=[7])
-    assert s.alerts_for(7, 500.0) and s.alerts_for(7, None)
-    assert s.alerts_for(8, 9.9) and not s.alerts_for(8, 10.1) and not s.alerts_for(8, None)
+    assert s.alerts_for(7, 500.0, ST) and s.alerts_for(7, None, ST)
+    assert s.alerts_for(8, 9.9, ST) and not s.alerts_for(8, 10.1, ST) and not s.alerts_for(8, None, ST)
 
 
 def test_alert_radius_zero_means_favourites_only():
     s = StoreEventSettings(alert_radius_km=0, favourite_stores=[7])
-    assert not s.alerts_for(8, 0.1) and s.alerts_for(7, 0.1)
+    assert not s.alerts_for(8, 0.1, ST) and s.alerts_for(7, 0.1, ST)
+
+
+def test_every_store_event_type_alerts_by_default():
+    assert StoreEventSettings().alert_kinds == list(ALL_STORE_EVENT_KINDS)
+    assert ALL_STORE_EVENT_KINDS[-1] == OTHER_KIND and "Pre-release" in ALL_STORE_EVENT_KINDS
+
+
+def test_types_turned_off_never_alert_not_even_at_favourite_stores():
+    s = StoreEventSettings(alert_radius_km=10, favourite_stores=[7], alert_kinds=["Pre-release"])
+    assert not s.alerts_for(8, 1.0, ST) and not s.alerts_for(7, 1.0, ST)
+    assert s.alerts_for(8, 1.0, "Pre-release") and s.alerts_for(7, 500.0, "Pre-release")
+    assert s.near_enough(7, 500.0) and s.near_enough(8, 1.0) and not s.near_enough(8, 11.0)
+
+
+def test_no_type_picked_means_no_store_alerts():
+    s = StoreEventSettings(favourite_stores=[7], alert_kinds=[])
+    assert not any(s.alerts_for(7, 0.0, k) for k in ALL_STORE_EVENT_KINDS)
 
 
 def test_store_settings_survive_a_round_trip():
     data = to_dict(from_dict({"stores": {"radius_km": 50, "favourite_stores": [3, 9]}}))
     assert data["stores"]["radius_km"] == 50 and data["stores"]["favourite_stores"] == [3, 9]
     assert data["stores"]["alert_radius_km"] == 10 and data["view"]["stores"]["favourites_only"] is False
+    assert data["stores"]["alert_kinds"] == list(ALL_STORE_EVENT_KINDS)
+
+
+def test_alert_types_survive_a_round_trip():
+    data = to_dict(from_dict({"stores": {"alert_kinds": ["Pirates Party", OTHER_KIND]}}))
+    assert data["stores"]["alert_kinds"] == ["Pirates Party", OTHER_KIND]
 
 
 def test_new_store_event_alert_reads_like_the_card():
@@ -149,7 +176,15 @@ def test_removed_and_registration_alerts():
         ("OP-14 Release Event", "Release Event"),
         ("Treasure Cup 2026", "Treasure Cup"),
         ("Standard Battle October", "Store Tournament"),
-        ("Learn to play day", OTHER_KIND),
+        ("Learn to play day", "Learn to play day"),
+        ("Girls Cup 2026 Vol.1", "Girls Cup"),
+        ("ONE PIECE CARD GAME Girls Cup - October", "Girls Cup"),
+        ("[Official Shop] Kid's Cup", "Kid's Cup"),
+        ("[October] Meet-up event [ID,MY,PH,SG]", "Meet-up event"),
+        ("[Oct-Dec 2026] OP 8 PACKS BATTLE", "8 PACKS BATTLE"),
+        ("Marineford Showdown May 2026", "Marineford Showdown"),
+        ("Instant Event", "Instant Event"),
+        ("[October 2026] (EU)", OTHER_KIND),
         ("", OTHER_KIND),
     ],
 )
@@ -158,15 +193,31 @@ def test_series_title_gives_the_event_type(series, kind):
     assert store_event(series=series).kind == kind
 
 
-def test_types_present_come_in_display_order_other_last():
+def test_types_present_come_known_first_then_named_a_to_z_other_last():
     events = [
         store_event(1, series="Pirates Party 2026 Vol.3"),
         store_event(2, series="Learn to play day"),
         store_event(3),
         store_event(4),
+        store_event(5, series="Girls Cup 2026"),
+        store_event(6, series="[2026]"),
     ]
-    assert store_event_kinds(events) == ["Store Tournament", "Pirates Party", OTHER_KIND]
+    assert store_event_kinds(events) == [
+        "Store Tournament",
+        "Pirates Party",
+        "Girls Cup",
+        "Learn to play day",
+        OTHER_KIND,
+    ]
     assert store_event_kinds([]) == []
+
+
+def test_types_named_from_their_title_alert_as_other():
+    assert alert_kind("Girls Cup") == OTHER_KIND and alert_kind("Pirates Party") == "Pirates Party"
+    assert alert_kind(OTHER_KIND) == OTHER_KIND
+    s = StoreEventSettings(alert_radius_km=10, alert_kinds=[OTHER_KIND])
+    assert s.kind_alerts("Girls Cup") and s.alerts_for(8, 1.0, "Girls Cup") and not s.kind_alerts(ST)
+    assert not StoreEventSettings(alert_kinds=[ST]).kind_alerts("Girls Cup")
 
 
 def test_store_filters_round_trip_types_and_open_store():

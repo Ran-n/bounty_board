@@ -17,6 +17,7 @@ dependencies = [
     "pillow>=11.1",
     "blake3>=1.0",
     "tzdata>=2025.2",
+    "pywebview>=6.2",
 ]
 
 [project.scripts]
@@ -46,11 +47,12 @@ exclude = ["**/__pycache__"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--import-mode=importlib -m 'not live'"
+addopts = "--import-mode=importlib -m 'not live and not desktop'"
 markers = [
     "property: hypothesis-driven property-based test",
     "ui: builds real Flet control trees against a fake Page",
     "live: reads the real official site; deselected unless run with -m live",
+    "desktop: opens the real window and takes over the mouse; deselected unless run with -m desktop",
 ]
 
 [tool.coverage.run]

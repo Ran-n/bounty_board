@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/07 08:34:35.575450
+Revised: 2026/10/09 18:29:36.585854
 
-Background worker: checks the site every N hours (sooner after a failure),
+Background worker: checks the site every N hours (sooner after a failure, and
+at start-up when an upgrade left something never read: prizes, products),
 sends timed alerts every minute, and after each check looks things up in the
-background: new venues on the map, ticket prices, then local copies of
-prize pictures.
+background: new venues on the map, ticket prices, local copies of prize
+pictures, then any lookups passed as ``also`` (product pictures, the user's TCG+ entries). The
+product list can also be read on its own, when asked (``trigger_products_check``).
 
 Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
 Listeners are called on the worker thread whenever data may have changed.
@@ -16,7 +18,7 @@ Listeners are called on the worker thread whenever data may have changed.
 import datetime as dt
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from bounty_board.application.check_site import CheckSite
 from bounty_board.application.clock import Clock
@@ -25,6 +27,7 @@ from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
 from bounty_board.application.prize_pictures import PrizePictures
+from bounty_board.application.products import Products
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
 
@@ -32,6 +35,9 @@ logger = logging.getLogger("bounty_board.application.scheduler")
 
 RETRY_AFTER_FAILURE = dt.timedelta(minutes=15)
 TICK_SECONDS = 60.0
+
+type Lookup = tuple[str, Callable[[threading.Event], bool]]
+"""A named background lookup: called with the stop flag, returns whether data changed."""
 
 
 class Scheduler:
@@ -44,9 +50,11 @@ class Scheduler:
         geocode: GeocodeVenues,
         prices: TicketPrices,
         pictures: PrizePictures,
+        products: Products,
         settings: SettingsRepository,
         clock: Clock,
         tick_seconds: float = TICK_SECONDS,
+        also: Sequence[Lookup] = (),
     ) -> None:
         self._uow = uow
         self._check = check
@@ -55,16 +63,21 @@ class Scheduler:
         self._geocode = geocode
         self._prices = prices
         self._pictures = pictures
+        self._products = products
         self._settings = settings
         self._clock = clock
         self._tick = tick_seconds
+        self._also = tuple(also)
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._force_check = False
+        self._force_products = False
         self._thread: threading.Thread | None = None
         self._lookup_thread: threading.Thread | None = None
         self._listeners: list[Callable[[], None]] = []
         self.checking = False
+        self.checking_products = False
+        """Reading the product list on its own (a full check reads it too, under ``checking``)."""
         self.last_error = ""
 
     def subscribe(self, listener: Callable[[], None]) -> None:
@@ -74,6 +87,9 @@ class Scheduler:
         if self._missing_prizes():
             logger.info("Regionals stored without prizes (upgraded database); checking now")
             self._force_check = True
+        elif self._products_never_read():
+            logger.info("checked before but the product list was never read (upgraded database); checking now")
+            self._force_check = True
         self._thread = threading.Thread(target=self._loop, name="bounty-board-scheduler", daemon=True)
         self._thread.start()
         self._start_lookups()  # catch up on venues, prices and pictures left over from a previous session
@@ -81,6 +97,11 @@ class Scheduler:
 
     def trigger_check(self) -> None:
         self._force_check = True
+        self._wake.set()
+
+    def trigger_products_check(self) -> None:
+        """Read the product list now, without the rest of a check."""
+        self._force_products = True
         self._wake.set()
 
     def stop(self, timeout: float = 10.0) -> None:
@@ -109,11 +130,20 @@ class Scheduler:
             tracked, prizes = uow.events.regionals(), uow.prizes.all()
         return not prizes and any(t.removed_at is None for t in tracked)
 
+    def _products_never_read(self) -> bool:
+        """A check has run but no product list is stored: a database from before products were read (migration
+        0009), which would otherwise show an empty Products tab until the next check is due."""
+        with self._uow() as uow:
+            return uow.runs.last_successful() is not None and uow.products.last_read() is None
+
     def run_once(self) -> None:
         """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""
         if self._force_check or self.check_due():
-            self._force_check = False
+            self._force_check = self._force_products = False  # a full check reads the product list too
             self._run_check()
+        elif self._force_products:
+            self._force_products = False
+            self._run_products_check()
         else:
             due = self._timed.due()
             if due:
@@ -138,9 +168,20 @@ class Scheduler:
         try:
             self._check.run()
         finally:
-            self.checking = False
+            self.checking = self.checking_products = False  # a requested products check was served too
             self._notify()
         self._start_lookups()
+
+    def _run_products_check(self) -> None:
+        self.checking_products = True
+        self._notify()
+        try:
+            update = self._products.update()
+            if update.alerts:
+                self._dispatcher.dispatch(update.alerts)
+        finally:
+            self.checking_products = False
+            self._notify()
 
     def _start_lookups(self) -> None:
         if self._lookup_thread is not None and self._lookup_thread.is_alive():
@@ -151,6 +192,7 @@ class Scheduler:
                 ("venue geocoding", self._geocode.fill_missing),
                 ("ticket prices", self._prices.refresh),
                 ("prize pictures", self._pictures.fill_missing),
+                *self._also,
             ):
                 if self._stop.is_set():
                     return

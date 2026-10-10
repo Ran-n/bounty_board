@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/07 16:17:28.476077
+Revised: 2026/10/10 00:18:37.782001
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -19,11 +19,11 @@ from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.ui import flags, themes
 from bounty_board.ui.shell import MAP_TAB, TAB_IDS, Shell
 from bounty_board.ui.views.events import EventsView
-from bounty_board.ui.views.map import FOCUS_ZOOM, PIN_WIDTH, TILES, MapView
+from bounty_board.ui.views.map import DETAIL_ZOOM, FOCUS_ZOOM, PIN_WIDTH, TILES, MapView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import texts, walk, zoom_map
 
 pytestmark = pytest.mark.ui
 
@@ -141,6 +141,7 @@ def test_map_pins_show_date_and_price(fake_page, services, seeded, uow, clock):
     set_price(uow, clock, organizer(services, "Soon").id, Money(3800, "EUR"))
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, 6)
     assert pin_texts(view) == [
         "Bordeaux / Regional / 07 NOV",
         "Porto / Regional / 10 OCT · €38",
@@ -149,16 +150,121 @@ def test_map_pins_show_date_and_price(fake_page, services, seeded, uow, clock):
     assert view._status.value == "3 upcoming tournaments on the map"
 
 
-def test_map_pins_are_full_labels_at_any_zoom_with_the_country_flag(fake_page, services, seeded, uow, clock):
+def test_map_pins_are_full_labels_with_the_country_flag(fake_page, services, seeded, uow, clock):
     locate(uow, clock)
     view = MapView(fake_page, services)
-    view.refresh()  # framed on every pin, however far out that is
+    view.refresh()
+    zoom_map(view, 6)
     assert {m.width for m in view._markers.markers} == {PIN_WIDTH}
-    assert view._map.on_position_change is None  # nothing swaps pins as the zoom changes
     porto = next(m for m in view._markers.markers if "Porto" in texts(m.content))
     assert texts(porto.content)[0] == "Porto"  # the city is the top line
     [flag] = [c for c in walk(porto.content) if isinstance(c, ft.Image)]
     assert flag.src == flags.flag("PT")
+
+
+def test_map_merges_pins_that_would_overlap_and_splits_them_when_zooming_in(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    with uow() as u:  # Bordeaux's venue placed by Braga, a few pixels from Porto at the detail zoom
+        u.venues.put("Bordeaux, France", Place(Coordinates(41.55, -8.42), "FR"), clock())
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, DETAIL_ZOOM)
+    assert pin_texts(view) == ["2 places", "Sydney / Regional / 20 OCT"]
+    merged = next(m for m in view._markers.markers if "2 places" in texts(m.content))
+    assert [c.src for c in walk(merged.content) if isinstance(c, ft.Image)] == [flags.flag("PT"), flags.flag("FR")]
+    assert merged.content.content.tooltip == "Porto\nBordeaux\nfrom 10 OCT · 2 events"
+
+    fake_page.run_task.reset_mock()
+    merged.content.on_tap(None)  # zooms in on the pair, on the page loop
+    fake_page.run_task.assert_called_once()
+    assert not view._panel.visible
+
+    fake_page.update.reset_mock()
+    zoom_map(view, 10)
+    assert len(view._markers.markers) == 3
+    fake_page.update.assert_called_once()
+    zoom_map(view, 10.5)  # nothing merges or splits: the window isn't told
+    fake_page.update.assert_called_once()
+    zoom_map(view, DETAIL_ZOOM)
+    assert len(view._markers.markers) == 2
+
+
+def compact(view):
+    """The compact pins' (latitude, longitude, badge texts, tooltip), in drawing order."""
+    return [
+        (m.coordinates.latitude, m.coordinates.longitude, texts(m.content), m.content.content.tooltip)
+        for m in view._markers.markers
+    ]
+
+
+def test_map_zoomed_out_shows_a_compact_pin_on_each_city(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)
+    pins = compact(view)
+    assert sorted((round(lat, 6), round(lon, 6)) for lat, lon, _, _ in pins) == [
+        (-33.87, 151.21),
+        (41.15, -8.61),
+        (44.84, -0.58),
+    ]
+    assert all(badge == [] for _, _, badge, _ in pins)  # no counts, no "places" pill
+    assert [tip for *_, tip in pins] == [  # later events first: the soonest is drawn on top
+        "Bordeaux · Regional · 07 NOV",
+        "Sydney · Regional · 20 OCT",
+        "Porto · Regional · 10 OCT",
+    ]
+
+
+def test_map_venues_on_one_spot_share_a_compact_pin_that_zooms_in(fake_page, services, seeded, uow, clock):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    locate(uow, clock)
+    with uow() as u:  # Bordeaux's venue moved across Porto
+        u.venues.put("Bordeaux, France", Place(Coordinates(41.17, -8.63)), clock())
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)
+    shared = next(m for m in view._markers.markers if texts(m.content) == ["2"])
+    assert (shared.coordinates.latitude, shared.coordinates.longitude) == pytest.approx((41.16, -8.62), abs=1e-3)
+    assert shared.content.content.tooltip == "Porto · Regional · 10 OCT\nBordeaux · Regional · 07 NOV"
+    view._map.move_to = AsyncMock()
+    fake_page.run_task.reset_mock()
+    shared.content.on_tap(None)
+    asyncio.run(fake_page.run_task.call_args.args[0]())
+    assert view._map.move_to.await_args.args[1] >= DETAIL_ZOOM
+    assert not view._panel.visible
+
+
+def test_map_tapping_a_compact_pin_opens_its_panel(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)
+    porto = next(m for m in view._markers.markers if m.content.content.tooltip.startswith("Porto"))
+    porto.content.on_tap(None)
+    assert view._panel.visible and "Porto, Portugal" in texts(view._panel)
+    palette = themes.active()
+    last = view._markers.markers[-1]  # the selected pin is drawn on top, in the selected colour
+    assert last.content.content.tooltip.startswith("Porto")
+    assert any(isinstance(c, ft.Container) and c.rotate and c.bgcolor == palette.fg for c in walk(last.content))
+
+
+def test_map_switches_level_at_the_detail_zoom_without_rebuilding(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    built = view._holder.content
+    zoom_map(view, DETAIL_ZOOM - 0.5)
+    assert all(texts(m.content) == [] for m in view._markers.markers)
+    fake_page.update.reset_mock()
+    zoom_map(view, DETAIL_ZOOM + 1)
+    assert "Porto / Regional / 10 OCT" in pin_texts(view)
+    fake_page.update.assert_called_once()
+    zoom_map(view, DETAIL_ZOOM - 1)
+    assert all(texts(m.content) == [] for m in view._markers.markers)
+    assert view._holder.content is built
 
 
 def test_map_shares_one_pin_per_venue(fake_page, services, wired, uow, clock):
@@ -174,6 +280,7 @@ def test_map_shares_one_pin_per_venue(fake_page, services, wired, uow, clock):
         u.venues.put("Utrecht, Netherlands", Place(Coordinates(52.09, 5.12)), clock())
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, 6)
     assert pin_texts(view) == ["Utrecht / Regional / from 05 DEC · 2 events"]
     view._markers.markers[0].content.on_tap(None)
     shown = texts(view._panel)
@@ -184,6 +291,7 @@ def test_map_panel_opens_expands_prizes_and_closes(fake_page, services, seeded, 
     locate(uow, clock)
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, 6)
     view._markers.markers[0].content.on_tap(None)
     assert view._panel.visible
     first(view._panel, ft.TextButton, content="Prizes").on_click(None)
@@ -196,6 +304,7 @@ def test_map_region_chips_are_saved_and_restored(fake_page, services, seeded, uo
     locate(uow, clock)
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, 6)
     first(view.control, ft.Chip, label="Oceania").on_select(None)
     assert services.settings.current.view.map.regions == ["Europe"]
     europe = ["Bordeaux / Regional / 07 NOV", "Porto / Regional / 10 OCT"]
@@ -203,6 +312,7 @@ def test_map_region_chips_are_saved_and_restored(fake_page, services, seeded, uo
 
     again = MapView(fake_page, services)
     again.refresh()
+    zoom_map(again, 6)
     assert pin_texts(again) == europe
     first(again.control, ft.Chip, label="Oceania").on_select(None)
     assert services.settings.current.view.map.regions is None  # every region again
@@ -212,6 +322,7 @@ def test_map_all_chip_clears_and_restores_every_region(fake_page, services, seed
     locate(uow, clock)
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, 6)
     first(view._regions.control, ft.Chip, label="All").on_select(None)
     assert view._markers.markers == [] and services.settings.current.view.map.regions == []
     first(view._regions.control, ft.Chip, label="All").on_select(None)
@@ -274,9 +385,24 @@ def test_map_home_pin(fake_page, services):
     services.settings.update(set_home)
     view = MapView(fake_page, services)
     view.refresh()
+    zoom_map(view, DETAIL_ZOOM)
     marker_layers = [layer for layer in view._holder.content.layers if isinstance(layer, fm.MarkerLayer)]
     assert marker_layers[0].markers[0].content.tooltip == "Home: Vigo"
-    assert marker_layers[1] is view._markers  # events drawn above home
+    assert marker_layers[1] is view._markers  # labelled pins drawn above home
+
+
+def test_map_home_pin_sits_above_compact_pins(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+
+    def set_home(s):
+        s.home.label, s.home.latitude, s.home.longitude = "Vigo", 42.24, -8.72
+
+    services.settings.update(set_home)
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)
+    assert view._home_layer.markers == []
+    assert view._markers.markers[-1].content.tooltip == "Home: Vigo"
 
 
 def test_map_pick_home_by_clicking(fake_page, services, wired):
@@ -292,6 +418,7 @@ def test_map_pick_home_by_clicking(fake_page, services, wired):
     home = services.settings.current.home
     assert (home.latitude, home.longitude) == (42.43, -8.64) and home.label.startswith("Map point")
     assert not button.selected and not view._status.value.startswith("Click the map")
+    zoom_map(view, DETAIL_ZOOM)
     assert view._home_layer.markers[0].coordinates == fm.MapLatitudeLongitude(42.43, -8.64)
     assert wired.scheduler._force_check  # stores are searched around the new home right away
     fake_page.show_dialog.assert_called()

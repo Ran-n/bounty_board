@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/07 08:42:53.088445
+Revised: 2026/10/09 14:51:28.757962
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -10,7 +10,9 @@ The very first check sends one summary instead of one alert per event (and
 quietly logs the reminders that summary already covers).
 
 Store events (Bandai TCG+) are searched in the same run, before the official
-site, so a site outage doesn't hold their alerts back.
+site, so a site outage doesn't hold their alerts back. The product list is
+read in the same run too, and its alerts go out even when the event list
+can't be read.
 """
 
 import datetime as dt
@@ -23,6 +25,7 @@ from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import EventSource, SiteLayoutError, SourceError
 from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
+from bounty_board.application.products import Products
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.domain import alerts
@@ -48,6 +51,7 @@ class CheckSite:
         uow: UnitOfWorkFactory,
         source: EventSource,
         stores: StoreEvents,
+        products: Products,
         dispatcher: Dispatcher,
         timed: TimedAlerts,
         settings: SettingsRepository,
@@ -56,6 +60,7 @@ class CheckSite:
         self._uow = uow
         self._source = source
         self._stores = stores
+        self._products = products
         self._dispatcher = dispatcher
         self._timed = timed
         self._settings = settings
@@ -67,29 +72,30 @@ class CheckSite:
             run_id = uow.runs.start(self._clock())
             first_run = uow.events.is_empty()
         stores = self._stores.update()
+        products = self._products.update()
+        early = stores.alerts + products.alerts
         try:
             pages = self._source.fetch_event_pages()
         except SiteLayoutError as ex:
             logger.error("site check failed: %s", ex)
-            self._dispatcher.dispatch([alerts.site_warning(str(ex)), *stores.alerts])
+            self._dispatcher.dispatch([alerts.site_warning(str(ex)), *early])
             return self._finish(run_id, _failed(str(ex), stores.found), first_run)
         except SourceError as ex:
             logger.warning("site check failed: %s", ex)
-            self._dispatcher.dispatch(stores.alerts)
+            self._dispatcher.dispatch(early)
             return self._finish(run_id, _failed(str(ex), stores.found), first_run)
 
         found, warnings, regional_count, problems = self._update(
             pages, self._clock(), self._settings.current, first_run
         )
-        if stores.problem:
-            problems.append(stores.problem)
+        problems += [p for p in (stores.problem, products.problem) if p]
         if first_run:
-            # Store events found before the official site was ever read can't wait for the summary.
-            self._dispatcher.dispatch(stores.alerts + warnings)
+            # Store events and products found before the event list was ever read can't wait for the summary.
+            self._dispatcher.dispatch(early + warnings)
             self._first_run_summary(pages)
-            sent = 1 + len(stores.alerts) + len(warnings)
+            sent = 1 + len(early) + len(warnings)
         else:
-            found += warnings + stores.alerts + self._timed.due()
+            found += warnings + early + self._timed.due()
             self._dispatcher.dispatch(found)
             sent = len(found)
         outcome = RunOutcome(True, len(pages), regional_count, sent, "\n".join(problems), stores.found)

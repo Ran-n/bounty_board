@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/10/07 10:04:00.768025
+Revised: 2026/10/10 00:27:08.143585
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
 event series, time, address, distance, entry fee, places and registration
-opening. Search, the event type chips, "Favourites only" and "Show past" are
-remembered between runs. "Map" opens the app's Map tab on the store (Google
+opening, and a chip per player signed in to TCG+ to register or cancel
+them (``store_entry``). Search, the event type menu (a checklist with how
+many events of each type the other filters leave), "Favourites only" and
+"Show past" are remembered between runs. "Map" opens the app's Map tab on the store (Google
 Maps only when it has no coordinates).
 
 Clicking a store's name opens its page in place of the list: address,
@@ -17,6 +19,7 @@ favourite, and all its events. The open store is remembered between runs.
 """
 
 import datetime as dt
+from collections import Counter
 from collections.abc import Callable
 from itertools import groupby
 
@@ -32,9 +35,10 @@ from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label, local_stamp, maps_link
 from bounty_board.ui.views.card_cache import CardCache
-from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.check_menu import CheckMenu
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
+from bounty_board.ui.views.store_entry import EntryActions
 
 
 class StoresView:
@@ -45,6 +49,7 @@ class StoresView:
         self._s = services
         self._show_on_map = show_on_map or (lambda v: self._open(maps_link(v.event.address)))
         self._cards = CardCache()
+        self._entry = EntryActions(page, services, self._render_and_update)
         saved = services.settings.current.view.stores
         self._views: list[StoreEventView] = []
         self._expanded: set[int] = set()
@@ -64,13 +69,14 @@ class StoresView:
             label=t("filter.favourites_only"), value=saved.favourites_only, on_change=lambda _: self._changed()
         )
         self._past = ft.Switch(label=t("filter.show_past"), value=saved.show_past, on_change=lambda _: self._changed())
-        self._types = ChipFilter(saved.types, self._changed, kind_label)
+        self._types = CheckMenu(
+            saved.types, self._changed, kind_label, title=t("filter.type"), tooltip=t("badge.event_type")
+        )
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         self._filters = ft.Column(
             [
-                ft.Row([self._search], spacing=8),
-                self._types.control,
+                ft.Row([self._search, self._types.control], spacing=8),
                 ft.Row([self._favourites, self._past, ft.Container(expand=True), self._count]),
             ],
             spacing=10,
@@ -79,7 +85,7 @@ class StoresView:
 
     def refresh(self) -> None:
         self._views = self._s.board.store_events()
-        self._types.set_options(store_event_kinds(v.event for v in self._views))
+        self._entry.refresh()
         self._render()
 
     def save_into(self, s: Settings) -> None:
@@ -91,16 +97,19 @@ class StoresView:
         f.open_store = self._store
 
     def visible(self) -> list[StoreEventView]:
+        kinds = self._types.selected
+        return [v for v in self._unfiltered_by_type() if v.event.kind in kinds]
+
+    def _unfiltered_by_type(self) -> list[StoreEventView]:
+        """Events the search, "Favourites only" and "Show past" leave, of any type."""
         now = self._s.board.now()
         needle = (self._search.value or "").strip().casefold()
-        kinds = self._types.selected
 
         def shown(v: StoreEventView) -> bool:
             e = v.event
             return (
                 (bool(self._past.value) or not v.is_past(now))
                 and (not self._favourites.value or v.favourite)
-                and e.kind in kinds
                 and (not needle or needle in f"{e.store_name} {e.address} {e.series} {e.kind}".casefold())
             )
 
@@ -116,6 +125,9 @@ class StoresView:
         self._changed()
 
     def _render(self) -> None:
+        kinds = store_event_kinds(v.event for v in self._views)
+        left = Counter(v.event.kind for v in self._unfiltered_by_type())
+        self._types.set_options(kinds, {k: left[k] for k in kinds})
         own = self.store_events(self._store) if self._store is not None else []
         if not own:
             self._store = None  # no longer listed near home: back to the list
@@ -158,6 +170,7 @@ class StoresView:
             v.is_past(now),
             opens is not None and opens <= now,
             tuple(history) if history is not None else None,
+            self._entry.key(v),
         )
         return self._cards.get(key, lambda: self._card(v, now, today, history, in_store))
 
@@ -224,9 +237,11 @@ class StoresView:
 
     def _alert_note(self, v: StoreEventView) -> str:
         stores = self._s.settings.current.stores
+        if not stores.kind_alerts(v.event.kind):
+            return t("stores.alerts_kind_off", type=kind_label(v.event.kind))
         if v.favourite:
             return t("stores.alerts_favourite")
-        if stores.alerts_for(v.event.store_id, v.distance_km):
+        if stores.near_enough(v.event.store_id, v.distance_km):
             return t("stores.alerts_near", km=stores.alert_radius_km)
         if stores.alert_radius_km == 0:
             return t("stores.alerts_favourites_only")
@@ -270,6 +285,7 @@ class StoresView:
                 ft.Row(
                     _badges(v, now, today, self._s.settings.current.stores.remind_days_before), spacing=6, wrap=True
                 ),
+                *self._entry.row(v, now),
                 self._actions(v, history is not None, in_store),
                 *([history_panel(history)] if history is not None else []),
             ],
@@ -328,7 +344,7 @@ class StoresView:
         return ft.Row(buttons, spacing=2, wrap=True)
 
     def _open(self, url: str) -> None:
-        tk.open_url(self._page, url)
+        tk.open_url(self._page, self._s.browsers, url)
 
     def _toggle_favourite(self, store_id: int) -> None:
         self._s.stores.toggle_favourite(store_id)

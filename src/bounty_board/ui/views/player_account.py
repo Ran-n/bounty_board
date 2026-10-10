@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/08 14:06:48.045616
+Revised: 2026/10/10 01:54:49.709177
+
+The TCG+ account row on each player's card in the Players tab.
+
+"Sign in" opens the TCG+ sign-in window; once the player has signed in
+there, the session token is read from it and the window closes. While it is
+open the row says so and offers Cancel, and the other players' Sign in
+buttons are disabled (one window at a time). "Use a token" is the fallback:
+a field for the token copied by hand from the TCG+ site. Tokens go to the OS
+credential store, never to a file.
+"""
+
+import logging
+import threading
+from collections.abc import Callable
+
+import flet as ft
+
+from bounty_board.application.ports.settings import SecretVaultError
+from bounty_board.application.ports.site import SourceError
+from bounty_board.application.ports.store_entries import Area, SignedOutError, SignInWindowError
+from bounty_board.application.services import AppServices
+from bounty_board.application.store_entries import AccountTakenError
+from bounty_board.domain.players import Player
+from bounty_board.domain.store_entries import TcgPlusAccount
+from bounty_board.i18n import t
+from bounty_board.ui import themes
+from bounty_board.ui import toolkit as tk
+from bounty_board.ui.views.settings.fields import text_setting
+
+logger = logging.getLogger("bounty_board.ui.views.player_account")
+WINDOW_THREAD = "bounty-board-sign-in-window"
+
+
+class AccountRows:
+    def __init__(self, page: ft.Page, services: AppServices, rerender: Callable[[], None]) -> None:
+        self._page = page
+        self._s = services
+        self._rerender = rerender
+        self._token_open: set[int] = set()
+        """Players whose token field is showing."""
+        self._waiting: int | None = None
+        """The player whose sign-in window is open."""
+
+    def key(self, player: Player, account: TcgPlusAccount | None) -> tuple:
+        """Everything the row shows, for the card cache."""
+        return account, player.id in self._token_open, self._waiting
+
+    def control(self, player: Player, account: TcgPlusAccount | None) -> ft.Control:
+        icon = ft.Icon(ft.Icons.VERIFIED_USER if account else ft.Icons.PERSON_OUTLINE, size=18, color=tk.MUTED)
+        label = ft.Text(t("players.tcg_plus.label"), size=13, weight=ft.FontWeight.W_600)
+        if account is not None:
+            parts: list[ft.Control] = [
+                ft.Text(_signed_in_text(account), size=13),
+                ft.TextButton(
+                    t("players.tcg_plus.sign_out"), icon=ft.Icons.LOGOUT, on_click=lambda _: self._sign_out(player)
+                ),
+            ]
+        elif self._waiting == player.id:
+            parts = [
+                ft.ProgressRing(width=14, height=14, stroke_width=2),
+                ft.Text(t("players.tcg_plus.waiting"), size=13, color=tk.MUTED),
+                ft.TextButton(t("common.cancel"), icon=ft.Icons.CLOSE, on_click=lambda _: self._cancel_window()),
+            ]
+        else:
+            parts = [
+                ft.Text(t("players.tcg_plus.signed_out"), size=13, color=tk.MUTED),
+                ft.FilledTonalButton(
+                    t("players.tcg_plus.sign_in"),
+                    icon=ft.Icons.LOGIN,
+                    tooltip=t("players.tcg_plus.sign_in_tip"),
+                    disabled=self._waiting is not None,
+                    on_click=lambda _: self._open_window(player),
+                ),
+                ft.TextButton(
+                    t("players.tcg_plus.use_token"),
+                    icon=ft.Icons.KEY,
+                    tooltip=t("players.tcg_plus.use_token_tip"),
+                    style=ft.ButtonStyle(text_style=ft.TextStyle(size=12)),
+                    on_click=lambda _: self._toggle_token(player),
+                ),
+            ]
+        rows: list[ft.Control] = [
+            ft.Row([icon, label, *parts], spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        ]
+        if account is None and player.id in self._token_open:
+            rows.append(self._token_field(player))
+        return ft.Column(rows, spacing=6)
+
+    # ------------------------------------------------------------- actions
+
+    def _open_window(self, player: Player) -> None:
+        if self._waiting is not None:
+            return
+        self._waiting = player.id
+        self._token_open.discard(player.id)
+        self._rerender()
+        over = _app_area(self._page)
+        threading.Thread(target=self._sign_in_with_window, args=(player, over), name=WINDOW_THREAD, daemon=True).start()
+
+    def _sign_in_with_window(self, player: Player, over: Area | None) -> None:
+        """Worker thread: waits for the sign-in window, then hands the outcome to the page's event loop."""
+        account, problem = None, ""
+        try:
+            account = self._s.entries.sign_in_with_window(player.id, over)
+        except SignInWindowError as ex:
+            problem = t("players.tcg_plus.window_failed", error=ex)
+        except SignedOutError:
+            problem = t("players.tcg_plus.token_refused")
+        except AccountTakenError as ex:
+            problem = self._taken_text(player, ex)
+        except (SourceError, SecretVaultError) as ex:
+            problem = t("players.tcg_plus.failed", error=ex)
+
+        async def show() -> None:
+            self._waiting = None
+            if problem:
+                tk.show_message(self._page, problem, error=True)
+            elif account is not None:
+                tk.show_message(self._page, _done_text(player, account))
+            self._rerender()
+
+        try:
+            self._page.run_task(show)
+        except RuntimeError as ex:  # the window closed meanwhile
+            logger.info("TCG+ sign-in of player %d not shown: window already closed (%s)", player.id, ex)
+
+    def _cancel_window(self) -> None:
+        self._s.entries.close_sign_in_window()  # the worker then clears the waiting state
+
+    def _token_field(self, player: Player) -> ft.TextField:
+        def paste(text: str) -> str | None:
+            if not text.strip():
+                return None
+            try:
+                account = self._s.entries.sign_in_with_token(player.id, text)
+            except SignedOutError:
+                return t("players.tcg_plus.token_refused")
+            except AccountTakenError as ex:
+                return self._taken_text(player, ex)
+            except (SourceError, SecretVaultError) as ex:
+                return t("players.tcg_plus.failed", error=ex)
+            self._token_open.discard(player.id)
+            tk.show_message(self._page, _done_text(player, account))
+            self._rerender()
+            return None
+
+        return text_setting(
+            t("players.tcg_plus.token"), "", paste, hint=t("players.tcg_plus.token_hint"), password=True, width=420
+        )
+
+    def _toggle_token(self, player: Player) -> None:
+        self._token_open ^= {player.id}
+        self._rerender()
+
+    def _sign_out(self, player: Player) -> None:
+        try:
+            self._s.entries.sign_out(player.id)
+        except SecretVaultError as ex:
+            tk.show_message(self._page, t("settings.secret.save_failed", error=ex), error=True)
+        self._rerender()
+
+    def _taken_text(self, player: Player, ex: AccountTakenError) -> str:
+        other = next((p.handle for p in self._s.players.all() if p.id == ex.player_id), "?")
+        return t("players.tcg_plus.taken", other=other, player=player.handle)
+
+
+def _app_area(page: ft.Page) -> Area | None:
+    """Where the app's window is, to open the sign-in window over it; ``None`` when Flet doesn't say."""
+    w = page.window
+    if None in (w.left, w.top, w.width, w.height):
+        return None
+    return Area(int(w.left), int(w.top), int(w.width), int(w.height))
+
+
+def sign_in_window_look() -> dict[str, str]:
+    """The sign-in window's words and title-bar colours, in the current language and theme."""
+    p = themes.active()
+    return {
+        "title": t("players.tcg_plus.window_title"),
+        "loading": t("players.tcg_plus.loading"),
+        "close": t("common.close"),
+        "bg": p.surface,
+        "fg": p.fg,
+        "dim": p.fg_dim,
+        "line": p.outline,
+    }
+
+
+def _done_text(player: Player, account: TcgPlusAccount) -> str:
+    return t("players.tcg_plus.done", player=player.handle, account=_signed_in_text(account))
+
+
+def _signed_in_text(account: TcgPlusAccount) -> str:
+    if account.player_name:
+        return t("players.tcg_plus.signed_in", name=account.player_name)
+    return t("players.tcg_plus.signed_in_unnamed")

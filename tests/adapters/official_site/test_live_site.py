@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 08:42:52.671783
-Revised: 2026/10/07 08:42:52.671783
+Revised: 2026/10/09 14:51:29.822772
 
-Contract test against the real official site: every venue every page names must become an event.
+Contract test against the real official site: every venue every page names must become an event, and
+the product list reads in full.
 
 Deselected by default (it needs the network and follows a site that changes);
 run it with ``uv run pytest -m live`` before a release and whenever the site
@@ -56,3 +57,12 @@ def test_every_other_page_can_be_located_or_says_nothing(site, pages):
     for p in pages:
         if p.url not in tournaments:
             assert isinstance(site.fetch_locations(p.url), list)
+
+
+def test_the_product_list_reads_with_titles_categories_and_prices(site):
+    products = site.fetch_products()
+    assert len(products) > 100
+    assert all(p.title and p.link.startswith("https://") for p in products)
+    assert {"boosters", "decks", "others"} <= {p.category for p in products}
+    assert sum(1 for p in products if p.release_date) > len(products) / 2
+    assert sum(1 for p in products if p.price) > len(products) / 2

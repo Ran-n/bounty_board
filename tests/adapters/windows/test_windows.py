@@ -2,18 +2,23 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/10/04 16:56:04.925930
+Revised: 2026/10/10 01:54:50.166088
 """
 
+import logging
 import socket
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
 from bounty_board.adapters.windows.autostart import RUN_KEY, VALUE_NAME, RegistryAutostart, launch_command
+from bounty_board.adapters.windows.browsers import CLIENTS_KEY, DETACHED, RegistryBrowsers, executable
 from bounty_board.adapters.windows.icon import draw_icon, write_ico
+from bounty_board.adapters.windows.self_launch import app_argv
 from bounty_board.adapters.windows.single_instance import SingleInstance
+from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
 
 
 class FakeRegistry:
@@ -71,6 +76,23 @@ def test_launch_command_runs_minimized_module():
     assert command.endswith("--minimized") and ("-m bounty_board" in command or getattr(sys, "frozen", False))
 
 
+def test_app_argv_from_source_runs_the_module(monkeypatch, tmp_path):
+    python = tmp_path / "python.exe"
+    python.touch()
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(sys, "executable", str(python))
+    assert app_argv("--x") == [str(python), "-m", "bounty_board", "--x"]
+    (tmp_path / "pythonw.exe").touch()  # no console window when there is one
+    assert app_argv("--x") == [str(tmp_path / "pythonw.exe"), "-m", "bounty_board", "--x"]
+
+
+def test_app_argv_when_built_runs_the_executable(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Apps\Bounty Board\bounty-board.exe")
+    assert app_argv("--x") == [r"C:\Apps\Bounty Board\bounty-board.exe", "--x"]
+    assert launch_command() == r'"C:\Apps\Bounty Board\bounty-board.exe" --minimized'  # as older versions saved it
+
+
 def test_single_instance_lock_and_show(tmp_path):
     first, second = SingleInstance(tmp_path / "x.lock"), SingleInstance(tmp_path / "x.lock")
     shown = threading.Event()
@@ -113,3 +135,137 @@ def test_icon_drawing(tmp_path):
 @pytest.mark.skipif(sys.platform != "win32", reason="real registry access")
 def test_registry_autostart_constructs_with_winreg():
     assert isinstance(RegistryAutostart(command="x").is_enabled(), bool)
+
+
+class FakeBrowserRegistry:
+    """A winreg stand-in holding StartMenuInternet trees: {hive: {key: (display name, open command)}}."""
+
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE = "HKCU", "HKLM"
+
+    def __init__(self, hives, broken=()) -> None:
+        self.hives = hives
+        self.broken = set(broken)
+
+    class _Key:
+        def __init__(self, path):
+            self.path = path
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def OpenKey(self, parent, sub):  # noqa: N802 -- mirrors winreg
+        if isinstance(parent, str):
+            if parent in self.broken:
+                raise PermissionError("access denied")
+            if parent not in self.hives or sub != CLIENTS_KEY:
+                raise FileNotFoundError(sub)
+            return self._Key((parent,))
+        path = (*parent.path, sub)
+        entries = self.hives[path[0]]
+        if len(path) == 2 and sub in entries:
+            return self._Key(path)
+        if len(path) == 3 and sub == r"shell\open\command" and entries[path[1]][1] is not None:
+            return self._Key(path)
+        raise FileNotFoundError(sub)
+
+    def EnumKey(self, key, index):  # noqa: N802
+        names = list(self.hives[key.path[0]])
+        if index >= len(names):
+            raise OSError("no more items")
+        return names[index]
+
+    def QueryValueEx(self, key, name):  # noqa: N802
+        name_value, command = self.hives[key.path[0]][key.path[1]]
+        value = command if len(key.path) == 3 else name_value
+        if value is None:
+            raise FileNotFoundError(name)
+        return value, 1
+
+
+def exe(tmp_path, name):
+    path = tmp_path / name
+    path.write_text("")
+    return path
+
+
+def test_browsers_lists_both_hives_with_their_names(tmp_path):
+    ff, gc = exe(tmp_path, "firefox.exe"), exe(tmp_path, "chrome.exe")
+    reg = FakeBrowserRegistry({
+        "HKCU": {"FIREFOX.EXE": ("Firefox", f'"{ff}" -osint -url "%1"')},
+        "HKLM": {"Google Chrome": ("Google Chrome", f"{gc} -- %1")},
+    })
+    found = RegistryBrowsers(reg).installed()
+    assert found == [
+        InstalledBrowser("FIREFOX.EXE", "Firefox", ff),
+        InstalledBrowser("Google Chrome", "Google Chrome", gc),
+    ]
+
+
+def test_browsers_the_same_key_in_both_hives_is_listed_once_from_hkcu(tmp_path):
+    mine, shared = exe(tmp_path, "mine.exe"), exe(tmp_path, "shared.exe")
+    reg = FakeBrowserRegistry({
+        "HKCU": {"Brave": ("Brave (mine)", f'"{mine}"')},
+        "HKLM": {"Brave": ("Brave", f'"{shared}"')},
+    })
+    assert RegistryBrowsers(reg).installed() == [InstalledBrowser("Brave", "Brave (mine)", mine)]
+
+
+def test_browsers_name_falls_back_to_the_key(tmp_path):
+    ff = exe(tmp_path, "firefox.exe")
+    reg = FakeBrowserRegistry({"HKCU": {"FIREFOX.EXE": (None, f'"{ff}"')}})
+    assert RegistryBrowsers(reg).installed()[0].name == "FIREFOX.EXE"
+
+
+def test_open_commands_quoted_and_unquoted():
+    assert executable(r'"C:\x\firefox.exe" -osint -url "%1"') == Path(r"C:\x\firefox.exe")
+    assert executable(r"C:\x\chrome.exe -- %1") == Path(r"C:\x\chrome.exe")
+    assert executable(r"C:\Program Files\x\Edge.EXE --single-argument %1") == Path(r"C:\Program Files\x\Edge.EXE")
+    assert executable("rundll32 url.dll,%1") is None
+    assert executable('"') is None and executable("") is None
+
+
+def test_browsers_skips_entries_without_a_usable_command(tmp_path):
+    ok = exe(tmp_path, "ok.exe")
+    reg = FakeBrowserRegistry({
+        "HKCU": {
+            "NoCommand": ("No command", None),
+            "Garbled": ("Garbled", "not a program"),
+            "Gone": ("Gone", f'"{tmp_path / "gone.exe"}"'),
+            "Ok": ("Ok", f'"{ok}"'),
+        }
+    })
+    assert [b.key for b in RegistryBrowsers(reg).installed()] == ["Ok"]
+
+
+def test_browsers_an_unreadable_hive_is_treated_as_empty(tmp_path, caplog):
+    gc = exe(tmp_path, "chrome.exe")
+    reg = FakeBrowserRegistry({"HKLM": {"Google Chrome": ("Google Chrome", f'"{gc}"')}}, broken={"HKCU"})
+    with caplog.at_level(logging.WARNING):
+        assert [b.key for b in RegistryBrowsers(reg).installed()] == ["Google Chrome"]
+    assert any("could not read the browsers under HKCU" in r.getMessage() for r in caplog.records)
+
+
+def test_browsers_with_no_registry_entries_list_nothing():
+    assert RegistryBrowsers(FakeBrowserRegistry({})).installed() == []
+
+
+def test_browser_launch_passes_the_url_as_its_own_argument():
+    calls = []
+    browsers = RegistryBrowsers(FakeBrowserRegistry({}), popen=lambda *a, **kw: calls.append((a, kw)))
+    url = "https://x.test/a?b=1&c=2"
+    browsers.launch(InstalledBrowser("FF", "Firefox", Path(r"C:\x\firefox.exe")), url)
+    [(args, kwargs)] = calls
+    assert args == ([r"C:\x\firefox.exe", url],)
+    assert kwargs["creationflags"] == DETACHED and kwargs["close_fds"] is True and "shell" not in kwargs
+
+
+def test_browser_launch_failure_names_the_browser():
+    def fail(*a, **kw):
+        raise FileNotFoundError("no such file")
+
+    browsers = RegistryBrowsers(FakeBrowserRegistry({}), popen=fail)
+    with pytest.raises(BrowserLaunchError, match="^Firefox: .*no such file"):
+        browsers.launch(InstalledBrowser("FF", "Firefox", Path(r"C:\x\firefox.exe")), "https://x.test")

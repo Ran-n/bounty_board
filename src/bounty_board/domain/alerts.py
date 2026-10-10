@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/07 10:03:59.247724
+Revised: 2026/10/10 00:12:52.297437
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -14,8 +14,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from bounty_board.domain import products, store_events
 from bounty_board.domain.events import REGIONAL, EventPage, FieldChange, Regional, city_of
-from bounty_board.domain.store_events import StoreEvent, fee_text, shown_value
+from bounty_board.domain.products import Product, category_label
+from bounty_board.domain.store_events import StoreEvent, fee_text
 from bounty_board.i18n import format_date, label, t, tn
 
 
@@ -27,7 +29,8 @@ def field_label(name: str) -> str:
 def change_line(c: FieldChange) -> str:
     """One field change as "Field: old → new", values in the language in use."""
     empty = t("alert.empty")
-    old, new = shown_value(c.field, c.old), shown_value(c.field, c.new)
+    shown = products.shown_value if c.field in products.PRODUCT_FIELDS else store_events.shown_value
+    old, new = shown(c.field, c.old), shown(c.field, c.new)
     return t("alert.change", field=field_label(c.field), old=old or empty, new=new or empty)
 
 
@@ -46,6 +49,10 @@ class AlertKind(StrEnum):
     STORE_EVENT_REMOVED = "store_event_removed"
     STORE_REMINDER = "store_reminder"
     STORE_REGISTRATION_OPENING = "store_registration_opening"
+    NEW_PRODUCT = "new_product"
+    PRODUCT_CHANGED = "product_changed"
+    PRODUCT_RELEASE_SOON = "product_release_soon"
+    PRODUCT_RELEASED = "product_released"
     SUMMARY = "summary"
     SITE_WARNING = "site_warning"
     TEST = "test"
@@ -60,6 +67,7 @@ class Alert:
     regional_id: int | None = None
     page_url: str | None = None
     store_event_id: int | None = None
+    product_id: int | None = None
 
 
 def new_event(page: EventPage, locations: Sequence[str] | None) -> Alert:
@@ -153,13 +161,7 @@ def store_event_removed(e: StoreEvent) -> Alert:
 
 
 def store_reminder(e: StoreEvent, days_left: int) -> Alert:
-    if days_left == 0:
-        when = t("alert.today")
-    elif days_left == 1:
-        when = t("alert.tomorrow")
-    else:
-        when = t("alert.in_days", days=days_left)
-    return _store_alert(AlertKind.STORE_REMINDER, t("alert.label.soon", when=when), e)
+    return _store_alert(AlertKind.STORE_REMINDER, t("alert.label.soon", when=_when(days_left)), e)
 
 
 def store_registration_opening(e: StoreEvent) -> Alert:
@@ -169,6 +171,24 @@ def store_registration_opening(e: StoreEvent) -> Alert:
     else:
         heading = t("alert.label.registration_open")
     return _store_alert(AlertKind.STORE_REGISTRATION_OPENING, heading, e)
+
+
+def new_product(p: Product) -> Alert:
+    return _product_alert(AlertKind.NEW_PRODUCT, t("alert.label.new_product"), p)
+
+
+def product_changed(p: Product, changes: tuple[FieldChange, ...]) -> Alert:
+    alert = _product_alert(AlertKind.PRODUCT_CHANGED, t("alert.label.product_changed"), p)
+    return Alert(alert.kind, alert.headline, alert.detail + "\n" + _changes_text(changes), alert.link)
+
+
+def product_release_soon(product_id: int, p: Product, days_left: int) -> Alert:
+    heading = t("alert.label.soon", when=_when(days_left))
+    return _product_alert(AlertKind.PRODUCT_RELEASE_SOON, heading, p, product_id)
+
+
+def product_released(product_id: int, p: Product) -> Alert:
+    return _product_alert(AlertKind.PRODUCT_RELEASED, t("alert.label.released"), p, product_id)
 
 
 def summary(pages: list[EventPage], upcoming: list[tuple[Regional, str]]) -> Alert:
@@ -233,6 +253,31 @@ def _store_alert(kind: AlertKind, heading: str, e: StoreEvent) -> Alert:
     lines.append(f"  TCG+: {e.link}")
     headline = f"{heading}: {e.store_name} {format_date(e.starts_at, 'day_month_time')}"
     return Alert(kind, headline, "\n".join(lines), e.link, store_event_id=e.id)
+
+
+def _product_alert(kind: AlertKind, heading: str, p: Product, product_id: int | None = None) -> Alert:
+    release = format_date(p.release_date, "date") if p.release_date else t("alert.release_unknown")
+    lines = [
+        f"{heading}: {p.title}",
+        "  " + t("alert.line.type", value=category_label(p.category)),
+        "  " + t("alert.line.release", value=release),
+    ]
+    if p.price:
+        lines.append("  " + t("alert.line.price", value=p.price))
+    if p.tags:
+        lines.append("  " + t("alert.line.sold_at", value=", ".join(p.tags)))
+    lines.append(f"  {p.link}")
+    headline = t("alert.with_place", text=f"{heading}: {p.title}", place=release)
+    return Alert(kind, headline, "\n".join(lines), p.link, product_id=product_id)
+
+
+def _when(days_left: int) -> str:
+    """How far off a day is: "TODAY", "TOMORROW" or "in 3d"."""
+    if days_left == 0:
+        return t("alert.today")
+    if days_left == 1:
+        return t("alert.tomorrow")
+    return t("alert.in_days", days=days_left)
 
 
 def _page_detail(heading: str, page: EventPage, extra: Sequence[str] = ()) -> str:

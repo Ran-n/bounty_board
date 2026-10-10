@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/10/07 18:34:27.117481
+Revised: 2026/10/09 13:09:46.504067
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), and the side panel listing them. Store pins carry a shop icon
-and the "info" colour so they read apart from tournament pins.
+and the "info" colour so they read apart from tournament pins. Each event
+in the panel has a chip per player signed in to TCG+ to register or cancel
+them (``store_entry``).
 """
 
 import datetime as dt
@@ -21,12 +23,18 @@ from bounty_board.i18n import format_date, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label
+from bounty_board.ui.views.map_clusters import text_width
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
+from bounty_board.ui.views.store_entry import EntryActions
 
 type StorePlace = tuple[StoreEventView, ...]
 """One store's upcoming events, soonest first (all at the store's coordinates)."""
 
 STORE_PIN_WIDTH, STORE_PIN_HEIGHT = 150, 44
+STORE_PIN_BODY_HEIGHT = 36
+"""How tall a store pin looks (pill and pointer): its footprint when pins are checked for overlap."""
+STORE_ICON_WIDTH = 15
+"""The shop icon and the gap after it."""
 
 
 def store_places(views: list[StoreEventView], now: dt.datetime, focus_store: int | None) -> list[StorePlace]:
@@ -59,10 +67,19 @@ def store_pin(place: StorePlace, selected: bool, on_tap: Callable[[int], None]) 
     )
 
 
+def store_pin_width(place: StorePlace) -> float:
+    """Width of a store pin's text and icon (without the pill's padding), estimated from its text."""
+    return STORE_ICON_WIDTH + max(text_width(place[0].event.store_name, 9.5, bold=True), text_width(_when(place), 8.5))
+
+
+def _when(place: StorePlace) -> str:
+    when = format_date(place[0].event.starts_at, "day_month_time").upper()
+    return when if len(place) == 1 else t("stores.next", when=when, events=tn("count.events", len(place)))
+
+
 def _label(place: StorePlace, fill: str) -> ft.Column:
     palette, first = themes.active(), place[0].event
-    when = format_date(first.starts_at, "day_month_time").upper()
-    bottom = when if len(place) == 1 else t("stores.next", when=when, events=tn("count.events", len(place)))
+    bottom = _when(place)
     pill = ft.Container(
         content=ft.Row(
             [
@@ -96,7 +113,9 @@ def _label(place: StorePlace, fill: str) -> ft.Column:
 
 def store_panel(
     place: StorePlace,
+    now: dt.datetime,
     today: dt.date,
+    entry: EntryActions,
     open_url: Callable[[str], None],
     toggle_favourite: Callable[[int], None],
     close: Callable[[], None],
@@ -122,11 +141,13 @@ def store_panel(
             )
         body.append(ft.Row(links, spacing=6, wrap=True))
     for v in place:
-        body += [ft.Divider(height=1), *_event_block(v, today, open_url)]
+        body += [ft.Divider(height=1), *_event_block(v, now, today, entry, open_url)]
     return body
 
 
-def _event_block(v: StoreEventView, today: dt.date, open_url: Callable[[str], None]) -> list[ft.Control]:
+def _event_block(
+    v: StoreEventView, now: dt.datetime, today: dt.date, entry: EntryActions, open_url: Callable[[str], None]
+) -> list[ft.Control]:
     e = v.event
     badges = [tk.badge(x) for x in (countdown(v.days_until(today)),) if x]
     badges += store_badges(e)
@@ -138,12 +159,15 @@ def _event_block(v: StoreEventView, today: dt.date, open_url: Callable[[str], No
     ]
     if badges:
         block.append(ft.Row(badges, spacing=6, wrap=True))
+    block += entry.row(v, now)
     block.append(
-        ft.FilledButton(
-            t("card.open_in_tcg_plus"),
-            icon=ft.Icons.OPEN_IN_NEW,
-            tooltip=t("card.tcg_plus_tip"),
-            on_click=lambda _: open_url(e.link),
-        )
+        ft.Row([
+            ft.FilledTonalButton(
+                t("card.open_in_tcg_plus"),
+                icon=ft.Icons.OPEN_IN_NEW,
+                tooltip=t("card.tcg_plus_tip"),
+                on_click=lambda _: open_url(e.link),
+            )
+        ])
     )
     return block

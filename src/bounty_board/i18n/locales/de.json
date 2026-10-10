@@ -6,6 +6,7 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "open_in_browser": "Im Browser öffnen",
+    "browser_failed": "{error} konnte nicht geöffnet werden. Stattdessen im Standardbrowser geöffnet.",
     "copied": "{what} kopiert",
     "copy_what": "{what} kopieren",
     "labelled": "{label}: {value}"
@@ -43,6 +44,8 @@
     "days_ago": "vor {count} T."
   },
   "count": {
+    "products": {"one": "{count} Produkt", "other": "{count} Produkte"},
+    "places": {"one": "{count} Ort", "other": "{count} Orte"},
     "events": {"one": "{count} Event", "other": "{count} Events"},
     "tournaments": {"one": "{count} Turnier", "other": "{count} Turniere"},
     "store_events": {"one": "{count} Store-Event", "other": "{count} Store-Events"},
@@ -57,6 +60,9 @@
     "Middle East": "Naher Osten"
   },
   "field": {
+    "price": "Preis",
+    "release_date": "Erscheinungsdatum",
+    "category": "Kategorie",
     "date_text": "Datum",
     "venue": "Austragungsort",
     "link": "Anmeldelink",
@@ -76,6 +82,7 @@
     "cancelled": "Abgesagt"
   },
   "alert": {
+    "release_unknown": "Erscheinungsdatum noch offen",
     "empty": "(leer)",
     "change": "{field}: {old} → {new}",
     "today": "HEUTE",
@@ -93,6 +100,9 @@
     "test_headline": "Testbenachrichtigung: Es funktioniert!",
     "test_detail": "Testbenachrichtigung von Bounty Board.",
     "label": {
+      "product_changed": "PRODUKT GEÄNDERT",
+      "new_product": "NEUES PRODUKT",
+      "released": "ERSCHEINT HEUTE",
       "new_event": "NEUES EVENT",
       "event_changed": "EVENT GEÄNDERT",
       "event_removed": "EVENT ENTFERNT",
@@ -109,6 +119,9 @@
       "removed": "ENTFERNT"
     },
     "line": {
+      "sold_at": "Erhältlich bei: {value}",
+      "price": "Preis: {value}",
+      "release": "Erscheint: {value}",
       "type": "Art: {value}",
       "period": "Zeitraum: {value}",
       "location": "Ort: {value}",
@@ -208,6 +221,7 @@
     }
   },
   "tab": {
+    "products": "Produkte",
     "tournaments": "Turniere",
     "stores": "Stores",
     "events": "Alle Events",
@@ -260,6 +274,10 @@
   },
   "filter": {
     "all": "Alle",
+    "type": "Art",
+    "none": "Keine",
+    "some": "{shown} von {total}",
+    "titled": "{title}: {value}",
     "show_past": "Vergangene zeigen",
     "show_removed": "Entfernte zeigen",
     "favourites_only": "Nur Favoriten",
@@ -270,6 +288,9 @@
     "register": "Anmelden",
     "register_tip": "Öffnet die Anmeldeseite und zeigt deine gespeicherten Spieler zum Kopieren",
     "map": "Karte",
+    "going": "Wer ist dabei",
+    "hide_going": "Wer ist dabei ausblenden",
+    "going_tip": "Markiere, wer dabei ist, und kopiere Spielerdaten",
     "prizes": "Preise",
     "hide_prizes": "Preise ausblenden",
     "add_to_calendar": "Zum Kalender hinzufügen",
@@ -301,6 +322,39 @@
     "empty": "Noch keine Events.",
     "no_match": "Keine passenden Events."
   },
+  "product_category": {
+    "others": "Sonstiges",
+    "decks": "Decks",
+    "boosters": "Booster"
+  },
+  "products": {
+    "order_switch": "Klicken, um zu sortieren nach: {order}",
+    "back": "Zurück zu allen Produkten",
+    "loading": "Produktseite wird gelesen…",
+    "details_failed": "Produktseite konnte nicht gelesen werden: {error}",
+    "show_picture": "Dieses Bild zeigen",
+    "order_coming_soon": "Demnächst zuerst",
+    "order_announced": "Kürzlich angekündigt",
+    "recently_announced": "Kürzlich angekündigt",
+    "no_price": "Kein Preis angegeben",
+    "check": "Produkte prüfen",
+    "check_tip": "Die offizielle Produktliste jetzt lesen",
+    "checking": "Produktliste wird gelesen…",
+    "last_read": "Produktliste gelesen {ago}",
+    "never_read": "Die Produktliste wurde noch nicht gelesen.",
+    "read_failed": "Produktliste konnte nicht gelesen werden: {error}",
+    "category": "Produktkategorie",
+    "product_page": "Produktseite",
+    "released_on": "Erschienen am {date}",
+    "out_on": "Erscheint am {date}",
+    "no_release_date": "Erscheinungsdatum noch offen",
+    "out_now": "Erhältlich",
+    "coming_soon": "Demnächst",
+    "no_match": "Keine Produkte passen zu diesen Filtern.",
+    "empty": "Noch keine Produkte. Klicke auf Produkte prüfen, um die Liste jetzt zu lesen; jede Prüfung liest sie auch.",
+    "upcoming_only": "Nur kommende",
+    "search": "Produkte suchen…"
+  },
   "stores": {
     "search": "Store, Ort, Serie, Art suchen…",
     "back": "Zurück zu allen Store-Events",
@@ -316,6 +370,7 @@
     "favourite_tip": "Seine Events melden sich immer. Klicke, um ihn aus deinen Favoriten zu entfernen.",
     "add_favourite": "Zu Lieblings-Stores hinzufügen",
     "add_favourite_tip": "Events von Lieblings-Stores melden sich immer, egal wie weit entfernt",
+    "alerts_kind_off": "{type}-Events melden sich nicht: diese Art ist in den Einstellungen aus.",
     "alerts_favourite": "Ein Lieblings-Store: seine Events melden sich immer, egal wie weit entfernt.",
     "alerts_near": "Seine Events melden sich: er liegt innerhalb deiner Meldeentfernung ({km} km).",
     "alerts_favourites_only": "Seine Events melden sich nicht: das tun nur Lieblings-Stores (Einstellungen → Store-Events).",
@@ -340,6 +395,7 @@
     "home": "Zuhause: {place}",
     "tba": "FOLGT",
     "from_day": "ab {day} · {events}",
+    "more": {"one": "+{count} weiterer", "other": "+{count} weitere"},
     "home_set": "Wohnort hier gesetzt. Entfernungen und Store-Events gehen jetzt von diesem Punkt aus."
   },
   "players": {
@@ -362,8 +418,29 @@
     "full_name": "Vollständiger Name",
     "full_phone": "Vollständige Telefonnummer",
     "strip": {
-      "title": "In das Anmeldeformular kopieren",
+      "title": "Markiere, wer dabei ist, oder kopiere Daten in das Anmeldeformular",
       "none": "Noch keine gespeicherten Spieler. Füge sie im Tab Spieler hinzu, um ihre Daten hier zu kopieren."
+    },
+    "tcg_plus": {
+      "label": "TCG+",
+      "signed_out": "Nicht angemeldet",
+      "signed_in": "Angemeldet als {name}",
+      "signed_in_unnamed": "Angemeldet",
+      "sign_in": "Anmelden",
+      "sign_in_tip": "Öffnet die TCG+-Website in einem eigenen Fenster. Melde dich dort wie gewohnt an; das Fenster schließt sich danach von selbst. Die App sieht dein Passwort nie.",
+      "window_title": "Bounty Board – TCG+-Anmeldung",
+      "waiting": "Melde dich im TCG+-Fenster an…",
+      "loading": "TCG+ wird geladen…",
+      "window_failed": "Das Anmeldefenster konnte nicht angezeigt werden ({error}). Verwende stattdessen ein Token.",
+      "use_token": "Token verwenden",
+      "sign_out": "Abmelden",
+      "token": "Sitzungstoken",
+      "token_hint": "userToken aus dem lokalen Speicher des Browsers auf der TCG+-Website",
+      "token_refused": "TCG+ hat dieses Token nicht akzeptiert.",
+      "failed": "Anmeldung fehlgeschlagen: {error}",
+      "done": "{player}: {account}.",
+      "taken": "Dieses TCG+-Konto gehört bereits {other}. Jeder Spieler braucht eine eigene Bandai Namco ID; melde {player} mit einem anderen Konto an.",
+      "use_token_tip": "Melde dich auf der TCG+-Website an und kopiere den Wert userToken aus dem lokalen Speicher des Browsers (DevTools → Anwendung → Lokaler Speicher). Die App sieht dein Passwort nie."
     }
   },
   "alerts": {
@@ -405,11 +482,16 @@
       "note": "Regionen filtern Turniermeldungen. Stichwörter filtern Meldungen zu neuen Eventseiten."
     },
     "alerts": {
+      "new_products": "Neue Produkte",
+      "product_releases": "Produkt-Erscheinungstermine",
+      "release_remind_before": "Erinnerung vor einem Erscheinungstermin",
       "title": "Meldungen",
       "types": "Turnierarten, die dich benachrichtigen",
+      "store_types": "Store-Eventarten, die dich benachrichtigen",
       "note": "Abgewählte Arten erscheinen weiterhin in der App und auf der Karte; sie senden nur keine Meldungen.",
       "new_events": "Neue Eventseiten",
       "new_regionals": "Neue Turniere in meinen Regionen",
+      "new_store_events": "Neue Store-Events in meiner Nähe",
       "changes": "Geänderte Daten, Orte oder Links",
       "removals": "Abgesagte oder entfernte Events",
       "reminders": "Erinnerung vor einem Turnier",
@@ -456,14 +538,13 @@
     "stores": {
       "title": "Store-Events",
       "enabled": "Store-Events in der Nähe suchen",
-      "alert_new": "Über neue Store-Events benachrichtigen",
       "search_within": "Suchen im Umkreis",
       "alert_within": "Melden im Umkreis",
-      "favourites": "Lieblings-Stores (ihre Events melden sich immer)",
+      "favourites": "Lieblings-Stores (ihre Events melden sich bei jeder Entfernung)",
       "none": "Noch keine: Klicke im Tab Stores auf den Namen eines Stores und dann auf „Zu Lieblings-Stores hinzufügen“.",
       "store_id": "Store {id}",
       "remove_favourite": "Aus Favoriten entfernen",
-      "note": "Store-Turniere von Bandai TCG+ rund um deinen Wohnort. Events im Melderadius (0 = nur Favoriten) senden Meldungen; Änderungen, Absagen, Erinnerungen und Anmeldestarts folgen den Schaltern unter Meldungen."
+      "note": "Store-Turniere von Bandai TCG+ rund um deinen Wohnort. Events im Melderadius (0 = nur Favoriten) senden Meldungen; welche Arten sich melden sowie Änderungen, Absagen, Erinnerungen und Anmeldestarts folgen den Einstellungen unter Meldungen."
     },
     "system": {
       "title": "System",
@@ -472,11 +553,41 @@
       "open_folder": "Datenordner öffnen",
       "logon_failed": "Start bei der Anmeldung konnte nicht geändert werden: {error}",
       "folder_failed": "Ordner konnte nicht geöffnet werden: {error}",
-      "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs."
+      "browser": "Links öffnen in",
+      "browser_default": "Windows-Standardbrowser",
+      "browser_missing": "Der gewählte Browser ist nicht mehr installiert. Links öffnen sich im Windows-Standardbrowser.",
+      "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs. Klicks auf Benachrichtigungen öffnen immer den Windows-Standardbrowser."
+    }
+  },
+  "entry": {
+    "register": "Anmelden",
+    "register_tip": "Bei Bandai TCG+ anmelden",
+    "sign_in_first": "Melde im Tab Spieler einen Spieler bei TCG+ an, um ihn hier anzumelden.",
+    "row_tip": "TCG+-Anmeldung: Klick auf einen Spieler meldet ihn an, ein weiterer Klick zieht zurück",
+    "register_player": "{name} bei Bandai TCG+ anmelden",
+    "cancel_tip": "{name} ist angemeldet. Klicken, um die Anmeldung zurückzuziehen",
+    "working": "{name}…",
+    "confirm_cancel": "Anmeldung von {name} zurückziehen?",
+    "cancel": "Anmeldung zurückziehen",
+    "keep": "Anmeldung behalten",
+    "signed_out": "TCG+ hat {name} abgemeldet. Melde den Spieler im Tab Spieler erneut an.",
+    "failed": "TCG+ nicht erreichbar: {error}",
+    "outcome": {
+      "registered": "{name} ist bei {store}, {when}, angemeldet.",
+      "waitlisted": "{store} ist am {when} voll: {name} steht auf der Warteliste.",
+      "cancelled": "Anmeldung von {name} bei {store}, {when}, zurückgezogen.",
+      "at_store": "{store} nimmt Anmeldungen selbst entgegen, nicht über TCG+. Frag im Laden nach.",
+      "not_open": "Die Anmeldung für {store}, {when}, ist noch nicht geöffnet.",
+      "closed": "TCG+ nimmt für {store}, {when}, keine Anmeldungen an (geschlossen, voll oder nicht für das Konto von {name}).",
+      "event_cancelled": "{store} hat dieses Event abgesagt.",
+      "needs_site": "Dieses Event braucht einen Schritt, der nur auf der TCG+-Website geht (Fragebogen, Team, Ausweisprüfung oder neue Bedingungen). Wird auf TCG+ geöffnet.",
+      "needs_address": "TCG+ braucht zuerst die Adresse von {name} im Profil. TCG+ wird geöffnet.",
+      "refused": "TCG+ hat {name} abgelehnt: {detail}"
     }
   },
   "going": {
     "label": "Dabei:",
+    "chip": "Dabei",
     "mark": "{name} als dabei markieren (hat ein Ticket)",
     "unmark": "{name} ist dabei; klicken, wenn nicht mehr",
     "filter": {

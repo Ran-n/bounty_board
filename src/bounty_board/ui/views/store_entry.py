@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/08 13:25:33.538978
+Revised: 2026/10/10 00:27:08.219674
+
+Entering store events from the app, shared by the Stores tab and the Map
+tab's store panel: one chip per player signed in to TCG+ (Players tab),
+picked when that player is entered. Clicking a chip registers the player;
+clicking a picked one asks in place before withdrawing their entry.
+
+Register only goes through when TCG+ allows it for the event; otherwise the
+message says why, and opens the TCG+ page when the rest has to happen
+there. With nobody signed in, a Register button says where to sign in.
+"""
+
+import datetime as dt
+import logging
+from collections.abc import Callable
+
+import flet as ft
+
+from bounty_board.application.board import StoreEventView
+from bounty_board.application.ports.settings import SecretVaultError
+from bounty_board.application.ports.site import SourceError
+from bounty_board.application.ports.store_entries import SignedOutError
+from bounty_board.application.services import AppServices
+from bounty_board.domain.players import Player
+from bounty_board.domain.store_entries import EntryOutcome, EntryResult
+from bounty_board.i18n import format_date, t
+from bounty_board.ui import themes
+from bounty_board.ui import toolkit as tk
+
+logger = logging.getLogger("bounty_board.ui.views.store_entry")
+
+FINISH_ON_SITE = {EntryOutcome.NEEDS_SITE, EntryOutcome.NEEDS_ADDRESS}
+"""Outcomes after which the event's TCG+ page is opened to finish there."""
+GOOD = {EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED, EntryOutcome.CANCELLED}
+
+type Slot = tuple[int, int]
+"""(event ID, player ID)."""
+
+
+class EntryActions:
+    def __init__(self, page: ft.Page, services: AppServices, rerender: Callable[[], None]) -> None:
+        self._page = page
+        self._s = services
+        self._rerender = rerender
+        self._players: list[Player] = []
+        """Saved players signed in to TCG+, in the Players tab's order."""
+        self._confirming: set[Slot] = set()
+        """Entries whose chip was clicked once: the next click withdraws."""
+        self._busy: set[Slot] = set()
+
+    def refresh(self) -> None:
+        """Re-read who is signed in; call before building cards."""
+        try:
+            accounts = self._s.entries.accounts()
+        except SecretVaultError as ex:
+            logger.error("TCG+ sessions unreadable: %s", ex)
+            accounts = {}
+        self._players = [p for p in self._s.players.all() if p.id in accounts]
+
+    def key(self, v: StoreEventView) -> tuple:
+        """Everything the entry row of a card shows, for the card cache."""
+        i = v.event.id
+        return tuple(
+            (p.id, p.handle, self._s.entries.entered(p.id, i), (i, p.id) in self._confirming, (i, p.id) in self._busy)
+            for p in self._players
+        )
+
+    def row(self, v: StoreEventView, now: dt.datetime) -> list[ft.Control]:
+        """The entry row of an event card; nothing for events that can't be entered any more."""
+        e = v.event
+        if v.removed_at is not None or e.cancelled or v.is_past(now):
+            return []
+        if not self._players:
+            return [
+                ft.Row([
+                    ft.FilledButton(
+                        t("entry.register"),
+                        icon=ft.Icons.HOW_TO_REG,
+                        tooltip=t("entry.register_tip"),
+                        on_click=lambda _: tk.show_message(self._page, t("entry.sign_in_first"), error=True),
+                    )
+                ])
+            ]
+        confirming = next((p for p in self._players if (e.id, p.id) in self._confirming), None)
+        if confirming is not None:
+            return [self._confirm(v, confirming)]
+        chips: list[ft.Control] = [
+            ft.Icon(ft.Icons.HOW_TO_REG, size=18, color=tk.MUTED, tooltip=t("entry.row_tip")),
+            *(self._chip(v, p) for p in self._players),
+        ]
+        return [ft.Row(chips, spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
+
+    def _chip(self, v: StoreEventView, player: Player) -> ft.Chip:
+        slot = (v.event.id, player.id)
+        entered = bool(self._s.entries.entered(player.id, v.event.id))
+        busy = slot in self._busy
+        return ft.Chip(
+            label=ft.Text(t("entry.working", name=player.handle) if busy else player.handle, size=12),
+            leading=ft.Icon(ft.Icons.CHECK if entered else ft.Icons.ADD, size=16),
+            selected=entered,
+            show_checkmark=False,
+            disabled=busy,
+            tooltip=t("entry.cancel_tip" if entered else "entry.register_player", name=player.handle),
+            on_select=lambda _: self._ask(slot) if entered else self._run(v, player, self._s.entries.register),
+        )
+
+    def _confirm(self, v: StoreEventView, player: Player) -> ft.Row:
+        slot = (v.event.id, player.id)
+        busy = slot in self._busy
+        palette = themes.active()
+        danger = palette.role("danger")
+        return ft.Row(
+            [
+                ft.Text(t("entry.confirm_cancel", name=player.handle), size=13),
+                ft.FilledButton(
+                    t("entry.cancel"),
+                    icon=ft.Icons.EVENT_BUSY,
+                    disabled=busy,
+                    bgcolor=danger,
+                    color=palette.on(danger),
+                    on_click=lambda _: self._withdraw(v, player),
+                ),
+                ft.TextButton(t("entry.keep"), disabled=busy, on_click=lambda _: self._keep(slot)),
+            ],
+            spacing=6,
+            wrap=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+    # ------------------------------------------------------------- actions
+
+    def _ask(self, slot: Slot) -> None:
+        self._confirming = {s for s in self._confirming if s[0] != slot[0]} | {slot}
+        self._rerender()
+
+    def _keep(self, slot: Slot) -> None:
+        self._confirming.discard(slot)
+        self._rerender()
+
+    def _withdraw(self, v: StoreEventView, player: Player) -> None:
+        self._run(v, player, self._s.entries.cancel)
+        self._confirming.discard((v.event.id, player.id))
+        self._rerender()
+
+    def _run(self, v: StoreEventView, player: Player, action: Callable[[int, int], EntryResult]) -> None:
+        e = v.event
+        slot = (e.id, player.id)
+        self._busy.add(slot)
+        self._rerender()
+        try:
+            result = action(player.id, e.id)
+        except SignedOutError:
+            tk.show_message(self._page, t("entry.signed_out", name=player.handle), error=True)
+            self.refresh()
+        except (SourceError, SecretVaultError) as ex:
+            tk.show_message(self._page, t("entry.failed", error=ex), error=True)
+        else:
+            self._report(v, player, result)
+        finally:
+            self._busy.discard(slot)
+            self._rerender()
+
+    def _report(self, v: StoreEventView, player: Player, result: EntryResult) -> None:
+        e = v.event
+        text = t(
+            f"entry.outcome.{result.outcome}",
+            name=player.handle,
+            store=e.store_name,
+            when=format_date(e.starts_at, "weekday_day_month_time"),
+            detail=result.detail,
+        )
+        tk.show_message(self._page, text, error=result.outcome not in GOOD)
+        if result.outcome in FINISH_ON_SITE:
+            tk.open_url(self._page, self._s.browsers, e.link)

@@ -2,11 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/07 10:03:59.763591
+Revised: 2026/10/10 00:27:07.845540
 
 App frame: navigation rail, header with check status and "Check now", and
 the active tab. Refreshes when the scheduler reports new data. The open tab
 and every tab's filters are remembered between runs.
+
+A tab stays in the page once opened and is only hidden when another is
+picked: swapping tabs out made the window receive and build the whole tab
+again on every visit, which took seconds on the bigger ones.
 """
 
 import logging
@@ -23,13 +27,14 @@ from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.players import PlayersView
+from bounty_board.ui.views.products import ProductsView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from bounty_board.ui.views.stores import StoresView
 
 logger = logging.getLogger("bounty_board.ui.shell")
 
-TAB_IDS = ("regionals", "stores", "events", "map", "players", "alerts", "settings")
+TAB_IDS = ("regionals", "stores", "events", "products", "map", "players", "alerts", "settings")
 """Saved as the open tab; "regionals" is the Tournaments tab (its id predates the other types)."""
 ALERTS_TAB = TAB_IDS.index("alerts")
 SETTINGS_TAB = TAB_IDS.index("settings")
@@ -55,6 +60,7 @@ class Shell:
                 StoresView(page, services, show_on_map=self.show_store_on_map),
             ),
             (t("tab.events"), ft.Icons.VIEW_MODULE_OUTLINED, EventsView(page, services)),
+            (t("tab.products"), ft.Icons.INVENTORY_2_OUTLINED, ProductsView(page, services)),
             (t("tab.map"), ft.Icons.MAP_OUTLINED, self._map),
             (t("tab.players"), ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
             (t("tab.alerts"), ft.Icons.NOTIFICATIONS_OUTLINED, AlertsView(page, services, on_read=self.refresh_status)),
@@ -73,7 +79,8 @@ class Shell:
         self._status = ft.Text(size=12, color=tk.MUTED)
         self._spinner = ft.ProgressRing(width=16, height=16, stroke_width=2, visible=False)
         self._check = ft.FilledButton(t("shell.check_now"), icon=ft.Icons.REFRESH, on_click=lambda _: self.check_now())
-        self._content = ft.Container(expand=True)
+        self._content = ft.Column(expand=True, spacing=0)
+        self._mounted: dict[int, ft.Container] = {}
         header = ft.Row(
             [self._title, ft.Container(expand=True), self._spinner, self._status, self._check],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -103,7 +110,7 @@ class Shell:
         """Map tab focused on ``v``; Google Maps when the venue couldn't be placed."""
         if v.coordinates is None:
             tk.show_message(self._page, t("shell.venue_not_on_map"))
-            tk.open_url(self._page, maps_link(v.regional.venue))
+            tk.open_url(self._page, self._s.browsers, maps_link(v.regional.venue))
             return
         self._map.focus(v.id)
         self._open_map()
@@ -118,7 +125,7 @@ class Shell:
         """Map tab focused on the store of ``v``; Google Maps when TCG+ gave no coordinates."""
         if v.event.coordinates is None:
             tk.show_message(self._page, t("shell.store_not_on_map"))
-            tk.open_url(self._page, maps_link(v.event.address))
+            tk.open_url(self._page, self._s.browsers, maps_link(v.event.address))
             return
         self._map.focus_store(v.event.store_id)
         self._open_map()
@@ -142,11 +149,13 @@ class Shell:
 
     def refresh_status(self) -> None:
         scheduler, board = self._s.scheduler, self._s.board
-        self._spinner.visible = scheduler.checking
+        self._spinner.visible = scheduler.checking or scheduler.checking_products
         self._check.disabled = scheduler.checking
         self._status.color = tk.MUTED
         if scheduler.checking:
             self._status.value = t("shell.checking")
+        elif scheduler.checking_products:
+            self._status.value = t("products.checking")
         elif scheduler.last_error:
             self._status.value = t("shell.background_error", error=scheduler.last_error)
             self._status.color = tk.color("danger")
@@ -186,5 +195,9 @@ class Shell:
         label, _, view = self._tabs[index]
         self._title.value = label
         view.refresh()
-        self._content.content = view.control
+        if index not in self._mounted:
+            self._mounted[index] = ft.Container(view.control, expand=True)
+            self._content.controls.append(self._mounted[index])
+        for i, holder in self._mounted.items():
+            holder.visible = i == index
         self.refresh_status()

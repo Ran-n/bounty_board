@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.298388
-Revised: 2026/10/07 16:17:26.631932
+Revised: 2026/10/08 14:00:59.088519
 
 One tournament in the list: date block, place, badges (type first),
-which saved players are going, actions, and panels that expand in place (players to copy while registering,
-prizes, change history).
+who of the saved players is going (read-only), actions, and panels that expand in place (players: mark who's
+going and copy details while registering; prizes; change history).
 """
 
 import datetime as dt
@@ -26,7 +26,8 @@ from bounty_board.ui.views.event_bits import (
     PictureViewer,
     date_block,
     event_card,
-    going_row,
+    going_button,
+    going_line,
     history_panel,
     player_strip,
     price_badge,
@@ -50,7 +51,7 @@ class CardContext:
     toggle_prizes: Callable[[int], None]
     prizes_open: bool
     players: list[Player]
-    """Every saved player (for who's going, and the strip when open)."""
+    """Every saved player (for the going line, and the strip when open)."""
     toggle_going: Callable[[int, int, bool], None]
     """Mark (True) or unmark a player (second) as going to a tournament (first)."""
     show_players: Callable[[int, bool], None]
@@ -71,13 +72,9 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
             ft.Text(r.venue, size=13, color=tk.MUTED, selectable=True),
             *([ft.Text(r.registration_note, size=12, italic=True, color=tk.MUTED)] if r.registration_note else []),
             ft.Row(_badges(v, ctx, removed), spacing=6, wrap=True),
-            *(
-                [going_row(ctx.players, v.going, lambda pid, on: ctx.toggle_going(v.id, pid, on))]
-                if ctx.players
-                else []
-            ),
+            *[x for x in (going_line(ctx.players, v.going),) if x is not None],
             _actions(v, ctx, removed),
-            *([player_strip(ctx.players, ctx.copy, lambda: ctx.show_players(v.id, False))] if ctx.players_open else []),
+            *([_players(v, ctx)] if ctx.players_open else []),
             *([prize_table(v.prizes, v.prize_pictures, ctx.show_picture, ctx.picture_src)] if ctx.prizes_open else []),
             *([history_panel(ctx.history)] if ctx.history is not None else []),
         ],
@@ -85,6 +82,16 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
         expand=True,
     )
     return event_card(_date_block(v), body, faded=removed or past)
+
+
+def _players(v: RegionalView, ctx: CardContext) -> ft.Container:
+    return player_strip(
+        ctx.players,
+        v.going,
+        lambda pid, on: ctx.toggle_going(v.id, pid, on),
+        ctx.copy,
+        lambda: ctx.show_players(v.id, False),
+    )
 
 
 def _date_block(v: RegionalView) -> ft.Container:
@@ -136,6 +143,7 @@ def _actions(v: RegionalView, ctx: CardContext, removed: bool) -> ft.Row:
         on_click=register,
     )
     small = [
+        going_button(ctx.players_open, lambda: ctx.show_players(v.id, not ctx.players_open)),
         ft.TextButton(t("card.map"), icon=ft.Icons.MAP_OUTLINED, on_click=lambda _: ctx.show_on_map(v)),
         ft.TextButton(
             t("card.hide_prizes") if ctx.prizes_open else t("card.prizes"),

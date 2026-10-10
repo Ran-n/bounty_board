@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/10/07 10:04:00.493562
+Revised: 2026/10/08 14:07:04.389508
 
 Players tab: the people you register for tournaments. Every field is edited
 in place (saved on Enter or when you leave it) and has a copy button; the
 same details appear under a tournament when you press Register. Countries
 are picked from a list and the date of birth from a calendar (or typed).
+Each player can sign in to their own TCG+ account (``player_account``) to
+be registered for store events from the Stores tab and the map.
 """
 
 import datetime as dt
@@ -15,12 +17,17 @@ import datetime as dt
 import flet as ft
 
 from bounty_board.application.players import InvalidPlayerField
+from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.services import AppServices
 from bounty_board.domain.phone_countries import PhoneCountry, country_named
 from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
+from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
+from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
+from bounty_board.ui.views.player_account import AccountRows
 from bounty_board.ui.views.settings.fields import text_setting
 
 HINTS = {"birth_date": "players.hint.birth_date", "bandai_id": "players.hint.bandai_id", "phone": "players.hint.phone"}
@@ -47,6 +54,8 @@ class PlayersView:
         self._page = page
         self._s = services
         self._confirm_delete: int | None = None
+        self._cards = CardCache()
+        self._accounts = AccountRows(page, services, self._rerender)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         add = ft.FilledTonalButton(t("players.add"), icon=ft.Icons.PERSON_ADD_ALT_1, on_click=lambda _: self._add())
         note = ft.Text(
@@ -58,16 +67,31 @@ class PlayersView:
 
     def refresh(self) -> None:
         players = self._s.players.all()
-        self._list.controls = [self._card(p) for p in players] or [
-            tk.empty_state(t("players.empty"), ft.Icons.GROUP_OUTLINED)
-        ]
+        theme = themes.active()
+        try:
+            accounts = self._s.entries.accounts()
+        except SecretVaultError as ex:
+            tk.show_message(self._page, t("settings.secret.unavailable", error=ex), error=True)
+            accounts = {}
+        self._list.controls = [
+            self._cards.get(
+                (p, self._confirm_delete == p.id, theme, self._accounts.key(p, accounts.get(p.id))),
+                lambda p=p: self._card(p, accounts.get(p.id)),
+            )
+            for p in players
+        ] or [tk.empty_state(t("players.empty"), ft.Icons.GROUP_OUTLINED)]
+        self._cards.done()
 
-    def _card(self, player: Player) -> ft.Container:
+    def _card(self, player: Player, account: TcgPlusAccount | None) -> ft.Container:
         title = ft.Text(player.display_name, size=16, weight=ft.FontWeight.W_600, expand=True)
         fields = [self._field(player, name, title) for name in EDITED_FIELDS]
         return ft.Container(
             content=ft.Column(
-                [ft.Row([title, *self._delete_controls(player)]), ft.Row(fields, wrap=True, spacing=12, run_spacing=8)],
+                [
+                    ft.Row([title, *self._delete_controls(player)]),
+                    ft.Row(fields, wrap=True, spacing=12, run_spacing=8),
+                    self._accounts.control(player, account),
+                ],
                 spacing=8,
             ),
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -198,6 +222,11 @@ class PlayersView:
         self._rerender()
 
     def _delete(self, player_id: int) -> None:
+        try:
+            self._s.entries.sign_out(player_id)  # its TCG+ session must not outlive it
+        except SecretVaultError as ex:
+            tk.show_message(self._page, t("settings.secret.save_failed", error=ex), error=True)
+            return
         self._s.players.delete(player_id)
         self._confirm_delete = None
         self._rerender()

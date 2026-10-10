@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/07 10:03:59.976896
+Revised: 2026/10/10 00:27:07.917890
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -78,7 +78,7 @@ class AlertsView:
                     ft.TextButton(
                         t("alerts.open_link"),
                         icon=ft.Icons.OPEN_IN_NEW,
-                        on_click=lambda _: tk.open_url(self._page, r.link),
+                        on_click=lambda _: tk.open_url(self._page, self._s.browsers, r.link),
                     )
                 )
         return ft.Container(

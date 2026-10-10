@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.542042
-Revised: 2026/10/07 08:42:49.982569
+Revised: 2026/10/09 19:17:17.654879
 
 Stores tab and the Store events settings section, built on real data.
 """
@@ -191,6 +191,41 @@ def test_alert_note_when_only_favourites_alert(fake_page, services, stocked):
     assert any("only favourite stores do" in t for t in texts(view.control))
 
 
+def test_alert_note_when_the_event_type_is_turned_off(fake_page, services, stocked):
+    services.settings.update(lambda s: setattr(s.stores, "alert_kinds", ["Pre-release"]))
+    view = StoresView(fake_page, services)
+    view.refresh()
+    _open_store(view, "Dragon Cards")
+    assert any("Store Tournament events don't alert you" in t for t in texts(view.control))
+
+
+def test_settings_store_event_type_chips_sit_with_the_other_alert_settings(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    shown = texts(view.control)
+
+    def at(start: str) -> int:
+        return next(i for i, text in enumerate(shown) if text.startswith(start))
+
+    alerts, notifications = shown.index("ALERTS"), shown.index("NOTIFICATIONS")
+    tournaments, stores = at("Tournament types that alert you"), at("Store event types that alert you")
+    assert alerts < tournaments < stores < notifications
+    assert stores == tournaments + 1  # only the tournament type chips in between
+
+
+def test_settings_store_event_type_chips_toggle_alerts(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    chip = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Pirates Party")
+    assert chip.selected
+    chip.on_select(None)
+    assert "Pirates Party" not in services.settings.current.stores.alert_kinds
+    chip = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Pirates Party")
+    assert not chip.selected
+    chip.on_select(None)
+    assert services.settings.current.stores.alert_kinds[-1] == "Pirates Party"
+
+
 def test_alert_note_when_within_the_alert_distance(fake_page, services, stocked):
     view = StoresView(fake_page, services)
     view.refresh()
@@ -209,7 +244,27 @@ def test_store_page_buttons_open_map_and_website(fake_page, services, stocked):
     assert fake_page.run_task.call_count == 1
 
 
-def test_type_chips_filter_and_are_remembered(fake_page, services, wired, settings):
+def _type_rows(view):
+    """The event type menu's rows: (label, count or None, ticked)."""
+    rows = view._types._button.controls
+    out = []
+    for row in rows:
+        words = texts(row)
+        out.append((words[0], words[1] if len(words) > 1 else None, row.leading.icon == ft.Icons.CHECK_BOX))
+    return out
+
+
+def _type_row(view, label):
+    return next(r for r in view._types._button.controls if texts(r)[0] == label)
+
+
+def _type_button_text(view):
+    return texts(view._types._button.content)[0]
+
+
+@pytest.fixture
+def mixed(wired, settings):
+    """A store tournament, a Pirates Party and a pre-release near home."""
     settings.update(lambda s: setattr(s, "home", HOME))
     wired.store_source.returns(
         store_event(1),
@@ -217,18 +272,82 @@ def test_type_chips_filter_and_are_remembered(fake_page, services, wired, settin
         store_event(3, store_id=31, store_name="Meeple", series="OP-14 Pre-Release Event"),
     )
     wired.stores.update()
+    return wired
+
+
+def test_type_menu_filters_and_is_remembered(fake_page, services, mixed):
     view = StoresView(fake_page, services)
     view.refresh()
-    labels = [c.label for c in walk(view.control) if isinstance(c, ft.Chip)]
-    assert labels == ["All", "Store Tournament", "Pre-release", "Pirates Party"]
-    _chip(view, "All").on_select(None)  # none picked
-    _chip(view, "Pirates Party").on_select(None)
+    assert not [c for c in walk(view.control) if isinstance(c, ft.Chip)]  # one menu, not a row of chips
+    assert _type_rows(view) == [
+        ("All", None, True),
+        ("Store Tournament", "1", True),
+        ("Pre-release", "1", True),
+        ("Pirates Party", "1", True),
+    ]
+    assert _type_button_text(view) == "Type: All"
+    _type_row(view, "All").on_click(None)  # none picked
+    assert _type_button_text(view) == "Type: None" and "0 of 3 store events" in texts(view.control)
+    _type_row(view, "Pirates Party").on_click(None)
     shown = texts(view.control)
     assert "1 of 3 store events" in shown and "Hobby Port" in shown
+    assert _type_button_text(view) == "Type: Pirates Party"
     assert services.settings.current.view.stores.types == ["Pirates Party"]
     again = StoresView(fake_page, services)
     again.refresh()
-    assert "1 of 3 store events" in texts(again.control)
+    assert "1 of 3 store events" in texts(again.control) and _type_button_text(again) == "Type: Pirates Party"
+
+
+def test_type_menu_says_how_many_types_are_picked(fake_page, services, mixed):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    _type_row(view, "Pre-release").on_click(None)
+    assert _type_button_text(view) == "Type: 2 of 3"
+    assert _type_row(view, "All").leading.icon == ft.Icons.INDETERMINATE_CHECK_BOX
+    _type_row(view, "Pre-release").on_click(None)  # every type again: back to "All"
+    assert _type_button_text(view) == "Type: All" and services.settings.current.view.stores.types is None
+
+
+def test_type_menu_rows_stay_open_and_are_changed_in_place(fake_page, services, mixed):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    before = list(view._types._button.controls)
+    assert all(not row.close_on_click for row in before)
+    _type_row(view, "Pirates Party").on_click(None)
+    view.refresh()
+    assert all(a is b for a, b in zip(before, view._types._button.controls, strict=True))
+
+
+def test_type_menu_counts_follow_the_other_filters(fake_page, services, mixed):
+    services.stores.toggle_favourite(30)
+    view = StoresView(fake_page, services)
+    view.refresh()
+    view._favourites.value = True
+    view._favourites.on_change(None)
+    assert _type_rows(view)[1:] == [
+        ("Store Tournament", "0", True),
+        ("Pre-release", "0", True),
+        ("Pirates Party", "1", True),
+    ]
+
+
+def test_a_new_kind_of_event_shows_by_name_and_alerts_as_other(fake_page, services, wired, settings):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(
+        store_event(1),
+        store_event(2, store_id=30, store_name="Hobby Port", where=TOWN, series="Girls Cup 2026 Vol.1"),
+    )
+    wired.stores.update()
+    services.settings.update(lambda s: setattr(s.stores, "alert_kinds", ["Store Tournament"]))
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert [r[0] for r in _type_rows(view)] == ["All", "Store Tournament", "Girls Cup"]
+    assert "Girls Cup" in texts(view.control)  # its card's type badge
+    _open_store(view, "Hobby Port")
+    assert any("Girls Cup events don't alert you" in t for t in texts(view.control))
+    services.settings.update(lambda s: setattr(s.stores, "alert_kinds", ["Other"]))
+    view.refresh()
+    assert not any("Girls Cup events" in t for t in texts(view.control))  # only the distance note is left
 
 
 def test_search_matches_the_event_type(fake_page, services, stocked):
@@ -282,7 +401,7 @@ def test_settings_switches_save(fake_page, services):
     off = switches["Look up store events near home"]
     off.on_change(SimpleNamespace(control=SimpleNamespace(value=False)))
     assert services.settings.current.stores.enabled is False
-    new = switches["Alert about new store events"]
+    new = switches["New store events near me"]
     new.on_change(SimpleNamespace(control=SimpleNamespace(value=False)))
     assert services.settings.current.alerts.new_store_events is False
 

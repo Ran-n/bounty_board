@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/07 10:04:01.129819
+Revised: 2026/10/10 00:27:08.593776
 
 Settings: home location (for distances and the map) and system integration.
 """
@@ -19,6 +19,9 @@ from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.settings.fields import saver, section, switch_setting
 
 logger = logging.getLogger("bounty_board.ui.views.settings.place_system")
+
+DEFAULT_KEY = "default"
+"""The browser list's option for the Windows default browser (saved as an empty string)."""
 
 
 def home_section(page: ft.Page, services: AppServices) -> ft.Container:
@@ -96,12 +99,38 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
             value=services.settings.current.start_at_logon,
             on_change=toggle_logon,
         ),
+        *browser_picker(page, services),
         ft.Row([
             ft.Text(str(services.data_dir), size=12, color=tk.MUTED, selectable=True, expand=True),
             ft.TextButton(t("settings.system.open_folder"), icon=ft.Icons.FOLDER_OPEN, on_click=open_folder),
         ]),
         note=t("settings.system.note"),
     )
+
+
+def browser_picker(page: ft.Page, services: AppServices) -> list[ft.Control]:
+    """Which browser opens links: the Windows default first, then the installed ones; a note if the pick is gone."""
+    browsers = services.browsers
+    installed = browsers.installed()
+    saved = services.settings.current.browser
+    options = [ft.DropdownOption(key=DEFAULT_KEY, text=t("settings.system.browser_default"))]
+    options += [ft.DropdownOption(key=b.key, text=b.name) for b in installed]
+    missing = ft.Text(t("settings.system.browser_missing"), size=12, color=tk.MUTED, visible=browsers.missing())
+
+    def pick(e) -> None:
+        browsers.choose("" if e.control.value == DEFAULT_KEY else e.control.value)
+        missing.visible = browsers.missing()
+        page.update()
+
+    picker = ft.Dropdown(
+        label=t("settings.system.browser"),
+        value=saved if any(b.key == saved for b in installed) else DEFAULT_KEY,
+        options=options,
+        dense=True,
+        width=320,
+        on_select=pick,
+    )
+    return [picker, missing]
 
 
 def _where(services: AppServices) -> str:

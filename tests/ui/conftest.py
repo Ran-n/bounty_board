@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/06 11:06:28.127732
+Revised: 2026/10/10 01:54:49.934455
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -14,11 +14,12 @@ from unittest.mock import MagicMock
 import flet as ft
 import pytest
 
+from bounty_board.application.browsers import Browsers
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
-from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, regional
+from tests.fakes import REG_URL, FakeAutostart, FakeBrowserCatalog, FakeChatFinder, FakeVault, page, regional
 
 
 @pytest.fixture
@@ -30,11 +31,17 @@ def fake_page():
         run_task=MagicMock(),
         launch_url=MagicMock(),
         platform_brightness=ft.Brightness.DARK,
+        window=SimpleNamespace(left=100.0, top=50.0, width=1200.0, height=900.0),
     )
 
 
 @pytest.fixture
-def services(wired, settings, tmp_path, uow, clock):
+def browser_catalog():
+    return FakeBrowserCatalog()
+
+
+@pytest.fixture
+def services(wired, settings, tmp_path, uow, clock, browser_catalog):
     return AppServices(
         board=wired.board,
         scheduler=wired.scheduler,
@@ -44,8 +51,12 @@ def services(wired, settings, tmp_path, uow, clock):
         pictures=wired.pictures,
         players=Players(uow, clock),
         stores=wired.stores,
+        products=wired.products,
+        product_pictures=wired.product_pictures,
+        entries=wired.entries,
         notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5"), settings),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
+        browsers=Browsers(browser_catalog, settings),
         data_dir=tmp_path,
     )
 
@@ -78,3 +89,8 @@ def walk(control):
 
 def texts(control) -> list[str]:
     return [c.value for c in walk(control) if isinstance(c, ft.Text) and c.value]
+
+
+def zoom_map(view, zoom: float) -> None:
+    """Report a camera zoom to the Map tab, as the window does while the user zooms."""
+    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom)))

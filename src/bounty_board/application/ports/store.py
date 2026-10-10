@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/07 16:17:25.337253
+Revised: 2026/10/10 00:12:51.992888
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -11,7 +11,7 @@ on a clean exit or rolls back when an exception escapes.
 """
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Protocol, Self
@@ -22,6 +22,7 @@ from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable
+from bounty_board.domain.products import Product, StoredProduct, TrackedProduct
 from bounty_board.domain.store_events import StoredStoreEvent, StoreEvent, TrackedStoreEvent
 from bounty_board.domain.tracking import TrackedPage, TrackedRegional
 
@@ -35,6 +36,7 @@ class NewNotification:
     regional_id: int | None = None
     page_url: str | None = None
     store_event_id: int | None = None
+    product_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +129,8 @@ class NotificationLog(Protocol):
 
     def sent_for_page(self, kind: str, page_url: str, since: dt.datetime | None) -> bool: ...
 
+    def sent_for_product(self, kind: str, product_id: int, since: dt.datetime | None) -> bool: ...
+
     def recent(self, limit: int) -> list[NotificationRecord]: ...
 
     def unread_count(self) -> int: ...
@@ -188,6 +192,26 @@ class AttendanceStore(Protocol):
     def set(self, regional_id: int, player_id: int, going: bool) -> None: ...
 
 
+class ProductStore(Protocol):
+    def stored(self) -> list[StoredProduct]: ...
+
+    def apply_diff(
+        self, diff: Diff[int, Product], now: dt.datetime, announced: Collection[tuple[str, str]] = ()
+    ) -> None:
+        """Store the read; ``announced`` holds the keys of the added products that were news."""
+        ...
+
+    def tracked(self) -> list[TrackedProduct]: ...
+
+    def last_read(self) -> dt.datetime | None:
+        """When the latest read of the list was stored (``None`` before the first)."""
+        ...
+
+    def last_change(self, product_id: int, field: str) -> dt.datetime | None: ...
+
+    def changes(self, product_id: int) -> list[tuple[dt.datetime, FieldChange]]: ...
+
+
 class UnitOfWork(Protocol):
     events: EventStore
     store_events: StoreEventStore
@@ -198,6 +222,7 @@ class UnitOfWork(Protocol):
     prices: TicketPriceStore
     players: PlayerStore
     attendance: AttendanceStore
+    products: ProductStore
 
     def __enter__(self) -> Self: ...
 

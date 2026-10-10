@@ -6,6 +6,7 @@
     "cancel": "キャンセル",
     "delete": "削除",
     "open_in_browser": "ブラウザで開く",
+    "browser_failed": "{error} を開けませんでした。代わりに既定のブラウザーで開きました。",
     "copied": "{what}をコピーしました",
     "copy_what": "{what}をコピー",
     "labelled": "{label}: {value}"
@@ -43,6 +44,8 @@
     "days_ago": "{count}日前"
   },
   "count": {
+    "products": {"one": "{count}件の商品", "other": "{count}件の商品"},
+    "places": {"one": "{count}か所", "other": "{count}か所"},
     "events": {"one": "{count}件のイベント", "other": "{count}件のイベント"},
     "tournaments": {"one": "{count}件の大会", "other": "{count}件の大会"},
     "store_events": {"one": "{count}件の店舗イベント", "other": "{count}件の店舗イベント"},
@@ -57,6 +60,9 @@
     "Middle East": "中東"
   },
   "field": {
+    "price": "価格",
+    "release_date": "発売日",
+    "category": "カテゴリー",
     "date_text": "日付",
     "venue": "会場",
     "link": "参加申込リンク",
@@ -76,6 +82,7 @@
     "cancelled": "中止"
   },
   "alert": {
+    "release_unknown": "発売日未定",
     "empty": "(空)",
     "change": "{field}: {old} → {new}",
     "today": "今日",
@@ -93,6 +100,9 @@
     "test_headline": "テスト通知: 動作しています!",
     "test_detail": "Bounty Board からのテスト通知です。",
     "label": {
+      "product_changed": "商品情報の変更",
+      "new_product": "新商品",
+      "released": "本日発売",
       "new_event": "新規イベント",
       "event_changed": "イベント変更",
       "event_removed": "イベント削除",
@@ -109,6 +119,9 @@
       "removed": "削除"
     },
     "line": {
+      "sold_at": "販売: {value}",
+      "price": "価格: {value}",
+      "release": "発売日: {value}",
       "type": "種類: {value}",
       "period": "期間: {value}",
       "location": "場所: {value}",
@@ -208,6 +221,7 @@
     }
   },
   "tab": {
+    "products": "商品",
     "tournaments": "大会",
     "stores": "店舗",
     "events": "全イベント",
@@ -260,6 +274,10 @@
   },
   "filter": {
     "all": "すべて",
+    "type": "種類",
+    "none": "なし",
+    "some": "{total}件中{shown}件",
+    "titled": "{title}: {value}",
     "show_past": "過去分を表示",
     "show_removed": "削除分を表示",
     "favourites_only": "お気に入りのみ",
@@ -270,6 +288,9 @@
     "register": "参加申込",
     "register_tip": "申込ページを開き、コピー用に保存済みのプレイヤーを表示します",
     "map": "地図",
+    "going": "参加者",
+    "hide_going": "参加者を隠す",
+    "going_tip": "参加者を記録し、プレイヤー情報をコピーします",
     "prizes": "賞品",
     "hide_prizes": "賞品を隠す",
     "add_to_calendar": "カレンダーに追加",
@@ -301,6 +322,39 @@
     "empty": "まだイベントがありません。",
     "no_match": "一致するイベントはありません。"
   },
+  "product_category": {
+    "others": "その他",
+    "decks": "デッキ",
+    "boosters": "ブースター"
+  },
+  "products": {
+    "order_switch": "クリックで並び替え: {order}",
+    "back": "商品一覧に戻る",
+    "loading": "商品ページを読み込み中…",
+    "details_failed": "商品ページを読み込めませんでした: {error}",
+    "show_picture": "この画像を表示",
+    "order_coming_soon": "発売予定順",
+    "order_announced": "最近発表された順",
+    "recently_announced": "最近発表された商品",
+    "no_price": "価格未定",
+    "check": "商品を確認",
+    "check_tip": "公式の商品一覧を今すぐ読み込む",
+    "checking": "商品一覧を読み込み中…",
+    "last_read": "商品一覧の読み込み: {ago}",
+    "never_read": "商品一覧はまだ読み込まれていません。",
+    "read_failed": "商品一覧を読み込めませんでした: {error}",
+    "category": "商品カテゴリー",
+    "product_page": "商品ページ",
+    "released_on": "{date} 発売済み",
+    "out_on": "{date} 発売",
+    "no_release_date": "発売日未定",
+    "out_now": "発売中",
+    "coming_soon": "発売予定",
+    "no_match": "この条件に一致する商品はありません。",
+    "empty": "まだ商品がありません。「商品を確認」で今すぐ一覧を読み込めます。確認のたびにも読み込まれます。",
+    "upcoming_only": "発売前のみ",
+    "search": "商品を検索…"
+  },
   "stores": {
     "search": "店舗、地域、シリーズ、種類を検索…",
     "back": "すべての店舗イベントに戻る",
@@ -316,6 +370,7 @@
     "favourite_tip": "この店舗のイベントは常に通知されます。クリックするとお気に入りから外します。",
     "add_favourite": "お気に入り店舗に追加",
     "add_favourite_tip": "お気に入り店舗のイベントは距離に関係なく常に通知されます",
+    "alerts_kind_off": "{type} のイベントは通知されません: 設定でこの種類がオフになっています。",
     "alerts_favourite": "お気に入り店舗: 距離に関係なく、イベントは常に通知されます。",
     "alerts_near": "この店舗のイベントは通知されます: 通知距離 ({km} km) 以内です。",
     "alerts_favourites_only": "この店舗のイベントは通知されません: 通知されるのはお気に入り店舗のみです (設定 → 店舗イベント)。",
@@ -340,6 +395,7 @@
     "home": "自宅: {place}",
     "tba": "未定",
     "from_day": "{day}から · {events}",
+    "more": {"one": "他{count}件", "other": "他{count}件"},
     "home_set": "ここを自宅に設定しました。距離と店舗イベントはこの地点が基準になります。"
   },
   "players": {
@@ -362,8 +418,29 @@
     "full_name": "氏名",
     "full_phone": "電話番号 (国番号付き)",
     "strip": {
-      "title": "申込フォームにコピー",
+      "title": "参加者を記録するか、申込フォームに情報をコピー",
       "none": "保存済みのプレイヤーはまだいません。プレイヤータブで追加すると、ここで情報をコピーできます。"
+    },
+    "tcg_plus": {
+      "label": "TCG+",
+      "signed_out": "ログインしていません",
+      "signed_in": "{name} としてログイン中",
+      "signed_in_unnamed": "ログイン中",
+      "sign_in": "ログイン",
+      "sign_in_tip": "TCG+ サイトを専用のウィンドウで開きます。いつも通りログインすると、ウィンドウは自動で閉じます。アプリがパスワードを見ることはありません。",
+      "window_title": "Bounty Board – TCG+ ログイン",
+      "waiting": "TCG+ のウィンドウでログインしてください…",
+      "loading": "TCG+ を読み込み中…",
+      "window_failed": "ログイン用ウィンドウを表示できませんでした（{error}）。代わりにトークンを使ってください。",
+      "use_token": "トークンを使う",
+      "sign_out": "ログアウト",
+      "token": "セッショントークン",
+      "token_hint": "TCG+ サイトのブラウザのローカルストレージにある userToken",
+      "token_refused": "TCG+ はこのトークンを受け付けませんでした。",
+      "failed": "ログインに失敗しました: {error}",
+      "done": "{player}: {account}。",
+      "taken": "その TCG+ アカウントはすでに {other} のものです。プレイヤーごとに別のバンダイナムコID が必要です。別のアカウントで {player} をログインさせてください。",
+      "use_token_tip": "TCG+ サイトでログインし、ブラウザのローカルストレージから userToken の値をコピーしてください（DevTools → アプリケーション → ローカルストレージ）。アプリがパスワードを見ることはありません。"
     }
   },
   "alerts": {
@@ -405,11 +482,16 @@
       "note": "地域で大会の通知を絞り込みます。キーワードで新しいイベントページの通知を絞り込みます。"
     },
     "alerts": {
+      "new_products": "新商品",
+      "product_releases": "商品の発売",
+      "release_remind_before": "発売前のリマインダー",
       "title": "通知",
       "types": "通知する大会の種類",
+      "store_types": "通知する店舗イベントの種類",
       "note": "オフにした種類もアプリと地図には表示されます。通知が送られないだけです。",
       "new_events": "新しいイベントページ",
       "new_regionals": "自分の地域の新しい大会",
+      "new_store_events": "近くの新しい店舗イベント",
       "changes": "日付・会場・リンクの変更",
       "removals": "中止・削除されたイベント",
       "reminders": "大会前のリマインダー",
@@ -456,14 +538,13 @@
     "stores": {
       "title": "店舗イベント",
       "enabled": "自宅近くの店舗イベントを検索",
-      "alert_new": "新しい店舗イベントを通知",
       "search_within": "検索範囲",
       "alert_within": "通知範囲",
-      "favourites": "お気に入り店舗 (イベントは常に通知)",
+      "favourites": "お気に入り店舗 (イベントは距離に関係なく通知)",
       "none": "まだありません: 店舗タブで店舗名をクリックし、「お気に入り店舗に追加」を押してください。",
       "store_id": "店舗 {id}",
       "remove_favourite": "お気に入りから外す",
-      "note": "自宅周辺の Bandai TCG+ 店舗大会です。通知範囲内のイベント (0 = お気に入りのみ) が通知されます。変更・中止・リマインダー・申込開始は「通知」のスイッチに従います。"
+      "note": "自宅周辺の Bandai TCG+ 店舗大会です。通知範囲内のイベント (0 = お気に入りのみ) が通知されます。通知する種類と、変更・中止・リマインダー・申込開始は「通知」の設定に従います。"
     },
     "system": {
       "title": "システム",
@@ -472,11 +553,41 @@
       "open_folder": "データフォルダーを開く",
       "logon_failed": "ログオン時の起動を変更できませんでした: {error}",
       "folder_failed": "フォルダーを開けませんでした: {error}",
-      "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。"
+      "browser": "リンクを開くブラウザー",
+      "browser_default": "Windows の既定のブラウザー",
+      "browser_missing": "選択したブラウザーはインストールされていません。リンクは Windows の既定のブラウザーで開きます。",
+      "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。 通知をクリックすると常に Windows の既定のブラウザーで開きます。"
+    }
+  },
+  "entry": {
+    "register": "エントリー",
+    "register_tip": "バンダイ TCG+ にエントリーします",
+    "sign_in_first": "ここからエントリーするには、プレイヤータブでプレイヤーを TCG+ にログインさせてください。",
+    "row_tip": "TCG+ エントリー: プレイヤーをクリックでエントリー、もう一度クリックで取消",
+    "register_player": "{name} をバンダイ TCG+ にエントリー",
+    "cancel_tip": "{name} はエントリー済みです。クリックで取消",
+    "working": "{name}…",
+    "confirm_cancel": "{name} のエントリーを取り消しますか?",
+    "cancel": "エントリー取消",
+    "keep": "エントリーを維持",
+    "signed_out": "TCG+ から {name} がログアウトされました。プレイヤータブで再度ログインしてください。",
+    "failed": "TCG+ に接続できませんでした: {error}",
+    "outcome": {
+      "registered": "{name} は {store}({when})にエントリーしました。",
+      "waitlisted": "{store}({when})は満員です。{name} はキャンセル待ちに登録されました。",
+      "cancelled": "{name} の {store}({when})へのエントリーを取り消しました。",
+      "at_store": "{store} は TCG+ ではなく店舗でエントリーを受け付けています。店舗にお問い合わせください。",
+      "not_open": "{store}({when})のエントリーはまだ始まっていません。",
+      "closed": "TCG+ は {store}({when})のエントリーを受け付けていません(締切・満員、または {name} のアカウントでは不可)。",
+      "event_cancelled": "{store} はこのイベントを中止しました。",
+      "needs_site": "このイベントには TCG+ サイトでしかできない手続き(アンケート、チーム、本人確認、新しい規約)が必要です。TCG+ で開きます。",
+      "needs_address": "先に {name} の TCG+ プロフィールに住所を登録する必要があります。TCG+ を開きます。",
+      "refused": "TCG+ に {name} のエントリーを拒否されました: {detail}"
     }
   },
   "going": {
     "label": "参加:",
+    "chip": "参加",
     "mark": "{name} を参加にする(チケットあり)",
     "unmark": "{name} は参加予定。やめた場合はクリック",
     "filter": {

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/07 16:17:26.925080
+Revised: 2026/10/10 00:12:53.081040
 
 SQLite repositories against a real migrated database.
 """
@@ -23,8 +23,9 @@ from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.domain.prizes import PrizePicture, PrizeTier
+from bounty_board.domain.products import diff_products
 from bounty_board.domain.store_events import StoredStoreEvent, diff_store_events
-from tests.fakes import MADRID, REG_URL, page, regional, store_event
+from tests.fakes import MADRID, REG_URL, page, product, regional, store_event
 
 T0 = dt.datetime(2026, 10, 1, 12, tzinfo=dt.UTC)
 T1 = T0 + dt.timedelta(days=1)
@@ -58,6 +59,9 @@ def test_schema_has_every_table(engine):
         "store_event",
         "store_event_change",
         "attendance",
+        "product",
+        "product_tag",
+        "product_change",
         "alembic_version",
     }
 
@@ -260,6 +264,23 @@ def _migrated_from(revision, tmp_path, *statements, params=None):
     return engine
 
 
+def _downgraded_to(revision, tmp_path):
+    """A database migrated to the latest schema, then downgraded to ``revision``."""
+    from alembic import command
+    from alembic.config import Config
+
+    from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
+
+    engine = make_engine(tmp_path / "down.db")
+    migrate(engine)
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as c:
+        config.attributes["connection"] = c
+        command.downgrade(config, revision)
+    return engine
+
+
 def test_migration_0002_forgets_venues_that_were_not_found(tmp_path):
     engine = _migrated_from(
         "0001",
@@ -447,6 +468,29 @@ def test_notifications_remember_store_events_and_survive_their_deletion(uow, eng
         assert c.execute(text("SELECT COUNT(*) FROM notification WHERE store_event_id IS NULL")).scalar() == 1
 
 
+def test_notifications_remember_their_product_and_go_when_it_does(uow, engine):
+    (stored,) = _product_diff(uow, product())
+    with uow() as u:
+        u.notifications.add(NewNotification("product_released", "t", "b", product_id=stored.id), T1)
+    with uow() as u:
+        assert u.notifications.sent_for_product("product_released", stored.id, None)
+        assert u.notifications.sent_for_product("product_released", stored.id, T1)
+        assert not u.notifications.sent_for_product("product_released", stored.id, T1 + dt.timedelta(seconds=1))
+        assert not u.notifications.sent_for_product("product_released", stored.id + 1, None)
+        assert not u.notifications.sent_for_product("product_release_soon", stored.id, None)
+    with engine.begin() as c:
+        c.execute(text("DELETE FROM product"))
+        assert c.execute(text("SELECT COUNT(*) FROM notification WHERE product_id IS NULL")).scalar() == 1
+
+
+def test_product_last_change_is_per_field(uow):
+    (stored,) = _product_diff(uow, product())
+    _product_diff(uow, replace(product(), release_date=dt.date(2026, 12, 4)), now=T1)
+    with uow() as u:
+        assert u.products.last_change(stored.id, "release_date") == T1
+        assert u.products.last_change(stored.id, "price") is None
+
+
 def test_notifications_remember_their_page(uow):
     a, b = page(), page("https://example.test/events/other.html")
     with uow() as u:
@@ -485,18 +529,7 @@ def test_migration_0007_adds_store_events_and_keeps_notifications(tmp_path):
 
 
 def test_migration_0007_downgrades_cleanly(tmp_path):
-    from alembic import command
-    from alembic.config import Config
-
-    from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
-
-    engine = make_engine(tmp_path / "down.db")
-    migrate(engine)
-    config = Config()
-    config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    with engine.begin() as c:
-        config.attributes["connection"] = c
-        command.downgrade(config, "0006")
+    engine = _downgraded_to("0006", tmp_path)
     inspector = inspect(engine)
     assert "store_event" not in inspector.get_table_names()
     assert "store_event_id" not in {col["name"] for col in inspector.get_columns("notification")}
@@ -560,19 +593,111 @@ def test_migration_0008_adds_attendance_and_leaves_old_venue_countries_unasked(t
 
 
 def test_migration_0008_downgrades_cleanly(tmp_path):
-    from alembic import command
-    from alembic.config import Config
-
-    from bounty_board.adapters.sqlite.db import MIGRATIONS_DIR
-
-    engine = make_engine(tmp_path / "down.db")
-    migrate(engine)
-    config = Config()
-    config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    with engine.begin() as c:
-        config.attributes["connection"] = c
-        command.downgrade(config, "0007")
+    engine = _downgraded_to("0007", tmp_path)
     inspector = inspect(engine)
     assert "attendance" not in inspector.get_table_names()
     assert "country" not in {col["name"] for col in inspector.get_columns("venue_location")}
+    engine.dispose()
+
+
+def _product_diff(uow, *products, now=T0):
+    with uow() as u:
+        u.products.apply_diff(diff_products(u.products.stored(), list(products)), now)
+        return u.products.stored()
+
+
+def test_products_round_trip_with_tags_in_order(uow):
+    tagged = product(title="Set", tags=("North America Exclusive", "PREMIUM BANDAI"), release_date=None, price="")
+    stored = _product_diff(uow, product(), tagged)
+    assert [s.product for s in stored] == [product(), tagged]
+    with uow() as u:
+        assert u.products.last_read() == T0
+        (first, second) = u.products.tracked()
+    assert first.first_seen == T0 and first.last_changed_at is None and second.product == tagged
+    assert not first.announced and not second.announced
+
+
+def test_product_changes_and_new_tags_are_kept(uow):
+    (stored,) = _product_diff(uow, product())
+    moved = replace(product(), release_date=dt.date(2026, 12, 4), tags=("Official Shops Exclusive",))
+    _product_diff(uow, moved, now=T1)
+    with uow() as u:
+        (tracked,) = u.products.tracked()
+        assert tracked.product == moved and tracked.first_seen == T0 and tracked.last_changed_at == T1
+        assert u.products.changes(stored.id) == [(T1, FieldChange("release_date", "2026-11-20", "2026-12-04"))]
+        assert u.products.last_read() == T1
+
+
+def test_a_renamed_product_keeps_its_id_and_records_the_title(uow):
+    (stored,) = _product_diff(uow, product(title="BOOSTER PACK [OP-18]"))
+    (renamed,) = _product_diff(uow, product(), now=T1)
+    assert renamed.id == stored.id and renamed.product.title == product().title
+    with uow() as u:
+        assert u.products.changes(stored.id)[0][1].field == "title"
+
+
+def test_repeated_tags_are_stored_once(uow):
+    (stored,) = _product_diff(uow, product(tags=("PREMIUM BANDAI", "PREMIUM BANDAI")))
+    assert stored.product.tags == ("PREMIUM BANDAI",)
+
+
+def test_link_and_title_are_unique_together(uow):
+    _product_diff(uow, product())
+    with pytest.raises(IntegrityError), uow() as u:
+        u.products.apply_diff(diff_products([], [product()]), T1)
+
+
+def test_no_products_means_no_read_yet(uow):
+    with uow() as u:
+        assert u.products.last_read() is None and u.products.tracked() == [] and u.products.stored() == []
+
+
+def test_announced_products_are_remembered(uow):
+    news = product(title="EB-05")
+    with uow() as u:
+        u.products.apply_diff(diff_products([], [product(), news]), T0, {news.key})
+    with uow() as u:
+        assert {t.product.title: t.announced for t in u.products.tracked()} == {product().title: False, "EB-05": True}
+
+
+def test_product_tags_and_changes_go_with_their_product(uow, engine):
+    _product_diff(uow, product(tags=("PREMIUM BANDAI",)))
+    _product_diff(uow, replace(product(tags=("PREMIUM BANDAI",)), price="USD $5.49"), now=T1)
+    with engine.begin() as c:
+        c.execute(text("DELETE FROM product"))
+        assert c.execute(text("SELECT COUNT(*) FROM product_tag")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM product_change")).scalar() == 0
+
+
+def test_migration_0009_adds_products_and_keeps_older_data(tmp_path):
+    engine = _migrated_from(
+        "0008", tmp_path, "INSERT INTO venue_location VALUES ('Porto, Portugal', 41.15, -8.61, '2026-10-01', 'PT')"
+    )
+    assert {"product", "product_tag", "product_change"} <= set(inspect(engine).get_table_names())
+    with engine.connect() as c:
+        assert c.execute(text("SELECT country FROM venue_location")).scalar_one() == "PT"
+    engine.dispose()
+
+
+def test_migration_0009_downgrades_cleanly(tmp_path):
+    engine = _downgraded_to("0008", tmp_path)
+    assert not {"product", "product_tag", "product_change"} & set(inspect(engine).get_table_names())
+    engine.dispose()
+
+
+def test_migration_0010_lets_notifications_point_at_products_and_keeps_them(tmp_path):
+    engine = _migrated_from(
+        "0009",
+        tmp_path,
+        "INSERT INTO notification (created_at, kind, title, body, link) VALUES ('2026-10-01', 'test', 't', 'b', '')",
+    )
+    assert "product_id" in {c["name"] for c in inspect(engine).get_columns("notification")}
+    with engine.connect() as c:
+        assert c.execute(text("SELECT kind, product_id FROM notification")).one() == ("test", None)
+    engine.dispose()
+
+
+def test_migration_0010_downgrades_cleanly(tmp_path):
+    engine = _downgraded_to("0009", tmp_path)
+    assert "product_id" not in {c["name"] for c in inspect(engine).get_columns("notification")}
     engine.dispose()

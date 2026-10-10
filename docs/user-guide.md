@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/07 18:42:48.595244 )
+[//]: # (+ Revised: 	2026/10/10 01:56:13.329235 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -21,11 +21,12 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 | Tab | What you'll find |
 |---|---|
-| **Tournaments** | Upcoming Regionals, Treasure Cups and Extra Grand Battles grouped by month. Filter by type, region, search, past or removed events, or distance from home. Filter by who's going too: **Someone's going** or one player. Each card shows its type, a **Going** chip per saved player (by username; click it when that player got a ticket, again to undo), and has **Register** (also shows your saved players to copy into the form), **Map** (opens the Map tab on that event), **Prizes** (with pictures), **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
-| **Stores** | Store events near your home from Bandai TCG+ (store tournaments, Store Championships, Extra Grand Battles for stores…), grouped by day. Each card shows the store, the event series, start time, address, distance, entry fee, places and when registration opens. **Open in TCG+** opens the event page where you register; **Map** opens the Map tab on that store; **Website** opens the store's website or social page. Click a store's name to open its page: address, distance, the kinds of events it runs, whether its events alert you, **Map**, **Website**, and all its events (upcoming and past); the arrow takes you back. On that page, **Add to favourite stores** makes it a favourite: its events always alert you, whatever the distance, and its name gets a ★ on the cards. Filter by search, event type chips (Store Tournament, Store Championship, Pre-release, Release Event, Pirates Party, Extra Grand Battle, Treasure Cup, Other; read from the event's title), **Favourites only** or **Show past**. The filters and the open store are remembered. Needs your home location. |
+| **Tournaments** | Upcoming Regionals, Treasure Cups and Extra Grand Battles grouped by month. Filter by type, region, search, past or removed events, or distance from home. Filter by who's going too: **Someone's going** or one player. Each card shows its type and, once someone has a ticket, a **Going:** line with their usernames. It has **Register** (also shows your saved players to copy into the form), **Who's going** (the same players, each with a **Going** chip to click when they got a ticket, again to undo), **Map** (opens the Map tab on that event), **Prizes** (with pictures), **Add to calendar** and **Event page**. Cards that changed also have **History**. **Export .ics** saves the whole filtered list. |
+| **Stores** | Store events near your home from Bandai TCG+ (store tournaments, Store Championships, Extra Grand Battles for stores…), grouped by day. Each card shows the store, the event series, start time, address, distance, entry fee, places and when registration opens. Each player signed in to TCG+ has a chip on the card: click it to register that player with their own account, click a highlighted chip to cancel their entry (see [Registering for store events](#registering-for-store-events)). **Open in TCG+** opens the event page; **Map** opens the Map tab on that store; **Website** opens the store's website or social page. Click a store's name to open its page: address, distance, the kinds of events it runs, whether its events alert you, **Map**, **Website**, and all its events (upcoming and past); the arrow takes you back. On that page, **Add to favourite stores** makes it a favourite: its events alert you whatever the distance (as long as their type alerts, see Settings), and its name gets a ★ on the cards. Filter by search, the **Type** menu next to the search box, **Favourites only** or **Show past**. **Type** opens a checklist of the event types listed near you, each with how many events the other filters leave; tick or untick as many as you like before closing it, and the button says what is shown (**All**, one type, or "2 of 5"). Types are read from the event's title: Store Tournament, Store Championship, Pre-release, Release Event, Pirates Party, Extra Grand Battle and Treasure Cup by name, and any other kind of event under its own title without dates and tags (a "Girls Cup 2026 Vol.1" is listed as Girls Cup); Other is for a title with nothing left. The filters and the open store are remembered. Needs your home location. |
 | **All events** | Every event page on the official site. Click a card to open it. |
-| **Map** | Upcoming tournaments, with type and region chips, plus your home. Switch on the **Store events** chip to add a shop pin for each store near home; click it for that store's upcoming events, **Add to favourite stores** and **Open in TCG+**. Changing chips keeps the map where it is. Every pin shows, at any zoom, the country's flag and the city, then the type, then the date and entry price ("EGB" is an Extra Grand Battle). Click a pin for details, who's going, prizes, directions and Register. The buttons in the corner zoom and show every pin again; the house button lets you click anywhere on the map to make that point your home (the base for distances and store events); ⓘ shows the map credits. |
-| **Players** | You and anyone you register for: name, player ID, username, email, phone (click the flag inside the field to pick its country — type to search by name or code; the dialling code is added for you), country (picked from the flag menu inside the field), date of birth (type it as YYYY-MM-DD or click the calendar at the end of the field). Every field saves as you type and has a copy button. Saved on this PC only. |
+| **Products** | The official product list: boosters, decks and other goods (sleeves, playmats, premium collections…), as tiles of one size with a big picture, the category, where it's sold when only some shops have it (PREMIUM BANDAI, Official Shops Exclusive…), release date and price. The order button switches between **Coming soon first** (what isn't out yet, soonest first with undated products last, then what's out, newest first) and **Recently announced** (newly announced products first, newest first, then the rest as the site lists them; an old product that only turns up on a later read isn't counted as announced); click it for the other one. Filter by search (title, category, price or shop), the category chips or **Upcoming only**. Click a tile to open the product: every picture on its official page (click a thumbnail to show it big, click the big one to zoom), the description, the details the page gives (contents, rarities…), its fine print, the change history and **Product page** to open it on the site; the arrow takes you back. The page is read when you first open the product, so it can take a moment. The order, filters and the open product are remembered. Every check reads the list; **Check products** reads just the list right away, and the line under the filters says when it was last read (or why reading it failed). |
+| **Map** | Upcoming tournaments, with type and region chips, plus your home. Switch on the **Store events** chip to add a shop pin for each store near home; click it for that store's upcoming events, **Add to favourite stores**, the players' registration chips and **Open in TCG+**. Changing chips keeps the map where it is. Zoomed out, each venue is a small pin with its point on the city (a cup for tournaments, a shop for stores); hover it for the city, type and date. Venues on the same spot share one pin with a number on it; click it to zoom in on them. Zoom in and every pin shows the country's flag and the city, then the type, then the date and entry price ("EGB" is an Extra Grand Battle). At that zoom, pins that would cover each other merge into one pin with their flags and how many places (hover it for the names and first date); click it to zoom in on them. Click a pin for details, who's going (and **Who's going** to mark them), prizes, directions and Register. The buttons in the corner zoom and show every pin again; the house button lets you click anywhere on the map to make that point your home (the base for distances and store events); ⓘ shows the map credits. |
+| **Players** | You and anyone you register for: name, player ID, username, email, phone (click the flag inside the field to pick its country — type to search by name or code; the dialling code is added for you), country (picked from the flag menu inside the field), date of birth (type it as YYYY-MM-DD or click the calendar at the end of the field). Every field saves as you type and has a copy button. Each player can sign in to their own TCG+ account to be registered for store events. Saved on this PC only. |
 | **Alerts** | Everything Bounty Board has told you, with whether each channel delivered it. **Send test notification** checks your setup. |
 | **Settings** | Everything below. Changes save as you go: press Enter or click away from a field. |
 
@@ -33,7 +34,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 | Badge | Meaning |
 |---|---|
-| NEW | first seen in the last 7 days |
+| NEW | first seen in the last 7 days (for a product: announced in the last 7 days) |
 | CHANGED | something changed in the last 7 days |
 | ON NOW | happening today |
 | in 12d | days until it starts |
@@ -50,13 +51,13 @@ uv run bounty-board --minimized  # start hidden in the tray
 
 | Section | Options |
 |---|---|
-| Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
-| Following | Regions to follow (or all), and keywords that new event pages must contain to alert you (empty means every new event). |
-| Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Grand Battles still show in the app when off); which alerts you get; how many days before a tournament to remind you; how many minutes before registration opens; how often to check the site. |
-| Notifications | Windows notifications, email and Telegram. All enabled channels receive each batch of alerts. |
 | Home location | A town or city, for distances, the map and the store event search. Or pick the exact point on the Map tab with the house button. |
-| Store events | Turn store events on or off; **Search within** (1–50 km of home, 25 by default); **Alert within** (10 km by default; 0 means only favourite stores alert); how many days before a store event to remind you (1 by default); alerts about new store events on or off; your favourite stores (remove one with its ✕). Changes, cancellations, reminders and registration openings follow the switches under Alerts. |
-| System | Keep running in the tray when the window closes; start with Windows; open the data folder. |
+| Following | Regions to follow (or all), and keywords that new event pages must contain to alert you (empty means every new event). |
+| Store events | Turn store events on or off; **Search within** (1–50 km of home, 25 by default); **Alert within** (10 km by default; 0 means only favourite stores alert); how many days before a store event to remind you (1 by default); your favourite stores (remove one with its ✕). Which store event types alert you, new store event alerts, changes, cancellations, reminders and registration openings are all under Alerts. |
+| Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Grand Battles still show in the app when off); right below, which store event types alert you (one chip per type, all on by default; Other also covers any type listed under its own title, such as a Girls Cup: turn off, say, Store Tournament to stop hearing about every weekly local tournament; types left off still show on the Stores tab and the map, at favourite stores too); which alerts you get (new products, product releases and new store events near you included; changed release dates and prices follow the changes switch); how many days before a tournament to remind you; how many days before a product comes out to remind you (1 by default; 0 sends only the release day alert); how many minutes before registration opens; how often to check the site. |
+| Notifications | Windows notifications, email and Telegram. All enabled channels receive each batch of alerts. |
+| Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
+| System | Keep running in the tray when the window closes; start with Windows; which browser opens links (the Windows default unless you pick one; notification clicks always use the default); open the data folder. |
 
 ### Email (Gmail)
 
@@ -71,7 +72,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 3. Send your bot any message.
 4. Press **Detect from last message**, then switch **Telegram** on.
 
-Passwords and tokens are stored in Windows Credential Manager, never in a file.
+Passwords and tokens (including your TCG+ session) are stored in Windows Credential Manager, never in a file.
 
 ## Prizes and entry prices
 
@@ -82,7 +83,7 @@ Passwords and tokens are stored in Windows Credential Manager, never in a file.
 
 Press **Register** on a tournament: the registration page opens in your browser and the card (or map panel) shows each saved player's details as chips. Click a chip to copy that value, then paste it into the form. Add players in the **Players** tab.
 
-Not everyone who tries gets a ticket. Once you know who did, click their chip in the card's **Going** row (it stays picked) and use the **Someone's going** filter, or one player's, to list just the tournaments you're going to.
+Not everyone who tries gets a ticket. Once you know who did, click **Who's going** on the card (or in the map panel) and click their **Going** chip (it stays picked, and the card's **Going:** line lists them) and use the **Someone's going** filter, or one player's, to list just the tournaments you're going to.
 
 ## How alerts work
 
@@ -91,7 +92,29 @@ Not everyone who tries gets a ticket. Once you know who did, click their chip in
 - A reminder is sent once per date. If the date changes, you get a new reminder for the new date.
 - Registration alerts are sent once. If the PC was off at the time, you still get the alert up to 12 hours late.
 - If the official site stops listing any events (usually a redesign), you get a warning instead of silence.
-- Store events alert you when they are at a favourite store or within the alert distance. A store event only counts as new if the store posted it after the previous check, so the first search, a bigger radius or a new home location fill the Stores tab without a burst of alerts.
+- New products alert you once announced, with their category, release date, price and where they're sold. The first check after installing stores the whole product list quietly. After that, a product counts as new only if the site put it up since the previous check (or, when the list doesn't say, if it isn't out yet): the list's pages shift between reads, so an older product that one check skipped can turn up later without being news.
+- Product releases: a reminder a set number of days before a product comes out (the day before, by default) and an alert on release day, for every product with a release date. Each is sent once per release date; if the date moves, you get them again for the new date. Turn both off with **Product releases** under Settings → Alerts.
+- Store events alert you when their type is switched on under Settings → Alerts and they are at a favourite store or within the alert distance. A store event only counts as new if the store posted it after the previous check, so the first search, a bigger radius or a new home location fill the Stores tab without a burst of alerts.
+
+## Registering for store events
+
+Every player signs in to their own TCG+ account, on their card in the **Players** tab. **Sign in** opens the TCG+ website in a window of the app's own, over the app. Sign in there as usual, Bandai Namco ID included; once you're in, the window closes by itself and the card shows the account. **Cancel** on the card, or the window's ✕, stops without signing in. Only one sign-in window is open at a time.
+
+The window is the real TCG+ website, so the app never sees your password: it only reads the session token TCG+ keeps (its `userToken`). TCG+'s cookie banner is turned down for you (only the cookies the site needs) and never shown. The first time, TCG+ asks for your language, region and game; the window remembers that answer and the site's files, so later windows open faster. It remembers no sign-in: once the token is read, the window deletes the session and every cookie, Bandai Namco ID's included, so the next player starts signed out.
+
+**Use a token** is the fallback, for when the window can't open: sign in on the [TCG+ website](https://www.bandai-tcg-plus.com/) in your browser, then paste the `userToken` value the site keeps in your browser's local storage (developer tools → Application → Local Storage).
+
+The app keeps only the token, per player, in Windows Credential Manager, and renews it when TCG+ asks; if TCG+ ends it, that player is signed out and has to sign in again. Each Bandai Namco ID needs a TCG+ profile (create one on the TCG+ website first). **Sign out**, or deleting the player, forgets their session.
+
+Each player needs their own Bandai Namco ID. Sign a player in with an account another saved player already uses and the app refuses it, by the Bandai Namco ID named in the token, instead of keeping the same account twice.
+
+On a store event (Stores tab or a store's map panel), every signed-in player has a chip. Click one to register that player. The app first checks with TCG+ that it can, and tells you why when it can't:
+
+- the store takes entries itself, not through TCG+;
+- registration hasn't opened yet, or is closed or full for that player's account;
+- the event needs a step only the TCG+ website can do (a questionnaire, a team, an ID check, new terms to accept) or the player's address in their TCG+ profile: the event opens on TCG+ to finish there.
+
+A full event puts the player on the waiting list, and the message says so. A registered player's chip is highlighted; clicking it asks once more in place (**Cancel entry** / **Keep entry**) before withdrawing. Which events each player is entered in is read from TCG+ after they sign in and after every check, so entries made on the website or the phone app show too. Nothing is ever entered unless you click a player's chip. With nobody signed in, a **Register** button says where to sign in.
 
 ## Your data
 
@@ -99,16 +122,19 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 
 | File | Contents |
 |---|---|
-| `bounty_board.db` | events, store events and their stores, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players and who's going where, alerts, check history, map locations |
+| `bounty_board.db` | events, store events and their stores, products, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players and who's going where, alerts, check history, map locations |
 | `prize_pictures\` | saved copies of the prize pictures |
+| `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open |
+| `tcg_plus_window\` | the sign-in window's browser profile: the TCG+ site's files and your language/region/game answer, never a session |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
-| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only). The `LOG_LEVEL` environment variable sets the detail. |
+| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` holds the sign-in window's own messages. The `LOG_LEVEL` environment variable sets the detail. |
 
 ## Where the data comes from
 
 - **Events, prizes and prize pictures:** the official English site. There is no API, so pages are read the way a browser would. Every page tagged "Tournament" is read; those that list venues (Regionals, Treasure Cups, Extra Grand Battles) become tournaments. A tournament page without a list of organizers (a convention with a Treasure Cup, a BANDAI CARD GAMES Fest, an Official Shop qualifier) becomes one tournament per venue it names, named after the page, in the region of its country (Europe, North America, Oceania, Latin America, Middle East, or Other when the address doesn't say). A new event page is also read once so its alert says where it takes place, or says plainly that it couldn't tell. If a page names venues in a layout the app doesn't know yet, you get one **Couldn't read N venues** alert linking to it, and the status bar shows **some pages failed** until the app is updated.
+- **Products:** the official site's product list, all its pages (about 18), once per check; a product's own page when you open it (once per session). Pictures are saved after each check (and a product page's when you open it), then shown from the saved copy, so they work offline.
 - **Entry prices:** each Regional's ticket page, read once per check while the event is upcoming.
-- **Store events:** the public event search of [Bandai TCG+](https://www.bandai-tcg-plus.com/), the same one its website uses, around your home and for the next 60 days, once per check. No account is needed.
+- **Store events:** the public event search of [Bandai TCG+](https://www.bandai-tcg-plus.com/), the same one its website uses, around your home and for the next 60 days, once per check. No account is needed for that; registering uses your own TCG+ account, through the same calls the TCG+ website makes.
 - **Locations:** [OpenStreetMap Nominatim](https://nominatim.org/), one request per second, each venue looked up only once.
 - **Map tiles:** Esri Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors and the GIS user community).
 
@@ -117,7 +143,11 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 - Alerts only arrive while your PC is on and Bounty Board is running. Missed reminders catch up at the next start.
 - One user, one PC.
 - Store events come from TCG+'s website search, which isn't a published API: Bandai can change or block it at any time. When that happens the check notes a problem and the Stores tab keeps what it last saw.
+- Registering for store events uses the TCG+ website's own calls, which aren't a published API either: if Bandai changes them, Register reports the problem and **Open in TCG+** still works. Events that need a questionnaire, a team or an ID check have to be finished on the TCG+ website.
 - Store events are searched up to 50 km from home and 60 days ahead. Online events are left out.
+- The official product list shifts while it's being read, so any one check can miss a few products. They turn up on a later check, which is also why a product is never reported as removed.
 - A venue that still can't be placed on the map opens in Google Maps from the card's **Map** button instead.
 - Entry prices are a best guess from the ticket page. Check the page before buying.
 - Windows notifications appear under "Windows PowerShell", which is the identity used to send them.
+- The TCG+ sign-in window needs Microsoft Edge WebView2, which comes with Windows 10 and 11. Without it, use **Use a token**.
+- The TCG+ website downloads about 8 MB the first time the sign-in window opens, which can take 15 seconds.

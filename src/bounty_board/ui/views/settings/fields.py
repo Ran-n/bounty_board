@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/10/07 10:04:00.981963
+Revised: 2026/10/09 23:59:46.240596
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value
@@ -96,6 +96,15 @@ def int_setting(
 
 def switch_setting(label: str, value: bool, save: Callable[[bool], None]) -> ft.Switch:
     return ft.Switch(label=label, value=value, on_change=lambda e: save(bool(e.control.value)))
+
+
+SWITCH_COLUMNS = {"xs": 12, "md": 6, "xl": 4}
+"""Grid width of each switch in ``switch_grid``: one column on a narrow window, two on a medium one, three wide."""
+
+
+def switch_grid(switches: list[ft.Switch]) -> ft.ResponsiveRow:
+    """Switches laid out in as many columns as the window has room for, filled left to right."""
+    return ft.ResponsiveRow([ft.Container(s, col=SWITCH_COLUMNS) for s in switches], spacing=12, run_spacing=4)
 
 
 def section(title: str, *controls: ft.Control, note: str | None = None) -> ft.Container:
