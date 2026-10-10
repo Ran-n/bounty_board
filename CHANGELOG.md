@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-10-10
+
 ### Added
 
 - Added the `desktop_real` test marker for what only real input shows (title-bar drag, mouse wheel, Ctrl+A)
