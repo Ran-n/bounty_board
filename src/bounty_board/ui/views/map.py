@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/10 00:27:08.065508
+Revised: 2026/10/10 14:29:26.805002
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -25,12 +25,14 @@ location by clicking the map: the base for distances and store events. The
 "Store events" chip adds a pin per store near home (map_stores); the Stores
 tab's "Map" button focuses one here, whatever the chip says.
 
-Chips only swap pins and the camera stays put; focusing moves the existing
-camera. The map is only rebuilt for "Show every pin" or a theme change, since
-a rebuild reloads every tile.
+Chips only swap pins and the camera stays put; focusing and "Show every pin"
+move the existing camera. The map is only rebuilt for a theme change, since a
+rebuild reloads every tile (and the window keeps the old camera anyway, so a
+rebuilt map's initial camera is no way to move it).
 """
 
 import datetime as dt
+import logging
 from collections.abc import Awaitable, Callable, Hashable
 from dataclasses import dataclass
 
@@ -70,6 +72,8 @@ from bounty_board.ui.views.map_stores import (
 from bounty_board.ui.views.phone_country import flag_picture
 from bounty_board.ui.views.store_entry import EntryActions
 
+logger = logging.getLogger("bounty_board.ui.views.map")
+
 _ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
 TILES = {
     False: (_ESRI.format("World_Light_Gray_Base"), _ESRI.format("World_Light_Gray_Reference")),
@@ -100,7 +104,7 @@ PILL_INSET = 13
 """Pill padding and border across both sides."""
 FIT_PADDING, FIT_MAX_ZOOM = 64, 9
 GUESS_VIEW = (1000, 560)
-"""Map size assumed for clustering after a camera fit, until the map reports its real zoom."""
+"""Map size assumed until the window reports the real one."""
 MIN_ZOOM, MAX_ZOOM = 2, TILE_MAX_ZOOM + 2
 PIN_TYPE_NAMES = {"Extra Grand Battle": "EGB"}
 """Shorter tournament type names where pin space is tight."""
@@ -170,12 +174,18 @@ class MapView:
         self._map_dark: bool | None = None
         self._zoom: float = FOCUS_ZOOM
         """Camera zoom the pins are clustered for."""
-        self._rebuild = True
+        self._view_size: tuple[float, float] = GUESS_VIEW
+        """The map's size on screen, for framing pins."""
         self._status = ft.Text(size=12, color=tk.MUTED)
         self._holder = ft.Container(expand=True, border_radius=12, clip_behavior=ft.ClipBehavior.ANTI_ALIAS)
         self._panel = ft.Container(visible=False, width=PANEL_WIDTH)
         self._holder.left = self._holder.top = self._holder.right = self._holder.bottom = 0
-        stage = ft.Stack([self._holder, ft.Container(self._camera_buttons(), right=12, top=12)], expand=True)
+        # The stage is the map's size; a size listener on the positioned holder itself blanks the map.
+        stage = ft.Stack(
+            [self._holder, ft.Container(self._camera_buttons(), right=12, top=12)],
+            expand=True,
+            on_size_change=self._on_resize,
+        )
         self.control = ft.Column(
             [
                 ft.Row([self._stores_chip], spacing=6),
@@ -222,9 +232,9 @@ class MapView:
         self._status.value, self._status.color = " · ".join(parts), tk.MUTED
         if self._picking_home:
             self._status.value, self._status.color = t("map.picking"), tk.color("info")
-        if self._rebuild or self._map is None or self._map_dark != themes.active().dark:
+        if self._map is None or self._map_dark != themes.active().dark:
             self._holder.content = self._build_map()
-            self._rebuild = self._move_pending = False
+            self._move_pending = False
         elif self._move_pending:
             self._move_pending = False
             self._move_to_focus()
@@ -252,22 +262,16 @@ class MapView:
     def _build_map(self) -> fm.Map:
         palette = themes.active()
         self._map_dark = palette.dark
-        home = self._s.settings.current.home
-        points = [_coordinates(p[0]) for p in self._places] + [_store_coordinates(p) for p in self._store_places]
-        if home.is_set:
-            points.append(fm.MapLatitudeLongitude(home.latitude, home.longitude))
         focus = self._focus_point()
         fit = None
         if focus is not None:
             center, zoom = focus, FOCUS_ZOOM
         else:
-            center, zoom = (points[0] if points else EUROPE), 4.5
+            center, zoom = self._framing()
+            points = self._all_points()
             if len(points) >= 2:
-                # Frame every pin (home included); otherwise centre on what there is.
+                # The window fits the camera exactly; the zoom above is a guess to cluster for until it reports.
                 fit = fm.CameraFit(coordinates=points, padding=ft.Padding.all(FIT_PADDING), max_zoom=FIT_MAX_ZOOM)
-                # Cluster for a guess at the fitted zoom; the map reports the real one as it settles.
-                corners = [(p.latitude, p.longitude) for p in points]
-                zoom = max(MIN_ZOOM, fit_zoom(corners, *GUESS_VIEW, FIT_PADDING, FIT_MAX_ZOOM))
         self._zoom = zoom
         base, labels = TILES[palette.dark]
         self._map = fm.Map(
@@ -290,6 +294,24 @@ class MapView:
         )
         return self._map
 
+    def _all_points(self) -> list[fm.MapLatitudeLongitude]:
+        """Every pin on the map, home included."""
+        home = self._s.settings.current.home
+        points = [_coordinates(p[0]) for p in self._places] + [_store_coordinates(p) for p in self._store_places]
+        if home.is_set:
+            points.append(fm.MapLatitudeLongitude(home.latitude, home.longitude))
+        return points
+
+    def _framing(self) -> tuple[fm.MapLatitudeLongitude, float]:
+        """(centre, zoom) that frames every pin, home included; with fewer than two, centre on what there is."""
+        points = self._all_points()
+        if len(points) < 2:
+            return (points[0] if points else EUROPE), 4.5
+        corners = [(p.latitude, p.longitude) for p in points]
+        zoom = max(MIN_ZOOM, fit_zoom(corners, *self._view_size, FIT_PADDING, FIT_MAX_ZOOM))
+        middle = centre([Spot(lat, lon, 0, 0) for lat, lon in corners], zoom)
+        return fm.MapLatitudeLongitude(*middle), zoom
+
     def _attribution(self, palette: themes.Palette) -> fm.RichAttribution:
         style = ft.TextStyle(color=palette.fg, size=12)
         return fm.RichAttribution(
@@ -304,22 +326,35 @@ class MapView:
             show_flutter_map_attribution=False,
         )
 
+    def _camera(self, action: Callable[[fm.Map], Awaitable[None]], built: fm.Map | None = None) -> None:
+        """Move the camera of ``built`` (the current map by default) without blocking the window.
+
+        The window confirms a move once its animation ends; an animation overtaken by another move or by a drag
+        never ends, so Flet gives up after a while. The camera has moved on by then, so that is only logged.
+        """
+
+        async def move() -> None:
+            target = built or self._map
+            if target is None:
+                return
+            try:
+                await action(target)
+            except RuntimeError as exc:
+                logger.warning("map camera move not confirmed by the window: %s", exc)
+
+        self._page.run_task(move)
+
     def _camera_buttons(self) -> ft.Container:
-        def run(action: Callable[[fm.Map], Awaitable[None]]) -> None:
-            async def move() -> None:
-                if self._map is not None:
-                    await action(self._map)
-
-            self._page.run_task(move)
-
         return ft.Container(
             content=ft.Column(
                 [
                     ft.IconButton(
-                        ft.Icons.ADD, tooltip=t("map.zoom_in"), on_click=lambda _: run(lambda m: m.zoom_in())
+                        ft.Icons.ADD, tooltip=t("map.zoom_in"), on_click=lambda _: self._camera(lambda m: m.zoom_in())
                     ),
                     ft.IconButton(
-                        ft.Icons.REMOVE, tooltip=t("map.zoom_out"), on_click=lambda _: run(lambda m: m.zoom_out())
+                        ft.Icons.REMOVE,
+                        tooltip=t("map.zoom_out"),
+                        on_click=lambda _: self._camera(lambda m: m.zoom_out()),
                     ),
                     ft.IconButton(ft.Icons.FIT_SCREEN, tooltip=t("map.show_all"), on_click=lambda _: self._fit_all()),
                     self._pick_button,
@@ -488,14 +523,14 @@ class MapView:
         built = self._map
         if built is None:
             return
-        fitted = fit_zoom([(s.latitude, s.longitude) for s in spots], *GUESS_VIEW, FIT_PADDING, MAX_ZOOM)
+        fitted = fit_zoom([(s.latitude, s.longitude) for s in spots], *self._view_size, FIT_PADDING, MAX_ZOOM)
         zoom = min(MAX_ZOOM, max(self._zoom + 1, fitted, floor))
         target = fm.MapLatitudeLongitude(*centre(spots, zoom))
+        self._camera(lambda m: m.move_to(target, zoom), built)
 
-        async def move() -> None:
-            await built.move_to(target, zoom)
-
-        self._page.run_task(move)
+    def _on_resize(self, e: ft.LayoutSizeChangeEvent) -> None:
+        if e.width > 0 and e.height > 0:
+            self._view_size = (e.width, e.height)
 
     def _on_move(self, e: fm.MapPositionChangeEvent) -> None:
         """Re-cluster as the zoom changes; the window only hears about it when pins merge, split or change level."""
@@ -520,11 +555,7 @@ class MapView:
         target, built = self._focus_point(), self._map
         if target is None or built is None:
             return
-
-        async def move() -> None:
-            await built.move_to(target, FOCUS_ZOOM)
-
-        self._page.run_task(move)
+        self._camera(lambda m: m.move_to(target, FOCUS_ZOOM), built)
 
     def _pin(self, place: list[RegionalView]) -> fm.Marker:
         palette = themes.active()
@@ -730,9 +761,15 @@ class MapView:
         self._page.update()
 
     def _fit_all(self) -> None:
+        """Move the camera to frame every pin; the window ignores a rebuilt map's initial camera, so it has to move."""
         self._focus_id = self._focus_store = None
-        self._rebuild = True
+        self._move_pending = False
         self._refresh_and_update()
+        built = self._map
+        if built is None:
+            return
+        target, zoom = self._framing()
+        self._camera(lambda m: m.move_to(target, zoom), built)
 
     def _open(self, url: str) -> None:
         tk.open_url(self._page, self._s.browsers, url)

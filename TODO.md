@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/09 15:08:55.992964 )
-[//]: # (+ Revised: 	2026/10/10 01:43:18.202866 )
+[//]: # (+ Revised: 	2026/10/10 14:32:58.230988 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -10,7 +10,7 @@ The backlog. Each item is self-contained: reading it alone is enough to
 implement it fully, without asking anything. Work top to bottom unless an item
 says otherwise.
 
-Next item number: 9
+Next item number: 13
 
 ## Adding an item
 
@@ -682,3 +682,564 @@ the app again) brings it back.
 - [ ] New key in all seven locales; catalog test passes.
 - [ ] Lint, `metadata -m` and the full `uv run pytest` clean.
 - [ ] Item deleted from `TODO.md`.
+
+## 9. Move "pick home on the map" from the Map tab into Settings → Home location
+
+**Why:** The Map tab's corner button stack (`MapView._camera_buttons` in
+`src/bounty_board/ui/views/map.py`) has four buttons: zoom in, zoom out, show
+every pin, and a house-with-plus icon (`self._pick_button`,
+`ft.Icons.ADD_HOME_OUTLINED`) that turns on "click the map to set home". Setting
+home is a one-time setup step, but the button sits on the map every time it is
+opened, next to controls used all the time, where it is clutter and easy to hit
+by accident. Settings already has a **Home location** section (`home_section`
+in `src/bounty_board/ui/views/settings/place_system.py`) with a place field,
+**Set** and **Clear**, so the map pick belongs there.
+
+**Goal:** The map's corner stack has three buttons (zoom in, zoom out, show
+every pin). Settings → Home location gets a **Pick on map** button next to
+**Set** and **Clear**; clicking it switches to the Map tab in picking mode,
+where the next click on the map sets home, exactly as the old button did.
+
+### Behaviour
+- Map tab, normal use: no house button; the corner stack is zoom in, zoom out,
+  show every pin.
+- Settings → Home location: the row is `[field] [Set] [Clear] [Pick on map]`.
+  **Pick on map** is an `ft.TextButton` with `ft.Icons.ADD_LOCATION_ALT_OUTLINED`:
+  a secondary action with the same weight as Clear, while Set stays the tonal
+  primary (CTA hierarchy rule).
+- Clicking **Pick on map**: the rail selects Map, the Map tab shows, the saved
+  open tab becomes `"map"`, and the map is in picking mode: the status line
+  shows the `map.picking` text in the info colour and a **Cancel** text button
+  (`common.cancel`, `ft.Icons.CLOSE`) shows right after it. Cancel replaces the
+  old way out (clicking the house button again, which showed ✕).
+- In picking mode, a click on the map saves that point as home
+  (`services.geocoding.set_home_at`), triggers a check
+  (`scheduler.trigger_check()`, so store events are searched around the new
+  home), shows the `map.home_set` message, leaves picking mode and hides Cancel.
+  Same as today's `_on_tap`.
+- **Cancel** leaves picking mode without saving; the status line goes back to
+  the pin counts.
+- Clicking pins, chips or zoom buttons while picking keeps picking mode on;
+  only a map tap or Cancel ends it, as today.
+- Leaving the Map tab while picking and coming back: still picking (the state
+  lives on `MapView`, which stays mounted), so Cancel is still there.
+- Picking mode is not saved between runs: it is a one-shot action, not a
+  setting.
+- After home is picked on the map, Settings shows the new label and coordinates
+  the next time it is opened (`SettingsView.refresh` rebuilds on open), with
+  **Clear** enabled.
+- `SettingsView` built without a shell (`SettingsView(page, services)`, as the
+  tests do): **Pick on map** is not shown, because there is no map tab to open.
+
+### Out of scope
+- The place field, **Set** and **Clear** behaviour.
+- The home pin on the map and how it is drawn.
+- Other ways to pick home (no right-click menu on the map).
+
+### Implementation
+1. `src/bounty_board/ui/views/map.py`: delete `self._pick_button` and its entry
+   in `_camera_buttons`. Replace `_toggle_picking` with a public
+   `start_picking()` (sets `self._picking_home = True`, logs
+   `"home pick on the map started"`) and a private `_stop_picking()` (sets it
+   False, logs `"home pick on the map ended"`, then `self._refresh_and_update()`).
+   `start_picking` only sets state, like `focus()`: `Shell._show_tab` refreshes
+   the tab right after, so it must not update a control that may not be on the
+   page yet. Use a module logger `logging.getLogger("bounty_board.ui.views.map")`
+   (add it if the module has none; no `print`).
+2. Same file: add `self._cancel_pick = ft.TextButton(t("common.cancel"),
+   icon=ft.Icons.CLOSE, visible=False, on_click=lambda _: self._stop_picking())`
+   and put `ft.Row([self._status, self._cancel_pick], spacing=8)` where
+   `self._status` sits in `self.control`. In `refresh()`, set
+   `self._cancel_pick.visible = self._picking_home`. In `_on_tap`, call
+   `self._stop_picking()` where it calls `_toggle_picking()` today.
+3. Same file, module docstring: replace "The home button under the zoom buttons
+   picks the home location by clicking the map: the base for distances and
+   store events." with "Settings → Home location's Pick on map opens this tab
+   in picking mode: the next click on the map sets home, the base for distances
+   and store events."
+4. `src/bounty_board/ui/shell.py`: add `def pick_home_on_map(self) -> None`
+   that calls `self._map.start_picking()` then `self._open_map()`, and build
+   `SettingsView(page, services, pick_home_on_map=self.pick_home_on_map)`.
+5. `src/bounty_board/ui/views/settings/__init__.py`: `SettingsView.__init__`
+   takes `pick_home_on_map: Callable[[], None] | None = None`, keeps it, and
+   passes it on as `home_section(page, s, self._pick_home_on_map)`. Callers of
+   `SettingsView(` (grep): `shell.py`, plus tests in `tests/ui/test_browser.py`,
+   `test_stores.py`, `test_types_players_prizes.py`, `test_views.py`,
+   `test_views_state_and_map.py`; the keyword default keeps them all working.
+6. `src/bounty_board/ui/views/settings/place_system.py`: `home_section` takes
+   `pick_on_map: Callable[[], None] | None`. When given, append
+   `ft.TextButton(t("settings.home.pick_on_map"),
+   icon=ft.Icons.ADD_LOCATION_ALT_OUTLINED, on_click=lambda _: pick_on_map())`
+   to the row after **Clear**.
+7. Every locale in `src/bounty_board/i18n/locales/` (de, en, es, fr, gl, it,
+   ja), so each keeps exactly the English keys:
+   - delete `map.pick_home` (no longer used);
+   - add `settings.home.pick_on_map`, en "Pick on map";
+   - change `map.picking`, en "Click the map where your home base is, or
+     Cancel." (the old text says "click ✕", which no longer exists);
+   - change `settings.home.note`, en "Used for distance badges, the distance
+     filter, the map and the store event search. Looked up once via
+     OpenStreetMap, or use Pick on map to click the exact point."
+   Translate the three into the other six languages in the style of their
+   neighbouring keys.
+8. `uv run ruff format` then `uv run ruff check` on every edited `.py` (fix by
+   hand, never `--fix`); `metadata -m` on every edited `.py` and `.md`.
+
+### Tests
+- `tests/ui/test_views_state_and_map.py`:
+  - rewrite `test_map_pick_home_by_clicking`: a tap before picking saves
+    nothing; after `view.start_picking(); view.refresh()` the status starts
+    with "Click the map" and `view._cancel_pick.visible`; a tap saves the point
+    (label starts "Map point"), hides Cancel, restores the counts, triggers a
+    check (`wired.scheduler._force_check`) and shows a message
+    (`fake_page.show_dialog` called).
+  - rewrite `test_map_pick_home_can_be_cancelled`: start picking,
+    `view._cancel_pick.on_click(None)`, then a tap saves nothing and Cancel is
+    hidden.
+  - new `test_map_corner_has_no_home_button`: `view._camera_buttons()` holds
+    three `IconButton`s and none uses `ft.Icons.ADD_HOME_OUTLINED`.
+  - new `test_settings_pick_on_map_opens_the_map_in_picking_mode`: build
+    `Shell`, open Settings, click the button with the "Pick on map" text (find
+    it with the file's `first(...)` helper); assert the rail index is
+    `MAP_TAB`, `services.settings.current.view.tab == "map"` and the map status
+    shows the picking text.
+  - new `test_settings_without_a_shell_has_no_pick_on_map`:
+    `SettingsView(fake_page, services).refresh()` has no "Pick on map" button.
+- `tests/i18n/test_i18n.py`: the catalog tests pass unchanged (same keys in
+  every language, no stray placeholders).
+- `tests/desktop/test_settings.py` (desktop marker): new
+  `test_pick_on_map_opens_the_map_and_a_click_sets_home`: click **Pick on map**
+  (add `Settings.HOME_PICK_TOP` to `tests/desktop/board.py`, measured from a
+  screenshot of the tab scrolled to the top, next to `HOME_CLEAR_TOP`), click
+  an empty spot on the map, then `wait_until`
+  `data.settings()["home"]["label"]` starts with "Map point". Drive the window
+  with posted messages only, never the real mouse or keyboard.
+- `tests/desktop/test_map.py`: run it to confirm `Map.ZOOM_IN` still hits; the
+  stack is anchored top-right and loses its last button, so the first three
+  positions should not move.
+
+### Docs
+- `docs/user-guide.md`, Map row (line 28): delete "the house button lets you
+  click anywhere on the map to make that point your home (the base for
+  distances and store events);", so the sentence reads "The buttons in the
+  corner zoom and show every pin again; ⓘ shows the map credits."
+- `docs/user-guide.md`, Home location row (line 54): "A town or city, for
+  distances, the map and the store event search. Or click **Pick on map** to
+  open the Map tab and click the exact point."
+- Changelog under [Unreleased]: "refactor: move picking home on the map from
+  the map's corner buttons to a pick on map button in settings → home
+  location".
+
+### Done when
+- [ ] The Map tab's corner stack shows three buttons, no house icon
+      (screenshot, light and dark).
+- [ ] Settings → Home location shows **Pick on map** after **Clear**
+      (screenshot).
+- [ ] Clicking it opens the Map tab with the picking status and **Cancel**; a
+      map click sets home, shows the message and the home pin; Cancel leaves
+      without saving.
+- [ ] The log shows "home pick on the map started" and "home location picked
+      on the map".
+- [ ] `map.pick_home` gone and `settings.home.pick_on_map` present in all
+      seven locales; `map.picking` and `settings.home.note` updated in all
+      seven; catalog tests pass.
+- [ ] Lint, `metadata -m` and the full `uv run pytest` (plus `-m desktop`)
+      clean.
+- [ ] Item deleted from `TODO.md`.
+
+## 10. Get every error and crash into the log file, with a header saying which build wrote it
+
+**Why:** `src/bounty_board/bootstrap/logging_setup.py` already writes
+`%LOCALAPPDATA%\bounty_board\logs\bounty_board.log` (everything, 5 MB × 3
+backups) and `bounty_board-errors.log` (WARNING and up), but only for the
+`bounty_board.*` logger tree (`propagate = False`, nothing on the root logger).
+So the problems most worth diagnosing never reach the files:
+- Flet logs a crashing click/change handler as `Unhandled error in 'on_<event>' handler`
+  on the `flet` logger (`.venv/Lib/site-packages/flet/messaging/session.py:418`);
+  `asyncio` logs failed tasks on `asyncio`. With no root handler these go to
+  Python's last-resort stderr handler, which is nowhere when the app runs
+  windowless (`pythonw`, the packaged `.exe`, start at logon).
+- An exception that escapes a thread (`bounty-board-tray` in
+  `adapters/windows/tray.py`, `bounty-board-lookups` in
+  `application/scheduler.py:205`, the listener in
+  `adapters/windows/single_instance.py:50`) goes to `threading.excepthook`,
+  which also prints to stderr only. Same for `sys.excepthook` and
+  `sys.unraisablehook`.
+- A log someone sends you doesn't say which version, Python, Flet or Windows
+  wrote it, where its data folder is, or where one run ends and the next
+  starts; and lines from the UI, scheduler and tray threads can't be told apart.
+
+Do this before items 11 and 12: both build on the logger set up here.
+
+**Goal:** whatever goes wrong, in any thread or library, ends up in
+`bounty_board.log` (and `bounty_board-errors.log` from WARNING up) with its
+traceback, under a header that identifies the run.
+
+### Behaviour
+- Each start writes one block at INFO before anything else:
+  `==== Bounty Board 0.6.0 started ====`, then one line each for
+  `python 3.14.x (CPython, 64-bit)`, `flet 0.85.3`, `windows 10.0.19045`,
+  `run from source` or `run from the packaged executable` (`sys.frozen`),
+  `data folder <path>`, `log level INFO` (plus `(from LOG_LEVEL)` when the
+  environment set it), `pid <n>`. The block is what makes a log readable by
+  someone who didn't produce it.
+- Every line carries the thread name and milliseconds:
+  `2026-10-10 14:25:33.585 [ERROR   ] bounty-board-scheduler bounty_board.application.scheduler: …`.
+  Milliseconds because scheduler and UI lines often share a second.
+- A Flet handler that raises leaves `Unhandled error in 'on_click' handler` plus
+  the traceback in both files (logger name `flet`).
+- An exception escaping any thread is logged at ERROR on `bounty_board.crash`
+  as `uncaught exception in thread <name>` with the traceback; the thread still
+  ends as it does today (no behaviour change, just visibility).
+  `sys.excepthook` logs `uncaught exception` the same way, then calls the
+  original hook so a console, when there is one, still shows it.
+- `sys.unraisablehook` (exceptions in `__del__`, finalisers) logs at WARNING on
+  `bounty_board.crash`, then calls the original.
+- `KeyboardInterrupt` / `SystemExit` reaching `sys.excepthook` are not logged
+  as crashes (`__main__.run` already logs `interrupted`).
+- Third-party loggers reach the files at WARNING and up only; `bounty_board.*`
+  keeps its level (INFO, or `LOG_LEVEL`). `httpx` stays at WARNING as today.
+- Shown Python warnings (`DeprecationWarning` etc.) go to the log via
+  `logging.captureWarnings(True)` instead of stderr.
+- Calling `setup_logging` twice (tests, the desktop harness) replaces only the
+  handlers it added itself; pytest's `caplog` handler on the root logger must
+  survive, or every `caplog` test that runs after it breaks.
+- The last line on a clean exit stays `Bounty Board stopped`, with the uptime
+  added: `Bounty Board stopped after 2 h 14 min` (`after 38 s` under a minute).
+  Desktop tests that read the log (`tests/desktop/test_tray.py`,
+  `test_persistence.py`, `test_products.py`) match substrings that don't change.
+
+### Out of scope
+- Changing the level from the UI and opening the logs folder (item 11).
+- Exporting a diagnostics bundle (item 12).
+- The sign-in window process (`adapters/tcg_plus/sign_in_window.py:273`): it
+  writes `logs/sign-in-window.log` through its own `basicConfig` to the stderr
+  the parent redirects; leave it.
+- JSON-structured lines: the files are read by people; the text format with a
+  thread column is enough.
+
+### Implementation
+1. `src/bounty_board/bootstrap/logging_setup.py`: change `LOG_FORMAT` to
+   `"%(asctime)s.%(msecs)03d [%(levelname)-8s] %(threadName)s %(name)s: %(message)s"`
+   (keep `DATE_FORMAT`). Grep shows `LOG_FORMAT`/`DATE_FORMAT`/`ROOT_LOGGER`
+   are used only in this file.
+2. Same file: attach the console + two rotating handlers to the **root** logger
+   instead of `bounty_board`; set root to `WARNING`, `bounty_board` to the
+   chosen level, and drop `propagate = False` so `bounty_board.*` flows to the
+   root handlers. Name each handler it creates (module constant
+   `_OWN_HANDLER = "bounty_board"` set as `handler.name`) and on a repeat call
+   remove and close only handlers with that name, so `caplog`'s survives.
+   Keep returning the `bounty_board` logger (callers ignore the value:
+   `__main__.py:44`, `tests/desktop/harness.py:46`).
+3. Same file: call `logging.captureWarnings(True)`.
+4. New `src/bounty_board/bootstrap/crash_hooks.py` with `install()`: set
+   `threading.excepthook`, `sys.excepthook`, `sys.unraisablehook` to functions
+   that log on `logging.getLogger("bounty_board.crash")` with
+   `exc_info=(type, value, tb)` and then call the saved originals (nothing is
+   swallowed); skip `KeyboardInterrupt`/`SystemExit` in `sys.excepthook`
+   without logging. Add `uninstall()` restoring the originals, for tests.
+   Bootstrap is the composition root and may touch `sys`/`threading`
+   (`tests/test_architecture.py`: "bootstrap ← anything").
+5. Same file: `install_asyncio(loop)` setting `loop.set_exception_handler` to
+   log `context["message"]` with `context.get("exception")` at ERROR on
+   `bounty_board.crash`, then call `loop.default_exception_handler(context)`.
+   `ui/app.py` may not import bootstrap (layer rule), so pass it in:
+   `DesktopApp(..., on_loop=crash_hooks.install_asyncio)` and call
+   `self._on_loop(asyncio.get_running_loop())` at the top of `DesktopApp.main`.
+   Default `on_loop=None` keeps `tests/ui` callers working; pass it in
+   `tests/desktop/harness.py` too so desktop tests cover it.
+6. New `src/bounty_board/bootstrap/run_header.py` with
+   `header_lines(data_dir, level_source) -> list[str]` and
+   `log_run_header(logger, data_dir, level_source)` (one `logger.info` per
+   line; item 12 reuses `header_lines`). Sources:
+   `importlib.metadata.version("bounty-board")` (on `PackageNotFoundError`
+   write `unknown` and log a WARNING; never fail start-up over it),
+   `platform.python_version()`, `platform.python_implementation()`,
+   `"64-bit" if sys.maxsize > 2**32 else "32-bit"`,
+   `importlib.metadata.version("flet")`, `platform.version()`,
+   `getattr(sys, "frozen", False)` (same test as
+   `adapters/windows/self_launch.py:18`), `os.getpid()`.
+7. `src/bounty_board/__main__.py`: right after `setup_logging(...)` call
+   `crash_hooks.install()` then `log_run_header(...)`, both **before** the
+   single-instance check, so a second start that only shows the first window
+   is visible in the log. Record `time.monotonic()` at start and write the
+   uptime on the `Bounty Board stopped` line. Update the module docstring.
+8. `tests/desktop/harness.py`: the same two calls after its `setup_logging`.
+9. Run the app from source (`uv run bounty-board`), open every tab, leave it
+   idle 5 minutes, quit from the tray, read `bounty_board.log`. If any
+   third-party logger writes WARNING lines on a normal idle run, set it to
+   ERROR in `setup_logging` with a one-line comment saying why (as the existing
+   `httpx` line does).
+10. `ruff format` then `ruff check` on every edited `.py` (fix by hand, no
+    `--fix`); `metadata -c` on the new files, `metadata -m` on edited ones.
+
+### Tests
+- New `tests/bootstrap/test_logging_setup.py` (plus `__init__.py` if the other
+  test packages have one); a fixture removes and closes the own-named handlers
+  after each test so Windows can delete `tmp_path`:
+  - `test_app_lines_reach_the_main_file_with_thread_name`: INFO on
+    `bounty_board.x` is in the main file with `MainThread`, not in the errors file.
+  - `test_third_party_warnings_reach_the_files_and_info_does_not`: `flet`
+    WARNING written, `flet` INFO not.
+  - `test_errors_file_holds_warning_and_up_only`.
+  - `test_log_level_env_overrides` (`monkeypatch.setenv("LOG_LEVEL", "DEBUG")`).
+  - `test_a_second_setup_keeps_foreign_root_handlers`: a dummy root handler
+    survives two calls, and only one set of own handlers exists.
+  - `test_shown_warnings_are_logged`: `warnings.warn("x", UserWarning)` lands
+    in the file under `py.warnings`.
+- New `tests/bootstrap/test_crash_hooks.py` (fixture calls `uninstall()`):
+  - `test_a_thread_crash_is_logged_with_its_traceback`: a thread raising
+    `RuntimeError("boom")`; `caplog` has `uncaught exception in thread`, the
+    thread name and `boom`.
+  - `test_sys_excepthook_logs_and_calls_the_original`.
+  - `test_keyboard_interrupt_is_not_logged_as_a_crash`.
+  - `test_unraisable_is_logged_as_warning` (call `sys.unraisablehook` with a
+    `types.SimpleNamespace(exc_type=…, exc_value=…, exc_traceback=None, err_msg="x", object=None)`).
+  - `test_asyncio_handler_logs_a_failed_task` (call the installed handler with
+    a context holding an exception; also one with only a message).
+  - `test_uninstall_restores_the_originals`.
+- New `tests/bootstrap/test_run_header.py`:
+  - `test_header_names_version_python_flet_windows_and_data_folder`.
+  - `test_missing_package_metadata_gives_unknown_and_a_warning`.
+  - `test_env_level_is_marked_from_log_level`.
+- `tests/ui/test_app.py`: `test_main_hands_the_running_loop_to_on_loop` and
+  `test_main_without_on_loop_still_runs`.
+- `tests/desktop/test_shell.py`: `test_the_log_starts_with_the_run_header`
+  (`data.log()` has the `====` line and a `flet ` line).
+- Full suite `uv run pytest`, plus `uv run pytest -m desktop`.
+
+### Docs
+- `docs/user-guide.md` line 130 (`logs\` row): each run starts with a header
+  naming the version; crashes anywhere in the app are written there with
+  their details.
+- `docs/architecture.md`: in the bootstrap part, one paragraph: handlers live
+  on the root logger (third parties at WARNING, the app at its level),
+  `bootstrap/crash_hooks.py` routes thread, interpreter, unraisable and asyncio
+  errors into it, `bootstrap/run_header.py` writes the start block.
+- `docs/development.md`: a short "Diagnosing a report" paragraph: ask for
+  `bounty_board.log`; its first block names the build.
+- Changelog: "Fixed: errors in window handlers, background threads and async
+  tasks are written to the log file instead of being lost; each run's log
+  starts with the version, Python, Flet and Windows it ran on."
+
+### Done when
+- [ ] Raising inside a button handler (temporary edit, reverted) leaves
+      `Unhandled error in 'on_click' handler` + traceback in both files.
+- [ ] Raising inside the tray's Check now callback (temporary edit, reverted)
+      leaves `uncaught exception in thread bounty-board-tray` in both files.
+- [ ] A real run's `bounty_board.log` starts with the header block and ends
+      with `Bounty Board stopped after …`.
+- [ ] Every line has milliseconds and a thread name.
+- [ ] An idle 5-minute run writes no third-party WARNING lines (or each noisy
+      logger is quieted with a comment).
+- [ ] New tests pass; full suite and `-m desktop` pass; ruff clean; headers
+      updated; docs and changelog written.
+
+## 11. Add a "Detailed log" switch and an "Open logs folder" button to Settings → System
+
+**Why:** The only way to get DEBUG lines is the `LOG_LEVEL` environment
+variable (`bootstrap/logging_setup.py`), which a user of the packaged app or
+of start at logon can't set. To find the logs they press **Open data folder**
+in Settings → System (`ui/views/settings/place_system.py`, `system_section`)
+and must know to open `logs\`. After item 10.
+
+**Goal:** In Settings → System, under the data folder row, a switch
+**Detailed log (for troubleshooting)** and a button **Open logs folder**. The
+switch takes effect at once and is remembered across restarts.
+
+### Behaviour
+- Off (default): `bounty_board.*` logs at INFO, as today.
+- On: `bounty_board.*` logs at DEBUG immediately (no restart); an INFO line
+  `detailed log on` / `detailed log off` marks each change so a reader knows
+  where the detail starts.
+- Saved in `settings.json` as `debug_log` and applied at the next start
+  (every setting persists between runs).
+- `LOG_LEVEL` in the environment still wins (developers rely on it); the
+  switch is then shown disabled, visibly greyed, with the note
+  `Set by LOG_LEVEL=<value>`.
+- Third-party loggers stay at WARNING either way; their DEBUG output is huge
+  and not ours to read.
+- **Open logs folder** opens `logs\` in Explorer; on failure a red message
+  `Could not open the folder: <error>` like the data-folder button, and the
+  error is logged (no silent failure).
+- All new texts in all 7 locales.
+
+### Out of scope
+- The diagnostics bundle (item 12 adds its button to this row).
+- Showing the log inside the app.
+
+### Implementation
+1. `src/bounty_board/domain/preferences.py`, `Settings`: add
+   `debug_log: bool = False` with a one-line docstring after `browser`.
+   `from_dict` gives missing keys their default, so old `settings.json` loads.
+2. `src/bounty_board/bootstrap/logging_setup.py`: add `level_from_env() -> str | None`
+   and `apply_level(debug: bool) -> None`, which sets `bounty_board` to
+   DEBUG/INFO unless `LOG_LEVEL` is set and logs the marker line only when the
+   level actually changes.
+3. `src/bounty_board/application/services.py`, `AppServices`: add
+   `log_dir: Path` and `log_level_env: str | None` (ui may not import
+   bootstrap). Fill them in `src/bounty_board/bootstrap/container.py` from
+   `paths.log_dir()` and `logging_setup.level_from_env()`; grep `AppServices(`
+   and update every construction site (`tests/desktop/world.py`, the UI test
+   fixtures in `tests/ui/conftest.py` / `tests/fakes.py`).
+4. `src/bounty_board/bootstrap/container.py`, next to the language listener
+   (line 148): `settings.subscribe(lambda s: logging_setup.apply_level(s.debug_log))`,
+   plus one immediate `apply_level(settings.current.debug_log)` so a saved
+   "on" holds from start. Same pair in `tests/desktop/harness.py`, which wires
+   its own listeners.
+5. `src/bounty_board/ui/views/settings/place_system.py`, `system_section`:
+   after the data-folder row add
+   `switch_setting(t("settings.system.debug_log"), …, saver(services.settings, "debug_log"))`,
+   disabled with note `t("settings.system.debug_log_env", value=…)` when
+   `services.log_level_env` is set; then
+   `ft.TextButton(t("settings.system.open_logs"), icon=ft.Icons.DESCRIPTION, …)`.
+   Extract one `_open_in_explorer(page, path)` helper used by both folder
+   buttons (DRY), which also `logger.error(...)`s the `OSError`.
+6. `src/bounty_board/i18n/locales/{en,es,gl,de,fr,it,ja}.json`, under
+   `settings.system`: `debug_log` ("Detailed log (for troubleshooting)"),
+   `debug_log_env` ("Set by LOG_LEVEL={value}"), `open_logs` ("Open logs
+   folder"), translated properly in each.
+7. `ruff format`, `ruff check` (no `--fix`), `metadata -m` on edited files.
+
+### Tests
+- The preferences tests in `tests/domain/`: `debug_log` defaults to False,
+  round-trips through `to_dict`/`from_dict`, and an old dict without it loads.
+- `tests/bootstrap/test_logging_setup.py`:
+  `test_apply_level_switches_to_debug_and_back` (level and marker lines),
+  `test_apply_level_logs_nothing_when_unchanged`,
+  `test_env_level_wins_over_the_switch`,
+  `test_third_parties_stay_at_warning_in_debug`.
+- `tests/ui/test_views.py`: `test_debug_log_switch_saves`,
+  `test_debug_log_switch_disabled_under_log_level_env`,
+  `test_open_logs_folder_opens_the_logs_dir` (monkeypatch `os.startfile`),
+  `test_open_logs_folder_failure_shows_and_logs`.
+- `tests/desktop/test_settings.py`: `test_the_detailed_log_switch_is_saved`
+  (`settings.json` has `"debug_log": true`, the log has `detailed log on`);
+  name its position in `tests/desktop/board.py`.
+- `tests/desktop/test_persistence.py`: the switch is still on after a restart.
+- `uv run pytest tests/i18n`, full suite and `-m desktop`.
+
+### Docs
+- `docs/user-guide.md`: the two controls in the Settings → System description;
+  in the `logs\` row (line 130) replace "The `LOG_LEVEL` environment variable
+  sets the detail" with "**Detailed log** in Settings → System adds more
+  detail; `LOG_LEVEL` overrides it."
+- `docs/architecture.md`: mention `debug_log` where settings are described.
+- Changelog: "Added **Detailed log** and **Open logs folder** to Settings → System."
+
+### Done when
+- [ ] Toggling the switch changes the following lines from INFO to DEBUG
+      without a restart, with `detailed log on` in the file.
+- [ ] After quit and restart the switch is still on and DEBUG lines continue.
+- [ ] With `LOG_LEVEL=WARNING` set, the switch is greyed with the note.
+- [ ] **Open logs folder** opens `…\bounty_board\logs` in Explorer.
+- [ ] Screenshots of Settings → System in light and dark themes look tidy.
+- [ ] Texts in all 7 locales; full suite and `-m desktop` pass; ruff clean;
+      headers updated; docs and changelog written.
+
+## 12. Add "Save diagnostics…" to Settings → System
+
+**Why:** To report a problem a user has to find and attach several log files
+and their rotated backups, and still nobody knows their settings or how much
+data the app holds. After items 10 and 11 (it reuses the run header and sits
+in the row item 11 adds).
+
+**Goal:** A **Save diagnostics…** button next to **Open logs folder** saves one
+`bounty_board-diagnostics-2026-10-10_1425.zip` wherever the user picks, ready
+to attach to a report, with no personal data beyond what the logs hold.
+
+### Behaviour
+- Clicking opens the Windows save dialog (`ft.FilePicker().save_file`, as
+  `ui/calendar_export.py` does), file type `.zip`, default name
+  `bounty_board-diagnostics-<YYYY-MM-DD_HHMM>.zip` in local time.
+- The zip holds exactly:
+  - `logs/`: every file in the logs folder (`bounty_board.log*`,
+    `bounty_board-errors.log*`, `sign-in-window.log`), as they are.
+  - `about.txt`: the run header lines from item 10, plus theme, language,
+    `debug_log`, and counts (tournaments, store events, products, players,
+    unread alerts). Counts only, no rows.
+  - `settings.json`: the current settings with `email.sender`,
+    `email.recipient`, `telegram.chat_id`, `home.label`, `home.latitude`,
+    `home.longitude` replaced by `"<set>"` or `"<empty>"`. A report gets
+    shared; the shape of the settings helps, the addresses and home don't.
+- The database (`bounty_board.db`) is not included: it holds saved players'
+  names, emails, phones and dates of birth.
+- Secrets are never included: they live in the keyring
+  (`adapters/keyring_vault.py`), not in any file the zip reads.
+- Cancelled dialog: nothing happens.
+- Success: message `Diagnostics saved to <path>` and an INFO line
+  `diagnostics saved to <path> (<n> files, <size> KB)`.
+- Failure (unwritable target): red message
+  `Could not save the diagnostics: <error>`, logged at ERROR with traceback.
+  A single unreadable log file is skipped with a WARNING line and a note
+  `<file>: could not be read (<error>)` in `about.txt`, so one locked file
+  doesn't lose the rest.
+- Active log files are read whole at click time (a few MB at most); a torn
+  last line is acceptable.
+- New texts in all 7 locales.
+
+### Out of scope
+- Uploading or emailing the bundle.
+- Including the database, even anonymised.
+
+### Implementation
+1. New `src/bounty_board/application/diagnostics.py`: `Diagnostics` with
+   `build(target: Path) -> DiagnosticsResult` (files, size, skipped). It takes
+   the settings repository, the unit of work (for counts), the log folder path
+   and a `Callable[[], list[str]]` for the header lines, and writes with
+   `zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED)`. Masking lives in one
+   `masked_settings(settings) -> dict` with the masked dotted paths as a module
+   constant, so a new personal field is one line.
+2. If the unit of work has no cheap counts, add one `counts()` method to the
+   repository port and its SQLite adapter (`SELECT COUNT(*)` per table in one
+   session) instead of loading rows.
+3. `src/bounty_board/bootstrap/container.py`: build `Diagnostics` with
+   `run_header.header_lines` (item 10) and add it to `AppServices`
+   (`src/bounty_board/application/services.py`); update every `AppServices(`
+   construction site (`tests/desktop/world.py`, test fixtures).
+4. `src/bounty_board/ui/views/settings/place_system.py`: a
+   `ft.TextButton(t("settings.system.save_diagnostics"), icon=ft.Icons.SUMMARIZE, …)`
+   in the logs row; the handler runs the picker via `page.run_task`, calls
+   `services.diagnostics.build(path)` and reports with `tk.show_message`.
+5. Locales `src/bounty_board/i18n/locales/{en,es,gl,de,fr,it,ja}.json`, under
+   `settings.system`: `save_diagnostics` ("Save diagnostics…"),
+   `diagnostics_dialog` ("Save diagnostics"), `diagnostics_saved`
+   ("Diagnostics saved to {path}"), `diagnostics_failed` ("Could not save the
+   diagnostics: {error}").
+6. `ruff format`, `ruff check`, `metadata -c` on new files, `-m` on edited.
+
+### Tests
+- New `tests/application/test_diagnostics.py` (real SQLite, as the other
+  application tests):
+  - `test_zip_holds_logs_about_and_masked_settings_only`.
+  - `test_personal_settings_are_masked` (each path, set and empty).
+  - `test_database_is_not_included`.
+  - `test_about_has_counts_and_no_rows` (a saved player's name and email are
+    in no file of the zip).
+  - `test_an_unreadable_log_is_skipped_and_noted` (one file raises
+    `PermissionError`).
+  - `test_unwritable_target_raises_oserror`.
+- `tests/ui/test_views.py`: `test_save_diagnostics_success_message`,
+  `test_save_diagnostics_failure_shows_and_logs`,
+  `test_cancelled_dialog_does_nothing` (fake service).
+- `tests/desktop/test_settings.py`: the button is present in the System row
+  (the native save dialog is outside the app window and isn't driven).
+- `uv run pytest tests/i18n`, full suite and `-m desktop`.
+
+### Docs
+- `docs/user-guide.md`: the button in Settings → System, exactly what the zip
+  holds and leaves out, and a "Reporting a problem" line: Settings → System →
+  **Save diagnostics…**, attach the zip.
+- `README.md`: if it has a support/issues line, point it at this button.
+- `docs/architecture.md`: list `Diagnostics` among the application services.
+- Changelog: "Added **Save diagnostics…** in Settings → System: one zip with
+  the logs, the app and system versions and your settings with personal values
+  masked."
+
+### Done when
+- [ ] The saved zip holds `logs/`, `about.txt`, `settings.json` and nothing else.
+- [ ] Its `settings.json` shows `<set>`/`<empty>` for every masked field.
+- [ ] A saved player's name and email appear nowhere in it outside log lines.
+- [ ] Cancel does nothing; an unwritable target shows the red message.
+- [ ] Texts in all 7 locales; full suite and `-m desktop` pass; ruff clean;
+      headers updated; docs and changelog written.

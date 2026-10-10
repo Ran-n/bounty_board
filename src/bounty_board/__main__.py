@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/10/10 01:54:49.398251
+Revised: 2026/10/10 14:08:45.119669
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -53,6 +53,7 @@ def run() -> None:
         services.start_at_logon.sync()
         app = DesktopApp(services, start_hidden=args.minimized, icon=write_ico(paths.data_dir() / "icon.ico"))
         tray = TrayIcon(on_open=app.show, on_check=services.scheduler.trigger_check, on_quit=app.quit)
+        services.settings.subscribe(lambda _: tray.relabel())  # after the language listener the container set up
         instance.listen(app.show)
         tray.start()
         services.scheduler.start()

@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/10 00:18:37.782001
+Revised: 2026/10/10 14:29:26.880593
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
 """
 
+import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import flet as ft
 import flet_map as fm
@@ -19,7 +21,7 @@ from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.ui import flags, themes
 from bounty_board.ui.shell import MAP_TAB, TAB_IDS, Shell
 from bounty_board.ui.views.events import EventsView
-from bounty_board.ui.views.map import DETAIL_ZOOM, FOCUS_ZOOM, PIN_WIDTH, TILES, MapView
+from bounty_board.ui.views.map import DETAIL_ZOOM, FOCUS_ZOOM, MIN_ZOOM, PIN_WIDTH, TILES, MapView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -340,8 +342,35 @@ def test_map_focus_centres_on_one_event_even_outside_the_chips(fake_page, servic
     assert (built.initial_center.latitude, built.initial_center.longitude) == (-33.87, 151.21)
     assert view._panel.visible and "Sydney, Australia" in texts(view._panel)
 
+
+def test_show_every_pin_moves_the_live_map_to_frame_every_pin(fake_page, services, seeded, uow, clock):
+    """The window keeps a rebuilt map's camera, so the button has to move the map it already shows."""
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.focus(organizer(services, "Far").id)
+    view.refresh()
+    built = view._holder.content
+    view._on_resize(SimpleNamespace(width=1000, height=560))
+    fake_page.run_task.reset_mock()
     first(view.control, ft.IconButton, tooltip="Show every pin").on_click(None)
-    assert view._holder.content.initial_camera_fit is not None
+    assert view._holder.content is built
+    built.move_to = AsyncMock()
+    asyncio.run(fake_page.run_task.call_args.args[0]())
+    target, zoom = built.move_to.call_args.args
+    assert MIN_ZOOM <= zoom < FOCUS_ZOOM
+    assert -33.87 < target.latitude < 44.84 and -8.61 < target.longitude < 151.21
+
+
+def test_show_every_pin_frames_tighter_on_a_bigger_map(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    view._on_resize(SimpleNamespace(width=600, height=400))
+    _, small = view._framing()
+    view._on_resize(SimpleNamespace(width=2400, height=1600))
+    _, big = view._framing()
+    view._on_resize(SimpleNamespace(width=0, height=0))  # not laid out yet: keep the last real size
+    assert big > small and view._framing()[1] == big
 
 
 def test_map_tiles_follow_the_theme_and_credits_hide_behind_a_button(fake_page, services):
@@ -484,3 +513,30 @@ def test_settings_close_to_tray_switch_saves(fake_page, services):
     toggle.value = True
     toggle.on_change(SimpleNamespace(control=toggle))
     assert services.settings.current.close_to_tray is True
+
+
+def test_map_camera_move_the_window_never_confirms_is_logged_not_raised(
+    fake_page, services, seeded, uow, clock, caplog
+):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    view._map.move_to = AsyncMock(side_effect=RuntimeError("Timeout waiting for invoke method listener"))
+    view._map.zoom_in = AsyncMock(side_effect=RuntimeError("Timeout waiting for invoke method listener"))
+    view.focus(view._places[0][0].id)
+    fake_page.run_task.reset_mock()
+    view.refresh()
+    zoom_in = first(view._camera_buttons(), ft.IconButton, icon=ft.Icons.ADD)
+    zoom_in.on_click(None)
+    for call in fake_page.run_task.call_args_list:
+        asyncio.run(call.args[0]())
+    view._map.move_to.assert_awaited_once()
+    view._map.zoom_in.assert_awaited_once()
+    warnings = [r for r in caplog.records if r.name == "bounty_board.ui.views.map" and r.levelname == "WARNING"]
+    assert len(warnings) == 2 and "not confirmed" in warnings[0].getMessage()
+
+
+def test_map_camera_move_with_no_map_does_nothing(fake_page, services):
+    view = MapView(fake_page, services)
+    view._camera(AsyncMock())
+    asyncio.run(fake_page.run_task.call_args.args[0]())

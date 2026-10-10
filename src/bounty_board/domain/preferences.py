@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/10 00:27:07.311667
+Revised: 2026/10/10 14:37:06.537267
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -183,7 +183,7 @@ class Settings:
     remind_days_before: int = 14
     release_remind_days_before: int = 1
     """Days before a product comes out to remind; 0 = only the release day alert."""
-    check_interval_hours: int = 6
+    check_interval_hours: int = 24
     registration_lead_minutes: int = 30
     toast_enabled: bool = True
     alerts: AlertSettings = field(default_factory=AlertSettings)

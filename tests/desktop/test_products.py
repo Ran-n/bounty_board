@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/10 14:08:44.119905
+Revised: 2026/10/10 14:08:44.119905
+
+The Products tab: category chips, the order and "Upcoming only" change the
+list and are saved; a card opens the product's page (remembered) with its
+picture; "Check products" reads the product list again.
+"""
+
+import pytest
+
+from tests.desktop.app_data import wait_until
+from tests.desktop.board import Products, changed, go, is_product_picture
+from tests.desktop.window import ENTER
+
+pytestmark = pytest.mark.desktop
+
+
+@pytest.fixture
+def tab(idle):
+    go(idle, "products")
+    return idle
+
+
+def _filters(data) -> dict:
+    return data.view()["products"]
+
+
+def test_the_pictures_saved_for_each_product_are_shown(tab):
+    assert tab.shot(settle=0).count(tab.box(*Products.LIST), is_product_picture) > 5000
+
+
+def test_a_category_chip_hides_its_products_and_is_saved(tab, data):
+    before = tab.shot(settle=0)
+    tab.click(*Products.DECKS)
+    wait_until(lambda: "decks" not in (_filters(data)["categories"] or ["decks"]), "decks left out and saved")
+    assert changed(tab, before, tab.shot(settle=0.3), Products.LIST) > 5, "the list did not change"
+    tab.click(*Products.DECKS)
+    wait_until(lambda: "decks" in (_filters(data)["categories"] or ["decks"]), "decks back and saved")
+
+
+def test_the_order_and_upcoming_only_are_saved(tab, data):
+    order = _filters(data)["order"]
+    tab.click(*Products.ORDER)
+    wait_until(lambda: _filters(data)["order"] != order, "the new order saved")
+    tab.click(*Products.ORDER)
+    wait_until(lambda: _filters(data)["order"] == order, "the first order back")
+
+    tab.click(*Products.UPCOMING)
+    wait_until(lambda: _filters(data)["upcoming_only"], "upcoming_only saved as on")
+    tab.click(*Products.UPCOMING)
+    wait_until(lambda: not _filters(data)["upcoming_only"], "upcoming_only saved as off")
+
+
+def test_the_search_is_saved(tab, data):
+    tab.click(*Products.SEARCH)
+    tab.type("deck")
+    tab.press(ENTER)
+    wait_until(lambda: _filters(data)["query"] == "deck", "the search saved")
+    tab.click(*Products.SEARCH)  # Enter submitted the search and took the focus away
+    tab.clear_field()
+    tab.press(ENTER)
+    wait_until(lambda: _filters(data)["query"] == "", "the cleared search saved")
+
+
+def test_a_card_opens_the_products_page_and_back_returns(tab, data):
+    starter = data.value("SELECT id FROM product WHERE title LIKE 'STARTER DECK%'")
+    listed = tab.shot(settle=0)
+    tab.click(*Products.FIRST_CARD)
+    wait_until(lambda: _filters(data)["open_product"] == starter, "the starter deck saved as the open product")
+    page = tab.shot(settle=0.8)
+    assert changed(tab, listed, page, Products.LIST) > 5, "the product page did not open"
+    assert page.count(tab.box(*Products.LIST), is_product_picture) > 5000, "no picture on the product page"
+
+    tab.click(*Products.PAGE_BACK)
+    wait_until(lambda: _filters(data)["open_product"] is None, "back to the list, saved")
+
+
+def test_check_products_reads_the_list_again(tab, data):
+    reads = data.log().count("products: 3 listed")
+    tab.click(*Products.CHECK)
+    wait_until(lambda: data.log().count("products: 3 listed") > reads, "the product list read again")

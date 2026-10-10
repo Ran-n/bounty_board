@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/10/10 14:08:43.306203
+Revised: 2026/10/10 14:29:27.026498
+
+Where things are in the harness window (window coordinates at 100% scale,
+for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
+how to tell what it shows from pixels.
+
+Every place a test clicks is named here, so a layout change is fixed in one
+file. Tests check the effect of each click in the data folder
+(``tests.desktop.app_data``) as well as on screen, so a click that lands on
+the wrong thing fails instead of passing by accident.
+"""
+
+from bounty_board.ui.shell import TAB_IDS
+from tests.desktop.window import Shot, Window
+from tests.desktop.world import PRIZE_COLOUR, PRODUCT_COLOUR
+
+type Point = tuple[int, int]
+type Box = tuple[int, int, int, int]
+
+RAIL_X = 54
+RAIL_TOP, RAIL_STEP = 64, 64
+"""Centre of the first rail destination, and the distance between destinations."""
+RAIL_BLANK = (54, 760)
+"""Rail background below the last destination: where the pointer rests between steps."""
+TITLE_BAR = (500, 15)
+CHECK_NOW = (1088, 64)
+CONTENT: Box = (130, 90, 1160, 800)
+"""Everything below the header."""
+BADGE: Box = (56, 420, 72, 440)
+"""Where the unread count sits on the Alerts destination."""
+
+
+class Tournaments:
+    SEARCH = (370, 116)
+    REGION_OCEANIA = (366, 209)
+    SHOW_PAST = (166, 256)
+    COUNT: Box = (1040, 246, 1100, 268)
+    """The numbers of "3 of 3 tournaments"."""
+    WHOS_GOING = (407, 443)
+    """The first card's buttons: Sydney (October 20)."""
+    MAP = (518, 443)
+    PRIZES = (607, 443)
+    BELOW_FIRST_CARD: Box = (138, 475, 1143, 795)
+    """Where an opened panel of the first card spreads to."""
+    GOING = (380, 536)
+    """The player's "Going" chip in the first card's open "Who's going" panel."""
+    GOING_ONCE_MARKED = (380, 556)
+    """The same chip once marked: a "Going: <player>" line above the buttons pushes the panel down."""
+
+
+class Stores:
+    SEARCH = (580, 112)
+    FAVOURITES_ONLY = (166, 162)
+    SHOW_PAST = (333, 162)
+    FIRST_STORE = (297, 252)
+    """Dragon Cards' name on its event card: opens the store's page."""
+    FIRST_MAP = (420, 384)
+    PAGE_BACK = (172, 126)
+    PAGE_FAVOURITE = (258, 245)
+    PAGE_MAP = (412, 245)
+    LIST: Box = (138, 190, 1143, 650)
+
+
+class Events:
+    SEARCH = (560, 112)
+    SHOW_REMOVED = (1030, 112)
+    LIST: Box = (138, 140, 1156, 240)
+
+
+class Products:
+    SEARCH = (380, 112)
+    ORDER = (722, 112)
+    UPCOMING = (852, 112)
+    CHECK = (1072, 112)
+    DECKS = (368, 158)
+    FIRST_CARD = (303, 360)
+    PAGE_BACK = (157, 111)
+    LIST: Box = (138, 230, 1143, 795)
+
+
+class Map:
+    STORE_EVENTS = (201, 108)
+    REGION_OCEANIA = (366, 190)
+    ZOOM_IN = (1123, 272)
+    ZOOM_OUT = (1123, 312)
+    SHOW_ALL = (1123, 352)
+    BORDEAUX_PIN = (289, 291)
+    """Bordeaux's tournament pin on the opening view."""
+    PANEL_CLOSE = (1121, 274)
+    MAP: Box = (138, 240, 1100, 795)
+    PANEL: Box = (800, 240, 1156, 795)
+    """Where the side panel of a focused or picked pin opens."""
+
+
+class Players:
+    ADD = (205, 108)
+    FIRST_NAME = (271, 209)
+    SECOND_DELETE = (1078, 421)
+    CONFIRM_DELETE = (1008, 421)
+    KEEP = (1100, 421)
+    """The second card's "Delete <name>? Delete / Keep" question."""
+    SECOND_CARD: Box = (138, 390, 1143, 640)
+
+
+class Alerts:
+    MARK_ALL_READ = (204, 108)
+    SEND_TEST = (380, 108)
+    LIST: Box = (138, 130, 1143, 400)
+
+
+class Settings:
+    """Positions with the tab scrolled to the top (``*_TOP``) or as far down as it goes (the rest)."""
+
+    HOME_CLEAR_TOP = (623, 196)
+    NORTH_AMERICA_TOP = (424, 365)
+    STORE_LOOKUP_TOP = (183, 571)
+    LANGUAGE = (284, 251)
+    SPANISH = (229, 403)
+    """In the open language menu."""
+    GRUVBOX_LIGHT = (599, 322)
+    DRACULA = (599, 410)
+    TRAY_SWITCH = (183, 589)
+    LOGON_SWITCH = (183, 639)
+
+
+def rail_point(tab: str) -> Point:
+    return RAIL_X, RAIL_TOP + RAIL_STEP * TAB_IDS.index(tab)
+
+
+def rest(window: Window) -> None:
+    """Rest the pointer on blank rail, away from anything with a hover effect or tooltip."""
+    window.move(*RAIL_BLANK)
+
+
+def go(window: Window, tab: str) -> None:
+    """Open ``tab`` from the rail and wait for it to draw."""
+    window.click(*rail_point(tab))
+    rest(window)
+    window.shot(settle=0.8)
+
+
+def selected_tab(window: Window, shot: Shot) -> str:
+    """The rail destination drawn as selected: its icon sits on a tinted pill, the others on the rail's colour."""
+    rail = background(window, shot)
+
+    def tint(tab: str) -> int:
+        x, y = rail_point(tab)
+        return shot.count(window.box(x - 26, y - 22, x - 14, y - 8), lambda c: _differs(c, rail))
+
+    return max(TAB_IDS, key=tint)
+
+
+def has_badge(window: Window, shot: Shot) -> bool:
+    """Whether the Alerts destination carries the red unread count."""
+    return shot.count(window.box(*BADGE), is_red) > 10
+
+
+def changed(window: Window, before: Shot, after: Shot, box: Box = CONTENT) -> float:
+    """Percentage of ``box`` drawn differently in the two shots."""
+    return after.changed_share(before, window.box(*box))
+
+
+def background(window: Window, shot: Shot) -> tuple[int, int, int]:
+    """The page's background colour (rail, below the last destination)."""
+    return shot.pixel(*window.point(*RAIL_BLANK))
+
+
+def is_red(c: tuple[int, int, int]) -> bool:
+    r, g, b = c
+    return r > 180 and g < 90 and b < 90
+
+
+def is_prize_picture(c: tuple[int, int, int]) -> bool:
+    return _near(c, PRIZE_COLOUR)
+
+
+def is_product_picture(c: tuple[int, int, int]) -> bool:
+    return _near(c, PRODUCT_COLOUR)
+
+
+def _near(c: tuple[int, int, int], colour: tuple[int, int, int]) -> bool:
+    return all(abs(a - b) < 12 for a, b in zip(c, colour, strict=True))
+
+
+def _differs(a: tuple[int, int, int], b: tuple[int, int, int]) -> bool:
+    return sum(abs(x - y) for x, y in zip(a, b, strict=True)) > 30

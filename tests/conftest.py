@@ -2,14 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/10 01:54:49.860201
+Revised: 2026/10/10 14:08:44.833861
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
 use cases connected to all of those.
 """
 
-import datetime as dt
 import os
 import tempfile
 from dataclasses import dataclass
@@ -37,6 +36,7 @@ from bounty_board.application.ticket_prices import TicketPrices  # noqa: E402
 from bounty_board.application.timed_alerts import TimedAlerts  # noqa: E402
 from tests.fakes import (  # noqa: E402
     EVENTS_URL,
+    START,
     FakeClock,
     FakeGeocoder,
     FakeNotifier,
@@ -52,7 +52,6 @@ from tests.fakes import (  # noqa: E402
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
-START = dt.datetime(2026, 10, 4, 10, 0, tzinfo=dt.UTC)
 
 
 @pytest.fixture(autouse=True)

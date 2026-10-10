@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/10 01:54:49.784295
+Revised: 2026/10/10 14:08:44.903349
 
 Test doubles for the application ports.
 """
@@ -27,6 +27,8 @@ from bounty_board.domain.products import Product, ProductDetails
 from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
 from bounty_board.domain.store_events import StoreEvent, StoreListing
 
+START = dt.datetime(2026, 10, 4, 10, 0, tzinfo=dt.UTC)
+"""Where every test clock starts."""
 MADRID = ZoneInfo("Europe/Madrid")
 HOME = HomeLocation("Vigo, Spain", 42.2406, -8.7207)
 NEAR = Coordinates(42.2310, -8.7120)

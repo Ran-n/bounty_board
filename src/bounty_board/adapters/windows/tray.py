@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.185927
-Revised: 2026/10/07 10:03:58.517622
+Revised: 2026/10/10 14:08:45.051150
 
-System tray icon with Open / Check now / Quit, on its own thread. The menu
-reads its labels each time it opens, so it follows a language change.
+System tray icon with Open / Check now / Quit, on its own thread. On Windows
+pystray builds the menu once, so ``relabel`` must be called after a language
+change for the menu to follow it.
 """
 
 import logging
@@ -14,7 +15,7 @@ from collections.abc import Callable
 
 import pystray
 
-from bounty_board.adapters.windows.icon import draw_icon
+from bounty_board.adapters.windows.icon import draw_tray_icon
 from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.adapters.windows.tray")
@@ -28,13 +29,17 @@ class TrayIcon:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(lambda _: t("tray.quit"), lambda: on_quit()),
         )
-        self._icon = pystray.Icon("bounty_board", draw_icon(64), "Bounty Board", menu)
+        self._icon = pystray.Icon("bounty_board", draw_tray_icon(), "Bounty Board", menu)
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._icon.run, name="bounty-board-tray", daemon=True)
         self._thread.start()
         logger.info("tray icon started")
+
+    def relabel(self) -> None:
+        """Rebuild the menu with the labels of the current language."""
+        self._icon.update_menu()
 
     def set_tooltip(self, text: str) -> None:
         self._icon.title = text[:120]

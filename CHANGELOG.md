@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/10 12:59:24.760263 )
+[//]: # (+ Revised: 	2026/10/10 15:10:08.286916 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,23 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added the `desktop_real` test marker for what only real input shows (title-bar drag, mouse wheel, Ctrl+A)
+
+### Changed
+
+- Changed the app icon to a bold skull and crossbones on a pinned parchment tile that stays readable down to 16 px
+- Changed the tray icon to a simplified skull-only design drawn at 32 px
+- Changed the default check interval from 6 to 24 hours
+- Changed desktop tests to drive the window with posted messages and `PrintWindow`, leaving your mouse and keyboard alone, and to cover every tab, alerts, players, settings, the tray menu, close to tray and restarts
+
+### Fixed
+
+- Fixed the tray menu keeping the old language after the language changed
+- Fixed **Show every pin** on the map not moving the camera; pins are now framed for the map's real size
+- Fixed failed map camera moves (overtaken by another move or a drag) raising instead of being logged
 
 ## [0.6.0] - 2026-10-10
 

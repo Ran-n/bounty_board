@@ -47,12 +47,13 @@ exclude = ["**/__pycache__"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--import-mode=importlib -m 'not live and not desktop'"
+addopts = "--import-mode=importlib -m 'not live and not desktop and not desktop_real'"
 markers = [
     "property: hypothesis-driven property-based test",
     "ui: builds real Flet control trees against a fake Page",
     "live: reads the real official site; deselected unless run with -m live",
-    "desktop: opens the real window and takes over the mouse; deselected unless run with -m desktop",
+    "desktop: opens the real window and drives it with posted messages (your mouse and keyboard are left alone); deselected unless run with -m desktop",
+    "desktop_real: opens the real window and takes over the mouse and keyboard; deselected unless run with -m desktop_real",
 ]
 
 [tool.coverage.run]

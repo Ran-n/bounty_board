@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.648928
-Revised: 2026/10/08 13:03:55.648928
+Revised: 2026/10/10 14:08:43.751371
 
 The Players tab's country pickers in the real window: hovering shows the
 tooltip only, a click opens the menu, Esc or a click outside shuts it, and
@@ -18,9 +18,19 @@ from dataclasses import dataclass
 
 import pytest
 
-from tests.desktop.conftest import EMPTY_SPOT
+from tests.desktop.board import RAIL_BLANK, go, rest
 
 pytestmark = pytest.mark.desktop
+
+
+@pytest.fixture
+def idle(idle):
+    """The idle window, on the Players tab."""
+    go(idle, "players")
+    rest(idle)
+    idle.shot(settle=0.3)
+    return idle
+
 
 OPEN = 4.0
 """Mean colour difference over the menu's area above which the menu counts as open (an open one is ~20+)."""
@@ -79,7 +89,7 @@ def test_clicking_outside_shuts_an_open_menu(idle, picker):
     before = idle.shot(settle=0)
     idle.click(*picker.button)
     assert _menu_change(idle, before, picker) > OPEN
-    idle.click(*EMPTY_SPOT)
+    idle.click(*RAIL_BLANK)
     assert _menu_change(idle, before, picker) < OPEN
 
 

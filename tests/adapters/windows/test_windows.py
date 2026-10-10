@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/10/10 01:54:50.166088
+Revised: 2026/10/10 14:08:44.975167
 """
 
 import logging
@@ -15,10 +15,12 @@ import pytest
 
 from bounty_board.adapters.windows.autostart import RUN_KEY, VALUE_NAME, RegistryAutostart, launch_command
 from bounty_board.adapters.windows.browsers import CLIENTS_KEY, DETACHED, RegistryBrowsers, executable
-from bounty_board.adapters.windows.icon import draw_icon, write_ico
+from bounty_board.adapters.windows.icon import draw_icon, draw_tray_icon, write_ico
 from bounty_board.adapters.windows.self_launch import app_argv
 from bounty_board.adapters.windows.single_instance import SingleInstance
+from bounty_board.adapters.windows.tray import TrayIcon
 from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
+from bounty_board.i18n import choose, t
 
 
 class FakeRegistry:
@@ -130,6 +132,24 @@ def test_icon_drawing(tmp_path):
     image = draw_icon(32)
     assert image.size == (32, 32) and image.getpixel((16, 16))[3] == 255
     assert write_ico(tmp_path / "i.ico").stat().st_size > 0
+
+
+@pytest.mark.parametrize("size", [256, 128, 96, 64, 48, 32, 24, 16])
+def test_icon_draws_every_ico_size_with_an_opaque_centre(size):
+    image = draw_icon(size)
+    assert image.size == (size, size) and image.mode == "RGBA"
+    assert image.getpixel((size // 2, size // 2))[3] == 255
+    assert image.getpixel((0, size - 1))[3] < 255  # the corners stay transparent around the poster
+
+
+def test_tray_icon_is_the_simplified_design_at_any_size():
+    assert draw_tray_icon().size == (32, 32)
+    assert draw_tray_icon(32).tobytes() != draw_icon(32).tobytes()  # no bones or pin, unlike the 32 px window frame
+    assert draw_tray_icon(16).tobytes() == draw_icon(16).tobytes()
+
+
+def test_icon_is_the_same_on_every_run():
+    assert draw_icon(128).tobytes() == draw_icon(128).tobytes()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="real registry access")
@@ -269,3 +289,17 @@ def test_browser_launch_failure_names_the_browser():
     browsers = RegistryBrowsers(FakeBrowserRegistry({}), popen=fail)
     with pytest.raises(BrowserLaunchError, match="^Firefox: .*no such file"):
         browsers.launch(InstalledBrowser("FF", "Firefox", Path(r"C:\x\firefox.exe")), "https://x.test")
+
+
+def test_tray_menu_labels_follow_the_language_once_relabelled(monkeypatch):
+    tray = TrayIcon(on_open=lambda: None, on_check=lambda: None, on_quit=lambda: None)
+    rebuilt = []
+    monkeypatch.setattr(
+        tray._icon,
+        "update_menu",
+        lambda: rebuilt.append([item.text for item in tray._icon.menu if item.text != "- - - -"]),
+    )
+    choose("es")
+    tray.relabel()
+    assert rebuilt == [[t("tray.open"), t("tray.check"), t("tray.quit")]]
+    assert t("tray.quit") != "Quit"

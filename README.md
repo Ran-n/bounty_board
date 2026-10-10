@@ -54,7 +54,7 @@ uv sync
 uv run bounty-board
 ```
 
-The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks every few hours while it runs. It remembers your tab, filters, window and every setting (language and theme included) between runs.
+The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks again every 24 hours while it runs (change it in Settings). It remembers your tab, filters, window and every setting (language and theme included) between runs.
 
 Then open **Settings** to:
 - pick your regions;
