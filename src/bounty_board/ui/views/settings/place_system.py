@@ -2,13 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/10 00:27:08.593776
+Revised: 2026/10/10 15:35:15.370224
 
-Settings: home location (for distances and the map) and system integration.
+Settings: home location (for distances and the map; typed, or picked on the
+Map tab) and system integration: tray, start at logon, browser, the data
+folder, the Detailed log switch, the logs folder and Save diagnostics (one
+zip to attach to a problem report).
 """
 
+import datetime as dt
 import logging
 import os
+from collections.abc import Callable
+from pathlib import Path
 
 import flet as ft
 
@@ -24,7 +30,8 @@ DEFAULT_KEY = "default"
 """The browser list's option for the Windows default browser (saved as an empty string)."""
 
 
-def home_section(page: ft.Page, services: AppServices) -> ft.Container:
+def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[], None] | None = None) -> ft.Container:
+    """Home by place name (Set, Clear), or by clicking the map when ``pick_on_map`` opens it in picking mode."""
     home = services.settings.current.home
     field = ft.TextField(
         label=t("settings.home.field"), value=home.label, dense=True, width=320, hint_text=t("settings.home.hint")
@@ -63,9 +70,18 @@ def home_section(page: ft.Page, services: AppServices) -> ft.Container:
     set_button.on_click = locate
     field.on_submit = locate
     clear_button.on_click = clear
+    buttons: list[ft.Control] = [field, set_button, clear_button]
+    if pick_on_map is not None:
+        buttons.append(
+            ft.TextButton(
+                t("settings.home.pick_on_map"),
+                icon=ft.Icons.ADD_LOCATION_ALT_OUTLINED,
+                on_click=lambda _: pick_on_map(),
+            )
+        )
     return section(
         t("settings.home.title"),
-        ft.Row([field, set_button, clear_button], vertical_alignment=ft.CrossAxisAlignment.START),
+        ft.Row(buttons, vertical_alignment=ft.CrossAxisAlignment.START),
         where,
         note=t("settings.home.note"),
     )
@@ -80,12 +96,6 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
             e.control.value = not e.control.value
             tk.show_message(page, t("settings.system.logon_failed", error=ex), error=True)
             page.update()
-
-    def open_folder(_) -> None:
-        try:
-            os.startfile(services.data_dir)  # noqa: S606 -- opens Explorer on our own folder
-        except OSError as ex:
-            tk.show_message(page, t("settings.system.folder_failed", error=ex), error=True)
 
     return section(
         t("settings.system.title"),
@@ -102,10 +112,77 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
         *browser_picker(page, services),
         ft.Row([
             ft.Text(str(services.data_dir), size=12, color=tk.MUTED, selectable=True, expand=True),
-            ft.TextButton(t("settings.system.open_folder"), icon=ft.Icons.FOLDER_OPEN, on_click=open_folder),
+            ft.TextButton(
+                t("settings.system.open_folder"),
+                icon=ft.Icons.FOLDER_OPEN,
+                on_click=lambda _: _open_in_explorer(page, services.data_dir),
+            ),
         ]),
+        *_log_controls(page, services),
         note=t("settings.system.note"),
     )
+
+
+def _log_controls(page: ft.Page, services: AppServices) -> list[ft.Control]:
+    """The Detailed log switch (greyed when ``LOG_LEVEL`` decides), then Open logs folder and Save diagnostics."""
+    detailed = switch_setting(
+        t("settings.system.debug_log"), services.settings.current.debug_log, saver(services.settings, "debug_log")
+    )
+    controls: list[ft.Control] = [detailed]
+    if services.log_level_env is not None:
+        detailed.disabled = True
+        controls.append(
+            ft.Text(t("settings.system.debug_log_env", value=services.log_level_env), size=12, color=tk.MUTED)
+        )
+    controls.append(
+        ft.Row(
+            [
+                ft.TextButton(
+                    t("settings.system.open_logs"),
+                    icon=ft.Icons.DESCRIPTION,
+                    on_click=lambda _: _open_in_explorer(page, services.log_dir),
+                ),
+                ft.TextButton(
+                    t("settings.system.save_diagnostics"),
+                    icon=ft.Icons.SUMMARIZE,
+                    on_click=lambda _: page.run_task(pick_diagnostics_target, page, services),
+                ),
+            ],
+            spacing=6,
+            wrap=True,
+        )
+    )
+    return controls
+
+
+def _open_in_explorer(page: ft.Page, folder: Path) -> None:
+    try:
+        os.startfile(folder)  # noqa: S606 -- opens Explorer on our own folder
+    except OSError as ex:
+        logger.error("opening %s in Explorer failed: %s", folder, ex)
+        tk.show_message(page, t("settings.system.folder_failed", error=ex), error=True)
+
+
+async def pick_diagnostics_target(page: ft.Page, services: AppServices) -> None:
+    """Ask where to save the diagnostics zip; a cancelled dialog does nothing."""
+    path = await ft.FilePicker().save_file(
+        dialog_title=t("settings.system.diagnostics_dialog"),
+        file_name=f"bounty_board-diagnostics-{dt.datetime.now().strftime('%Y-%m-%d_%H%M')}.zip",
+        file_type=ft.FilePickerFileType.CUSTOM,
+        allowed_extensions=["zip"],
+    )
+    if path:
+        save_diagnostics(page, services, Path(path).with_suffix(".zip"))
+
+
+def save_diagnostics(page: ft.Page, services: AppServices, target: Path) -> None:
+    try:
+        services.diagnostics.build(target)
+    except OSError as ex:
+        logger.exception("saving the diagnostics to %s failed", target)
+        tk.show_message(page, t("settings.system.diagnostics_failed", error=ex), error=True)
+        return
+    tk.show_message(page, t("settings.system.diagnostics_saved", path=target))
 
 
 def browser_picker(page: ft.Page, services: AppServices) -> list[ft.Control]:

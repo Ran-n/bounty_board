@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/10 00:12:53.081040
+Revised: 2026/10/10 15:35:15.595683
 
 SQLite repositories against a real migrated database.
 """
@@ -701,3 +701,18 @@ def test_migration_0010_downgrades_cleanly(tmp_path):
     engine = _downgraded_to("0009", tmp_path)
     assert "product_id" not in {c["name"] for c in inspect(engine).get_columns("notification")}
     engine.dispose()
+
+
+def test_stats_count_rows_without_loading_them(uow):
+    seed(uow, [regional(organizer="A"), regional(organizer="B", date_text="November 7, 2026")])
+    with uow() as u:
+        u.players.save(Player(first_name="Ana"))
+        u.notifications.add(NewNotification("summary", "Hi", "body"), T0)
+        u.notifications.add(NewNotification("summary", "Old", "body"), T0)
+    with uow() as u:
+        u.notifications.mark_all_read(T1)
+        u.notifications.add(NewNotification("summary", "New", "body"), T1)
+    with uow() as u:
+        counts = u.stats.counts()
+    assert (counts.tournaments, counts.store_events, counts.products, counts.players) == (2, 0, 0, 1)
+    assert counts.unread_alerts == 1  # the two read ones don't count

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/10/10 14:08:44.764768
+Revised: 2026/10/10 15:35:15.816206
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -36,6 +36,7 @@ from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
+from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
@@ -52,6 +53,8 @@ from bounty_board.application.store_entries import StoreEntries
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.bootstrap.logging_setup import level_from_env
+from bounty_board.bootstrap.run_header import header_lines
 from bounty_board.domain.preferences import Settings
 from tests.fakes import (
     EVENTS_URL,
@@ -257,7 +260,10 @@ def build(home: Path) -> World:
         notification_setup=NotificationSetup(dispatcher, FakeVault(), FakeChatFinder("5"), settings),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(FakeBrowserCatalog(), settings),
+        diagnostics=Diagnostics(settings, uow, home / "logs", lambda: header_lines(home, level_from_env())),
         data_dir=home,
+        log_dir=home / "logs",
+        log_level_env=level_from_env(),
     )
     return World(services, engine, (prize_server, product_server))
 

@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/10/10 00:27:08.219674
+Revised: 2026/10/10 15:35:15.443405
 
 Entering store events from the app, shared by the Stores tab and the Map
-tab's store panel: one chip per player signed in to TCG+ (Players tab),
-picked when that player is entered. Clicking a chip registers the player;
-clicking a picked one asks in place before withdrawing their entry.
+tab's store panel: a "Register on TCG+:" label, then one chip per player
+signed in to TCG+ (Players tab). A player not yet in reads as a button in the
+accent colour ("+ name"); a registered one turns green ("✓ name registered"),
+so you can see at a glance who is in. Clicking a chip registers the player;
+clicking a registered one asks in place before withdrawing their entry.
 
 Register only goes through when TCG+ allows it for the event; otherwise the
 message says why, and opens the TCG+ page when the rest has to happen
@@ -61,6 +63,15 @@ class EntryActions:
             accounts = {}
         self._players = [p for p in self._s.players.all() if p.id in accounts]
 
+    @property
+    def players(self) -> list[Player]:
+        """Players signed in to TCG+, in the Players tab's order."""
+        return list(self._players)
+
+    def entered_by(self, event_id: int, player_ids: frozenset[int]) -> bool:
+        """Whether any of these players is entered in the event on TCG+; not read yet counts as not entered."""
+        return any(self._s.entries.entered(player_id, event_id) is True for player_id in player_ids)
+
     def key(self, v: StoreEventView) -> tuple:
         """Everything the entry row of a card shows, for the card cache."""
         i = v.event.id
@@ -89,18 +100,22 @@ class EntryActions:
         if confirming is not None:
             return [self._confirm(v, confirming)]
         chips: list[ft.Control] = [
-            ft.Icon(ft.Icons.HOW_TO_REG, size=18, color=tk.MUTED, tooltip=t("entry.row_tip")),
+            ft.Text(t("entry.row_label"), size=12, color=tk.MUTED, tooltip=t("entry.row_tip")),
             *(self._chip(v, p) for p in self._players),
         ]
         return [ft.Row(chips, spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
 
     def _chip(self, v: StoreEventView, player: Player) -> ft.Chip:
         slot = (v.event.id, player.id)
-        entered = bool(self._s.entries.entered(player.id, v.event.id))
+        entered = bool(self._s.entries.entered(player.id, v.event.id))  # not read yet looks like not entered
         busy = slot in self._busy
+        leading, text, colour, bgcolor, border = _chip_style(player, entered, busy)
         return ft.Chip(
-            label=ft.Text(t("entry.working", name=player.handle) if busy else player.handle, size=12),
-            leading=ft.Icon(ft.Icons.CHECK if entered else ft.Icons.ADD, size=16),
+            label=ft.Text(text, size=13, weight=ft.FontWeight.W_600, color=colour),
+            leading=leading,
+            bgcolor=bgcolor,
+            selected_color=bgcolor,
+            border_side=border,
             selected=entered,
             show_checkmark=False,
             disabled=busy,
@@ -176,3 +191,27 @@ class EntryActions:
         tk.show_message(self._page, text, error=result.outcome not in GOOD)
         if result.outcome in FINISH_ON_SITE:
             tk.open_url(self._page, self._s.browsers, e.link)
+
+
+def _chip_style(
+    player: Player, entered: bool, busy: bool
+) -> tuple[ft.Control, str, str | None, str | None, ft.BorderSide]:
+    """How a player's chip looks: leading control, label, label colour, background and border.
+
+    Not entered reads as a button in the accent colour; entered is the theme's green status role (the NEW
+    badge's), readable in every theme. A running request keeps the look, with a progress ring and "name…".
+    """
+    if entered:
+        palette = themes.active()
+        ink = palette.ink("new")
+        leading: ft.Control = ft.Icon(ft.Icons.CHECK_CIRCLE, size=16, color=ink)
+        text, colour, bgcolor = t("entry.registered_chip", name=player.handle), ink, palette.tint("new")
+        border = ft.BorderSide(0, ft.Colors.TRANSPARENT, style=ft.BorderStyle.NONE)
+    else:
+        leading = ft.Icon(ft.Icons.PERSON_ADD_ALT_1, size=16, color=ft.Colors.PRIMARY)
+        text, colour, bgcolor = player.handle, None, None
+        border = ft.BorderSide(1, ft.Colors.PRIMARY)
+    if busy:
+        leading = ft.ProgressRing(width=12, height=12, stroke_width=2)
+        text = t("entry.working", name=player.handle)
+    return leading, text, colour, bgcolor, border

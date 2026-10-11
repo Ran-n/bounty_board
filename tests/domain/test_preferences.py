@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.048077
-Revised: 2026/10/10 00:27:08.889315
+Revised: 2026/10/10 15:35:15.889130
 """
 
 import pytest
@@ -116,3 +116,10 @@ def test_settings_from_before_products_still_load():
     del old["alerts"]["new_products"]
     loaded = from_dict(old)
     assert loaded.view.products.query == "" and loaded.alerts.new_products
+
+
+def test_debug_log_is_off_by_default_round_trips_and_old_files_load():
+    assert Settings().debug_log is False
+    on = Settings(debug_log=True)
+    assert from_dict(to_dict(on)).debug_log is True
+    assert from_dict({"theme": "gruvbox"}).debug_log is False

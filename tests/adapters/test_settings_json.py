@@ -2,12 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.071185
-Revised: 2026/10/10 00:27:08.817282
+Revised: 2026/10/11 15:48:21.200826
 """
 
 import json
+from pathlib import Path
 
-from bounty_board.adapters.settings_json import JsonSettingsRepository
+import pytest
+
+from bounty_board.adapters import settings_json
+from bounty_board.adapters.settings_json import REPLACE_ATTEMPTS, JsonSettingsRepository
 
 
 def test_defaults_when_file_missing(tmp_path):
@@ -87,3 +91,47 @@ def test_an_older_settings_file_without_a_browser_uses_the_default(tmp_path):
     path.write_text(json.dumps({"theme": "gruvbox"}), encoding="utf-8")
     repo = JsonSettingsRepository(path)
     assert repo.current.browser == "" and repo.load_error == ""
+
+
+def test_an_older_settings_file_without_the_registered_filter_shows_every_event(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"view": {"stores": {"query": "vigo"}}}), encoding="utf-8")
+    stores = JsonSettingsRepository(path).current.view.stores
+    assert (stores.query, stores.registered) == ("vigo", "")
+
+
+def test_the_registered_filter_round_trips(tmp_path):
+    path = tmp_path / "settings.json"
+    JsonSettingsRepository(path).update(lambda s: setattr(s.view.stores, "registered", "*"))
+    assert JsonSettingsRepository(path).current.view.stores.registered == "*"
+
+
+def _locked_for(times, monkeypatch):
+    monkeypatch.setattr(settings_json, "REPLACE_PAUSE", 0)
+    real = Path.replace
+    calls = []
+
+    def replace(self, target):
+        calls.append(target)
+        if len(calls) <= times:
+            raise PermissionError(5, "Access is denied")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    return calls
+
+
+def test_a_briefly_locked_file_is_saved_on_a_retry(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "settings.json"
+    calls = _locked_for(2, monkeypatch)
+    with caplog.at_level("WARNING", logger="bounty_board.adapters.settings_json"):
+        JsonSettingsRepository(path).update(lambda s: setattr(s, "theme", "nord"))
+    assert len(calls) == 3 and json.loads(path.read_text(encoding="utf-8"))["theme"] == "nord"
+    assert "is in use" in caplog.text
+
+
+def test_a_file_locked_for_good_still_fails_loudly(tmp_path, monkeypatch, caplog):
+    calls = _locked_for(99, monkeypatch)
+    with caplog.at_level("ERROR", logger="bounty_board.adapters.settings_json"), pytest.raises(PermissionError):
+        JsonSettingsRepository(tmp_path / "settings.json").update(lambda s: setattr(s, "theme", "nord"))
+    assert len(calls) == REPLACE_ATTEMPTS and "stayed locked" in caplog.text

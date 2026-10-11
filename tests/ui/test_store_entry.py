@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/10/10 01:54:50.008744
+Revised: 2026/10/11 15:48:22.060692
 
 Entering store events per player from the Stores tab and the Map panel, and
-each player's TCG+ account row on the Players tab, on real data with a fake
+each player's TCG+ account controls in their Players tab card header, on real data with a fake
 TCG+ underneath.
 """
 
@@ -17,7 +17,7 @@ import threading
 import flet as ft
 import pytest
 
-from bounty_board.application.ports.settings import tcg_plus_account, tcg_plus_token
+from bounty_board.application.ports.settings import SecretVaultError, tcg_plus_account, tcg_plus_token
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store_entries import Area, SignInWindowError
 from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult
@@ -77,7 +77,9 @@ def _buttons(control, label):
 
 
 def _chips(control, name):
-    return [c for c in walk(control) if isinstance(c, ft.Chip) and getattr(c.label, "value", c.label) == name]
+    """The player's chips, whatever state they are in."""
+    labels = {name, f"{name} registered", f"{name}…"}
+    return [c for c in walk(control) if isinstance(c, ft.Chip) and getattr(c.label, "value", c.label) in labels]
 
 
 def _message(fake_page) -> str:
@@ -185,6 +187,135 @@ def test_the_map_panel_registers_too(fake_page, services, both):
     assert _chips(view._panel, "ran")[0].selected
 
 
+def test_entry_row_is_labelled(fake_page, services, both):
+    view = _stores(fake_page, services)
+    row = next(
+        c for c in walk(view.control) if isinstance(c, ft.Row) and any(isinstance(x, ft.Chip) for x in c.controls)
+    )
+    label = row.controls[0]
+    assert isinstance(label, ft.Text) and label.value == "Register on TCG+:"
+    assert label.tooltip == "Register on TCG+: click a player to enter them, click again to cancel"
+
+
+def test_registered_chip_reads_registered(fake_page, services, both):
+    from bounty_board.ui import themes
+
+    view = _stores(fake_page, services)
+    _chips(view.control, "ran")[0].on_select(None)
+    ran, ana = _chips(view.control, "ran")[0], _chips(view.control, "ana")[0]
+    assert ran.label.value == "ran registered" and ran.leading.icon == ft.Icons.CHECK_CIRCLE
+    assert ran.bgcolor == themes.active().tint("new") and ran.label.color == themes.active().ink("new")
+    assert ana.label.value == "ana" and ana.leading.icon == ft.Icons.PERSON_ADD_ALT_1
+    assert ana.border_side.color == ft.Colors.PRIMARY
+
+
+def test_working_chip_shows_progress(fake_page, services, both):
+    view = _stores(fake_page, services)
+    view._entry._busy.add((1, _ids(services)["ran"]))
+    view.refresh()
+    chip = _chips(view.control, "ran")[0]
+    assert chip.disabled and isinstance(chip.leading, ft.ProgressRing) and chip.label.value == "ran…"
+
+
+def test_unknown_entry_looks_unregistered(fake_page, services, both, monkeypatch):
+    monkeypatch.setattr(services.entries, "entered", lambda player_id, event_id: None)
+    view = _stores(fake_page, services)
+    chip = _chips(view.control, "ran")[0]
+    assert chip.label.value == "ran" and chip.leading.icon == ft.Icons.PERSON_ADD_ALT_1 and not chip.selected
+
+
+# ---------------------------------------------------------- registered filter
+
+
+def _filtered(fake_page, services, value):
+    view = _stores(fake_page, services)
+    view._registered.value = value
+    view._registered.on_select(None)
+    return view
+
+
+def _shown(view) -> list[int]:
+    return [v.event.id for v in view.visible()]
+
+
+@pytest.fixture
+def entered(both):
+    """ran is entered in event 1, ana in event 2."""
+    both.tcg_plus.entries = {"bnid-1": {1}, "bnid-2": {2}}
+    both.entries.refresh()
+    return both
+
+
+def test_registered_filter_lists_signed_in_players_only(fake_page, services, listed):
+    _sign_in(listed, services, "ana")
+    view = _stores(fake_page, services)
+    assert [o.text for o in view._registered.options] == ["All events", "Anyone registered", "ana"]
+    assert view._registered.tooltip == "Only events these players are registered for on TCG+"
+
+
+def test_registered_filter_is_greyed_out_with_nobody_signed_in(fake_page, services, listed):
+    view = _stores(fake_page, services)
+    assert view._registered.disabled and view._registered.value == ""
+    assert view._registered.tooltip == "Sign a player in to TCG+ on the Players tab to filter by entries"
+
+
+def test_registered_filter_keeps_one_players_events(fake_page, services, entered):
+    assert _shown(_filtered(fake_page, services, str(_ids(services)["ran"]))) == [1]
+
+
+def test_registered_filter_anyone(fake_page, services, entered):
+    view = _filtered(fake_page, services, "*")
+    assert _shown(view) == [1, 2] and 3 not in _shown(view)
+
+
+def test_registered_filter_counts_unknown_as_not_registered(fake_page, services, both, monkeypatch):
+    monkeypatch.setattr(services.entries, "entered", lambda player_id, event_id: None)
+    assert _shown(_filtered(fake_page, services, "*")) == []
+
+
+def test_registered_filter_combines_with_search_and_types(fake_page, services, entered):
+    view = _filtered(fake_page, services, "*")
+    assert sum(view._types._counts.values()) == 2  # the type menu counts what the filter leaves
+    view._search.value = "hobby"
+    view._render()
+    assert _shown(view) == [2]
+    view._registered.value = str(_ids(services)["ran"])
+    view._registered.on_select(None)
+    assert _shown(view) == [] and sum(view._types._counts.values()) == 0
+
+
+def test_cancelling_while_filtered_removes_the_card(fake_page, services, entered):
+    view = _filtered(fake_page, services, str(_ids(services)["ran"]))
+    _chips(view.control, "ran")[0].on_select(None)
+    _buttons(view.control, "Cancel entry")[0].on_click(None)
+    assert _shown(view) == [] and not _chips(view.control, "ran")
+
+
+def test_registered_filter_is_remembered_and_falls_back_when_signed_out(fake_page, services, entered):
+    ran = _ids(services)["ran"]
+    _filtered(fake_page, services, str(ran))
+    assert services.settings.current.view.stores.registered == str(ran)
+    assert _stores(fake_page, services)._registered.value == str(ran)  # a restart keeps it
+    services.entries.sign_out(ran)
+    view = _stores(fake_page, services)
+    assert view._registered.value == "" and services.settings.current.view.stores.registered == ""
+
+
+def test_registered_filter_empty_state_text(fake_page, services, both):
+    view = _filtered(fake_page, services, "*")
+    assert "No events with these players registered." in texts(view.control)
+    view._search.value = "nowhere at all"
+    view._render()
+    assert "No events with these players registered." not in texts(view.control)
+
+
+def test_store_page_ignores_the_registered_filter(fake_page, services, entered):
+    view = _filtered(fake_page, services, str(_ids(services)["ana"]))
+    assert [v.event.id for v in view.store_events(7)] != []
+    view.open_store(7)
+    assert "Dragon Cards" in texts(view.control)
+
+
 # ---------------------------------------------------------------- players tab
 
 
@@ -212,7 +343,20 @@ def _open_token(card) -> None:
 
 
 def _sign_in_button(card) -> ft.FilledTonalButton:
-    return next(c for c in walk(card) if isinstance(c, ft.FilledTonalButton) and c.content == "Sign in")
+    return next(c for c in walk(card) if isinstance(c, ft.FilledTonalButton) and c.content == "Sign in to TCG+")
+
+
+def _signed_out(card) -> bool:
+    """The card offers Sign in, so it is signed out."""
+    return any(isinstance(c, ft.FilledTonalButton) and c.content == "Sign in to TCG+" for c in walk(card))
+
+
+def _pill(name: str) -> str:
+    return f"TCG+ · Signed in as {name}"
+
+
+def _header(card):
+    return card.content.controls[0]
 
 
 def _click_sign_in(fake_page, card) -> None:
@@ -231,9 +375,8 @@ def test_each_player_card_has_its_own_tcg_plus_row(fake_page, services, listed):
     _sign_in(listed, services, "ana")
     view = _players(fake_page, services)
     ran, ana = _card_of(view, "ran"), _card_of(view, "ana")
-    assert "Not signed in" in texts(ran)
-    assert _sign_in_button(ran) and _buttons(ran, "Use a token")
-    assert "Signed in as Ana" in texts(ana) and _buttons(ana, "Sign out")
+    assert _signed_out(ran) and _buttons(ran, "Use a token")
+    assert _pill("Ana") in texts(ana) and _buttons(ana, "Sign out")
 
 
 def test_pasted_token(fake_page, services, listed):
@@ -245,7 +388,7 @@ def test_pasted_token(fake_page, services, listed):
     assert field.error == "TCG+ didn't accept this token."
     field.value = "token-2"
     field.on_blur(None)
-    assert field.error is None and "Signed in as Ana" in texts(_card_of(view, "ana"))
+    assert field.error is None and _pill("Ana") in texts(_card_of(view, "ana"))
     assert not [c for c in walk(_card_of(view, "ana")) if isinstance(c, ft.TextField) and c.label == "Session token"]
 
 
@@ -265,11 +408,11 @@ def test_sign_in_window(fake_page, services, listed):
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ana"))
     ana, ran = _card_of(view, "ana"), _card_of(view, "ran")
-    assert "Sign in in the TCG+ window…" in texts(ana) and _buttons(ana, "Cancel")
+    assert "TCG+ · Sign in in the TCG+ window…" in texts(ana) and _buttons(ana, "Cancel")
     assert _sign_in_button(ran).disabled  # one window at a time
     listed.sign_in_window.hold.set()
     _finish_window()
-    assert "Signed in as Ana" in texts(_card_of(view, "ana")) and _message(fake_page) == "ana: Signed in as Ana."
+    assert _pill("Ana") in texts(_card_of(view, "ana")) and _message(fake_page) == "ana: Signed in as Ana."
     assert not _sign_in_button(_card_of(view, "ran")).disabled
 
 
@@ -285,7 +428,7 @@ def test_sign_in_window_closed_first(fake_page, services, listed):
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
     _finish_window()
-    assert "Not signed in" in texts(_card_of(view, "ran")) and not fake_page.show_dialog.called
+    assert _signed_out(_card_of(view, "ran")) and not fake_page.show_dialog.called
     assert not _sign_in_button(_card_of(view, "ana")).disabled
 
 
@@ -303,7 +446,7 @@ def test_sign_in_window_with_another_players_account(fake_page, services, listed
     _click_sign_in(fake_page, _card_of(view, "ana"))  # signs in as Ran's token-1
     _finish_window()
     assert _message(fake_page).startswith("That TCG+ account is already ran's")
-    assert "Not signed in" in texts(_card_of(view, "ana"))
+    assert _signed_out(_card_of(view, "ana"))
 
 
 def test_cancel_closes_the_sign_in_window(fake_page, services, listed):
@@ -317,7 +460,7 @@ def test_cancel_closes_the_sign_in_window(fake_page, services, listed):
 def test_sign_out_one_player(fake_page, services, both):
     view = _players(fake_page, services)
     _buttons(_card_of(view, "ran"), "Sign out")[0].on_click(None)
-    assert "Not signed in" in texts(_card_of(view, "ran")) and "Signed in as Ana" in texts(_card_of(view, "ana"))
+    assert _signed_out(_card_of(view, "ran")) and _pill("Ana") in texts(_card_of(view, "ana"))
     assert set(services.entries.accounts()) == {_ids(services)["ana"]}
 
 
@@ -327,3 +470,47 @@ def test_deleting_a_player_signs_them_out(fake_page, services, both):
     view._ask(ran)
     view._delete(ran)
     assert both.vault.get(tcg_plus_token(ran)) == "" and ran not in services.entries.accounts()
+
+
+def test_delete_keeps_the_player_when_the_vault_fails(fake_page, services, both, monkeypatch):
+    ran = _ids(services)["ran"]
+    view = _players(fake_page, services)
+
+    def broken(player_id):
+        raise SecretVaultError("locked")
+
+    monkeypatch.setattr(services.entries, "sign_out", broken)
+    view._ask(ran)
+    view._delete(ran)
+    assert "locked" in _message(fake_page) and ran in _ids(services).values()
+
+
+def test_account_state_sits_in_the_card_header(fake_page, services, listed):
+    _sign_in(listed, services, "ana")
+    view = _players(fake_page, services)
+    view._accounts._waiting = None
+    assert _pill("Ana") in texts(_header(_card_of(view, "ana")))  # signed in
+    assert _signed_out(_header(_card_of(view, "ran")))  # signed out
+    view._accounts._waiting = _ids(services)["ran"]
+    view.refresh()
+    assert "TCG+ · Sign in in the TCG+ window…" in texts(_header(_card_of(view, "ran")))  # waiting
+    assert _buttons(_header(_card_of(view, "ran")), "Cancel")
+
+
+def test_token_field_opens_under_the_header(fake_page, services, listed):
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    token = _card_of(view, "ana").content.controls[1].controls[0]
+    assert isinstance(token, ft.TextField) and token.label == "Session token" and token.expand
+    assert not any(isinstance(c, ft.TextField) for c in walk(_header(_card_of(view, "ana"))))
+    field = _token_field(_card_of(view, "ana"))
+    field.value = "token-2"
+    field.on_blur(None)
+    assert isinstance(_card_of(view, "ana").content.controls[1], ft.ResponsiveRow)  # straight to the fields
+
+
+def test_sign_in_is_disabled_while_a_window_is_open(fake_page, services, listed):
+    view = _players(fake_page, services)
+    view._accounts._waiting = _ids(services)["ran"]
+    view.refresh()
+    assert _sign_in_button(_card_of(view, "ana")).disabled

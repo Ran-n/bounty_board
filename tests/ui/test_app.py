@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/10/10 01:50:53.053547
+Revised: 2026/10/10 15:35:16.044700
 
-The window: close behaviour (quit or hide to the tray), and window placement
+The window: close behaviour (quit or hide to the tray), the Hide to tray
+button, and window placement
 restored at start and saved on the way out, and the thread-safe hooks that stop
 reaching the page once the window is going away.
 """
@@ -18,6 +19,7 @@ import pytest
 
 from bounty_board.ui.app import MIN_HEIGHT, MIN_WIDTH, DesktopApp
 from bounty_board.ui.shell import Shell
+from tests.ui.conftest import walk
 
 pytestmark = pytest.mark.ui
 
@@ -34,6 +36,7 @@ def window():
         visible=True,
         prevent_close=True,
         destroy=AsyncMock(),
+        to_front=AsyncMock(),
     )
 
 
@@ -139,3 +142,98 @@ def test_hooks_before_the_window_exists_are_skipped(services):
     desktop.request_refresh()
     desktop.show()
     desktop.quit()
+
+
+def test_hide_saves_state_and_hides_the_window(app, window, services):
+    app._shell._tabs[0][2]._search.value = "vigo"
+    window.width, window.height = 1300.0, 850.0
+    asyncio.run(app._on_window_event(event(ft.WindowEventType.RESIZED)))
+    asyncio.run(app._hide())
+    assert window.visible is False
+    assert services.settings.current.view.regionals.query == "vigo"
+    assert services.settings.current.view.window.width == 1300.0
+
+
+def test_hide_works_with_close_to_tray_off(app, window, services, caplog):
+    assert services.settings.current.close_to_tray is False
+    with caplog.at_level("INFO", logger="bounty_board.ui.app"):
+        asyncio.run(app._hide())
+    assert window.visible is False and window.prevent_close is True
+    window.destroy.assert_not_awaited()
+    assert "window hidden to the tray" in caplog.text
+
+
+def test_hide_still_hides_when_saving_fails(app, window, services, monkeypatch, caplog):
+    def broken(change):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(services.settings, "update", broken)
+    with caplog.at_level("ERROR", logger="bounty_board.ui.app"):
+        asyncio.run(app._hide())
+    assert window.visible is False
+    assert "could not save the window state: disk full" in caplog.text
+
+
+def test_show_after_hide_brings_the_window_back(app, window):
+    asyncio.run(app._hide())
+    asyncio.run(app._show())
+    assert window.visible is True and window.minimized is False
+    window.to_front.assert_awaited_once()
+
+
+def test_closing_to_the_tray_logs_the_close(app, window, services, caplog):
+    services.settings.update(lambda s: setattr(s, "close_to_tray", True))
+    with caplog.at_level("INFO", logger="bounty_board.ui.app"):
+        asyncio.run(app._on_window_event(event(ft.WindowEventType.CLOSE)))
+    assert "window closed: still running in the tray" in caplog.text and window.visible is False
+
+
+def test_hide_posts_to_the_page_loop(app, fake_page):
+    app.hide()
+    assert fake_page.run_task.call_args.args[0] == app._hide
+
+
+def test_hide_after_quit_is_skipped(app, fake_page):
+    asyncio.run(app._quit())
+    app.hide()
+    fake_page.run_task.assert_not_called()
+
+
+def _hide_buttons(shell) -> list[ft.IconButton]:
+    tip = "Hide to tray — keeps running and alerting; open it again from the tray icon"
+    return [c for c in walk(shell.control) if isinstance(c, ft.IconButton) and c.tooltip == tip]
+
+
+def test_header_has_hide_button_when_given(fake_page, services):
+    hidden = []
+    shell = Shell(fake_page, services, on_hide=lambda: hidden.append(True))
+    (button,) = _hide_buttons(shell)
+    assert button.icon == ft.Icons.SOUTH_EAST
+    button.on_click(None)
+    assert hidden == [True]
+
+
+def test_header_has_no_hide_button_without_callback(fake_page, services):
+    assert _hide_buttons(Shell(fake_page, services)) == []
+
+
+def _main_page(fake_page):
+    fake_page.window.on_event = None
+    fake_page.add = lambda *controls: None
+    fake_page.title = ""
+    return fake_page
+
+
+def test_main_hands_the_running_loop_to_on_loop(services, fake_page, window):
+    fake_page.window = window
+    loops = []
+    desktop = DesktopApp(services, start_hidden=False, on_loop=loops.append)
+    asyncio.run(desktop.main(_main_page(fake_page)))
+    assert len(loops) == 1 and isinstance(loops[0], asyncio.AbstractEventLoop) and desktop.ready.is_set()
+
+
+def test_main_without_on_loop_still_runs(services, fake_page, window):
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False)
+    asyncio.run(desktop.main(_main_page(fake_page)))
+    assert desktop.ready.is_set()

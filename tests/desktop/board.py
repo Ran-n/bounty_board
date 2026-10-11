@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/10/10 14:29:27.026498
+Revised: 2026/10/11 15:48:21.351220
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -27,7 +27,9 @@ RAIL_TOP, RAIL_STEP = 64, 64
 RAIL_BLANK = (54, 760)
 """Rail background below the last destination: where the pointer rests between steps."""
 TITLE_BAR = (500, 15)
-CHECK_NOW = (1088, 64)
+CHECK_NOW = (1045, 64)
+HIDE_TO_TRAY = (1138, 64)
+"""The ↘ button right of Check now."""
 CONTENT: Box = (130, 90, 1160, 800)
 """Everything below the header."""
 BADGE: Box = (56, 420, 72, 440)
@@ -53,12 +55,12 @@ class Tournaments:
 
 
 class Stores:
-    SEARCH = (580, 112)
-    FAVOURITES_ONLY = (166, 162)
-    SHOW_PAST = (333, 162)
-    FIRST_STORE = (297, 252)
+    SEARCH = (460, 116)
+    FAVOURITES_ONLY = (166, 170)
+    SHOW_PAST = (333, 170)
+    FIRST_STORE = (297, 259)
     """Dragon Cards' name on its event card: opens the store's page."""
-    FIRST_MAP = (420, 384)
+    FIRST_MAP = (420, 392)
     PAGE_BACK = (172, 126)
     PAGE_FAVOURITE = (258, 245)
     PAGE_MAP = (412, 245)
@@ -98,12 +100,15 @@ class Map:
 
 class Players:
     ADD = (205, 108)
-    FIRST_NAME = (271, 209)
-    SECOND_DELETE = (1078, 421)
-    CONFIRM_DELETE = (1008, 421)
-    KEEP = (1100, 421)
+    FIRST_NAME = (271, 223)
+    SECOND_MORE = (1106, 359)
+    """The ⋮ button at the end of the second card's header."""
+    DELETE_ITEM = (1040, 371)
+    """"Delete player…" in the second card's open ⋮ menu."""
+    CONFIRM_DELETE = (1008, 357)
+    KEEP = (1098, 357)
     """The second card's "Delete <name>? Delete / Keep" question."""
-    SECOND_CARD: Box = (138, 390, 1143, 640)
+    SECOND_CARD: Box = (138, 320, 1143, 500)
 
 
 class Alerts:
@@ -115,16 +120,20 @@ class Alerts:
 class Settings:
     """Positions with the tab scrolled to the top (``*_TOP``) or as far down as it goes (the rest)."""
 
-    HOME_CLEAR_TOP = (623, 196)
-    NORTH_AMERICA_TOP = (424, 365)
-    STORE_LOOKUP_TOP = (183, 571)
-    LANGUAGE = (284, 251)
-    SPANISH = (229, 403)
+    HOME_CLEAR_TOP = (622, 179)
+    HOME_PICK_TOP = (743, 179)
+    NORTH_AMERICA_TOP = (424, 348)
+    STORE_LOOKUP_TOP = (183, 554)
+    LANGUAGE = (284, 160)
+    SPANISH = (229, 312)
     """In the open language menu."""
-    GRUVBOX_LIGHT = (599, 322)
-    DRACULA = (599, 410)
-    TRAY_SWITCH = (183, 589)
-    LOGON_SWITCH = (183, 639)
+    GRUVBOX_LIGHT = (599, 231)
+    DRACULA = (599, 319)
+    TRAY_SWITCH = (183, 498)
+    LOGON_SWITCH = (183, 548)
+    DEBUG_LOG_SWITCH = (183, 698)
+    OPEN_LOGS = (237, 744)
+    SAVE_DIAGNOSTICS = (408, 744)
 
 
 def rail_point(tab: str) -> Point:

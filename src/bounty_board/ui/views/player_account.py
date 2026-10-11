@@ -2,16 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/10/10 01:54:49.709177
+Revised: 2026/10/11 15:48:21.906835
 
-The TCG+ account row on each player's card in the Players tab.
+The TCG+ account controls at the top right of each player's card in the
+Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
+TCG+" and "Use a token".
 
-"Sign in" opens the TCG+ sign-in window; once the player has signed in
+"Sign in to TCG+" opens the TCG+ sign-in window; once the player has signed in
 there, the session token is read from it and the window closes. While it is
-open the row says so and offers Cancel, and the other players' Sign in
+open the pill says so and offers Cancel, and the other players' Sign in
 buttons are disabled (one window at a time). "Use a token" is the fallback:
-a field for the token copied by hand from the TCG+ site. Tokens go to the OS
-credential store, never to a file.
+a field, full width under the card's header, for the token copied by hand
+from the TCG+ site. Tokens go to the OS credential store, never to a file.
 """
 
 import logging
@@ -50,46 +52,44 @@ class AccountRows:
         """Everything the row shows, for the card cache."""
         return account, player.id in self._token_open, self._waiting
 
-    def control(self, player: Player, account: TcgPlusAccount | None) -> ft.Control:
-        icon = ft.Icon(ft.Icons.VERIFIED_USER if account else ft.Icons.PERSON_OUTLINE, size=18, color=tk.MUTED)
-        label = ft.Text(t("players.tcg_plus.label"), size=13, weight=ft.FontWeight.W_600)
+    def header_controls(self, player: Player, account: TcgPlusAccount | None) -> list[ft.Control]:
+        """The account state for the top right of the player's card: a pill and its buttons."""
         if account is not None:
-            parts: list[ft.Control] = [
-                ft.Text(_signed_in_text(account), size=13),
+            return [
+                _pill(ft.Icon(ft.Icons.VERIFIED_USER, size=16, color=ft.Colors.PRIMARY), _signed_in_text(account)),
                 ft.TextButton(
                     t("players.tcg_plus.sign_out"), icon=ft.Icons.LOGOUT, on_click=lambda _: self._sign_out(player)
                 ),
             ]
-        elif self._waiting == player.id:
-            parts = [
-                ft.ProgressRing(width=14, height=14, stroke_width=2),
-                ft.Text(t("players.tcg_plus.waiting"), size=13, color=tk.MUTED),
+        if self._waiting == player.id:
+            return [
+                _pill(ft.ProgressRing(width=14, height=14, stroke_width=2), t("players.tcg_plus.waiting")),
                 ft.TextButton(t("common.cancel"), icon=ft.Icons.CLOSE, on_click=lambda _: self._cancel_window()),
             ]
-        else:
-            parts = [
-                ft.Text(t("players.tcg_plus.signed_out"), size=13, color=tk.MUTED),
-                ft.FilledTonalButton(
-                    t("players.tcg_plus.sign_in"),
-                    icon=ft.Icons.LOGIN,
-                    tooltip=t("players.tcg_plus.sign_in_tip"),
-                    disabled=self._waiting is not None,
-                    on_click=lambda _: self._open_window(player),
-                ),
-                ft.TextButton(
-                    t("players.tcg_plus.use_token"),
-                    icon=ft.Icons.KEY,
-                    tooltip=t("players.tcg_plus.use_token_tip"),
-                    style=ft.ButtonStyle(text_style=ft.TextStyle(size=12)),
-                    on_click=lambda _: self._toggle_token(player),
-                ),
-            ]
-        rows: list[ft.Control] = [
-            ft.Row([icon, label, *parts], spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        return [
+            ft.FilledTonalButton(
+                t("players.tcg_plus.sign_in_header"),
+                icon=ft.Icons.LOGIN,
+                tooltip=t("players.tcg_plus.sign_in_tip"),
+                disabled=self._waiting is not None,
+                on_click=lambda _: self._open_window(player),
+            ),
+            ft.TextButton(
+                t("players.tcg_plus.use_token"),
+                icon=ft.Icons.KEY,
+                tooltip=t("players.tcg_plus.use_token_tip"),
+                style=ft.ButtonStyle(text_style=ft.TextStyle(size=12)),
+                on_click=lambda _: self._toggle_token(player),
+            ),
         ]
+
+    def token_row(self, player: Player, account: TcgPlusAccount | None) -> ft.Control | None:
+        """The token field, full width under the card's header, while "Use a token" is open and signed out."""
         if account is None and player.id in self._token_open:
-            rows.append(self._token_field(player))
-        return ft.Column(rows, spacing=6)
+            field = self._token_field(player)
+            field.expand = True
+            return ft.Row([field])
+        return None
 
     # ------------------------------------------------------------- actions
 
@@ -150,7 +150,7 @@ class AccountRows:
             return None
 
         return text_setting(
-            t("players.tcg_plus.token"), "", paste, hint=t("players.tcg_plus.token_hint"), password=True, width=420
+            t("players.tcg_plus.token"), "", paste, hint=t("players.tcg_plus.token_hint"), password=True, width=None
         )
 
     def _toggle_token(self, player: Player) -> None:
@@ -189,6 +189,24 @@ def sign_in_window_look() -> dict[str, str]:
         "dim": p.fg_dim,
         "line": p.outline,
     }
+
+
+def _pill(leading: ft.Control, text: str) -> ft.Container:
+    """A rounded TCG+ badge: what the account is doing, at a glance."""
+    return ft.Container(
+        ft.Row(
+            [
+                leading,
+                ft.Text(t("players.tcg_plus.pill", state=text), size=13, color=ft.Colors.ON_SECONDARY_CONTAINER),
+            ],
+            spacing=6,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        bgcolor=ft.Colors.SECONDARY_CONTAINER,
+        border_radius=16,
+        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+    )
 
 
 def _done_text(player: Player, account: TcgPlusAccount) -> str:

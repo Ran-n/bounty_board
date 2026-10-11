@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/10 14:09:20.593757 )
+[//]: # (+ Revised: 	2026/10/10 15:43:36.250405 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -35,7 +35,7 @@ src/bounty_board/
     windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), installed browsers (StartMenuInternet) → BrowserCatalog
   ui/            Flet views (a driving adapter); talks to application/ only
   i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
-  bootstrap/     composition root: paths, logging, wiring
+  bootstrap/     composition root: paths, logging (crash_hooks.py, run_header.py), wiring
   __main__.py    entry point and shutdown
 ```
 
@@ -70,6 +70,7 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
 | `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
+| `Diagnostics` | **Save diagnostics…**: one zip with every log file, `about.txt` (the run header, theme, language, `debug_log`, and row counts from the unit of work's `stats.counts()`, never rows) and `settings.json` with the personal values in `diagnostics.MASKED` shown as `<set>`/`<empty>`. The database is never included; a log that can't be read is skipped and noted. |
 | `Browsers` | Which installed browser opens links (`BrowserCatalog`); none saved, or the saved one uninstalled, means the Windows default. The UI's `toolkit.open_url` asks it first and falls back to Flet's `launch_url`. |
 | `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, or a check has run but no product list is stored, as after the upgrades that started reading them), timed alerts every minute, background lookups (geocoding, ticket prices, prize pictures, then those passed as `also`: product pictures, the user's TCG+ entries) after checks. |
 
@@ -143,7 +144,11 @@ Every quit path (window closed, tray Quit, Ctrl+C, fatal error) goes through the
 4. close the HTTP client and the database engine;
 5. release the instance lock.
 
-Closing the window quits, unless the "close to tray" setting is on; then it only hides the window.
+Closing the window quits, unless the "close to tray" setting is on; then it only hides the window. The header's Hide to tray button (`DesktopApp.hide`) takes the same path (`_hide`: save the state, then hide) whatever that setting says.
+
+## Logging
+
+`bootstrap/logging_setup.py` puts the console and the two rotating files (`bounty_board.log`, and `bounty_board-errors.log` from WARNING up) on the root logger, every line with milliseconds and the thread name. Third parties (Flet, asyncio, `py.warnings` from `logging.captureWarnings`) reach the files at WARNING and up; the `bounty_board` tree logs at INFO, at DEBUG while `Settings.debug_log` (Settings → System → Detailed log) is on, applied at once by a settings listener (`container.follow_debug_log` → `apply_level`), or at whatever `LOG_LEVEL` says, which always wins. A second setup replaces only its own handlers, so pytest's `caplog` survives. `bootstrap/crash_hooks.py` routes exceptions that escape a thread, the main program or a finaliser (`threading.excepthook`, `sys.excepthook`, `sys.unraisablehook`) and failures in the window's event loop (`DesktopApp(on_loop=install_asyncio)`) into `bounty_board.crash`, then calls the original hooks. `bootstrap/run_header.py` writes the block each run starts with (version, Python, Flet, Windows, source or packaged, data folder, log level, pid); the diagnostics zip reuses it. The last line gives the uptime.
 
 On Windows the Flet client can reset its socket as the window is destroyed. The standard library's proactor transport then fails in `sock.shutdown()` before detaching from Flet's server, and `ft.run()` would wait for that server forever. `adapters.windows.socket_close.install()` runs just before `ft.run()` and swaps in a copy of that clean-up that logs the reset on one line and finishes.
 
@@ -157,7 +162,7 @@ Alerts are written in the language in use when made, and the notification log ke
 
 ## Rendering speed
 
-Flet sends the window every control it hasn't seen before, so the UI keeps what it already sent. The shell keeps each tab in the page once it has been opened and only toggles which one is visible, so going back to a tab sends just what changed. List tabs (Tournaments, Stores, Events, Products, Players, map pins) reuse each card through `views/card_cache.CardCache` until something it shows changes. Map pins have two levels of detail, switched at `DETAIL_ZOOM`. Zoomed out, every venue is a compact location marker (`views/map_dots`); `map_clusters.stack` groups venues whose markers would sit on top of each other into one marker at their Web Mercator `centroid`, with a count badge. Zoomed in, venues are labelled pills and `map_clusters.cluster` merges pills that would overlap (greedy, in Web Mercator pixels). The Map tab re-groups on each camera move and only updates the window when pins merge, split or change level; neither the map nor its tiles are rebuilt. Country menus (`views/phone_country.CountryPicker`) build their rows, one flag picture per country, only while open. Filters over a changing set of options share `views/option_filter.OptionFilter` ("All" or an explicit set, saved as `None` or a list); `ChipFilter` draws it as a row of chips (regions, tournament types, product categories), `CheckMenu` as one dropdown checklist with a count per option (store event types, whose list grows with each kind of event TCG+ lists), changing its rows in place so a click on an open menu isn't lost.
+Flet sends the window every control it hasn't seen before, so the UI keeps what it already sent. The shell keeps each tab in the page once it has been opened and only toggles which one is visible, so going back to a tab sends just what changed. List tabs (Tournaments, Stores, Events, Products, Players, map pins) reuse each card through `views/card_cache.CardCache` until something it shows changes. Map pins have two levels of detail, switched at `DETAIL_ZOOM`. Zoomed out, every venue is a compact location marker (`views/map_dots`); `map_clusters.stack` groups venues whose markers would sit on top of each other into one marker at their Web Mercator `centroid`, with a count badge. Zoomed in, venues are labelled pills and `map_clusters.cluster` merges pills that would overlap (greedy, in Web Mercator pixels). The Map tab re-groups on each camera move and only updates the window when pins merge, split or change level; neither the map nor its tiles are rebuilt. Country menus (`views/phone_country.CountryPicker`) build their rows, one flag picture per country, only while open. Filtering by player (the Tournaments tab's who's going, the Stores tab's registered on TCG+) shares `views/player_filter.PlayerFilter`: everything, anyone, or one player, falling back to everything when the picked player is gone. Filters over a changing set of options share `views/option_filter.OptionFilter` ("All" or an explicit set, saved as `None` or a list); `ChipFilter` draws it as a row of chips (regions, tournament types, product categories), `CheckMenu` as one dropdown checklist with a count per option (store event types, whose list grows with each kind of event TCG+ lists), changing its rows in place so a click on an open menu isn't lost.
 
 ## Theming
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.980323
-Revised: 2026/10/10 14:08:43.980323
+Revised: 2026/10/11 15:48:21.430203
 
 What the window remembers between runs: closing it quits the app the clean
 way, and the next start opens on the same tab with the same filters.
@@ -12,7 +12,7 @@ way, and the next start opens on the same tab with the same filters.
 import pytest
 
 from tests.desktop.app_data import wait_until
-from tests.desktop.board import Products, Stores, Tournaments, changed, go, rest, selected_tab
+from tests.desktop.board import Products, Settings, Stores, Tournaments, changed, go, rest, selected_tab
 from tests.desktop.window import ENTER
 
 pytestmark = pytest.mark.desktop
@@ -42,6 +42,17 @@ def test_the_open_tab_and_every_tabs_filters_survive_a_restart(idle, app, data):
     assert selected_tab(window, window.shot(settle=0.3)) == "events"
     go(window, "regionals")
     assert changed(window, filtered, window.shot(settle=0.3), Tournaments.COUNT) < 1.0, "the search was not applied"
+
+
+def test_the_detailed_log_switch_survives_a_restart(idle, app, data):
+    go(idle, "settings")
+    app.scroll("end")
+    idle.click(*Settings.DEBUG_LOG_SWITCH)
+    wait_until(lambda: data.settings()["debug_log"], "debug_log saved as on")
+    before = data.log().count("detailed log on")
+    app.restart()
+    assert data.settings()["debug_log"] is True
+    wait_until(lambda: data.log().count("detailed log on") > before, "detail switched on again at start")
 
 
 def test_closing_the_window_quits_cleanly(app, data):

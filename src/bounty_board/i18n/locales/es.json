@@ -232,6 +232,7 @@
   },
   "shell": {
     "check_now": "Revisar ahora",
+    "hide_to_tray_tip": "Ocultar en la bandeja: sigue funcionando y avisando; vuelve a abrirla desde el icono de la bandeja",
     "checking": "Buscando eventos…",
     "background_error": "Error en segundo plano: {error}",
     "not_checked": "Aún sin revisar",
@@ -383,8 +384,7 @@
   },
   "map": {
     "store_events": "Eventos de tienda",
-    "pick_home": "Elige tu casa en el mapa: la base para distancias y eventos de tienda",
-    "picking": "Haz clic en el mapa donde está tu casa (✕ para cancelar).",
+    "picking": "Haz clic en el mapa donde está tu casa, o pulsa Cancelar.",
     "located": {"one": "{count} torneo próximo en el mapa", "other": "{count} torneos próximos en el mapa"},
     "missing": {"one": "{count} aún sin ubicar (se busca en segundo plano)", "other": "{count} aún sin ubicar (se buscan en segundo plano)"},
     "store_summary": "{events} en {stores}",
@@ -415,6 +415,9 @@
     "empty_field": "{field} está vacío",
     "confirm_delete": "¿Eliminar a {name}?",
     "keep": "Conservar",
+    "player_id_short": "ID {id}",
+    "more_actions": "Más acciones",
+    "delete_menu": "Eliminar jugador…",
     "full_name": "Nombre completo",
     "full_phone": "Teléfono completo",
     "strip": {
@@ -422,11 +425,10 @@
       "none": "Aún no hay jugadores guardados. Añádelos en la pestaña Jugadores para copiar aquí sus datos."
     },
     "tcg_plus": {
-      "label": "TCG+",
-      "signed_out": "Sin sesión iniciada",
       "signed_in": "Sesión iniciada como {name}",
       "signed_in_unnamed": "Sesión iniciada",
-      "sign_in": "Iniciar sesión",
+      "pill": "TCG+ · {state}",
+      "sign_in_header": "Iniciar sesión en TCG+",
       "sign_in_tip": "Abre la web de TCG+ en una ventana propia. Inicia sesión allí como siempre; la ventana se cierra sola al entrar. La aplicación nunca ve tu contraseña.",
       "window_title": "Bounty Board – inicio de sesión en TCG+",
       "waiting": "Inicia sesión en la ventana de TCG+…",
@@ -529,11 +531,12 @@
       "hint": "p. ej. Vigo, España",
       "set": "Fijar",
       "clear": "Borrar",
+      "pick_on_map": "Elegir en el mapa",
       "not_set": "Sin fijar",
       "type_first": "Escribe primero un lugar",
       "unavailable": "Servicio de ubicación no disponible: {error}",
       "not_found": "Lugar no encontrado; prueba con «Ciudad, País»",
-      "note": "Se usa para las distancias, el filtro por distancia, el mapa y la búsqueda de eventos de tienda. Se busca una vez en OpenStreetMap; también puedes pulsar el botón de casa en la pestaña Mapa para elegir el punto."
+      "note": "Se usa para las distancias, el filtro por distancia, el mapa y la búsqueda de eventos de tienda. Se busca una vez en OpenStreetMap; también puedes usar Elegir en el mapa para marcar el punto exacto."
     },
     "stores": {
       "title": "Eventos de tienda",
@@ -553,6 +556,13 @@
       "open_folder": "Abrir carpeta de datos",
       "logon_failed": "No se pudo cambiar el inicio con Windows: {error}",
       "folder_failed": "No se pudo abrir la carpeta: {error}",
+      "debug_log": "Registro detallado (para resolver problemas)",
+      "debug_log_env": "Fijado por LOG_LEVEL={value}",
+      "open_logs": "Abrir carpeta de registros",
+      "save_diagnostics": "Guardar diagnóstico…",
+      "diagnostics_dialog": "Guardar diagnóstico",
+      "diagnostics_saved": "Diagnóstico guardado en {path}",
+      "diagnostics_failed": "No se pudo guardar el diagnóstico: {error}",
       "browser": "Abrir los enlaces en",
       "browser_default": "Navegador predeterminado de Windows",
       "browser_missing": "El navegador que elegiste ya no está instalado. Los enlaces se abren en el navegador predeterminado de Windows.",
@@ -563,8 +573,10 @@
     "register": "Inscribirse",
     "register_tip": "Inscribirse en Bandai TCG+",
     "sign_in_first": "Inicia sesión en TCG+ con un jugador en la pestaña Jugadores para inscribirlo desde aquí.",
+    "row_label": "Inscribir en TCG+:",
     "row_tip": "Inscripción en TCG+: pulsa un jugador para inscribirlo y otra vez para cancelar",
     "register_player": "Inscribir a {name} en Bandai TCG+",
+    "registered_chip": "{name} inscrito",
     "cancel_tip": "{name} está inscrito. Pulsa para cancelar su inscripción",
     "working": "{name}…",
     "confirm_cancel": "¿Cancelar la inscripción de {name}?",
@@ -572,6 +584,13 @@
     "keep": "Mantener inscripción",
     "signed_out": "TCG+ ha cerrado la sesión de {name}. Vuelve a iniciarla en la pestaña Jugadores.",
     "failed": "No se pudo contactar con TCG+: {error}",
+    "filter": {
+      "all": "Todos los eventos",
+      "anyone": "Alguien inscrito",
+      "tip": "Solo los eventos en los que estos jugadores están inscritos en TCG+",
+      "needs_players": "Inicia sesión en TCG+ con un jugador en la pestaña Jugadores para filtrar por inscripciones",
+      "empty": "No hay eventos con estos jugadores inscritos."
+    },
     "outcome": {
       "registered": "{name} está inscrito en {store}, {when}.",
       "waitlisted": "{store} está completo el {when}: {name} está en la lista de espera.",

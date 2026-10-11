@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/10/10 14:08:45.119669
+Revised: 2026/10/10 15:35:14.213159
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -17,11 +17,17 @@ Shutdown is the same on every path (tray Quit, window destroyed, Ctrl+C):
 stop the scheduler and tray, close resources, release the instance lock.
 The window's socket close is patched first (``adapters.windows.socket_close``)
 so a client that drops its connection can't keep Flet from returning.
+
+Logging starts first: crash hooks route errors from any thread or the window's
+event loop into the log, and each run opens with a header naming the build
+(written before the single-instance check, so a second start that only shows
+the first window is in the log too). The last line gives the uptime.
 """
 
 import argparse
 import logging
 import sys
+import time
 
 import flet as ft
 
@@ -30,8 +36,9 @@ from bounty_board.adapters.windows import socket_close
 from bounty_board.adapters.windows.icon import write_ico
 from bounty_board.adapters.windows.single_instance import SingleInstance
 from bounty_board.adapters.windows.tray import TrayIcon
-from bounty_board.bootstrap import container, paths
-from bounty_board.bootstrap.logging_setup import setup_logging
+from bounty_board.bootstrap import container, crash_hooks, paths
+from bounty_board.bootstrap.logging_setup import level_from_env, setup_logging
+from bounty_board.bootstrap.run_header import log_run_header
 from bounty_board.ui.app import DesktopApp
 
 logger = logging.getLogger("bounty_board.main")
@@ -41,7 +48,10 @@ def run() -> None:
     args = _parse_args(sys.argv[1:])
     if args.tcg_plus_sign_in:
         sys.exit(run_window())
+    started = time.monotonic()
     setup_logging(paths.log_dir())
+    crash_hooks.install()
+    log_run_header(logger, paths.data_dir(), level_from_env())
     instance = SingleInstance(paths.instance_lock_path())
     if not instance.acquire():
         instance.ask_existing_to_show()
@@ -51,7 +61,12 @@ def run() -> None:
         built = container.build(paths.data_dir(), paths.db_path(), paths.settings_path())
         services = built.services
         services.start_at_logon.sync()
-        app = DesktopApp(services, start_hidden=args.minimized, icon=write_ico(paths.data_dir() / "icon.ico"))
+        app = DesktopApp(
+            services,
+            start_hidden=args.minimized,
+            icon=write_ico(paths.data_dir() / "icon.ico"),
+            on_loop=crash_hooks.install_asyncio,
+        )
         tray = TrayIcon(on_open=app.show, on_check=services.scheduler.trigger_check, on_quit=app.quit)
         services.settings.subscribe(lambda _: tray.relabel())  # after the language listener the container set up
         instance.listen(app.show)
@@ -71,7 +86,16 @@ def run() -> None:
         if built is not None:
             built.close()
         instance.release()
-        logger.info("Bounty Board stopped")
+        logger.info("Bounty Board stopped after %s", uptime(time.monotonic() - started))
+
+
+def uptime(seconds: float) -> str:
+    """``38 s`` under a minute, ``14 min`` under an hour, else ``2 h 14 min``."""
+    whole = int(seconds)
+    if whole < 60:
+        return f"{whole} s"
+    hours, minutes = divmod(whole // 60, 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:

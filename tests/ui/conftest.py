@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/10 01:54:49.934455
+Revised: 2026/10/10 15:35:15.970163
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -15,6 +15,7 @@ import flet as ft
 import pytest
 
 from bounty_board.application.browsers import Browsers
+from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
@@ -57,7 +58,10 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog):
         notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5"), settings),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(browser_catalog, settings),
+        diagnostics=Diagnostics(settings, uow, tmp_path / "logs", lambda: ["==== Bounty Board test started ===="]),
         data_dir=tmp_path,
+        log_dir=tmp_path / "logs",
+        log_level_env=None,
     )
 
 
@@ -78,7 +82,7 @@ def seeded(wired):
 def walk(control):
     """Every control in a tree, depth first."""
     yield control
-    for name in ("content", "controls", "destinations"):
+    for name in ("content", "controls", "destinations", "suffix_icon"):
         child = getattr(control, name, None)
         if isinstance(child, list):
             for c in child:

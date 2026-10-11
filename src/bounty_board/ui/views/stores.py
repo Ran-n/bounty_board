@@ -2,16 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/10/10 00:27:08.143585
+Revised: 2026/10/10 15:35:15.521791
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
 event series, time, address, distance, entry fee, places and registration
 opening, and a chip per player signed in to TCG+ to register or cancel
-them (``store_entry``). Search, the event type menu (a checklist with how
-many events of each type the other filters leave), "Favourites only" and
-"Show past" are remembered between runs. "Map" opens the app's Map tab on the store (Google
-Maps only when it has no coordinates).
+them (``store_entry``). Search, the registered filter (every event, those
+anyone signed in to TCG+ is entered in, or one player's), the event type menu
+(a checklist with how many events of each type the other filters leave),
+"Favourites only" and "Show past" are remembered between runs. "Map" opens
+the app's Map tab on the store (Google Maps only when it has no coordinates).
 
 Clicking a store's name opens its page in place of the list: address,
 distance, website, whether its events alert, the button that makes it a
@@ -37,6 +38,7 @@ from bounty_board.ui.formatting import countdown, distance_label, local_stamp, m
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.check_menu import CheckMenu
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
+from bounty_board.ui.views.player_filter import PlayerFilter
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
 from bounty_board.ui.views.store_entry import EntryActions
 
@@ -72,11 +74,25 @@ class StoresView:
         self._types = CheckMenu(
             saved.types, self._changed, kind_label, title=t("filter.type"), tooltip=t("badge.event_type")
         )
+        self._registered = ft.Dropdown(
+            value=saved.registered,
+            dense=True,
+            width=240,
+            leading_icon=ft.Icons.HOW_TO_REG,
+            on_select=lambda _: self._changed(),
+        )
+        self._registered_filter = PlayerFilter(
+            self._registered,
+            t("entry.filter.all"),
+            t("entry.filter.anyone"),
+            t("entry.filter.tip"),
+            t("entry.filter.needs_players"),
+        )
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         self._filters = ft.Column(
             [
-                ft.Row([self._search, self._types.control], spacing=8),
+                ft.Row([self._search, self._registered, self._types.control], spacing=8),
                 ft.Row([self._favourites, self._past, ft.Container(expand=True), self._count]),
             ],
             spacing=10,
@@ -95,15 +111,18 @@ class StoresView:
         f.show_past = bool(self._past.value)
         f.types = self._types.saved
         f.open_store = self._store
+        f.registered = self._registered_filter.value
 
     def visible(self) -> list[StoreEventView]:
         kinds = self._types.selected
         return [v for v in self._unfiltered_by_type() if v.event.kind in kinds]
 
-    def _unfiltered_by_type(self) -> list[StoreEventView]:
-        """Events the search, "Favourites only" and "Show past" leave, of any type."""
+    def _unfiltered_by_type(self, registered: bool = True) -> list[StoreEventView]:
+        """Events the search, "Favourites only", "Show past" and (unless ``registered`` is off) the registered
+        filter leave, of any type."""
         now = self._s.board.now()
         needle = (self._search.value or "").strip().casefold()
+        players = self._registered_filter.picked() if registered else None
 
         def shown(v: StoreEventView) -> bool:
             e = v.event
@@ -111,6 +130,7 @@ class StoresView:
                 (bool(self._past.value) or not v.is_past(now))
                 and (not self._favourites.value or v.favourite)
                 and (not needle or needle in f"{e.store_name} {e.address} {e.series} {e.kind}".casefold())
+                and (players is None or self._entry.entered_by(e.id, players))
             )
 
         return [v for v in self._views if shown(v)]
@@ -125,6 +145,8 @@ class StoresView:
         self._changed()
 
     def _render(self) -> None:
+        if self._registered_filter.set_players(self._entry.players):
+            self._save()  # the player is signed out or gone: back to every event, and remembered so
         kinds = store_event_kinds(v.event for v in self._views)
         left = Counter(v.event.kind for v in self._unfiltered_by_type())
         self._types.set_options(kinds, {k: left[k] for k in kinds})
@@ -255,7 +277,14 @@ class StoresView:
             return t("stores.needs_home")
         if not self._views:
             return t("stores.empty", km=stores.stores.radius_km)
+        if self._registered_filter.picked() is not None and self._without_registered_filter():
+            return t("entry.filter.empty")
         return t("stores.no_match")
+
+    def _without_registered_filter(self) -> list[StoreEventView]:
+        """What the list would show with every other filter but the registered one."""
+        kinds = self._types.selected
+        return [v for v in self._unfiltered_by_type(registered=False) if v.event.kind in kinds]
 
     def _card(
         self,

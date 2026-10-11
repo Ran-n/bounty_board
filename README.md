@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/10 00:27:09.339441 )
+[//]: # (+ Revised: 	2026/10/11 15:48:21.053563 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -59,14 +59,15 @@ The first check runs straight away and sends you one summary of what's coming up
 Then open **Settings** to:
 - pick your regions;
 - turn on email or Telegram;
-- set your home town for distances;
+- set your home town for distances, or click it on the map;
 - choose a language (English, Spanish, Galician, French, German, Italian or Japanese; it follows Windows by default) and a theme (Gruvbox by default);
 - open links in the browser of your choice;
-- keep it running in the tray when you close the window, or make it start with Windows.
+- keep it running in the tray when you close the window, or make it start with Windows (the ↘ button at the top right hides it to the tray any time);
+- save a diagnostics zip to attach when you report a problem.
 
 ## Learn more
 
-- [User guide](docs/user-guide.md): every setting, Telegram setup, where your data lives, known limitations
+- [User guide](docs/user-guide.md): every setting, Telegram setup, where your data lives, reporting a problem, known limitations
 - [Development](docs/development.md): tests, linting, migrations
 - [Architecture](docs/architecture.md): how the code is organized and why
 - [Changelog](CHANGELOG.md)

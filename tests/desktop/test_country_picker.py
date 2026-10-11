@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.648928
-Revised: 2026/10/10 14:08:43.751371
+Revised: 2026/10/11 15:48:21.279714
 
 The Players tab's country pickers in the real window: hovering shows the
 tooltip only, a click opens the menu, Esc or a click outside shuts it, and
@@ -48,8 +48,8 @@ class Picker:
     saved: str
 
 
-COUNTRY = Picker("country", (175, 304), (166, 304), (200, 420, 420, 700), (228, 409), "country", "Portugal")
-PHONE = Picker("phone", (757, 256), (750, 256), (780, 380, 1000, 640), (812, 361), "phone_country", "PT")
+COUNTRY = Picker("country", (670, 275), (661, 275), (666, 360, 906, 660), (716, 379), "country", "Portugal")
+PHONE = Picker("phone", (424, 275), (415, 275), (420, 360, 660, 660), (470, 379), "phone_country", "PT")
 PICKERS = pytest.mark.parametrize("picker", [COUNTRY, PHONE], ids=lambda p: p.name)
 
 

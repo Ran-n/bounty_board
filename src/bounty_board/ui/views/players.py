@@ -2,17 +2,21 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/10/08 14:07:04.389508
+Revised: 2026/10/11 15:48:21.836239
 
-Players tab: the people you register for tournaments. Every field is edited
-in place (saved on Enter or when you leave it) and has a copy button; the
-same details appear under a tournament when you press Register. Countries
-are picked from a list and the date of birth from a calendar (or typed).
-Each player can sign in to their own TCG+ account (``player_account``) to
-be registered for store events from the Stores tab and the map.
+Players tab: the people you register for tournaments. Each card opens with a
+header (initials, name, and a muted line with username and player ID; then
+the TCG+ sign-in from ``player_account`` and a ⋮ menu holding Delete),
+followed by two rows of fields: tournament identity, then contact and
+personal details. Every field is edited in place (saved on Enter or when you
+leave it) and has a copy button at its end; the same details appear under a
+tournament when you press Register. Countries are picked from a list and the
+date of birth from a calendar (or typed). Signing a player in to their own
+TCG+ account lets the Stores tab and the map register them for store events.
 """
 
 import datetime as dt
+from dataclasses import dataclass
 
 import flet as ft
 
@@ -20,7 +24,7 @@ from bounty_board.application.players import InvalidPlayerField
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.services import AppServices
 from bounty_board.domain.phone_countries import PhoneCountry, country_named
-from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
+from bounty_board.domain.players import Player, player_field_label
 from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
 from bounty_board.ui import themes
@@ -32,8 +36,15 @@ from bounty_board.ui.views.settings.fields import text_setting
 
 HINTS = {"birth_date": "players.hint.birth_date", "bandai_id": "players.hint.bandai_id", "phone": "players.hint.phone"}
 """Catalog keys of the hints shown in empty fields."""
-EDITED_FIELDS = [name for name in PLAYER_FIELDS if name != "phone_country_code"]
-"""The dialling code is not typed: it comes from the country picked inside the phone field."""
+FIELD_ROWS = (("first_name", "last_name", "username", "bandai_id"), ("email", "phone", "country", "birth_date"))
+"""The card's two rows of fields: who the player is at a tournament (names, then the two handles), then how to
+reach them and their personal details. The dialling code has no field: it comes from the phone's country picker."""
+FIELD_COLUMNS = {"xs": 12, "sm": 6, "md": 3}
+"""Grid width of each field: four per row on a normal window, two on a narrow one, one on a very narrow one."""
+HEADER_COLUMNS = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
+"""Grid width of the header's identity and its controls: side by side on a normal window; on a narrow one the
+controls drop under the name instead of squeezing it."""
+AVATAR_RADIUS = 18
 OLDEST_BIRTH_DATE = dt.date(1900, 1, 1)
 
 
@@ -47,6 +58,62 @@ def picked_day(value: dt.date | None) -> dt.date | None:
     if isinstance(value, dt.datetime):
         return (value.astimezone() if value.tzinfo else value).date()
     return value
+
+
+def _first_letter(text: str) -> str:
+    return next((c for c in text if c.isalpha()), "")
+
+
+def initials(player: Player) -> str:
+    """The first letters of the player's first and last names, else of their username; ``""`` when there are none."""
+    names = _first_letter(player.first_name) + _first_letter(player.last_name)
+    return (names or _first_letter(player.username)).upper()
+
+
+def identity_line(player: Player) -> str:
+    """The muted line under the name: username and player ID, whichever are filled."""
+    parts = [player.username, t("players.player_id_short", id=player.bandai_id) if player.bandai_id else ""]
+    return " · ".join(p for p in parts if p)
+
+
+@dataclass(frozen=True, slots=True)
+class _Identity:
+    """The header's avatar, name and subline, kept so a saved field can refresh them in place."""
+
+    avatar: ft.CircleAvatar
+    title: ft.Text
+    subline: ft.Text
+
+    @classmethod
+    def of(cls, player: Player) -> _Identity:
+        identity = cls(
+            ft.CircleAvatar(
+                radius=AVATAR_RADIUS, bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER
+            ),
+            ft.Text(size=16, weight=ft.FontWeight.W_600),
+            ft.Text(size=12, color=tk.MUTED),
+        )
+        identity.show(player)
+        return identity
+
+    def show(self, player: Player) -> None:
+        letters = initials(player)
+        self.avatar.content = (
+            ft.Text(letters, weight=ft.FontWeight.W_600)
+            if letters
+            else ft.Icon(ft.Icons.PERSON, color=ft.Colors.ON_PRIMARY_CONTAINER)
+        )
+        self.title.value = player.display_name
+        self.subline.value = identity_line(player)
+        self.subline.visible = bool(self.subline.value)
+
+    @property
+    def control(self) -> ft.Control:
+        return ft.Row(
+            [self.avatar, ft.Column([self.title, self.subline], spacing=0, tight=True, expand=True)],
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
 
 
 class PlayersView:
@@ -83,54 +150,77 @@ class PlayersView:
         self._cards.done()
 
     def _card(self, player: Player, account: TcgPlusAccount | None) -> ft.Container:
-        title = ft.Text(player.display_name, size=16, weight=ft.FontWeight.W_600, expand=True)
-        fields = [self._field(player, name, title) for name in EDITED_FIELDS]
+        identity = _Identity.of(player)
+        rows: list[ft.Control] = [self._header(player, account, identity)]
+        token = self._accounts.token_row(player, account)
+        if token is not None:
+            rows.append(token)
+        rows += [
+            ft.ResponsiveRow(
+                [ft.Container(self._field(player, name, identity), col=FIELD_COLUMNS) for name in names],
+                spacing=12,
+                run_spacing=8,
+            )
+            for names in FIELD_ROWS
+        ]
         return ft.Container(
-            content=ft.Column(
-                [
-                    ft.Row([title, *self._delete_controls(player)]),
-                    ft.Row(fields, wrap=True, spacing=12, run_spacing=8),
-                    self._accounts.control(player, account),
-                ],
-                spacing=8,
-            ),
+            content=ft.Column(rows, spacing=12),
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=12,
-            padding=14,
+            padding=16,
         )
 
-    def _save(self, player: Player, name: str, text: str, title: ft.Text) -> str | None:
+    def _header(self, player: Player, account: TcgPlusAccount | None, identity: _Identity) -> ft.ResponsiveRow:
+        confirming = self._confirm_delete == player.id
+        account_controls = [] if confirming else self._accounts.header_controls(player, account)
+        actions = ft.Row(
+            # while asking whether to delete, the question stands alone so it fits on one line
+            [*account_controls, *self._delete_controls(player)],
+            spacing=8,
+            wrap=True,
+            alignment=ft.MainAxisAlignment.END,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        identity_col, actions_col = HEADER_COLUMNS
+        return ft.ResponsiveRow(
+            [ft.Container(identity.control, col=identity_col), ft.Container(actions, col=actions_col)],
+            spacing=12,
+            run_spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+    def _save(self, player: Player, name: str, text: str, identity: _Identity) -> str | None:
         try:
             saved = self._s.players.set_field(player.id, name, text)
         except InvalidPlayerField as ex:
             return str(ex)
-        title.value = saved.display_name
+        identity.show(saved)
         return None
 
-    def _field(self, player: Player, name: str, title: ft.Text) -> ft.Row:
+    def _field(self, player: Player, name: str, identity: _Identity) -> ft.TextField:
         label = player_field_label(name)
         field = text_setting(
             label,
             getattr(player, name),
-            lambda text: self._save(player, name, text, title),
+            lambda text: self._save(player, name, text, identity),
             hint=t(HINTS[name]) if name in HINTS else None,
-            width=240,
+            width=None,
         )
-        copy_button = self._copy_button(field, label)
+        field.suffix_icon = self._copy_button(field, label)
         if name == "phone":
-            self._add_phone_country(player, field, title)
+            self._add_phone_country(player, field, identity)
         elif name == "country":
             self._add_country(player, field)
         elif name == "birth_date":
             self._add_calendar(field)
-        return ft.Row([field, copy_button], spacing=0, tight=True)
+        return field
 
-    def _add_phone_country(self, player: Player, phone: ft.TextField, title: ft.Text) -> None:
+    def _add_phone_country(self, player: Player, phone: ft.TextField, identity: _Identity) -> None:
         """Put the country picker inside the phone field, in front of the dialling code."""
 
         def pick(country: PhoneCountry) -> None:
-            phone.error = self._save(player, "phone_country", country.code, title)
+            phone.error = self._save(player, "phone_country", country.code, identity)
             if phone.error is None:
                 phone.prefix = dial_prefix(country.code)
             phone.update()
@@ -153,7 +243,7 @@ class PlayersView:
         ).control
 
     def _add_calendar(self, field: ft.TextField) -> None:
-        """A calendar button at the end of the date of birth field; the date can still be typed."""
+        """A calendar button at the end of the date of birth field, before its copy button; typing still works."""
 
         def pick(e: ft.Event[ft.DatePicker]) -> None:
             day = picked_day(e.control.value)
@@ -183,9 +273,10 @@ class PlayersView:
                 )
             )
 
-        field.suffix_icon = ft.IconButton(
+        calendar = ft.IconButton(
             ft.Icons.CALENDAR_MONTH, tooltip=t("players.pick_date"), icon_size=18, on_click=open_calendar
         )
+        field.suffix_icon = ft.Row([calendar, field.suffix_icon], spacing=0, tight=True)
 
     def _copy_button(self, field: ft.TextField, label: str) -> ft.IconButton:
         def copy(_) -> None:
@@ -198,14 +289,26 @@ class PlayersView:
         return ft.IconButton(
             ft.Icons.CONTENT_COPY,
             tooltip=t("common.copy_what", what=label, what_lower=label.lower()),
-            icon_size=18,
+            icon_size=16,
+            icon_color=tk.MUTED,
             on_click=copy,
         )
 
     def _delete_controls(self, player: Player) -> list[ft.Control]:
         if self._confirm_delete != player.id:
             return [
-                ft.TextButton(t("common.delete"), icon=ft.Icons.DELETE_OUTLINE, on_click=lambda _: self._ask(player.id))
+                ft.PopupMenuButton(
+                    icon=ft.Icons.MORE_VERT,
+                    icon_color=tk.MUTED,
+                    tooltip=t("players.more_actions"),
+                    items=[
+                        ft.PopupMenuItem(
+                            t("players.delete_menu"),
+                            icon=ft.Icons.DELETE_OUTLINE,
+                            on_click=lambda _: self._ask(player.id),
+                        )
+                    ],
+                )
             ]
         return [
             ft.Text(t("players.confirm_delete", name=player.display_name), size=13),

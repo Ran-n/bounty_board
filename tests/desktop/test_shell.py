@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.342771
-Revised: 2026/10/10 14:36:50.362861
+Revised: 2026/10/11 15:48:21.688999
 
 The window's frame: it carries the app icon (taskbar and title bar), every rail destination opens its own tab (drawn,
 selected and saved as the open tab), and "Check now" in the header runs a
@@ -71,3 +71,11 @@ def test_check_now_finds_a_new_tournament_lists_it_and_alerts(idle, app, data):
     wait_until(
         lambda: changed(idle, before, idle.shot(settle=0.3), Tournaments.COUNT) > 1.0, "the tournament count to change"
     )
+
+
+def test_the_log_starts_with_the_run_header(window, data):
+    log = data.log()
+    assert "==== Bounty Board " in log and " started ====" in log
+    header = log[log.index("==== Bounty Board ") :].splitlines()[:8]
+    assert any(" flet " in line for line in header) and any("data folder" in line for line in header)
+    assert "MainThread bounty_board.tests.harness" in log  # every line names its thread

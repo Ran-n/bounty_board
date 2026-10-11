@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/10 14:37:06.537267
+Revised: 2026/10/10 15:35:14.706926
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -127,6 +127,9 @@ class StoreFilters:
     """Store event types picked; ``None`` = every type."""
     open_store: int | None = None
     """TCG+ ID of the store whose page is open on the Stores tab; ``None`` = the event list."""
+    registered: str = ""
+    """Registered filter: empty = every event, ``GOING_ANYONE`` = any player signed in to TCG+, else one player's
+    ID; only the events those players are entered in on TCG+ show."""
 
 
 PRODUCT_ORDERS = ("coming_soon", "announced")
@@ -199,6 +202,8 @@ class Settings:
     """Language code (``en``, ``es``...); empty = follow the system language."""
     browser: str = ""
     """Registry key of the browser that opens links (StartMenuInternet); empty = the Windows default."""
+    debug_log: bool = False
+    """Detailed (DEBUG) lines from the app in the log, for troubleshooting; ``LOG_LEVEL`` overrides it."""
     view: ViewState = field(default_factory=ViewState)
 
     def follows_region(self, region: str) -> bool:

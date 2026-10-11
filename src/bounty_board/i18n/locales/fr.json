@@ -232,6 +232,7 @@
   },
   "shell": {
     "check_now": "Vérifier maintenant",
+    "hide_to_tray_tip": "Masquer dans la zone de notification : l’app continue et vous alerte ; rouvrez-la depuis son icône",
     "checking": "Recherche d'événements…",
     "background_error": "Erreur en arrière-plan : {error}",
     "not_checked": "Pas encore vérifié",
@@ -383,8 +384,7 @@
   },
   "map": {
     "store_events": "Événements en boutique",
-    "pick_home": "Choisir votre domicile sur la carte : la base des distances et des événements en boutique",
-    "picking": "Cliquez sur la carte à l'emplacement de votre domicile (✕ pour annuler).",
+    "picking": "Cliquez sur la carte à l'emplacement de votre domicile, ou sur Annuler.",
     "located": {"one": "{count} tournoi à venir sur la carte", "other": "{count} tournois à venir sur la carte"},
     "missing": {"one": "{count} pas encore localisé (recherche en arrière-plan)", "other": "{count} pas encore localisés (recherche en arrière-plan)"},
     "store_summary": "{events} dans {stores}",
@@ -415,6 +415,9 @@
     "empty_field": "{field} est vide",
     "confirm_delete": "Supprimer {name} ?",
     "keep": "Garder",
+    "player_id_short": "ID {id}",
+    "more_actions": "Plus d’actions",
+    "delete_menu": "Supprimer le joueur…",
     "full_name": "Nom complet",
     "full_phone": "Téléphone complet",
     "strip": {
@@ -422,11 +425,10 @@
       "none": "Pas encore de joueurs enregistrés. Ajoutez-les dans l'onglet Joueurs pour copier leurs données ici."
     },
     "tcg_plus": {
-      "label": "TCG+",
-      "signed_out": "Non connecté",
       "signed_in": "Connecté en tant que {name}",
       "signed_in_unnamed": "Connecté",
-      "sign_in": "Se connecter",
+      "pill": "TCG+ · {state}",
+      "sign_in_header": "Se connecter à TCG+",
       "sign_in_tip": "Ouvre le site TCG+ dans sa propre fenêtre. Connectez-vous-y comme d'habitude ; la fenêtre se ferme d'elle-même une fois connecté. L'application ne voit jamais votre mot de passe.",
       "window_title": "Bounty Board – connexion à TCG+",
       "waiting": "Connectez-vous dans la fenêtre TCG+…",
@@ -529,11 +531,12 @@
       "hint": "ex. Vigo, Espagne",
       "set": "Définir",
       "clear": "Effacer",
+      "pick_on_map": "Choisir sur la carte",
       "not_set": "Non défini",
       "type_first": "Saisissez d'abord un lieu",
       "unavailable": "Service de localisation indisponible : {error}",
       "not_found": "Lieu introuvable ; essayez « Ville, Pays »",
-      "note": "Sert aux badges de distance, au filtre de distance, à la carte et à la recherche d'événements en boutique. Recherché une fois via OpenStreetMap, ou cliquez sur le bouton maison de l'onglet Carte pour choisir le point."
+      "note": "Sert aux badges de distance, au filtre de distance, à la carte et à la recherche d'événements en boutique. Recherché une fois via OpenStreetMap, ou utilisez Choisir sur la carte pour cliquer le point exact."
     },
     "stores": {
       "title": "Événements en boutique",
@@ -553,6 +556,13 @@
       "open_folder": "Ouvrir le dossier de données",
       "logon_failed": "Impossible de modifier le démarrage à l'ouverture de session : {error}",
       "folder_failed": "Impossible d'ouvrir le dossier : {error}",
+      "debug_log": "Journal détaillé (pour le dépannage)",
+      "debug_log_env": "Défini par LOG_LEVEL={value}",
+      "open_logs": "Ouvrir le dossier des journaux",
+      "save_diagnostics": "Enregistrer le diagnostic…",
+      "diagnostics_dialog": "Enregistrer le diagnostic",
+      "diagnostics_saved": "Diagnostic enregistré dans {path}",
+      "diagnostics_failed": "Impossible d’enregistrer le diagnostic : {error}",
       "browser": "Ouvrir les liens dans",
       "browser_default": "Navigateur par défaut de Windows",
       "browser_missing": "Le navigateur choisi n'est plus installé. Les liens s'ouvrent dans le navigateur par défaut de Windows.",
@@ -563,8 +573,10 @@
     "register": "S'inscrire",
     "register_tip": "S'inscrire sur Bandai TCG+",
     "sign_in_first": "Connectez un joueur à TCG+ dans l'onglet Joueurs pour l'inscrire d'ici.",
+    "row_label": "Inscrire sur TCG+ :",
     "row_tip": "Inscription TCG+ : cliquez sur un joueur pour l'inscrire, à nouveau pour annuler",
     "register_player": "Inscrire {name} sur Bandai TCG+",
+    "registered_chip": "{name} inscrit",
     "cancel_tip": "{name} est inscrit. Cliquez pour annuler son inscription",
     "working": "{name}…",
     "confirm_cancel": "Annuler l'inscription de {name} ?",
@@ -572,6 +584,13 @@
     "keep": "Garder l'inscription",
     "signed_out": "TCG+ a déconnecté {name}. Reconnectez ce joueur dans l'onglet Joueurs.",
     "failed": "Impossible de joindre TCG+ : {error}",
+    "filter": {
+      "all": "Tous les événements",
+      "anyone": "Quelqu’un inscrit",
+      "tip": "Seulement les événements où ces joueurs sont inscrits sur TCG+",
+      "needs_players": "Connectez un joueur à TCG+ dans l’onglet Joueurs pour filtrer par inscriptions",
+      "empty": "Aucun événement avec ces joueurs inscrits."
+    },
     "outcome": {
       "registered": "{name} est inscrit chez {store}, {when}.",
       "waitlisted": "{store} est complet le {when} : {name} est sur liste d'attente.",

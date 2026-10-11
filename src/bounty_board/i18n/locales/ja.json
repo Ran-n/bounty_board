@@ -232,6 +232,7 @@
   },
   "shell": {
     "check_now": "今すぐ確認",
+    "hide_to_tray_tip": "タスクトレイに隠す — 動作と通知は続きます。トレイのアイコンから再び開けます",
     "checking": "イベントを確認中…",
     "background_error": "バックグラウンドエラー: {error}",
     "not_checked": "まだ確認していません",
@@ -383,8 +384,7 @@
   },
   "map": {
     "store_events": "店舗イベント",
-    "pick_home": "地図で自宅を選択: 距離と店舗イベントの基準になります",
-    "picking": "地図上で自宅の場所をクリックしてください (✕ でキャンセル)。",
+    "picking": "地図上で自宅の場所をクリックするか、キャンセルを押してください。",
     "located": {"one": "地図上の今後の大会 {count}件", "other": "地図上の今後の大会 {count}件"},
     "missing": {"one": "{count}件はまだ位置未確定 (バックグラウンドで検索中)", "other": "{count}件はまだ位置未確定 (バックグラウンドで検索中)"},
     "store_summary": "{stores}で{events}",
@@ -415,6 +415,9 @@
     "empty_field": "{field}が空です",
     "confirm_delete": "{name} を削除しますか?",
     "keep": "残す",
+    "player_id_short": "ID {id}",
+    "more_actions": "その他の操作",
+    "delete_menu": "プレイヤーを削除…",
     "full_name": "氏名",
     "full_phone": "電話番号 (国番号付き)",
     "strip": {
@@ -422,11 +425,10 @@
       "none": "保存済みのプレイヤーはまだいません。プレイヤータブで追加すると、ここで情報をコピーできます。"
     },
     "tcg_plus": {
-      "label": "TCG+",
-      "signed_out": "ログインしていません",
       "signed_in": "{name} としてログイン中",
       "signed_in_unnamed": "ログイン中",
-      "sign_in": "ログイン",
+      "pill": "TCG+ · {state}",
+      "sign_in_header": "TCG+にサインイン",
       "sign_in_tip": "TCG+ サイトを専用のウィンドウで開きます。いつも通りログインすると、ウィンドウは自動で閉じます。アプリがパスワードを見ることはありません。",
       "window_title": "Bounty Board – TCG+ ログイン",
       "waiting": "TCG+ のウィンドウでログインしてください…",
@@ -529,11 +531,12 @@
       "hint": "例: Vigo, Spain",
       "set": "設定",
       "clear": "クリア",
+      "pick_on_map": "地図で選ぶ",
       "not_set": "未設定",
       "type_first": "先に場所を入力してください",
       "unavailable": "位置情報サービスを利用できません: {error}",
       "not_found": "場所が見つかりません。「都市, 国」の形式でお試しください",
-      "note": "距離の表示、距離での絞り込み、地図、店舗イベントの検索に使います。OpenStreetMap で一度だけ検索します。地図タブの自宅ボタンで地点を選ぶこともできます。"
+      "note": "距離の表示、距離での絞り込み、地図、店舗イベントの検索に使います。OpenStreetMap で一度だけ検索します。「地図で選ぶ」で正確な地点をクリックすることもできます。"
     },
     "stores": {
       "title": "店舗イベント",
@@ -553,6 +556,13 @@
       "open_folder": "データフォルダーを開く",
       "logon_failed": "ログオン時の起動を変更できませんでした: {error}",
       "folder_failed": "フォルダーを開けませんでした: {error}",
+      "debug_log": "詳細ログ (トラブルシューティング用)",
+      "debug_log_env": "LOG_LEVEL={value} で設定されています",
+      "open_logs": "ログフォルダーを開く",
+      "save_diagnostics": "診断情報を保存…",
+      "diagnostics_dialog": "診断情報を保存",
+      "diagnostics_saved": "診断情報を保存しました: {path}",
+      "diagnostics_failed": "診断情報を保存できませんでした: {error}",
       "browser": "リンクを開くブラウザー",
       "browser_default": "Windows の既定のブラウザー",
       "browser_missing": "選択したブラウザーはインストールされていません。リンクは Windows の既定のブラウザーで開きます。",
@@ -563,8 +573,10 @@
     "register": "エントリー",
     "register_tip": "バンダイ TCG+ にエントリーします",
     "sign_in_first": "ここからエントリーするには、プレイヤータブでプレイヤーを TCG+ にログインさせてください。",
+    "row_label": "TCG+で登録:",
     "row_tip": "TCG+ エントリー: プレイヤーをクリックでエントリー、もう一度クリックで取消",
     "register_player": "{name} をバンダイ TCG+ にエントリー",
+    "registered_chip": "{name} 登録済み",
     "cancel_tip": "{name} はエントリー済みです。クリックで取消",
     "working": "{name}…",
     "confirm_cancel": "{name} のエントリーを取り消しますか?",
@@ -572,6 +584,13 @@
     "keep": "エントリーを維持",
     "signed_out": "TCG+ から {name} がログアウトされました。プレイヤータブで再度ログインしてください。",
     "failed": "TCG+ に接続できませんでした: {error}",
+    "filter": {
+      "all": "すべてのイベント",
+      "anyone": "誰かが登録済み",
+      "tip": "これらのプレイヤーがTCG+で登録しているイベントのみ",
+      "needs_players": "登録で絞り込むには、プレイヤータブでプレイヤーをTCG+にサインインしてください",
+      "empty": "これらのプレイヤーが登録しているイベントはありません。"
+    },
     "outcome": {
       "registered": "{name} は {store}({when})にエントリーしました。",
       "waitlisted": "{store}({when})は満員です。{name} はキャンセル待ちに登録されました。",

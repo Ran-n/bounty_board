@@ -2,15 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/10 01:50:52.960887
+Revised: 2026/10/10 15:35:14.783140
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the
-"close to tray" setting is on), window placement and tab filters restored at
-start and saved on the way out, and thread-safe show/quit hooks for the tray
-icon and the single-instance listener.
+"close to tray" setting is on), the header's Hide to tray button (hides
+whatever that setting says), window placement and tab filters restored at
+start and saved on the way out, and thread-safe show/hide/quit hooks for the
+tray icon, the header and the single-instance listener.
 """
 
+import asyncio
 import logging
 import threading
 from collections.abc import Awaitable, Callable
@@ -38,8 +40,16 @@ PLACEMENT_EVENTS = {
 
 
 class DesktopApp:
-    def __init__(self, services: AppServices, start_hidden: bool, icon: Path | None = None) -> None:
+    def __init__(
+        self,
+        services: AppServices,
+        start_hidden: bool,
+        icon: Path | None = None,
+        on_loop: Callable[[asyncio.AbstractEventLoop], None] | None = None,
+    ) -> None:
+        """``on_loop`` gets the window's event loop as soon as it runs (the crash hooks log its failures)."""
         self._s = services
+        self._on_loop = on_loop
         self._start_hidden = start_hidden
         self._icon = icon
         self._page: ft.Page | None = None
@@ -49,6 +59,8 @@ class DesktopApp:
         self.ready = threading.Event()
 
     async def main(self, page: ft.Page) -> None:
+        if self._on_loop is not None:
+            self._on_loop(asyncio.get_running_loop())
         self._page = page
         page.title = TITLE
         self._theme_id = self._s.settings.current.theme
@@ -63,7 +75,7 @@ class DesktopApp:
         page.window.prevent_close = True
         page.window.on_event = self._on_window_event
 
-        self._shell = Shell(page, self._s)
+        self._shell = Shell(page, self._s, on_hide=self.hide)
         page.add(self._shell.control)
         self._shell.start()
         self._s.scheduler.subscribe(self.request_refresh)
@@ -79,6 +91,10 @@ class DesktopApp:
 
     def show(self) -> None:
         self._post(self._show)
+
+    def hide(self) -> None:
+        """Tuck the window away into the tray; the app keeps running and alerting."""
+        self._post(self._hide)
 
     def quit(self) -> None:
         self._post(self._quit)
@@ -104,6 +120,13 @@ class DesktopApp:
         page.window.minimized = False
         page.update()
         await page.window.to_front()
+
+    async def _hide(self) -> None:
+        """Save the window's state, then hide it; a failed save is logged and the window still hides."""
+        self._persist()
+        logger.info("window hidden to the tray")
+        self._page.window.visible = False
+        self._page.update()
 
     async def _quit(self) -> None:
         if self._quitting:
@@ -170,7 +193,7 @@ class DesktopApp:
     def _relabel(self) -> None:
         """Every label is baked into controls, so the whole window is rebuilt; filters and tab come from settings."""
         self._page.locale_configuration = _locales(self._language)
-        self._shell = Shell(self._page, self._s)
+        self._shell = Shell(self._page, self._s, on_hide=self.hide)
         self._page.controls = [self._shell.control]
         self._shell.start()
         self._page.update()
@@ -183,10 +206,8 @@ class DesktopApp:
             if not self._s.settings.current.close_to_tray:
                 await self._quit()
                 return
-            self._persist()
             logger.info("window closed: still running in the tray")
-            self._page.window.visible = False
-            self._page.update()
+            await self._hide()
 
 
 def _locales(language: str) -> ft.LocaleConfiguration:

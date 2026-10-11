@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/09 23:59:46.438840
+Revised: 2026/10/10 15:35:16.259693
 """
 
 from types import SimpleNamespace
@@ -205,3 +205,102 @@ def test_tournament_type_is_an_outlined_tag_not_a_status_colour(fake_page, servi
     view.refresh()
     tag = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Tournament type")
     assert tag.bgcolor is None and tag.border is not None
+
+
+# ------------------------------------------------- settings: logs and diagnostics
+
+
+def _system(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    return view
+
+
+def _button(view, text):
+    return next(c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == text)
+
+
+def test_debug_log_switch_saves(fake_page, services):
+    view = _system(fake_page, services)
+    switch = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label.startswith("Detailed log"))
+    assert not switch.disabled and switch.value is False
+    switch.value = True
+    switch.on_change(SimpleNamespace(control=switch))
+    assert services.settings.current.debug_log is True
+
+
+def test_debug_log_switch_disabled_under_log_level_env(fake_page, services):
+    from dataclasses import replace
+
+    view = _system(fake_page, replace(services, log_level_env="WARNING"))
+    switch = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label.startswith("Detailed log"))
+    assert switch.disabled and "Set by LOG_LEVEL=WARNING" in texts(view.control)
+
+
+def test_open_logs_folder_opens_the_logs_dir(fake_page, services, monkeypatch):
+    from bounty_board.ui.views.settings import place_system
+
+    opened = []
+    monkeypatch.setattr(place_system.os, "startfile", opened.append, raising=False)
+    _button(_system(fake_page, services), "Open logs folder").on_click(None)
+    assert opened == [services.log_dir]
+
+
+def test_open_logs_folder_failure_shows_and_logs(fake_page, services, monkeypatch, caplog):
+    from bounty_board.ui.views.settings import place_system
+
+    def broken(path):
+        raise OSError("no explorer")
+
+    monkeypatch.setattr(place_system.os, "startfile", broken, raising=False)
+    with caplog.at_level("ERROR", logger="bounty_board.ui.views.settings.place_system"):
+        _button(_system(fake_page, services), "Open logs folder").on_click(None)
+    assert "Could not open the folder: no explorer" in fake_page.show_dialog.call_args.args[0].content.value
+    assert "no explorer" in caplog.text
+
+
+class _Picker:
+    """Stands in for the Windows save dialog."""
+
+    answer: str | None = None
+    asked: list[dict] = []
+
+    async def save_file(self, **options):
+        _Picker.asked.append(options)
+        return _Picker.answer
+
+
+def _save_diagnostics(fake_page, services, monkeypatch, answer):
+    import asyncio
+
+    from bounty_board.ui.views.settings import place_system
+
+    _Picker.answer, _Picker.asked = answer, []
+    monkeypatch.setattr(place_system.ft, "FilePicker", _Picker)
+    _button(_system(fake_page, services), "Save diagnostics…").on_click(None)
+    task, *args = fake_page.run_task.call_args.args
+    asyncio.run(task(*args))
+
+
+def test_save_diagnostics_success_message(fake_page, services, monkeypatch, tmp_path):
+    target = tmp_path / "diag"
+    _save_diagnostics(fake_page, services, monkeypatch, str(target))
+    assert _Picker.asked[0]["allowed_extensions"] == ["zip"]
+    assert _Picker.asked[0]["file_name"].startswith("bounty_board-diagnostics-")
+    assert (tmp_path / "diag.zip").exists()
+    shown = fake_page.show_dialog.call_args.args[0].content.value
+    assert shown == f"Diagnostics saved to {tmp_path / 'diag.zip'}"
+
+
+def test_save_diagnostics_failure_shows_and_logs(fake_page, services, monkeypatch, tmp_path, caplog):
+    with caplog.at_level("ERROR", logger="bounty_board.ui.views.settings.place_system"):
+        _save_diagnostics(fake_page, services, monkeypatch, str(tmp_path / "missing" / "diag.zip"))
+    assert fake_page.show_dialog.call_args.args[0].content.value.startswith("Could not save the diagnostics:")
+    assert "saving the diagnostics" in caplog.text and caplog.records[-1].exc_info is not None
+
+
+def test_cancelled_dialog_does_nothing(fake_page, services, monkeypatch, tmp_path):
+    fake_page.show_dialog.reset_mock()
+    _save_diagnostics(fake_page, services, monkeypatch, None)
+    fake_page.show_dialog.assert_not_called()
+    assert not list(tmp_path.glob("*.zip"))

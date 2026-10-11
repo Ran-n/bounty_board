@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/10/10 14:09:20.514215 )
+[//]: # (+ Revised: 	2026/10/10 15:43:36.335623 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -46,6 +46,10 @@ The parser never fails quietly. `venue_count` counts the venues a page names (ev
 Desktop tests never touch your mouse or keyboard. Clicks, hovers and keys are posted as window messages straight to the Flutter view (`tests/desktop/window.py`), the tray icon and its menu get theirs the same way (`tray.py`), and screenshots use `PrintWindow`, so the window can sit behind others. Each test module opens its own window on a fresh data folder; the window shows up on screen but you can keep working. Scrolling is the one exception to driving it like a person: Flutter places a wheel turn at the real cursor, so tests ask the harness to scroll the open tab (`remote.py`), and the `desktop_real` tests check the wheel itself, a title-bar drag (window placement) and a Ctrl chord with the real cursor.
 
 They read pixels, not controls (Flutter only exposes its widgets to UI Automation while a screen reader is on), and check what each click did in the data folder too: `settings.json`, the database, the alerts the world records in `sent.jsonl` and the log (`app_data.py`). Every position a test clicks is named once in `board.py`, in window coordinates for the harness's fixed 1180 x 820 window at 100% scale; a layout change is fixed there. A failing test leaves a PNG of the window next to its data folder (the path is in the report).
+
+## Diagnosing a report
+
+Ask for the zip from Settings → System → **Save diagnostics…** (or just `bounty_board.log` from **Open logs folder**). Each run's log starts with a `==== Bounty Board <version> started ====` block naming the build, Python, Flet, Windows, the data folder and the log level; every line carries the thread name. Errors from window handlers (`flet`), background threads and async tasks (`bounty_board.crash`) are there with their tracebacks. For more detail, have the user turn on **Detailed log** and repeat what went wrong.
 
 ## Lint and format
 

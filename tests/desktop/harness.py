@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.474813
-Revised: 2026/10/10 14:36:43.037647
+Revised: 2026/10/10 15:35:15.741479
 
 The real window for desktop tests: the app's own UI, scheduler and tray icon
 over the offline world of ``tests.desktop.world`` in a throwaway data folder
@@ -25,8 +25,9 @@ from bounty_board import i18n
 from bounty_board.adapters.system_locale import system_locale_tag
 from bounty_board.adapters.windows.icon import write_ico
 from bounty_board.adapters.windows.tray import TrayIcon
-from bounty_board.bootstrap import paths
-from bounty_board.bootstrap.logging_setup import setup_logging
+from bounty_board.bootstrap import container, crash_hooks, paths
+from bounty_board.bootstrap.logging_setup import level_from_env, setup_logging
+from bounty_board.bootstrap.run_header import log_run_header
 from bounty_board.domain.preferences import Settings, WindowPlacement
 from bounty_board.ui import app
 from tests.desktop import remote, world
@@ -45,6 +46,8 @@ def run() -> None:
     home = paths.data_dir()
     (home / PID_FILE).write_text(str(os.getpid()), encoding="utf-8")
     setup_logging(paths.log_dir())
+    crash_hooks.install()
+    log_run_header(logger, home, level_from_env())
     first_start = not (home / "settings.json").exists()
     built = world.build(home)
     tray = None
@@ -53,10 +56,13 @@ def run() -> None:
         i18n.configure(system_locale_tag())
         i18n.choose(services.settings.current.language)
         services.settings.subscribe(lambda s: i18n.choose(s.language))
+        container.follow_debug_log(services.settings)
         if first_start:
             _first_start(services)
         app.TITLE = TITLE
-        desktop = app.DesktopApp(services, start_hidden=False, icon=write_ico(home / "icon.ico"))
+        desktop = app.DesktopApp(
+            services, start_hidden=False, icon=write_ico(home / "icon.ico"), on_loop=crash_hooks.install_asyncio
+        )
         tray = TrayIcon(on_open=desktop.show, on_check=services.scheduler.trigger_check, on_quit=desktop.quit)
         services.settings.subscribe(lambda _: tray.relabel())
         tray.start()

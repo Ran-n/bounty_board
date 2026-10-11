@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/10 15:10:08.286916 )
+[//]: # (+ Revised: 	2026/10/11 15:48:20.979326 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,30 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a **Register on TCG+** filter to the Stores tab (**All events**, **Anyone registered** or one player), remembered between runs and falling back to all events when that player signs out
+- Added a ↘ **Hide to tray** button to the window header that hides the window whatever the close setting says
+- Added **Pick on map** to Settings → Home location: it opens the Map tab in picking mode, with **Cancel** next to the status line
+- Added **Detailed log (for troubleshooting)** to Settings → System, applied at once and remembered; `LOG_LEVEL` still wins and greys it out
+- Added **Open logs folder** and **Save diagnostics…** to Settings → System: one zip with the logs, the versions, row counts and your settings with emails, Telegram chat and home masked; the database is left out
+- Added a header to every run's log naming the version, Python, Flet, Windows, data folder and log level, and the uptime on the last line
+- Added the thread name and milliseconds to every log line
+
+### Changed
+
+- Changed player cards to open with the player's initials, name, username and ID, with the fields in two rows of four and each copy button inside its field
+- Changed each player's TCG+ sign-in to sit at the top right of their card, as a pill once signed in and **Sign in to TCG+** / **Use a token** otherwise
+- Changed a player's **Delete** to an entry in a ⋮ menu on their card
+- Changed store event cards to label their chips **Register on TCG+:** and show registered players in green ("*name* registered")
+- Changed the Map tab's corner buttons to zoom in, zoom out and show every pin; picking home moved to Settings
+
+### Fixed
+
+- Fixed errors in window handlers, background threads and async tasks being lost instead of written to the log file
+- Fixed Python and third-party warnings going to a stderr nobody sees instead of the log
+- Fixed saving settings failing (and the window showing an error) when another program had `settings.json` open at that instant; the save is retried briefly
 
 ## [0.6.1] - 2026-10-10
 

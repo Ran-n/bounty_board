@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/10 00:18:37.858084
+Revised: 2026/10/11 15:48:22.131421
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -17,12 +17,13 @@ import flet as ft
 import pytest
 
 from bounty_board.domain.geo import Coordinates, Place
+from bounty_board.domain.players import Player, player_field_label
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views import phone_country
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
-from bounty_board.ui.views.players import PlayersView, picked_day
+from bounty_board.ui.views.players import FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials, picked_day
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -226,13 +227,107 @@ def test_players_tab_add_edit_validate_copy_and_delete(fake_page, services):
     first(view.control, ft.IconButton, tooltip="Copy phone").on_click(None)
     assert "Phone is empty" in fake_page.show_dialog.call_args.args[0].content.value
 
-    first(view.control, ft.TextButton, content="Delete").on_click(None)
+    _delete_item(view.control).on_click(None)
     assert "Delete Ana?" in texts(view.control)
+    assert not all_of(view.control, ft.PopupMenuButton)  # the ⋮ button hides while confirming
     first(view.control, ft.TextButton, content="Keep").on_click(None)
-    assert services.players.all()
-    first(view.control, ft.TextButton, content="Delete").on_click(None)
+    assert services.players.all() and all_of(view.control, ft.PopupMenuButton)
+    _delete_item(view.control).on_click(None)
     first(view.control, ft.FilledTonalButton, content="Delete").on_click(None)
     assert services.players.all() == []
+
+
+def _delete_item(control) -> ft.PopupMenuItem:
+    menu = first(control, ft.PopupMenuButton, tooltip="More actions")
+    return next(i for i in menu.items if i.content == "Delete player…")
+
+
+def test_delete_is_hidden_until_asked_for(fake_page, services):
+    services.players.add()
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    labelled_delete = [c for c in walk(view.control) if getattr(c, "content", None) == "Delete"]
+    assert labelled_delete == [] and first(view.control, ft.PopupMenuButton).icon == ft.Icons.MORE_VERT
+
+
+def test_only_one_card_confirms_at_a_time(fake_page, services):
+    ana, bo = services.players.add(), services.players.add()
+    services.players.set_field(ana.id, "first_name", "Ana")
+    services.players.set_field(bo.id, "first_name", "Bo")
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    _delete_item(view._list.controls[0]).on_click(None)
+    _delete_item(view._list.controls[1]).on_click(None)
+    shown = texts(view.control)
+    assert "Delete Bo?" in shown and "Delete Ana?" not in shown
+
+
+@pytest.mark.parametrize(
+    ("player", "expected"),
+    [
+        (Player(first_name="Alba", last_name="Lago Abad"), "AL"),
+        (Player(first_name="alba"), "A"),
+        (Player(last_name="Lago"), "L"),
+        (Player(username="·Estrela·"), "E"),
+        (Player(), ""),
+    ],
+)
+def test_initials(player, expected):
+    assert initials(player) == expected
+
+
+def _card(services, fake_page, **fields):
+    player = services.players.add()
+    for name, value in fields.items():
+        services.players.set_field(player.id, name, value)
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    return view, view._list.controls[0]
+
+
+def test_player_card_header_shows_name_username_and_id(fake_page, services):
+    _, card = _card(services, fake_page, first_name="Alba", username="·Estrela·", bandai_id="0000123456")
+    header = card.content.controls[0]
+    assert texts(header) == ["A", "Alba", "·Estrela· · ID 0000123456"]
+    assert first(header, ft.CircleAvatar).bgcolor == ft.Colors.PRIMARY_CONTAINER
+
+
+def test_player_card_header_without_username_or_id_has_no_subline(fake_page, services):
+    _, card = _card(services, fake_page, first_name="Alba")
+    assert texts(card.content.controls[0]) == ["A", "Alba"]  # no lone "·", no empty line
+
+
+def test_nameless_player_gets_a_person_icon(fake_page, services):
+    _, card = _card(services, fake_page)
+    assert first(card, ft.CircleAvatar).content.icon == ft.Icons.PERSON
+
+
+def test_header_follows_edits(fake_page, services):
+    view, card = _card(services, fake_page)
+    for label, value in (("First name", "Ana"), ("Username", "ana_l"), ("Player ID", "123")):
+        field = first(card, ft.TextField, label=label)
+        field.update = lambda: None
+        field.value = value
+        field.on_blur(None)
+    assert {"A", "Ana", "ana_l · ID 123"} <= set(texts(card.content.controls[0]))
+
+
+def test_fields_sit_in_two_rows_of_four(fake_page, services):
+    _, card = _card(services, fake_page)
+    rows = [c for c in card.content.controls[1:] if isinstance(c, ft.ResponsiveRow)]
+    labels = [tuple(cell.content.label for cell in row.controls) for row in rows]
+    assert labels == [tuple(player_field_label(n) for n in names) for names in FIELD_ROWS]
+    assert all(cell.col == FIELD_COLUMNS and cell.content.width is None for row in rows for cell in row.controls)
+
+
+def test_copy_button_is_inside_each_field(fake_page, services):
+    _, card = _card(services, fake_page)
+    for field in all_of(card, ft.TextField):
+        suffix = field.suffix_icon
+        if field.label == "Date of birth":
+            assert [b.icon for b in suffix.controls] == [ft.Icons.CALENDAR_MONTH, ft.Icons.CONTENT_COPY]
+        else:
+            assert suffix.icon == ft.Icons.CONTENT_COPY and suffix.tooltip.startswith("Copy ")
 
 
 def test_background_refresh_leaves_the_players_tab_alone(fake_page, services):
@@ -481,7 +576,7 @@ def test_unknown_country_cannot_be_saved(services):
 def _birth_date(view):
     field = first(view.control, ft.TextField, label="Date of birth")
     field.update = lambda: None
-    return field, field.suffix_icon
+    return field, field.suffix_icon.controls[0]
 
 
 def test_birth_date_calendar_saves_the_picked_day(fake_page, services):
@@ -537,3 +632,12 @@ def test_picked_day_undoes_the_utc_shift():
     assert picked_day(dt.datetime(2001, 4, 23, 0, 0)) == dt.date(2001, 4, 23)
     assert picked_day(dt.date(2001, 4, 23)) == dt.date(2001, 4, 23)
     assert picked_day(None) is None
+
+
+def test_confirming_a_delete_hides_the_tcg_plus_controls(fake_page, services):
+    view, card = _card(services, fake_page)
+    assert first(card, ft.FilledTonalButton, content="Sign in to TCG+")
+    _delete_item(card).on_click(None)
+    header = view._list.controls[0].content.controls[0]
+    assert not all_of(header, ft.FilledTonalButton, content="Sign in to TCG+")
+    assert all_of(header, ft.FilledTonalButton, content="Delete")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/10 14:29:26.805002
+Revised: 2026/10/10 15:35:14.977507
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -20,9 +20,9 @@ opens a side panel with its events.
 Type and region chips (remembered between runs) pick what is shown; the
 Tournaments list's "Map" button focuses one event here, whatever the chips
 say. Tile credits sit behind the ⓘ button in the corner, as the tile
-licences require. The home button under the zoom buttons picks the home
-location by clicking the map: the base for distances and store events. The
-"Store events" chip adds a pin per store near home (map_stores); the Stores
+licences require. Settings → Home location's Pick on map opens this tab in
+picking mode: the next click on the map sets home, the base for distances and
+store events. The "Store events" chip adds a pin per store near home (map_stores); the Stores
 tab's "Map" button focuses one here, whatever the chip says.
 
 Chips only swap pins and the camera stays put; focusing and "Show every pin"
@@ -165,11 +165,8 @@ class MapView:
         self._home_layer = fm.MarkerLayer(markers=[])
         self._picking_home = False
         """The next click on the map sets the home location."""
-        self._pick_button = ft.IconButton(
-            ft.Icons.ADD_HOME_OUTLINED,
-            selected_icon=ft.Icons.CLOSE,
-            tooltip=t("map.pick_home"),
-            on_click=lambda _: self._toggle_picking(),
+        self._cancel_pick = ft.TextButton(
+            t("common.cancel"), icon=ft.Icons.CLOSE, visible=False, on_click=lambda _: self._stop_picking()
         )
         self._map_dark: bool | None = None
         self._zoom: float = FOCUS_ZOOM
@@ -191,7 +188,7 @@ class MapView:
                 ft.Row([self._stores_chip], spacing=6),
                 self._types.control,
                 self._regions.control,
-                self._status,
+                ft.Row([self._status, self._cancel_pick], spacing=8),
                 ft.Row([stage, self._panel], expand=True, spacing=12),
             ],
             expand=True,
@@ -232,6 +229,7 @@ class MapView:
         self._status.value, self._status.color = " · ".join(parts), tk.MUTED
         if self._picking_home:
             self._status.value, self._status.color = t("map.picking"), tk.color("info")
+        self._cancel_pick.visible = self._picking_home
         if self._map is None or self._map_dark != themes.active().dark:
             self._holder.content = self._build_map()
             self._move_pending = False
@@ -357,7 +355,6 @@ class MapView:
                         on_click=lambda _: self._camera(lambda m: m.zoom_out()),
                     ),
                     ft.IconButton(ft.Icons.FIT_SCREEN, tooltip=t("map.show_all"), on_click=lambda _: self._fit_all()),
-                    self._pick_button,
                 ],
                 spacing=0,
                 tight=True,
@@ -599,10 +596,14 @@ class MapView:
 
     # -------------------------------------------------------------- home
 
-    def _toggle_picking(self) -> None:
-        self._picking_home = not self._picking_home
-        self._pick_button.selected = self._picking_home
-        self._pick_button.tooltip = t("common.cancel") if self._picking_home else t("map.pick_home")
+    def start_picking(self) -> None:
+        """The next click on the map sets home. Only sets state, like ``focus``: the tab refreshes when shown."""
+        self._picking_home = True
+        logger.info("home pick on the map started")
+
+    def _stop_picking(self) -> None:
+        self._picking_home = False
+        logger.info("home pick on the map ended")
         self._refresh_and_update()
 
     def _on_tap(self, e: fm.MapTapEvent) -> None:
@@ -610,7 +611,7 @@ class MapView:
             return
         point = Coordinates(e.coordinates.latitude, e.coordinates.longitude)
         self._s.geocoding.set_home_at(point)
-        self._toggle_picking()
+        self._stop_picking()
         self._s.scheduler.trigger_check()  # search store events around the new home now
         tk.show_message(self._page, t("map.home_set"))
 

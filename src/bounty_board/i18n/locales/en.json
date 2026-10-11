@@ -232,6 +232,7 @@
   },
   "shell": {
     "check_now": "Check now",
+    "hide_to_tray_tip": "Hide to tray — keeps running and alerting; open it again from the tray icon",
     "checking": "Checking for events…",
     "background_error": "Background error: {error}",
     "not_checked": "Not checked yet",
@@ -383,8 +384,7 @@
   },
   "map": {
     "store_events": "Store events",
-    "pick_home": "Pick home on the map: the base for distances and store events",
-    "picking": "Click the map where your home base is (click ✕ to cancel).",
+    "picking": "Click the map where your home base is, or Cancel.",
     "located": {"one": "{count} upcoming tournament on the map", "other": "{count} upcoming tournaments on the map"},
     "missing": {"one": "{count} not located yet (looked up in the background)", "other": "{count} not located yet (looked up in the background)"},
     "store_summary": "{events} at {stores}",
@@ -415,6 +415,9 @@
     "empty_field": "{field} is empty",
     "confirm_delete": "Delete {name}?",
     "keep": "Keep",
+    "player_id_short": "ID {id}",
+    "more_actions": "More actions",
+    "delete_menu": "Delete player…",
     "full_name": "Full name",
     "full_phone": "Full phone",
     "strip": {
@@ -422,11 +425,10 @@
       "none": "No saved players yet. Add them in the Players tab to copy their details here."
     },
     "tcg_plus": {
-      "label": "TCG+",
-      "signed_out": "Not signed in",
       "signed_in": "Signed in as {name}",
       "signed_in_unnamed": "Signed in",
-      "sign_in": "Sign in",
+      "pill": "TCG+ · {state}",
+      "sign_in_header": "Sign in to TCG+",
       "sign_in_tip": "Opens the TCG+ site in a window of its own. Sign in there as usual; the window closes by itself once you're in. The app never sees your password.",
       "window_title": "Bounty Board – TCG+ sign-in",
       "waiting": "Sign in in the TCG+ window…",
@@ -529,11 +531,12 @@
       "hint": "e.g. Vigo, Spain",
       "set": "Set",
       "clear": "Clear",
+      "pick_on_map": "Pick on map",
       "not_set": "Not set",
       "type_first": "Type a place first",
       "unavailable": "Location service unavailable: {error}",
       "not_found": "Place not found; try “City, Country”",
-      "note": "Used for distance badges, the distance filter, the map and the store event search. Looked up once via OpenStreetMap, or click the home button on the Map tab to pick the point on the map."
+      "note": "Used for distance badges, the distance filter, the map and the store event search. Looked up once via OpenStreetMap, or use Pick on map to click the exact point."
     },
     "stores": {
       "title": "Store events",
@@ -553,6 +556,13 @@
       "open_folder": "Open data folder",
       "logon_failed": "Could not change start at logon: {error}",
       "folder_failed": "Could not open the folder: {error}",
+      "debug_log": "Detailed log (for troubleshooting)",
+      "debug_log_env": "Set by LOG_LEVEL={value}",
+      "open_logs": "Open logs folder",
+      "save_diagnostics": "Save diagnostics…",
+      "diagnostics_dialog": "Save diagnostics",
+      "diagnostics_saved": "Diagnostics saved to {path}",
+      "diagnostics_failed": "Could not save the diagnostics: {error}",
       "browser": "Open links in",
       "browser_default": "Windows default browser",
       "browser_missing": "The browser you picked isn't installed any more. Links open in the Windows default browser.",
@@ -563,8 +573,10 @@
     "register": "Register",
     "register_tip": "Register on Bandai TCG+",
     "sign_in_first": "Sign a player in to TCG+ on the Players tab to register them from here.",
+    "row_label": "Register on TCG+:",
     "row_tip": "Register on TCG+: click a player to enter them, click again to cancel",
     "register_player": "Register {name} on Bandai TCG+",
+    "registered_chip": "{name} registered",
     "cancel_tip": "{name} is registered. Click to cancel their entry",
     "working": "{name}…",
     "confirm_cancel": "Cancel {name}'s entry?",
@@ -572,6 +584,13 @@
     "keep": "Keep entry",
     "signed_out": "TCG+ signed {name} out. Sign them in again on the Players tab.",
     "failed": "Could not reach TCG+: {error}",
+    "filter": {
+      "all": "All events",
+      "anyone": "Anyone registered",
+      "tip": "Only events these players are registered for on TCG+",
+      "needs_players": "Sign a player in to TCG+ on the Players tab to filter by entries",
+      "empty": "No events with these players registered."
+    },
     "outcome": {
       "registered": "{name} is registered at {store}, {when}.",
       "waitlisted": "{store} is full on {when}: {name} is on the waiting list.",

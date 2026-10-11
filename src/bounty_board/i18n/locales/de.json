@@ -232,6 +232,7 @@
   },
   "shell": {
     "check_now": "Jetzt prüfen",
+    "hide_to_tray_tip": "In den Infobereich ausblenden – läuft weiter und meldet sich; über das Symbol im Infobereich wieder öffnen",
     "checking": "Suche nach Events…",
     "background_error": "Fehler im Hintergrund: {error}",
     "not_checked": "Noch nicht geprüft",
@@ -383,8 +384,7 @@
   },
   "map": {
     "store_events": "Store-Events",
-    "pick_home": "Wohnort auf der Karte wählen: Ausgangspunkt für Entfernungen und Store-Events",
-    "picking": "Klicke auf der Karte auf deinen Wohnort (✕ zum Abbrechen).",
+    "picking": "Klicke auf der Karte auf deinen Wohnort oder auf Abbrechen.",
     "located": {"one": "{count} kommendes Turnier auf der Karte", "other": "{count} kommende Turniere auf der Karte"},
     "missing": {"one": "{count} noch nicht verortet (wird im Hintergrund gesucht)", "other": "{count} noch nicht verortet (werden im Hintergrund gesucht)"},
     "store_summary": "{events} in {stores}",
@@ -415,6 +415,9 @@
     "empty_field": "{field} ist leer",
     "confirm_delete": "{name} löschen?",
     "keep": "Behalten",
+    "player_id_short": "ID {id}",
+    "more_actions": "Weitere Aktionen",
+    "delete_menu": "Spieler löschen…",
     "full_name": "Vollständiger Name",
     "full_phone": "Vollständige Telefonnummer",
     "strip": {
@@ -422,11 +425,10 @@
       "none": "Noch keine gespeicherten Spieler. Füge sie im Tab Spieler hinzu, um ihre Daten hier zu kopieren."
     },
     "tcg_plus": {
-      "label": "TCG+",
-      "signed_out": "Nicht angemeldet",
       "signed_in": "Angemeldet als {name}",
       "signed_in_unnamed": "Angemeldet",
-      "sign_in": "Anmelden",
+      "pill": "TCG+ · {state}",
+      "sign_in_header": "Bei TCG+ anmelden",
       "sign_in_tip": "Öffnet die TCG+-Website in einem eigenen Fenster. Melde dich dort wie gewohnt an; das Fenster schließt sich danach von selbst. Die App sieht dein Passwort nie.",
       "window_title": "Bounty Board – TCG+-Anmeldung",
       "waiting": "Melde dich im TCG+-Fenster an…",
@@ -529,11 +531,12 @@
       "hint": "z. B. Vigo, Spanien",
       "set": "Festlegen",
       "clear": "Löschen",
+      "pick_on_map": "Auf der Karte wählen",
       "not_set": "Nicht festgelegt",
       "type_first": "Gib zuerst einen Ort ein",
       "unavailable": "Ortungsdienst nicht verfügbar: {error}",
       "not_found": "Ort nicht gefunden; versuche „Stadt, Land“",
-      "note": "Wird für Entfernungsangaben, den Entfernungsfilter, die Karte und die Store-Event-Suche verwendet. Einmal über OpenStreetMap gesucht, oder klicke im Tab Karte auf die Haus-Schaltfläche, um den Punkt zu wählen."
+      "note": "Wird für Entfernungsangaben, den Entfernungsfilter, die Karte und die Store-Event-Suche verwendet. Einmal über OpenStreetMap gesucht, oder wähle mit „Auf der Karte wählen“ den genauen Punkt."
     },
     "stores": {
       "title": "Store-Events",
@@ -553,6 +556,13 @@
       "open_folder": "Datenordner öffnen",
       "logon_failed": "Start bei der Anmeldung konnte nicht geändert werden: {error}",
       "folder_failed": "Ordner konnte nicht geöffnet werden: {error}",
+      "debug_log": "Ausführliches Protokoll (zur Fehlersuche)",
+      "debug_log_env": "Festgelegt durch LOG_LEVEL={value}",
+      "open_logs": "Protokollordner öffnen",
+      "save_diagnostics": "Diagnose speichern…",
+      "diagnostics_dialog": "Diagnose speichern",
+      "diagnostics_saved": "Diagnose gespeichert unter {path}",
+      "diagnostics_failed": "Diagnose konnte nicht gespeichert werden: {error}",
       "browser": "Links öffnen in",
       "browser_default": "Windows-Standardbrowser",
       "browser_missing": "Der gewählte Browser ist nicht mehr installiert. Links öffnen sich im Windows-Standardbrowser.",
@@ -563,8 +573,10 @@
     "register": "Anmelden",
     "register_tip": "Bei Bandai TCG+ anmelden",
     "sign_in_first": "Melde im Tab Spieler einen Spieler bei TCG+ an, um ihn hier anzumelden.",
+    "row_label": "Bei TCG+ anmelden:",
     "row_tip": "TCG+-Anmeldung: Klick auf einen Spieler meldet ihn an, ein weiterer Klick zieht zurück",
     "register_player": "{name} bei Bandai TCG+ anmelden",
+    "registered_chip": "{name} angemeldet",
     "cancel_tip": "{name} ist angemeldet. Klicken, um die Anmeldung zurückzuziehen",
     "working": "{name}…",
     "confirm_cancel": "Anmeldung von {name} zurückziehen?",
@@ -572,6 +584,13 @@
     "keep": "Anmeldung behalten",
     "signed_out": "TCG+ hat {name} abgemeldet. Melde den Spieler im Tab Spieler erneut an.",
     "failed": "TCG+ nicht erreichbar: {error}",
+    "filter": {
+      "all": "Alle Events",
+      "anyone": "Jemand angemeldet",
+      "tip": "Nur Events, für die diese Spieler auf TCG+ angemeldet sind",
+      "needs_players": "Melde auf dem Tab „Spieler“ einen Spieler bei TCG+ an, um nach Anmeldungen zu filtern",
+      "empty": "Keine Events, für die diese Spieler angemeldet sind."
+    },
     "outcome": {
       "registered": "{name} ist bei {store}, {when}, angemeldet.",
       "waitlisted": "{store} ist am {when} voll: {name} steht auf der Warteliste.",

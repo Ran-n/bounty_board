@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/10 14:29:26.880593
+Revised: 2026/10/10 15:35:16.333261
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -434,32 +434,68 @@ def test_map_home_pin_sits_above_compact_pins(fake_page, services, seeded, uow, 
     assert view._markers.markers[-1].content.tooltip == "Home: Vigo"
 
 
-def test_map_pick_home_by_clicking(fake_page, services, wired):
+def test_map_pick_home_by_clicking(fake_page, services, wired, caplog):
     view = MapView(fake_page, services)
     view.refresh()
     tap = SimpleNamespace(coordinates=fm.MapLatitudeLongitude(42.43, -8.64))
     view._on_tap(tap)  # not picking: clicks on the map do nothing
-    assert not services.settings.current.home.is_set
-    button = view._pick_button
-    button.on_click(None)
-    assert button.selected and view._status.value.startswith("Click the map")
-    view._on_tap(tap)
+    assert not services.settings.current.home.is_set and not view._cancel_pick.visible
+    with caplog.at_level("INFO"):
+        view.start_picking()
+        view.refresh()
+        assert view._status.value.startswith("Click the map") and view._cancel_pick.visible
+        view._on_tap(tap)
     home = services.settings.current.home
     assert (home.latitude, home.longitude) == (42.43, -8.64) and home.label.startswith("Map point")
-    assert not button.selected and not view._status.value.startswith("Click the map")
+    assert not view._cancel_pick.visible and not view._status.value.startswith("Click the map")
     zoom_map(view, DETAIL_ZOOM)
     assert view._home_layer.markers[0].coordinates == fm.MapLatitudeLongitude(42.43, -8.64)
     assert wired.scheduler._force_check  # stores are searched around the new home right away
     fake_page.show_dialog.assert_called()
+    assert "home pick on the map started" in caplog.text and "home location picked on the map" in caplog.text
 
 
 def test_map_pick_home_can_be_cancelled(fake_page, services):
     view = MapView(fake_page, services)
+    view.start_picking()
     view.refresh()
-    view._pick_button.on_click(None)
-    view._pick_button.on_click(None)
+    view._cancel_pick.on_click(None)
     view._on_tap(SimpleNamespace(coordinates=fm.MapLatitudeLongitude(1, 2)))
-    assert not services.settings.current.home.is_set and not view._pick_button.selected
+    assert not services.settings.current.home.is_set and not view._cancel_pick.visible
+    assert not view._status.value.startswith("Click the map")
+
+
+def test_map_picking_survives_other_clicks(fake_page, services):
+    view = MapView(fake_page, services)
+    view.start_picking()
+    view.refresh()
+    view._stores_chip.on_select(None)
+    view.refresh()
+    assert view._cancel_pick.visible and view._status.value.startswith("Click the map")
+
+
+def test_map_corner_has_no_home_button(fake_page, services):
+    view = MapView(fake_page, services)
+    buttons = view._camera_buttons().content.controls
+    assert len(buttons) == 3 and all(isinstance(b, ft.IconButton) for b in buttons)
+    assert ft.Icons.ADD_HOME_OUTLINED not in {b.icon for b in buttons}
+
+
+def test_settings_pick_on_map_opens_the_map_in_picking_mode(fake_page, services):
+    shell = Shell(fake_page, services)
+    shell.start()
+    settings_tab = TAB_IDS.index("settings")
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=settings_tab)))
+    settings = shell._tabs[settings_tab][2]
+    first(settings.control, ft.TextButton, content="Pick on map").on_click(None)
+    assert shell._rail.selected_index == MAP_TAB and services.settings.current.view.tab == "map"
+    assert shell._map._status.value.startswith("Click the map") and shell._map._cancel_pick.visible
+
+
+def test_settings_without_a_shell_has_no_pick_on_map(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    assert not [c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == "Pick on map"]
 
 
 # ------------------------------------------------------------------ shell

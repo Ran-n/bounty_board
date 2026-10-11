@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/10/09 19:17:17.512924
+Revised: 2026/10/10 15:35:15.296868
 
 Settings tab: every preference, edited in place. Sections run from where
 you are and what you follow, to what alerts and how it reaches you, to the
 app itself.
 """
+
+from collections.abc import Callable
 
 import flet as ft
 
@@ -21,9 +23,13 @@ from bounty_board.ui.views.settings.stores import store_events_section
 
 
 class SettingsView:
-    def __init__(self, page: ft.Page, services: AppServices) -> None:
+    def __init__(
+        self, page: ft.Page, services: AppServices, pick_home_on_map: Callable[[], None] | None = None
+    ) -> None:
+        """``pick_home_on_map`` opens the Map tab to click home; without it (no map tab) there is no such button."""
         self._page = page
         self._s = services
+        self._pick_home_on_map = pick_home_on_map
         self._body = ft.Column(
             spacing=14, scroll=ft.ScrollMode.AUTO, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
@@ -35,7 +41,7 @@ class SettingsView:
         warning = s.settings.load_error
         self._body.controls = [
             *([ft.Text(warning, color=tk.color("danger"))] if warning else []),
-            home_section(page, s),
+            home_section(page, s, self._pick_home_on_map),
             following_section(page, s),
             store_events_section(page, s),
             alerts_section(page, s),

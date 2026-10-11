@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.269302
-Revised: 2026/10/10 14:08:44.269302
+Revised: 2026/10/11 15:48:21.538486
 
 The Settings tab: each kind of control saves as it is changed (a region
-chip, a switch, the home's Clear), a theme card recolours the whole window,
+chip, a switch, the home's Clear and Pick on map, the Detailed log switch),
+a theme card recolours the whole window,
 and the language menu relabels it, the tray menu included.
 """
 
@@ -19,6 +20,8 @@ pytestmark = pytest.mark.desktop
 
 RAIL: tuple[int, int, int, int] = (8, 30, 108, 560)
 """The rail's labels."""
+MAP_EMPTY_SPOT = (700, 600)
+"""Open sea on the Map tab's opening view, away from every pin and button."""
 
 
 @pytest.fixture
@@ -52,6 +55,31 @@ def test_the_store_lookup_switch_is_saved(tab, data):
 def test_clearing_home_is_saved(tab, data):
     tab.click(*Settings.HOME_CLEAR_TOP)
     wait_until(lambda: data.settings()["home"]["latitude"] is None, "the home location cleared")
+
+
+def test_pick_on_map_opens_the_map_and_a_click_sets_home(tab, data):
+    tab.click(*Settings.HOME_PICK_TOP)
+    wait_until(lambda: data.view()["tab"] == "map", "the Map tab opened")
+    tab.shot(settle=0.8)
+    tab.click(*MAP_EMPTY_SPOT)
+    wait_until(lambda: data.settings()["home"]["label"].startswith("Map point"), "home picked on the map")
+    assert "home pick on the map started" in data.log()
+
+
+def test_the_detailed_log_switch_is_saved(bottom, data):
+    bottom.click(*Settings.DEBUG_LOG_SWITCH)
+    wait_until(lambda: data.settings()["debug_log"], "debug_log saved as on")
+    wait_until(lambda: "detailed log on" in data.log(), "the switch marked in the log")
+    bottom.click(*Settings.DEBUG_LOG_SWITCH)
+    wait_until(lambda: not data.settings()["debug_log"], "debug_log saved as off")
+
+
+def test_the_logs_buttons_are_in_the_system_section(bottom):
+    shot = bottom.shot(settle=0)
+    page = background(bottom, shot)
+    for x, y in (Settings.OPEN_LOGS, Settings.SAVE_DIAGNOSTICS):
+        label = bottom.box(x - 60, y - 8, x + 60, y + 8)
+        assert shot.count(label, lambda c: sum(abs(a - b) for a, b in zip(c, page, strict=True)) > 60) > 40
 
 
 def test_the_start_at_logon_switch_is_saved(bottom, data):

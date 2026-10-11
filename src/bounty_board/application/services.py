@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/10/10 00:27:07.613346
+Revised: 2026/10/10 15:35:14.456605
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
+from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
@@ -42,4 +43,8 @@ class AppServices:
     notification_setup: NotificationSetup
     start_at_logon: StartAtLogon
     browsers: Browsers
+    diagnostics: Diagnostics
     data_dir: Path
+    log_dir: Path
+    log_level_env: str | None
+    """What ``LOG_LEVEL`` set (it wins over the Detailed log switch); ``None`` when unset."""

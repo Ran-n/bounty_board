@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.559420
-Revised: 2026/10/10 14:08:44.559420
+Revised: 2026/10/11 15:48:21.615353
 
-The tray icon and "keep running in the tray": with the setting on, closing
+The tray icon, the header's Hide to tray button (hides the window whatever
+the setting says) and "keep running in the tray": with the setting on, closing
 the window hides it and the app keeps running; the tray's click brings it
 back, its "Check now" runs a check and its "Quit" ends the app the clean way
 (window state saved, scheduler and tray stopped).
@@ -16,9 +17,19 @@ import pytest
 
 from bounty_board.i18n import t
 from tests.desktop.app_data import wait_until
-from tests.desktop.board import Settings, go
+from tests.desktop.board import HIDE_TO_TRAY, Settings, go
 
 pytestmark = pytest.mark.desktop
+
+
+def test_the_hide_button_hides_the_window_with_the_tray_setting_off(idle, app, data):
+    assert not data.settings().get("close_to_tray", False)
+    idle.click(*HIDE_TO_TRAY)
+    wait_until(lambda: not app.window.visible, "the window to hide")
+    assert app.process.poll() is None, "the app quit instead of hiding"
+    assert "window hidden to the tray" in data.log()
+    app.tray.choose(t("tray.open"))
+    wait_until(lambda: app.window.visible, "the window to come back")
 
 
 def test_the_tray_setting_is_switched_on_from_settings(idle, app, data):

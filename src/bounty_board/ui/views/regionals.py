@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/10 00:27:08.293667
+Revised: 2026/10/10 15:35:15.224006
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, distance, who's going, tournament types, regions, past/removed) and
@@ -19,7 +19,7 @@ from bounty_board.application.board_filters import RegionalFilter, filter_region
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import Player
-from bounty_board.domain.preferences import ALL_REGIONS, GOING_ANYONE, Settings
+from bounty_board.domain.preferences import ALL_REGIONS, Settings
 from bounty_board.i18n import label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
@@ -28,6 +28,7 @@ from bounty_board.ui.formatting import maps_link
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.event_bits import picture_viewer
+from bounty_board.ui.views.player_filter import PlayerFilter
 from bounty_board.ui.views.regional_card import CardContext, regional_card
 
 DISTANCES = (0, 100, 250, 500, 1000, 2000)
@@ -81,6 +82,13 @@ class RegionalsView:
             leading_icon=ft.Icons.CONFIRMATION_NUMBER_OUTLINED,
             on_select=lambda _: self._changed(),
         )
+        self._going_filter = PlayerFilter(
+            self._going,
+            t("going.filter.all"),
+            t("going.filter.anyone"),
+            t("going.filter.tip"),
+            t("going.filter.needs_players"),
+        )
         self._chips = ft.Row(spacing=6, wrap=True)
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
@@ -130,28 +138,9 @@ class RegionalsView:
             show_past=bool(self._past.value),
             show_removed=bool(self._removed.value),
             max_distance_km=int(self._distance.value or 0),
-            going=self._going_players(),
+            going=self._going_filter.picked(),
         )
         return filter_regionals(self._views, f, self._s.board.today()) if self._selected else []
-
-    def _going_players(self) -> frozenset[int] | None:
-        """Players the who's going filter keeps tournaments for; ``None`` when it is off."""
-        picked = self._going.value or ""
-        if picked == GOING_ANYONE:
-            return frozenset(p.id for p in self._players if p.id is not None)
-        return frozenset({int(picked)}) if picked.isdigit() else None
-
-    def _render_going(self) -> None:
-        """Options follow the saved players; a filter on a deleted player falls back to everything."""
-        options = [
-            ft.DropdownOption(key="", text=t("going.filter.all")),
-            ft.DropdownOption(key=GOING_ANYONE, text=t("going.filter.anyone")),
-        ] + [ft.DropdownOption(key=str(p.id), text=p.handle) for p in self._players]
-        self._going.options = options
-        if self._going.value not in {o.key for o in options}:
-            self._going.value = ""
-        self._going.disabled = not self._players
-        self._going.tooltip = t("going.filter.needs_players") if not self._players else t("going.filter.tip")
 
     def _render(self) -> None:
         home_set = self._s.settings.current.home.is_set
@@ -159,7 +148,7 @@ class RegionalsView:
         self._distance.tooltip = None if home_set else t("tournaments.distance_needs_home")
         if not home_set:
             self._distance.value = "0"
-        self._render_going()
+        self._going_filter.set_players(self._players)  # a filter on a deleted player falls back to everything
         self._types.set_options(self._s.board.tournament_types(self._views))
         self._chips.controls = [self._chip(ALL, set(self._regions) == self._selected)] + [
             self._chip(r, r in (self._selected or ())) for r in self._regions

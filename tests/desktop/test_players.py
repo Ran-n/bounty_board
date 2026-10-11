@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.050231
-Revised: 2026/10/10 14:08:44.050231
+Revised: 2026/10/11 15:48:21.763937
 
-The Players tab: adding a player, typing their details (saved as typed) and deleting them.
+The Players tab: adding a player, typing their details (saved as typed) and deleting them from the ⋮ menu.
 """
 
 import pytest
@@ -40,8 +40,15 @@ def test_a_typed_first_name_is_saved(tab, data):
     wait_until(lambda: data.rows("SELECT 1 FROM player WHERE first_name = 'Ana'"), "the first name saved")
 
 
+def _ask_to_delete_the_second(tab) -> None:
+    """Delete sits in the card's ⋮ menu."""
+    tab.click(*Players.SECOND_MORE)
+    tab.shot(settle=0.5)
+    tab.click(*Players.DELETE_ITEM)
+
+
 def test_delete_asks_first_and_keep_keeps_the_player(tab, data):
-    tab.click(*Players.SECOND_DELETE)
+    _ask_to_delete_the_second(tab)
     tab.shot(settle=0.5)
     tab.click(*Players.KEEP)
     tab.shot(settle=0.5)
@@ -50,7 +57,7 @@ def test_delete_asks_first_and_keep_keeps_the_player(tab, data):
 
 def test_delete_removes_the_player_once_confirmed(tab, data):
     before = tab.shot(settle=0)
-    tab.click(*Players.SECOND_DELETE)
+    _ask_to_delete_the_second(tab)
     tab.shot(settle=0.5)
     assert _players(data) == 2, "deleted without asking"
     tab.click(*Players.CONFIRM_DELETE)

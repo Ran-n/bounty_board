@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/10 00:27:07.845540
+Revised: 2026/10/11 15:48:21.987119
 
-App frame: navigation rail, header with check status and "Check now", and
-the active tab. Refreshes when the scheduler reports new data. The open tab
+App frame: navigation rail, header with check status, "Check now" and
+"Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
 and every tab's filters are remembered between runs.
 
 A tab stays in the page once opened and is only hidden when another is
@@ -14,6 +14,7 @@ again on every visit, which took seconds on the bigger ones.
 """
 
 import logging
+from collections.abc import Callable
 
 import flet as ft
 
@@ -39,12 +40,15 @@ TAB_IDS = ("regionals", "stores", "events", "products", "map", "players", "alert
 ALERTS_TAB = TAB_IDS.index("alerts")
 SETTINGS_TAB = TAB_IDS.index("settings")
 MAP_TAB = TAB_IDS.index("map")
+HIDE_BUTTON_SIZE = 32
+"""The Hide to tray button's side, the height of the Check now button beside it."""
 EDITED_IN_PLACE = {TAB_IDS.index("players"), SETTINGS_TAB}
 """Tabs left alone by background refreshes, so a field being typed in is never replaced."""
 
 
 class Shell:
-    def __init__(self, page: ft.Page, services: AppServices) -> None:
+    def __init__(self, page: ft.Page, services: AppServices, on_hide: Callable[[], None] | None = None) -> None:
+        """``on_hide`` hides the window to the tray; without it (tests, previews) the header has no such button."""
         self._page = page
         self._s = services
         self._map = MapView(page, services)
@@ -64,7 +68,11 @@ class Shell:
             (t("tab.map"), ft.Icons.MAP_OUTLINED, self._map),
             (t("tab.players"), ft.Icons.GROUP_OUTLINED, PlayersView(page, services)),
             (t("tab.alerts"), ft.Icons.NOTIFICATIONS_OUTLINED, AlertsView(page, services, on_read=self.refresh_status)),
-            (t("tab.settings"), ft.Icons.SETTINGS_OUTLINED, SettingsView(page, services)),
+            (
+                t("tab.settings"),
+                ft.Icons.SETTINGS_OUTLINED,
+                SettingsView(page, services, pick_home_on_map=self.pick_home_on_map),
+            ),
         ]
         saved_tab = services.settings.current.view.tab
         self._index = TAB_IDS.index(saved_tab) if saved_tab in TAB_IDS else 0
@@ -81,8 +89,23 @@ class Shell:
         self._check = ft.FilledButton(t("shell.check_now"), icon=ft.Icons.REFRESH, on_click=lambda _: self.check_now())
         self._content = ft.Column(expand=True, spacing=0)
         self._mounted: dict[int, ft.Container] = {}
+        hide: list[ft.Control] = []
+        if on_hide is not None:  # icon-only and muted: a secondary action beside the primary Check now
+            hide.append(
+                ft.IconButton(
+                    ft.Icons.SOUTH_EAST,
+                    icon_color=tk.MUTED,
+                    icon_size=20,
+                    # as tall as Check now, so the header (and every tab under it) keeps its height
+                    size_constraints=ft.BoxConstraints(min_width=HIDE_BUTTON_SIZE, min_height=HIDE_BUTTON_SIZE),
+                    padding=ft.Padding.all(6),
+                    visual_density=ft.VisualDensity.COMPACT,
+                    tooltip=t("shell.hide_to_tray_tip"),
+                    on_click=lambda _: on_hide(),
+                )
+            )
         header = ft.Row(
-            [self._title, ft.Container(expand=True), self._spinner, self._status, self._check],
+            [self._title, ft.Container(expand=True), self._spinner, self._status, self._check, *hide],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=10,
         )
@@ -113,6 +136,11 @@ class Shell:
             tk.open_url(self._page, self._s.browsers, maps_link(v.regional.venue))
             return
         self._map.focus(v.id)
+        self._open_map()
+
+    def pick_home_on_map(self) -> None:
+        """Map tab in picking mode: the next click on the map sets home."""
+        self._map.start_picking()
         self._open_map()
 
     def _open_map(self) -> None:

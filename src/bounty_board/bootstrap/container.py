@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/10 01:54:49.631483
+Revised: 2026/10/10 15:35:14.548288
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -39,10 +39,12 @@ from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
 from bounty_board.application.clock import utc_now
+from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
+from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.product_pictures import ProductPictures
 from bounty_board.application.products import Products
@@ -53,7 +55,7 @@ from bounty_board.application.store_entries import StoreEntries
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
-from bounty_board.bootstrap import paths
+from bounty_board.bootstrap import logging_setup, paths, run_header
 from bounty_board.ui.views.player_account import sign_in_window_look
 
 logger = logging.getLogger("bounty_board.bootstrap.container")
@@ -81,6 +83,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     http = httpx.Client()
     settings = JsonSettingsRepository(settings_file)
     _follow_language(settings)
+    follow_debug_log(settings)
     vault = KeyringVault()
     site_client = SiteClient(http)
     source = OfficialSite(site_client)
@@ -132,7 +135,12 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         notification_setup=NotificationSetup(dispatcher, vault, telegram, settings),
         start_at_logon=StartAtLogon(RegistryAutostart(), settings),
         browsers=Browsers(RegistryBrowsers(), settings),
+        diagnostics=Diagnostics(
+            settings, uow, paths.log_dir(), lambda: run_header.header_lines(data_dir, logging_setup.level_from_env())
+        ),
         data_dir=data_dir,
+        log_dir=paths.log_dir(),
+        log_level_env=logging_setup.level_from_env(),
     )
     logger.info("services built (database %s)", db_file)
     return Container(services, engine, http)
@@ -146,3 +154,9 @@ def _follow_language(settings: JsonSettingsRepository) -> None:
     i18n.configure(system_locale_tag())
     i18n.choose(settings.current.language)
     settings.subscribe(lambda s: i18n.choose(s.language))
+
+
+def follow_debug_log(settings: SettingsRepository) -> None:
+    """Apply the Detailed log switch now (a saved "on" holds from the start) and whenever it changes."""
+    logging_setup.apply_level(settings.current.debug_log)
+    settings.subscribe(lambda s: logging_setup.apply_level(s.debug_log))

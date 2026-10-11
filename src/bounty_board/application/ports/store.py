@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/10 00:12:51.992888
+Revised: 2026/10/10 15:35:14.373897
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -212,6 +212,21 @@ class ProductStore(Protocol):
     def changes(self, product_id: int) -> list[tuple[dt.datetime, FieldChange]]: ...
 
 
+@dataclass(frozen=True, slots=True)
+class DataCounts:
+    """How much the app holds, for a diagnostics report: counts only, never rows."""
+
+    tournaments: int
+    store_events: int
+    products: int
+    players: int
+    unread_alerts: int
+
+
+class StatsStore(Protocol):
+    def counts(self) -> DataCounts: ...
+
+
 class UnitOfWork(Protocol):
     events: EventStore
     store_events: StoreEventStore
@@ -223,6 +238,7 @@ class UnitOfWork(Protocol):
     players: PlayerStore
     attendance: AttendanceStore
     products: ProductStore
+    stats: StatsStore
 
     def __enter__(self) -> Self: ...
 
