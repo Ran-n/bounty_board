@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/10/10 15:35:15.816206
+Revised: 2026/10/11 17:33:11.356126
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -272,6 +272,8 @@ def fill(s: AppServices) -> None:
     """First start only: settings, one check and every lookup, so each tab has something to show."""
     s.settings.update(seeded_settings)
     s.scheduler.run_once()
+    if not s.scheduler.wait_for_lookups(30):  # the check started them on their own thread; don't race it
+        logger.warning("lookups still running after 30 s; filling the rest here")
     never = threading.Event()
     for lookup in (s.geocoding, s.pictures, s.product_pictures):
         lookup.fill_missing(never)

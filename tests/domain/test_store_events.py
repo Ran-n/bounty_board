@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/10/09 12:59:38.738817
+Revised: 2026/10/11 17:24:37.743220
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -159,7 +159,9 @@ def test_store_reminder_says_when(days, word):
 
 
 def test_removed_and_registration_alerts():
-    assert alerts.store_event_removed(store_event()).kind is AlertKind.STORE_EVENT_REMOVED
+    removed = alerts.store_event_removed(store_event())
+    assert removed.kind is AlertKind.STORE_EVENT_REMOVED and removed.store_event_id == 101
+    assert removed.detail.splitlines()[1].startswith("  Why: it left TCG+ before it started")
     opening = alerts.store_registration_opening(store_event(opens_at=dt.datetime(2026, 10, 1, 14, tzinfo=dt.UTC)))
     assert opening.kind is AlertKind.STORE_REGISTRATION_OPENING and "REGISTRATION OPENS" in opening.headline
 

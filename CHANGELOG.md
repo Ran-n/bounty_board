@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/11 15:48:50.779226 )
+[//]: # (+ Revised: 	2026/10/12 01:06:07.646389 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,15 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added **Events that ended** to Settings → Alerts (off by default): alerts when an event or tournament leaves the site because its dates are over, headed **ENDED**
+- Added a "Why:" line to every removal alert saying why the event, tournament or store event left the list and what to do
+
+### Changed
+
+- Changed events and tournaments that leave the site after their dates are over to no longer alert as **REMOVED**; **Cancelled or removed events** now covers only ones gone early or without an end date
 
 ## [0.7.0] - 2026-10-11
 

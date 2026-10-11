@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/10 15:43:36.250405 )
+[//]: # (+ Revised: 	2026/10/12 01:06:07.568908 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -83,6 +83,8 @@ Regionals have no ID on the site. Identity is inferred per page in tiers:
 3. same organizer + date (the venue moved).
 
 Leftovers are new or removed. A removed event that matches again is *restored*. A Regionals page that suddenly parses as empty is skipped rather than diffed, so a broken parse can never mark everything as removed.
+
+An event page or tournament that leaves the site is said as *ended* when its dates are over by the day of the check (`alerts.ended_on`), the usual reason it comes off the list, and as *removed* otherwise (or when its dates can't be read). `alert_policy` sends the first under `alerts.ended` (off by default) and the second under `alerts.removals`, and every removal alert carries a line saying why it left and what to do.
 
 Store events carry TCG+'s own ID, so they are matched by ID alone and each tracked field is compared in the form it's shown (`domain.store_events.STORE_EVENT_FIELDS`). A missing store event is only reported removed when it should still be listed: not started yet, inside the searched area and window, and the search wasn't cut short.
 

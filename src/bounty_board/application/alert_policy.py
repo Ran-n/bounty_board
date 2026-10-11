@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.853690
-Revised: 2026/10/07 08:42:53.011999
+Revised: 2026/10/11 17:34:25.154044
 
 Which detected changes become alerts, given the user's preferences.
 """
+
+import datetime as dt
 
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert
@@ -18,9 +20,11 @@ def page_alerts(
     diff: Diff[str, EventPage],
     previous: dict[str, EventPage],
     settings: Settings,
+    today: dt.date,
     locations: dict[str, list[str]] | None = None,
 ) -> list[Alert]:
-    """``locations`` maps new pages' URLs to their venues, for their alerts; a page missing from it couldn't be read."""
+    """``locations`` maps new pages' URLs to their venues, for their alerts; a page missing from it couldn't be read.
+    ``today`` tells an ended event from one taken down early."""
     where = locations or {}
 
     def wanted(page: EventPage) -> bool:
@@ -31,8 +35,8 @@ def page_alerts(
         found += [alerts.new_event(p, where.get(p.url)) for p in diff.added if wanted(p)]
     if settings.alerts.changes:
         found += [alerts.event_changed(m.value, m.changes) for m in diff.changed if wanted(m.value)]
-    if settings.alerts.removals:
-        found += [alerts.event_removed(previous[url]) for url in diff.removed if wanted(previous[url])]
+    gone = [previous[url] for url in diff.removed if wanted(previous[url])]
+    found += [alerts.event_removed(p, today) for p in gone if _gone_wanted(settings, p.period, today)]
     return found
 
 
@@ -41,6 +45,7 @@ def regional_alerts(
     new_ids: list[int],
     previous: dict[int, Regional],
     settings: Settings,
+    today: dt.date,
     tournament: str = REGIONAL,
 ) -> list[Alert]:
     """Alerts for one tournament page's diff; ``tournament`` is that page's type (Regional, Treasure Cup, ...)."""
@@ -57,6 +62,14 @@ def regional_alerts(
             for m in diff.matched
             if (m.changes or m.restored) and wanted(m.value)
         ]
-    if settings.alerts.removals:
-        found += [alerts.regional_removed(i, previous[i], tournament) for i in diff.removed if wanted(previous[i])]
+    found += [
+        alerts.regional_removed(i, previous[i], today, tournament)
+        for i in diff.removed
+        if wanted(previous[i]) and _gone_wanted(settings, previous[i].date_text, today)
+    ]
     return found
+
+
+def _gone_wanted(settings: Settings, dates: str, today: dt.date) -> bool:
+    """Whether to alert about something that left the site: ended ones and removed ones have their own switch."""
+    return settings.alerts.ended if alerts.ended_on(dates, today) else settings.alerts.removals

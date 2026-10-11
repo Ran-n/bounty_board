@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/09 15:18:56.635293
+Revised: 2026/10/11 17:33:11.595348
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -213,6 +213,35 @@ def test_a_failing_lookup_does_not_stop_the_next_one(wired, monkeypatch):
     wired.scheduler._lookup_thread.join(timeout=5)
     [v] = wired.board.regionals()
     assert v.price.money.label() == "€30"
+
+
+def test_wait_for_lookups_returns_true_once_they_finish(wired):
+    seed(wired, regional(link="https://t.test/a"))
+    wired.ticket_pages.pages = {"https://t.test/a": "Price €30"}
+    wired.scheduler._start_lookups()
+    assert wired.scheduler.wait_for_lookups(5)
+    assert wired.board.regionals()[0].price.money.label() == "€30"  # finished before returning
+
+
+def test_wait_for_lookups_without_a_thread_is_true(wired):
+    assert wired.scheduler.wait_for_lookups(0)
+
+
+def test_wait_for_lookups_times_out_on_a_hung_lookup(wired, monkeypatch):
+    release, entered = threading.Event(), threading.Event()
+
+    def hung(stop):
+        entered.set()
+        release.wait(5)
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", hung)
+    wired.scheduler._start_lookups()
+    try:
+        assert entered.wait(5)
+        assert not wired.scheduler.wait_for_lookups(0.05)
+    finally:
+        release.set()
+    assert wired.scheduler.wait_for_lookups(5)
 
 
 def test_start_checks_at_once_when_regionals_have_no_prizes(wired, uow):

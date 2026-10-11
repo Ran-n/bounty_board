@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/10 00:12:52.297437
+Revised: 2026/10/11 17:34:24.995720
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -11,10 +11,11 @@ keeps that text as it was sent.
 
 import datetime as dt
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from bounty_board.domain import products, store_events
+from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.events import REGIONAL, EventPage, FieldChange, Regional, city_of
 from bounty_board.domain.products import Product, category_label
 from bounty_board.domain.store_events import StoreEvent, fee_text
@@ -101,14 +102,17 @@ def event_changed(page: EventPage, changes: tuple[FieldChange, ...]) -> Alert:
     return Alert(AlertKind.EVENT_CHANGED, headline, detail, page.url, page_url=page.url)
 
 
-def event_removed(page: EventPage) -> Alert:
-    return Alert(
-        AlertKind.EVENT_REMOVED,
-        t("alert.removed_headline", title=page.title),
-        _page_detail(t("alert.label.event_removed"), page),
-        page.url,
-        page_url=page.url,
-    )
+def event_removed(page: EventPage, today: dt.date) -> Alert:
+    """Said as ENDED when the page's period is over by ``today``, the usual reason a page leaves the list."""
+    ended = ended_on(page.period, today)
+    if ended:
+        headline, heading = t("alert.ended_headline", title=page.title), t("alert.label.event_ended")
+        why = t("alert.ended_why", date=format_date(ended, "date"))
+    else:
+        headline, heading = t("alert.removed_headline", title=page.title), t("alert.label.event_removed")
+        why = t("alert.removed_why.event")
+    alert = Alert(AlertKind.EVENT_REMOVED, headline, _page_detail(heading, page), page.url, page_url=page.url)
+    return _explained(alert, why)
 
 
 def new_regional(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
@@ -126,9 +130,16 @@ def regional_changed(
     return alert
 
 
-def regional_removed(regional_id: int, r: Regional, tournament: str = REGIONAL) -> Alert:
-    heading = t("alert.label.tournament_removed", type=tournament.upper())
-    return _regional_alert(AlertKind.REGIONAL_REMOVED, heading, regional_id, r, tournament)
+def regional_removed(regional_id: int, r: Regional, today: dt.date, tournament: str = REGIONAL) -> Alert:
+    """Said as ENDED when its dates are over by ``today``; otherwise REMOVED, with what that can mean."""
+    ended = ended_on(r.date_text, today)
+    if ended:
+        heading = t("alert.label.tournament_ended", type=tournament.upper())
+        why = t("alert.ended_why", date=format_date(ended, "date"))
+    else:
+        heading = t("alert.label.tournament_removed", type=tournament.upper())
+        why = t("alert.removed_why.tournament")
+    return _explained(_regional_alert(AlertKind.REGIONAL_REMOVED, heading, regional_id, r, tournament), why)
 
 
 def reminder(regional_id: int, r: Regional, days_left: int, tournament: str = REGIONAL) -> Alert:
@@ -157,7 +168,8 @@ def store_event_changed(e: StoreEvent, changes: tuple[FieldChange, ...], restore
 
 
 def store_event_removed(e: StoreEvent) -> Alert:
-    return _store_alert(AlertKind.STORE_EVENT_REMOVED, t("alert.label.removed"), e)
+    alert = _store_alert(AlertKind.STORE_EVENT_REMOVED, t("alert.label.removed"), e)
+    return _explained(alert, t("alert.removed_why.store_event"))
 
 
 def store_reminder(e: StoreEvent, days_left: int) -> Alert:
@@ -290,6 +302,18 @@ def _page_detail(heading: str, page: EventPage, extra: Sequence[str] = ()) -> st
         f"  {page.url}",
     ]
     return "\n".join(lines)
+
+
+def ended_on(dates: str, today: dt.date) -> dt.date | None:
+    """Last day of ``dates`` when that is ``today`` or earlier; ``None`` if still running or unreadable."""
+    span = parse_date_range(dates)
+    return span.end if span and span.end <= today else None
+
+
+def _explained(alert: Alert, why: str) -> Alert:
+    """``alert`` with ``why`` (what the alert means for the user) as the line after its heading."""
+    heading, _, rest = alert.detail.partition("\n")
+    return replace(alert, detail="\n".join([heading, "  " + why, rest]))
 
 
 def _changes_text(changes: tuple[FieldChange, ...]) -> str:

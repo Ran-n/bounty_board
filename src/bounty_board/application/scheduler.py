@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/09 18:29:36.585854
+Revised: 2026/10/11 17:33:11.259771
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
@@ -108,11 +108,20 @@ class Scheduler:
         self._stop.set()
         self._wake.set()
         for thread in (self._thread, self._lookup_thread):
-            if thread is not None and thread.is_alive():
-                thread.join(timeout)
-                if thread.is_alive():
-                    logger.error("thread %s did not stop within %.0fs", thread.name, timeout)
+            if not self._join(thread, timeout):
+                logger.error("thread %s did not stop within %.0fs", thread.name, timeout)
         logger.info("scheduler stopped")
+
+    def wait_for_lookups(self, timeout: float) -> bool:
+        """Wait for the background lookups (venues, prices, pictures) to finish; ``True`` once none are running."""
+        return self._join(self._lookup_thread, timeout)
+
+    @staticmethod
+    def _join(thread: threading.Thread | None, timeout: float) -> bool:
+        """Join ``thread`` for up to ``timeout`` seconds; ``True`` when it is (now) not running."""
+        if thread is not None and thread.is_alive():
+            thread.join(timeout)
+        return thread is None or not thread.is_alive()
 
     def check_due(self) -> bool:
         with self._uow() as uow:

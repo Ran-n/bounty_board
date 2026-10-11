@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/10/10 00:12:52.668825
+Revised: 2026/10/11 17:34:25.235391
 
 Settings: what to follow (regions, event keywords) and which alerts to get
 (tournament and store event types, switches, timings).
@@ -29,6 +29,7 @@ ALERT_TOGGLES = (
     "new_store_events",
     "changes",
     "removals",
+    "ended",
     "reminders",
     "registration_opening",
 )

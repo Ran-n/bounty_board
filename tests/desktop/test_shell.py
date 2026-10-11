@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.342771
-Revised: 2026/10/11 15:48:21.688999
+Revised: 2026/10/11 17:33:11.515823
 
 The window's frame: it carries the app icon (taskbar and title bar), every rail destination opens its own tab (drawn,
 selected and saved as the open tab), and "Check now" in the header runs a
@@ -21,6 +21,11 @@ pytestmark = pytest.mark.desktop
 
 DIFFERENT = 1.0
 """Share of the content area (%) that must differ for two tabs to count as drawn differently."""
+
+
+def test_a_first_start_logs_no_errors(window, data):
+    """Runs first in the module, right after launch: filling the world must not race the scheduler's lookups."""
+    assert data.errors() == ""
 
 
 @pytest.mark.parametrize("big", [True, False], ids=["taskbar", "title_bar"])

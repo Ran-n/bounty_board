@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/10 00:12:52.925622
+Revised: 2026/10/11 17:24:37.657300
 """
 
 import datetime as dt
+
+import pytest
 
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import AlertKind
@@ -42,7 +44,7 @@ def test_registration_opening_mentions_local_time():
 
 def test_page_alerts():
     p = page(title="Treasure Cup December 2026", period="December 2026 onwards")
-    assert alerts.event_removed(p).kind is AlertKind.EVENT_REMOVED
+    assert alerts.event_removed(p, dt.date(2026, 10, 11)).kind is AlertKind.EVENT_REMOVED
     assert "Title: A → B" in alerts.event_changed(p, (FieldChange("title", "A", "B"),)).detail
 
 
@@ -123,3 +125,37 @@ def test_product_changed_alert_shows_values_as_the_user_reads_them():
     a = alerts.product_changed(product(), changes)
     assert a.kind is AlertKind.PRODUCT_CHANGED and a.headline.startswith("PRODUCT CHANGED: ")
     assert "Category: Other → Decks" in a.detail and "Release date: (empty) → 04 Dec 2026" in a.detail
+
+
+EXTRA_BATTLE = "September 25 - October 11, 2026"
+
+
+@pytest.mark.parametrize("today", [dt.date(2026, 10, 11), dt.date(2026, 10, 12)])
+def test_event_gone_on_or_after_its_last_day_is_said_ended(today):
+    p = page(title="Extra Grand Battle", period=EXTRA_BATTLE)
+    a = alerts.event_removed(p, today)
+    assert a.kind is AlertKind.EVENT_REMOVED and a.headline == "ENDED: Extra Grand Battle"
+    lines = a.detail.splitlines()
+    assert lines[0] == "EVENT ENDED: Extra Grand Battle"
+    assert lines[1].startswith("  Why: its dates ended on ") and "Nothing to do" in lines[1]
+    assert lines[-1] == f"  {p.url}"
+
+
+@pytest.mark.parametrize("period", [EXTRA_BATTLE, "December 2026 onwards", ""])
+def test_event_gone_before_its_end_or_without_one_is_said_removed_with_why(period):
+    a = alerts.event_removed(page(title="Treasure Cup", period=period), dt.date(2026, 10, 10))
+    assert a.headline == "REMOVED: Treasure Cup"
+    lines = a.detail.splitlines()
+    assert lines[0] == "EVENT REMOVED: Treasure Cup" and lines[1].startswith("  Why: ") and "cancelled" in lines[1]
+
+
+def test_tournament_gone_after_its_dates_is_said_ended():
+    a = alerts.regional_removed(4, regional(), dt.date(2026, 11, 30))
+    assert a.kind is AlertKind.REGIONAL_REMOVED and a.headline.startswith("REGIONAL ENDED: ")
+    assert a.detail.splitlines()[1].startswith("  Why: its dates ended on ") and a.regional_id == 4
+
+
+def test_tournament_gone_before_its_dates_is_said_removed_with_why():
+    a = alerts.regional_removed(4, regional(), dt.date(2026, 11, 28), "Treasure Cup")
+    assert a.headline.startswith("TREASURE CUP REMOVED: ")
+    assert "cancelled" in a.detail.splitlines()[1] and a.link == "https://reg.test/1"

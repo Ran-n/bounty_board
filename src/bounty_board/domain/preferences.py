@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/10 15:35:14.706926
+Revised: 2026/10/11 17:34:25.076415
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -51,6 +51,9 @@ class AlertSettings:
     new_regionals: bool = True
     changes: bool = True
     removals: bool = True
+    """Events and tournaments gone before their dates were over, and cancelled store events."""
+    ended: bool = False
+    """Events and tournaments gone because their dates are over: off by default, as they need nothing done."""
     reminders: bool = True
     registration_opening: bool = True
     tournament_types: list[str] = field(default_factory=lambda: [REGIONAL])

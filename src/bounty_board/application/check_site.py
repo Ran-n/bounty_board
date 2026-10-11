@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/09 14:51:28.757962
+Revised: 2026/10/11 17:24:37.571801
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -112,7 +112,8 @@ class CheckSite:
             uow.events.apply_page_diff(page_diff, now)
         # The first run sends a summary instead of per-page alerts, so it needs no locations.
         locations = {} if first_run or not settings.alerts.new_events else self._locations(page_diff.added)
-        found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings, locations)
+        today = local_date(now)
+        found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings, today, locations)
         regional_count, problems, warnings = 0, [], []
         titles = {p.url: p.title for p in pages}
         for url in self._source.tournament_pages(pages):
@@ -151,7 +152,7 @@ class CheckSite:
                 else:
                     logger.warning("no prize table parsed on %s; keeping the stored one", url)
             previous = {s.id: s.regional for s in stored_regionals}
-            found += regional_alerts(regional_diff, new_ids, previous, settings, tournament_type(titles[url]))
+            found += regional_alerts(regional_diff, new_ids, previous, settings, today, tournament_type(titles[url]))
             regional_count += len(scraped)
         return found, warnings, regional_count, problems
 
