@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/10/19 12:40:37.804194
+Revised: 2026/10/27 16:38:16.007044
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -339,6 +339,26 @@ def test_cancel_refused_by_the_entry_id_is_reported(api):
     )
     _entries({"id": 555, "event_id": EVENT})
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not cancelable")
+
+
+@respx.mock
+def test_cancel_asks_for_the_api_version_the_withdraw_route_exists_in(api):
+    route = respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(204))
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)  # TCG+ answers a withdraw with no body
+    assert route.calls.last.request.headers["X-Accept-Version"] == "v1"
+
+
+@respx.mock
+def test_every_call_asks_for_the_sites_api_version(api):
+    route = respx.get(f"{API_URL}/user/profile").mock(return_value=ok({"player_name": "Ran"}))
+    api.account(TOKEN)
+    assert route.calls.last.request.headers["X-Accept-Version"] == "v1"
+
+
+@respx.mock
+def test_an_empty_answer_other_than_no_content_is_a_refusal(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(500))
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "HTTP 500")
 
 
 @respx.mock

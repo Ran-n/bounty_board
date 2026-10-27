@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/10/27 12:49:50.865479
+Revised: 2026/10/27 16:38:15.923674
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -18,11 +18,12 @@ then drives:
 - ``DELETE /api/user/{id}/register`` → entry withdrawn;
 - ``GET  /api/user/my/event?selected_tab=1`` → the events entered.
 
-Since October 2026 TCG+ answers the withdraw call with a 404 "no route",
-for any ID and any User-Agent, although its website still makes that call.
-A cancel tries the event's ID, then the entry's own ``id`` from the entry
-list (next to the event's ``event_id``); when neither has a route, the user
-is sent to the TCG+ page to cancel there.
+Every call carries the API version the site's script asks for
+(``X-Accept-Version: v1``). Since October 2026 TCG+ only routes the withdraw
+call for that version: without it, the answer is a 404 "no route". A cancel
+tries the event's ID, then the entry's own ``id`` from the entry list (next
+to the event's ``event_id``); when neither has a route, the user is sent to
+the TCG+ page to cancel there.
 
 The token travels in the ``X-Authentication`` header. It is a JWT whose
 payload names the Bandai Namco ID (``bnid.userID``), read without checking
@@ -53,6 +54,8 @@ logger = logging.getLogger("bounty_board.adapters.tcg_plus.account")
 
 API_URL = "https://api.bandai-tcg-plus.com/api"
 AUTH_HEADER = "X-Authentication"
+VERSION_HEADERS = {"X-Accept-Version": "v1"}
+"""The API version the site's script asks for with every call; some routes (the withdraw) exist only in it."""
 CANCEL_REASON = 4
 """What the TCG+ site sends when a player cancels their own entry."""
 WAITING_LIST = "alternate winning"
@@ -228,7 +231,7 @@ class TcgPlusAccounts:
         Raises ``SignedOutError`` (401), ``_Refused`` (other error answers), ``SourceError`` (network) or
         ``SiteLayoutError`` (not the expected JSON).
         """
-        headers = {"User-Agent": USER_AGENT}
+        headers = {"User-Agent": USER_AGENT, **VERSION_HEADERS}
         if token is not None:
             headers[AUTH_HEADER] = token
         try:
@@ -239,9 +242,11 @@ class TcgPlusAccounts:
         if response.status_code == 401:
             raise SignedOutError("TCG+ no longer accepts the session")
         try:
-            body = response.json()
+            body = response.json() if response.content else {}
         except ValueError as ex:
             raise SiteLayoutError(f"TCG+ {path}: HTTP {response.status_code}, not JSON") from ex
+        if response.status_code == 204:
+            return {}
         if not response.is_success or "success" not in body:
             error = body.get("error") if isinstance(body, dict) else None
             logger.info("TCG+ %s %s refused: HTTP %d", method, path, response.status_code)

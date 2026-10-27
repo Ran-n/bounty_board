@@ -2,14 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.225502
-Revised: 2026/10/10 01:54:49.477206
+Revised: 2026/10/27 14:59:13.704230
 
 Port: the user's own Bandai TCG+ account (sign-in, entering store events).
 
 Signing in means handing over the account's session token (TCG+'s
 ``userToken``): read from a sign-in window (``SignInWindow``) once the user
 has signed in there, or copied from the TCG+ site by hand. The app never sees
-the Bandai Namco ID password. Every other call needs that token.
+the Bandai Namco ID password. Every other call needs that token, and the same
+window can show a TCG+ page signed in with it, for what TCG+ only takes from
+its own site.
 """
 
 from dataclasses import dataclass
@@ -24,7 +26,7 @@ class SignedOutError(SourceError):
 
 
 class SignInWindowError(Exception):
-    """The sign-in window can't be shown: it would not start, or its browser engine failed."""
+    """The TCG+ window can't be shown: it would not start, or its browser engine failed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +48,16 @@ class SignInWindow(Protocol):
         """
         ...
 
+    def visit(self, token: str, url: str, over: Area | None = None) -> str | None:
+        """Show ``url`` on the TCG+ site in that window, signed in with ``token``, until the user closes it.
+
+        Returns the token the site holds by then (TCG+ may have renewed it), or ``None`` when ``close`` ended
+        the window. Shares the one window with ``capture``. Raises ``SignInWindowError``.
+        """
+        ...
+
     def close(self) -> None:
-        """Close the open window, if any, so ``capture`` returns ``None``. Safe at any time."""
+        """Close the open window, if any, so ``capture`` or ``visit`` returns ``None``. Safe at any time."""
         ...
 
 

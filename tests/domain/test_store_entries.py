@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.691362
-Revised: 2026/10/08 13:28:07.921648
+Revised: 2026/10/27 16:16:20.975080
 
 When the app may try to enter a store event on TCG+, and what each outcome means.
 """
@@ -59,5 +59,6 @@ def test_the_opening_moment_itself_counts_as_open():
 
 
 @pytest.mark.parametrize("outcome", list(EntryOutcome))
-def test_only_registered_and_waitlisted_mean_entered(outcome):
-    assert outcome.entered is (outcome in (EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED))
+def test_only_registered_waitlisted_and_already_entered_mean_entered(outcome):
+    entered = (EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED, EntryOutcome.ALREADY_ENTERED)
+    assert outcome.entered is (outcome in entered)

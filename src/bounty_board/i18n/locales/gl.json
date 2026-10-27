@@ -651,6 +651,8 @@
     "keep": "Manter inscrición",
     "signed_out": "TCG+ pechou a sesión de {name}. Volve iniciala na lapela Xogadores.",
     "failed": "Non se puido contactar con TCG+: {error}",
+    "window_title": "Bounty Board – cancelar en TCG+",
+    "window_failed": "Non se puido amosar a xanela de TCG+ ({error}). Abrindo o evento no teu navegador para cancelala alí.",
     "filter": {
       "all": "Todos os eventos",
       "anyone": "Alguén inscrito",
@@ -661,8 +663,10 @@
     "outcome": {
       "registered": "{name} está inscrito en {store}, {when}.",
       "waitlisted": "{store} está completo o {when}: {name} está na lista de espera.",
+      "already_entered": "{name} xa está inscrito en {store}, {when}. Preme de novo para cancelar a súa inscrición.",
       "cancelled": "Inscrición de {name} en {store}, {when}, cancelada.",
-      "cancel_on_site": "TCG+ non acepta desde a app a cancelación de {name}. Abrindo o evento en TCG+ para cancelala alí.",
+      "cancel_on_site": "TCG+ non acepta desde a app a cancelación de {name}. Cancélaa na páxina de TCG+ que se abre e despois pecha esa xanela.",
+      "still_entered": "{name} segue inscrito en {store}, {when}: a xanela de TCG+ pechouse sen cancelar.",
       "at_store": "{store} xestiona as inscricións pola súa conta, non a través de TCG+. Pregunta na tenda.",
       "not_open": "A inscrición para {store}, {when}, aínda non está aberta.",
       "closed": "TCG+ non admite inscricións para {store}, {when} (pechada, completa ou non dispoñible para a conta de {name}).",

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/10/27 14:02:38.117788 )
+[//]: # (+ Revised: 	2026/10/27 16:38:16.242761 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -89,7 +89,7 @@ uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw
 uv run flet build windows
 ```
 
-The TCG+ sign-in window is pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board` from source, the built executable itself when packaged). That copy takes no instance lock and shows only the window. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
+The TCG+ sign-in window is pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board` from source, the built executable itself when packaged). That copy takes no instance lock and shows only the window. The same window, started with a `visit` (token and page) in its settings, shows an event's TCG+ page signed in as a player, to cancel an entry TCG+ won't take from the app. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
 
 Ticket pages behind a bot wall are read the same way, in a hidden window started with `--read-page` (`adapters.page_window`). Both copies share `adapters.windows.window_process`. After packaging, check that a Tixr Regional's page is read (`read https://www.tixr.com/… in the page window` in the log) from the built executable too.
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/10/19 17:03:28.853878
+Revised: 2026/10/27 14:59:13.976165
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -99,7 +99,7 @@ class AccountRows:
         self._waiting = player.id
         self._token_open.discard(player.id)
         self._rerender()
-        over = _app_area(self._page)
+        over = tk.app_area(self._page)
         threading.Thread(target=self._sign_in_with_window, args=(player, over), name=WINDOW_THREAD, daemon=True).start()
 
     def _sign_in_with_window(self, player: Player, over: Area | None) -> None:
@@ -172,19 +172,12 @@ class AccountRows:
         return t("players.tcg_plus.taken", other=other, player=player.handle)
 
 
-def _app_area(page: ft.Page) -> Area | None:
-    """Where the app's window is, to open the sign-in window over it; ``None`` when Flet doesn't say."""
-    w = page.window
-    if None in (w.left, w.top, w.width, w.height):
-        return None
-    return Area(int(w.left), int(w.top), int(w.width), int(w.height))
-
-
 def sign_in_window_look() -> dict[str, str]:
-    """The sign-in window's words and title-bar colours, in the current language and theme."""
+    """The TCG+ window's words and title-bar colours, in the current language and theme."""
     p = themes.active()
     return {
         "title": t("players.tcg_plus.window_title"),
+        "visit_title": t("entry.window_title"),
         "loading": t("players.tcg_plus.loading"),
         "close": t("common.close"),
         "bg": p.surface,

@@ -651,6 +651,8 @@
     "keep": "エントリーを維持",
     "signed_out": "TCG+ から {name} がログアウトされました。プレイヤータブで再度ログインしてください。",
     "failed": "TCG+ に接続できませんでした: {error}",
+    "window_title": "Bounty Board – TCG+ で取消",
+    "window_failed": "TCG+ のウィンドウを表示できませんでした（{error}）。ブラウザーでイベントを開くので、そちらで取り消してください。",
     "filter": {
       "all": "すべてのイベント",
       "anyone": "誰かが登録済み",
@@ -661,8 +663,10 @@
     "outcome": {
       "registered": "{name} は {store}({when})にエントリーしました。",
       "waitlisted": "{store}({when})は満員です。{name} はキャンセル待ちに登録されました。",
+      "already_entered": "{name} は {store}（{when}）にすでにエントリー済みです。もう一度クリックするとエントリーを取り消せます。",
       "cancelled": "{name} の {store}({when})へのエントリーを取り消しました。",
-      "cancel_on_site": "TCG+ がアプリからの {name} のエントリー取消を受け付けません。TCG+ でイベントを開くので、そちらで取り消してください。",
+      "cancel_on_site": "TCG+ がアプリからの {name} のエントリー取消を受け付けません。開いた TCG+ のページで取り消してから、そのウィンドウを閉じてください。",
+      "still_entered": "{name} は {store}（{when}）にまだエントリーしています。TCG+ のウィンドウは取消せずに閉じられました。",
       "at_store": "{store} は TCG+ ではなく店舗でエントリーを受け付けています。店舗にお問い合わせください。",
       "not_open": "{store}({when})のエントリーはまだ始まっていません。",
       "closed": "TCG+ は {store}({when})のエントリーを受け付けていません(締切・満員、または {name} のアカウントでは不可)。",

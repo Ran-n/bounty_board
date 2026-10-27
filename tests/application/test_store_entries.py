@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/10/19 12:40:37.900404
+Revised: 2026/10/27 16:16:21.043057
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -270,6 +270,81 @@ def test_a_cancellation_left_to_the_site_keeps_the_entry(signed_in, two):
     signed_in.entries.register(two.ran, 5)
     signed_in.tcg_plus.cancel_answer = EntryResult(EntryOutcome.CANCEL_ON_SITE)
     assert signed_in.entries.cancel(two.ran, 5).outcome is EntryOutcome.CANCEL_ON_SITE
+    assert signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_an_entry_made_before_the_app_knew_is_not_entered_again(signed_in, two):
+    signed_in.tcg_plus.entries = {"bnid-1": {5}}  # entered on the site; the app hasn't read the entries yet
+    assert signed_in.entries.entered(two.ran, 5) is None
+    assert signed_in.entries.register(two.ran, 5).outcome is EntryOutcome.ALREADY_ENTERED
+    assert signed_in.tcg_plus.calls == [] and signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_unknown_entries_are_read_once_before_registering(signed_in, two):
+    signed_in.tcg_plus.entries = {"bnid-1": {6}}
+    assert signed_in.entries.register(two.ran, 5).outcome is EntryOutcome.REGISTERED
+    assert signed_in.entries.entered(two.ran, 6) is True and signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_reading_unknown_entries_failing_is_raised_without_registering(signed_in, two):
+    signed_in.tcg_plus.down = SourceError("offline")
+    with pytest.raises(SourceError, match="offline"):
+        signed_in.entries.register(two.ran, 5)
+    assert signed_in.tcg_plus.calls == [] and signed_in.entries.entered(two.ran, 5) is None
+
+
+# ---------------------------------------------------------------- cancelling on the TCG+ page
+
+URL = "https://www.bandai-tcg-plus.com/event/5"
+
+
+def _cancels_on_the_page(wired, account_id: str = "bnid-1", event_id: int = 5):
+    """What the user does in the TCG+ window: cancel the entry there."""
+    return lambda: wired.tcg_plus.entries[account_id].discard(event_id)
+
+
+def test_the_page_opens_signed_in_as_the_player_and_a_cancel_there_is_seen(signed_in, two):
+    signed_in.entries.register(two.ran, 5)
+    signed_in.sign_in_window.on_visit = _cancels_on_the_page(signed_in)
+    over = Area(1, 2, 3, 4)
+    assert signed_in.entries.cancel_on_site(two.ran, 5, URL, over) == EntryResult(EntryOutcome.CANCELLED)
+    assert signed_in.sign_in_window.visits == [("token-1", URL)] and signed_in.sign_in_window.opened == [over]
+    assert signed_in.entries.entered(two.ran, 5) is False
+
+
+def test_closing_the_page_without_cancelling_keeps_the_entry(signed_in, two):
+    signed_in.entries.register(two.ran, 5)
+    assert signed_in.entries.cancel_on_site(two.ran, 5, URL).outcome is EntryOutcome.STILL_ENTERED
+    assert signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_a_session_the_site_renewed_is_kept(signed_in, two, caplog):
+    signed_in.entries.register(two.ran, 5)
+    signed_in.tcg_plus.accounts["token-1b"] = RAN
+    signed_in.tcg_plus.valid = {"token-1b"}  # the site renewed it, so the old one is gone
+    signed_in.sign_in_window.held = "token-1b"
+    assert signed_in.entries.cancel_on_site(two.ran, 5, URL).outcome is EntryOutcome.STILL_ENTERED
+    assert signed_in.vault.get(tcg_plus_token(two.ran)) == "token-1b"
+    assert "token-1b" not in caplog.text
+
+
+def test_cancelling_on_the_page_needs_a_session(signed_in, two):
+    with pytest.raises(SignedOutError):
+        signed_in.entries.cancel_on_site(two.ana, 5, URL)
+    assert signed_in.sign_in_window.visits == []
+
+
+def test_a_page_window_that_cannot_open_is_raised(signed_in, two):
+    signed_in.sign_in_window.error = SignInWindowError("no WebView2")
+    with pytest.raises(SignInWindowError):
+        signed_in.entries.cancel_on_site(two.ran, 5, URL)
+
+
+def test_tcg_plus_down_after_the_page_is_raised_and_the_entry_kept(signed_in, two):
+    signed_in.entries.register(two.ran, 5)
+    signed_in.sign_in_window.on_visit = lambda: setattr(signed_in.tcg_plus, "down", SourceError("offline"))
+    with pytest.raises(SourceError, match="offline"):
+        signed_in.entries.cancel_on_site(two.ran, 5, URL)
     assert signed_in.entries.entered(two.ran, 5) is True
 
 

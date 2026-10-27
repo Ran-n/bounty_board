@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/19 12:51:49.785969
+Revised: 2026/10/27 14:59:14.109931
 
 Test doubles for the application ports.
 """
@@ -304,7 +304,8 @@ class FakeTcgPlusApi:
 
 
 class FakeSignInWindow:
-    """The sign-in window: ``capture`` returns ``token`` (``None`` = closed first) or raises ``error``."""
+    """The TCG+ window: ``capture`` returns ``token`` (``None`` = closed first) or raises ``error``; ``visit``
+    records the page, runs ``on_visit`` (what the user does there) and returns ``held`` (else the token it got)."""
 
     def __init__(self) -> None:
         self.token: str | None = "token-1"
@@ -314,6 +315,10 @@ class FakeSignInWindow:
         self.closed = 0
         self.hold: threading.Event | None = None
         """When set, the window stays "open" until this event is set."""
+        self.visits: list[tuple[str, str]] = []
+        """(token, URL) of each visit."""
+        self.on_visit: Callable[[], None] | None = None
+        self.held: str | None = None
 
     def capture(self, over: Area | None = None) -> str | None:
         self.opened.append(over)
@@ -322,6 +327,17 @@ class FakeSignInWindow:
         if self.error is not None:
             raise self.error
         return self.token
+
+    def visit(self, token: str, url: str, over: Area | None = None) -> str | None:
+        self.opened.append(over)
+        self.visits.append((token, url))
+        if self.hold is not None:
+            self.hold.wait(5)
+        if self.error is not None:
+            raise self.error
+        if self.on_visit is not None:
+            self.on_visit()
+        return self.held or token
 
     def close(self) -> None:
         self.closed += 1

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:07:48.679153
-Revised: 2026/10/19 12:40:37.505980
+Revised: 2026/10/27 16:16:20.775333
 
 Entering store events on Bandai TCG+ with the user's own account.
 
@@ -21,10 +21,14 @@ class EntryOutcome(StrEnum):
     REGISTERED = "registered"
     WAITLISTED = "waitlisted"
     """The event was full; the user is on the waiting list."""
+    ALREADY_ENTERED = "already_entered"
+    """TCG+ already lists the user's entry (made on the site, the phone app, or before the app knew)."""
     CANCELLED = "cancelled"
     """The user's entry was withdrawn."""
     CANCEL_ON_SITE = "cancel_on_site"
-    """TCG+ took no cancel from the app; the user cancels on the TCG+ page."""
+    """TCG+ took no cancel from the app; the user cancels on the TCG+ page, in the app's TCG+ window."""
+    STILL_ENTERED = "still_entered"
+    """The TCG+ window closed and TCG+ still lists the user's entry."""
     AT_STORE = "at_store"
     """The store takes entries itself, not through TCG+."""
     NOT_OPEN = "not_open"
@@ -39,7 +43,7 @@ class EntryOutcome(StrEnum):
 
     @property
     def entered(self) -> bool:
-        return self in (EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED)
+        return self in (EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED, EntryOutcome.ALREADY_ENTERED)
 
 
 @dataclass(frozen=True, slots=True)

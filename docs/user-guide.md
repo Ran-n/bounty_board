@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/27 14:02:38.204231 )
+[//]: # (+ Revised: 	2026/10/27 16:38:16.086631 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -115,7 +115,7 @@ On a store event (Stores tab or a store's map panel), the **Register on TCG+:** 
 - registration hasn't opened yet, or is closed or full for that player's account;
 - the event needs a step only the TCG+ website can do (a questionnaire, a team, an ID check, new terms to accept) or the player's address in their TCG+ profile: the event opens on TCG+ to finish there.
 
-A full event puts the player on the waiting list, and the message says so. A registered player's chip turns green and reads "*name* registered"; clicking it asks once more in place (**Cancel entry** / **Keep entry**) before withdrawing. If TCG+ won't take the cancellation from the app, the message says so and the event opens on TCG+ to cancel there. Which events each player is entered in is read from TCG+ after they sign in and after every check, so entries made on the website or the phone app show too. Nothing is ever entered unless you click a player's chip. With nobody signed in, a **Register** button says where to sign in.
+A full event puts the player on the waiting list, and the message says so. A registered player's chip turns green and reads "*name* registered"; clicking it asks once more in place (**Cancel entry** / **Keep entry**) before withdrawing. **Cancel entry** withdraws the player straight away. If TCG+ won't take the cancellation from the app, the event's TCG+ page opens in a window of the app's own, already signed in as that player: cancel there with TCG+'s own button, then close the window. The chip waits meanwhile; once the window closes, the app asks TCG+ whether the entry is gone and says so (*cancelled*, or *still entered* if the window closed without cancelling). Nothing of that player's session stays in the window afterwards. If that window can't open (no WebView2), the event opens in your browser instead. Which events each player is entered in is read from TCG+ after they sign in and after every check, so entries made on the website or the phone app show too. Clicking a chip before that (right after the app starts) reads them first, so a player already in is never entered again: the chip turns green instead. Nothing is ever entered unless you click a player's chip. With nobody signed in, a **Register** button says where to sign in.
 
 ## Store event details
 
@@ -147,10 +147,10 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 | `bounty_board.db` | events, store events and their stores, products, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players and who's going where, alerts, check history, map locations |
 | `prize_pictures\` | saved copies of the prize pictures |
 | `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open |
-| `tcg_plus_window\` | the sign-in window's browser profile: the TCG+ site's files and your language/region/game answer, never a session |
+| `tcg_plus_window\` | the TCG+ window's browser profile (sign-in and cancelling on TCG+): the TCG+ site's files and your language/region/game answer, never a session |
 | `page_window\` | the hidden page window's browser profile: cached files and the cookies ticket shops' bot walls hand out |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
-| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the sign-in window's and the hidden page window's own messages. Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
+| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the TCG+ window's and the hidden page window's own messages. Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
 
 ## Reporting a problem
 
@@ -182,5 +182,5 @@ It leaves out the database (it holds your players' names, emails, phones and dat
 - A venue that still can't be placed on the map opens in Google Maps from the card's **Map** button instead.
 - Entry prices are a best guess from the ticket page. Check the page before buying.
 - Windows notifications appear under "Windows PowerShell", which is the identity used to send them.
-- The TCG+ sign-in window needs Microsoft Edge WebView2, which comes with Windows 10 and 11. Without it, use **Use a token**.
+- The TCG+ window needs Microsoft Edge WebView2, which comes with Windows 10 and 11. Without it, use **Use a token** to sign in, and cancellations open in your browser.
 - The TCG+ website downloads about 8 MB the first time the sign-in window opens, which can take 15 seconds.

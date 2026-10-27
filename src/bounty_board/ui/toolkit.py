@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/10 00:27:07.772772
+Revised: 2026/10/27 14:59:13.909373
 
 Small shared widgets and helpers used across views.
 """
@@ -13,6 +13,7 @@ import flet as ft
 
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.ports.browsers import BrowserLaunchError
+from bounty_board.application.ports.store_entries import Area
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 
@@ -79,6 +80,14 @@ def show_message(page: ft.Page, text: str, error: bool = False) -> None:
             duration=6000 if error else 3500,
         )
     )
+
+
+def app_area(page: ft.Page) -> Area | None:
+    """Where the app's window is, to open a window of the app's own over it; ``None`` when Flet doesn't say."""
+    w = page.window
+    if None in (w.left, w.top, w.width, w.height):
+        return None
+    return Area(int(w.left), int(w.top), int(w.width), int(w.height))
 
 
 def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:

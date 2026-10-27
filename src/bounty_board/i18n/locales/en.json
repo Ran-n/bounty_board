@@ -651,6 +651,8 @@
     "keep": "Keep entry",
     "signed_out": "TCG+ signed {name} out. Sign them in again on the Players tab.",
     "failed": "Could not reach TCG+: {error}",
+    "window_title": "Bounty Board – cancel on TCG+",
+    "window_failed": "Couldn't show the TCG+ window ({error}). Opening the event in your browser to cancel there.",
     "filter": {
       "all": "All events",
       "anyone": "Anyone registered",
@@ -661,8 +663,10 @@
     "outcome": {
       "registered": "{name} is registered at {store}, {when}.",
       "waitlisted": "{store} is full on {when}: {name} is on the waiting list.",
+      "already_entered": "{name} is already registered at {store}, {when}. Click again to cancel their entry.",
       "cancelled": "{name}'s entry at {store}, {when}, is cancelled.",
-      "cancel_on_site": "TCG+ won't take {name}'s cancellation from the app. Opening the event on TCG+ to cancel there.",
+      "cancel_on_site": "TCG+ won't take {name}'s cancellation from the app. Cancel it on the TCG+ page that opens, then close that window.",
+      "still_entered": "{name} is still entered at {store}, {when}: the TCG+ window closed without cancelling.",
       "at_store": "{store} takes entries itself, not through TCG+. Ask at the store.",
       "not_open": "Registration for {store}, {when}, hasn't opened yet.",
       "closed": "TCG+ isn't taking entries for {store}, {when} (closed, full or not for {name}'s account).",

@@ -2,17 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.246602
-Revised: 2026/10/27 14:02:37.738871
+Revised: 2026/10/27 16:34:14.328391
 
-The TCG+ sign-in window: the app's side of it (starting the window's
-process, the one-time secret, what comes back on the socket, closing) with a
-fake process; where the window goes and the script it adds to pages; and the
-window's own loop (start clean, read the token, clear the session) against a
-fake pywebview window. A real window needs WebView2 and a screen, so none is
+The TCG+ window: the app's side of it (starting the window's process, the
+one-time secret, what comes back on the socket, closing; signing in and
+visiting a page signed in) with a fake process; where the window goes and the
+script it adds to pages; and the window's own loops (start clean, read the
+token, sign the site in for a visit, clear the session) against a fake
+pywebview window. A real window needs WebView2 and a screen, so none is
 opened here.
 """
 
 import json
+import logging
 import socket
 import threading
 from functools import partial
@@ -35,6 +37,7 @@ FakeStarter = partial(_FakeStarter, SIGN_IN_ENV)
 
 LOOK = {
     "title": 'Bounty Board – "TCG+" sign-in',
+    "visit_title": "Bounty Board – cancel on TCG+",
     "loading": "Loading…",
     "close": "Close",
     "bg": "#32302f",
@@ -147,6 +150,44 @@ def test_close_with_no_window_is_harmless(tmp_path):
     _window(tmp_path, FakeStarter()).close()
 
 
+def test_a_visit_opens_the_page_signed_in_and_brings_back_the_sessions_token(tmp_path):
+    starter = FakeStarter(lambda s: (s.send({"token": "renewed"}), s.process.end(0)))
+    over = Area(10, 20, 1200, 900)
+    assert _window(tmp_path, starter).visit("tok", "https://www.bandai-tcg-plus.com/event/5", over) == "renewed"
+    assert starter.config["visit"] == {"token": "tok", "url": "https://www.bandai-tcg-plus.com/event/5"}
+    assert starter.config["over"] == [10, 20, 1200, 900] and starter.config["look"] == LOOK
+
+
+def test_a_visit_ended_by_the_app_brings_back_nothing(tmp_path):
+    starter = FakeStarter()
+    window = _window(tmp_path, starter)
+    result = {}
+    worker = threading.Thread(target=lambda: result.setdefault("token", window.visit("tok", "https://x")))
+    worker.start()
+    starter.wait_started()
+    window.close()
+    worker.join(5)
+    assert result == {"token": None} and starter.process.killed
+
+
+def test_a_visit_that_fails_says_so(tmp_path):
+    starter = FakeStarter(lambda s: s.send({"error": "WebView2 missing"}))
+    with pytest.raises(SignInWindowError, match="WebView2 missing"):
+        _window(tmp_path, starter).visit("tok", "https://x")
+
+
+def test_a_visit_shares_the_one_window_with_signing_in(tmp_path):
+    starter = FakeStarter()
+    window = _window(tmp_path, starter)
+    worker = threading.Thread(target=window.capture)
+    worker.start()
+    starter.wait_started()
+    with pytest.raises(SignInWindowError, match="already open"):
+        window.visit("tok", "https://x")
+    window.close()
+    worker.join(5)
+
+
 def test_one_window_at_a_time(tmp_path):
     starter = FakeStarter()
     window = _window(tmp_path, starter)
@@ -217,15 +258,34 @@ def _css_literal(script: str) -> str:
 
 
 class FakeWebView:
-    """A pywebview window: ``tokens`` are what each token read finds; ``forget`` answers clearing the session."""
+    """A pywebview window: ``tokens`` are what each token read finds; ``forget`` answers clearing the session
+    (one answer, or a list of them in turn);
+    ``clean`` is what each look for the clean page finds (then it is there); ``sign_in`` answers signing in;
+    ``on_read`` runs before each token read."""
 
-    def __init__(self, tokens, forget="forgotten") -> None:
+    def __init__(self, tokens, forget="forgotten", clean=(True,), sign_in="signed in", on_read=None) -> None:
         self.tokens = list(tokens)
         self.forget = forget
+        self.clean = list(clean)
+        self.sign_in = sign_in
+        self.on_read = on_read
+        self.recorded: list = []
+        """What each look at the site's calls finds."""
         self.calls: list[str] = []
 
     def evaluate_js(self, script: str):
+        if script == sign_in_window.RECORD:
+            self.calls.append("record")
+            return self.recorded.pop(0) if self.recorded else "[]"
+        if script == sign_in_window.ON_CLEAN_PAGE:
+            self.calls.append("clean?")
+            return self.clean.pop(0) if self.clean else True
+        if "localStorage.setItem(" in script:
+            self.calls.append("sign in")
+            return self.sign_in
         if script == sign_in_window.READ:
+            if self.on_read is not None:
+                self.on_read()
             self.calls.append("read")
             value = self.tokens.pop(0) if self.tokens else None
             if isinstance(value, Exception):
@@ -233,7 +293,7 @@ class FakeWebView:
             return value
         if script == sign_in_window.FORGET:
             self.calls.append("forget")
-            return self.forget
+            return self.forget.pop(0) if isinstance(self.forget, list) else self.forget
         self.calls.append("dress")
         return None
 
@@ -252,11 +312,15 @@ def quick(monkeypatch):
     monkeypatch.setattr(sign_in_window, "READ_SECONDS", 0.01)
 
 
+CLEAN_START = ["dress", f"load {sign_in_window.CLEAN_URL}", "clean?", "clean?", "cookies", "forget"]
+"""Every window first clears any session left on the clean page, once that page is there."""
+
+
 def test_the_window_starts_clean_then_sends_the_token_once_the_session_is_gone(quick):
-    view, sent = FakeWebView([None, RuntimeError("navigating"), " tok "]), []
+    view, sent = FakeWebView([None, RuntimeError("navigating"), " tok "], clean=(None, True)), []
     sign_in_window._watch(view, threading.Event(), sent.append, "dress")
-    assert view.calls[:3] == ["cookies", "dress", f"load {sign_in_window.SITE_URL}"]
-    assert view.calls[3:] == ["read", "read", "read", "cookies", "forget", "destroy"]
+    assert view.calls[:7] == [*CLEAN_START, f"load {sign_in_window.SITE_URL}"]
+    assert view.calls[7:] == ["read", "read", "read", "cookies", "forget", "destroy"]
     assert sent == [{"token": "tok"}]
 
 
@@ -265,14 +329,100 @@ def test_the_window_stops_reading_once_closed(quick):
     closed.set()
     view, sent = FakeWebView(["tok"]), []
     sign_in_window._watch(view, closed, sent.append, "dress")
-    assert "read" not in view.calls and sent == []
+    assert "read" not in view.calls and "forget" not in view.calls and sent == []
+
+
+def test_the_clean_page_is_on_the_site():
+    assert sign_in_window.CLEAN_URL.startswith(sign_in_window.SITE_URL)
+    assert sign_in_window.CLEAN_PATH in sign_in_window.ON_CLEAN_PAGE
+    assert sign_in_window.SITE_HOST in sign_in_window.ON_CLEAN_PAGE
+
+
+def test_a_visit_signs_the_site_in_then_opens_the_page_and_keeps_the_renewed_token(quick):
+    asked, held = threading.Event(), {"token": "tok"}
+    view = FakeWebView(["tok", "renewed", None], clean=(None, True), on_read=lambda: view.tokens or asked.set())
+    sign_in_window._visit(view, threading.Event(), asked, held, "dress", "tok", "https://x/event/5")
+    assert view.calls[:8] == [*CLEAN_START, "sign in", "load https://x/event/5"]
+    assert view.calls[8:] == ["read", "record"] * 4 + ["cookies", "forget", "destroy"]  # no session left behind
+    assert held == {"token": "renewed"}
+
+
+def test_a_visit_logs_the_sites_own_calls_that_change_something(quick, caplog):
+    asked = threading.Event()
+    call = {
+        "method": "DELETE",
+        "url": "https://api.bandai-tcg-plus.com/api/user/x",
+        "body": '{"cancel_reason":4}',
+        "status": 200,
+        "answer": '{"success":{}}',
+    }
+    view = FakeWebView([], on_read=lambda: view.recorded or asked.set())
+    view.recorded = [json.dumps([call]), "not json", None]
+    with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.sign_in_window"):
+        sign_in_window._visit(view, threading.Event(), asked, {"token": "tok"}, "dress", "tok", "https://x")
+    assert (
+        'TCG+ site called DELETE https://api.bandai-tcg-plus.com/api/user/x with {"cancel_reason":4}: HTTP 200 '
+        '{"success":{}}' in caplog.text
+    )
+    assert "unreadable record of the TCG+ site's calls: not json" in caplog.text
+
+
+def test_the_call_record_keeps_no_headers_and_skips_reads():
+    script = sign_in_window.RECORD
+    assert "setRequestHeader" not in script and "headers" not in script
+    assert 'call.method !== "GET"' in script and 'method !== "GET"' in script and "api.bandai-tcg-plus.com" in script
+
+
+def test_a_visit_closed_some_other_way_keeps_the_last_token_seen(quick):
+    closed, held = threading.Event(), {"token": "tok"}
+    view = FakeWebView(["renewed"], on_read=lambda: view.tokens or closed.set())
+    sign_in_window._visit(view, closed, threading.Event(), held, "dress", "tok", "https://x")
+    assert held == {"token": "renewed"} and "destroy" not in view.calls
+
+
+def test_a_visit_closed_before_the_clean_page_opens_nothing(quick):
+    closed = threading.Event()
+    closed.set()
+    view = FakeWebView([])
+    sign_in_window._visit(view, closed, threading.Event(), {"token": "tok"}, "dress", "tok", "https://x")
+    assert view.calls == ["dress", f"load {sign_in_window.CLEAN_URL}"]
+
+
+def test_a_visit_that_cannot_sign_in_still_opens_the_page_and_logs_it(quick, caplog):
+    asked = threading.Event()
+    asked.set()
+    view = FakeWebView([], sign_in="not signed in")
+    sign_in_window._visit(view, threading.Event(), asked, {"token": "secret-tok"}, "dress", "secret-tok", "https://x")
+    assert "load https://x" in view.calls and "could not sign the TCG+ window in" in caplog.text
+    assert "secret-tok" not in caplog.text
+
+
+def test_a_token_with_quotes_cannot_break_out_of_the_sign_in_script():
+    token = 'a"); evil(); ("'
+    script = sign_in_window.SIGNED_IN_AS.format(key=json.dumps("userToken"), token=json.dumps(token))
+    assert f"localStorage.setItem({json.dumps('userToken')}, {json.dumps(token)});" in script
+    assert 'a"); evil()' not in script
 
 
 def test_a_session_that_will_not_clear_is_logged(quick, caplog):
-    view, sent = FakeWebView(["tok"], forget="kept"), []
+    view, sent = FakeWebView(["tok"], forget=["forgotten"] + ["kept"] * 5), []  # clears at the start, not after
     sign_in_window._watch(view, threading.Event(), sent.append, "dress")
-    assert view.calls.count("forget") == 5 and "could not clear the TCG+ session" in caplog.text
+    assert view.calls.count("forget") == 6 and "could not clear the TCG+ session" in caplog.text
     assert sent == [{"token": "tok"}]  # the player is still signed in; the leftover is in the log
+
+
+def test_a_leftover_session_stops_the_sign_in_before_the_site_opens(quick, caplog):
+    view, sent = FakeWebView(["someone-elses"], forget="kept"), []
+    sign_in_window._watch(view, threading.Event(), sent.append, "dress")
+    assert sent == [{"error": "could not clear an earlier TCG+ session from the window's profile"}]
+    assert "read" not in view.calls and view.calls[-1] == "destroy"
+
+
+def test_a_leftover_session_stops_a_visit_before_the_page_opens(quick):
+    view, held = FakeWebView([], forget="kept"), {"token": "tok"}
+    sign_in_window._visit(view, threading.Event(), threading.Event(), held, "dress", "tok", "https://x")
+    assert held["error"].startswith("could not clear an earlier TCG+ session")
+    assert "load https://x" not in view.calls and view.calls[-1] == "destroy"
 
 
 def test_the_window_needs_the_app_to_start_it(monkeypatch):
@@ -315,6 +465,7 @@ class _FakeEngine:
 
 ESCAPED_LOOK = {
     "title": "Sign <in>",
+    "visit_title": "Cancel <there>",
     "loading": "Loading <b>",
     "close": "Close",
     "bg": "#111",
@@ -324,7 +475,7 @@ ESCAPED_LOOK = {
 }
 
 
-def _run_window(monkeypatch, engine: _FakeEngine, over=(100, 50, 1200, 900)):
+def _run_window(monkeypatch, engine: _FakeEngine, over=(100, 50, 1200, 900), visit=None):
     import sys
 
     sent: list = []
@@ -337,6 +488,8 @@ def _run_window(monkeypatch, engine: _FakeEngine, over=(100, 50, 1200, 900)):
         "look": ESCAPED_LOOK,
         "over": list(over) if over else None,
     }
+    if visit is not None:
+        config["visit"] = visit
     monkeypatch.setenv(SIGN_IN_ENV, json.dumps(config))
     return sign_in_window.run_window(), sent
 
@@ -369,4 +522,21 @@ def test_the_window_process_without_the_app_position(monkeypatch):
 def test_an_engine_failure_is_sent_back_to_the_app(monkeypatch, caplog):
     code, sent = _run_window(monkeypatch, _FakeEngine(error=RuntimeError("no WebView2")))
     assert code == 1 and sent == [{"error": "RuntimeError: no WebView2"}]
-    assert "sign-in window failed" in caplog.text
+    assert "TCG+ window failed" in caplog.text
+
+
+def test_the_window_process_for_a_visit_sends_back_the_token_once_closed(monkeypatch):
+    engine = _FakeEngine()
+    code, sent = _run_window(monkeypatch, engine, visit={"token": "tok", "url": "https://x/event/5"})
+    assert code == 0 and sent == [{"token": "tok"}]  # the fake engine runs no page, so nothing renewed it
+    assert engine.created["title"] == "Cancel <there>"
+    func, args, _ = engine.started
+    assert func is sign_in_window._visit and args[0] is engine.window and args[-2:] == ("tok", "https://x/event/5")
+    asked = args[2]
+    engine.created["js_api"].close()  # the title bar's close button: the window clears the session first
+    assert asked.is_set() and not engine.window.destroyed
+
+
+def test_a_visit_without_its_page_is_refused(monkeypatch):
+    code, sent = _run_window(monkeypatch, _FakeEngine(), visit={"token": "tok"})
+    assert code == 2 and sent == []

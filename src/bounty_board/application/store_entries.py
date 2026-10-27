@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.309621
-Revised: 2026/10/10 01:55:05.618605
+Revised: 2026/10/27 16:16:20.841978
 
 Use case: enter store events on Bandai TCG+, each saved player with their
 own TCG+ account.
@@ -28,6 +28,10 @@ answered without trying. Nothing is ever entered unless the user asks.
 Which events each player has entered is read from TCG+ after signing in,
 after each check (``refresh``), and kept up to date after every entry or
 cancellation.
+
+A cancellation TCG+ won't take from the app (``CANCEL_ON_SITE``) is done on
+the event's TCG+ page, shown in the same window signed in as the player
+(``cancel_on_site``); the entries are read again once it closes.
 """
 
 import json
@@ -153,10 +157,18 @@ class StoreEntries:
         return self._entered != before
 
     def register(self, player_id: int, event_id: int) -> EntryResult:
-        """Enter the player, unless the event's conditions say the app can't.
+        """Enter the player, unless the event's conditions say the app can't, or TCG+ already lists the entry
+        (read first when the player's entries aren't known yet, as right after the app starts).
 
         Raises ``SignedOutError`` / ``SourceError``.
         """
+        if self.entered(player_id, event_id) is None:
+            entered = frozenset(self._call(player_id, self._api.entered))
+            with self._lock:
+                self._entered[player_id] = entered
+            if event_id in entered:
+                logger.info("player %d is already entered in TCG+ event %d; not entered again", player_id, event_id)
+                return EntryResult(EntryOutcome.ALREADY_ENTERED)
         conditions = self._call(player_id, lambda token: self._api.conditions(token, event_id))
         blocked = entry_blocker(conditions, self._clock())
         if blocked is not None:
@@ -174,6 +186,27 @@ class StoreEntries:
         logger.info("player %d, TCG+ event %d: %s %s", player_id, event_id, result.outcome, result.detail)
         if result.outcome is EntryOutcome.CANCELLED:
             self._mark(player_id, event_id, False)
+        return result
+
+    def cancel_on_site(self, player_id: int, event_id: int, url: str, over: Area | None = None) -> EntryResult:
+        """For a cancel TCG+ won't take from the app (``CANCEL_ON_SITE``): show the event's TCG+ page ``url`` in
+        the TCG+ window (centred ``over`` the app), signed in as the player, for the user to cancel there; once
+        it closes, read from TCG+ whether the entry is gone (``CANCELLED`` or ``STILL_ENTERED``).
+
+        Raises ``SignInWindowError``, ``SignedOutError`` / ``SourceError``.
+        """
+        token = self._vault.get(tcg_plus_token(player_id))
+        if not token:
+            raise SignedOutError(f"player {player_id} is not signed in to TCG+")
+        held = self._window.visit(token, url, over)
+        if held and held != token:
+            self._vault.set(tcg_plus_token(player_id), held)
+            logger.info("player %d's TCG+ session was renewed in the TCG+ window", player_id)
+        entered = frozenset(self._call(player_id, self._api.entered))
+        with self._lock:
+            self._entered[player_id] = entered
+        result = EntryResult(EntryOutcome.STILL_ENTERED if event_id in entered else EntryOutcome.CANCELLED)
+        logger.info("player %d, TCG+ event %d, after the TCG+ window: %s", player_id, event_id, result.outcome)
         return result
 
     # ------------------------------------------------------------- internals

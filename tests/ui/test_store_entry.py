@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/10/19 17:03:31.643691
+Revised: 2026/10/27 16:16:21.109726
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -12,6 +12,7 @@ TCG+ underneath.
 import asyncio
 import datetime as dt
 import json
+import logging
 import threading
 
 import flet as ft
@@ -128,6 +129,16 @@ def test_register_and_cancel_one_player(fake_page, services, both):
     assert not _chips(view.control, "ana")[0].selected
 
 
+def test_a_click_before_the_entries_are_read_finds_the_player_already_in(fake_page, services, both):
+    both.tcg_plus.entries = {"bnid-2": {1}}  # entered on the TCG+ site; not read yet since the app started
+    view = _stores(fake_page, services)
+    assert not _chips(view.control, "ana")[0].selected
+    _chips(view.control, "ana")[0].on_select(None)
+    assert both.tcg_plus.calls == []
+    assert _message(fake_page).startswith("ana is already registered at Dragon Cards")
+    assert _chips(view.control, "ana")[0].selected
+
+
 def test_entries_read_from_tcg_plus_show_per_player(fake_page, services, both):
     both.tcg_plus.entries = {"bnid-1": {2}}
     both.entries.refresh()
@@ -147,16 +158,97 @@ def test_a_step_only_tcg_plus_can_do_opens_the_event_there(fake_page, services, 
     assert both.tcg_plus.calls == []
 
 
-def test_a_cancellation_tcg_plus_wont_take_opens_the_event_there(fake_page, services, both):
+def _cancel_left_to_the_site(fake_page, services, both) -> StoresView:
+    """Ana registered at event 1, then Cancel entry clicked; TCG+ won't take it from the app. Tasks the worker
+    hands to the page run at once, a browser launch only recorded."""
     view = _stores(fake_page, services)
     _chips(view.control, "ana")[0].on_select(None)
     both.tcg_plus.cancel_answer = EntryResult(EntryOutcome.CANCEL_ON_SITE)
     _chips(view.control, "ana")[0].on_select(None)
-    fake_page.run_task.reset_mock()
+    launches: list[str] = []
+    fake_page.launch_url = lambda url: asyncio.sleep(0, launches.append(url))
+    fake_page.run_task.side_effect = _run_now
+    fake_page.launches = launches
     _buttons(view.control, "Cancel entry")[0].on_click(None)
-    assert "Opening the event on TCG+ to cancel there" in _message(fake_page)
-    fake_page.run_task.assert_called()  # the browser opens on the page loop
-    assert _chips(view.control, "ana")[0].selected
+    return view
+
+
+def _run_now(task) -> None:
+    """Run a page task to its end, in a thread of its own: a task may hand the page another one."""
+    worker = threading.Thread(target=asyncio.run, args=(task(),))
+    worker.start()
+    worker.join(5)
+
+
+def _finish_cancel_window() -> None:
+    for thread in threading.enumerate():
+        if thread.name == "bounty-board-cancel-window":
+            thread.join(timeout=5)
+
+
+def test_a_cancellation_tcg_plus_wont_take_is_done_on_its_page_in_the_app(fake_page, services, both):
+    both.sign_in_window.hold = threading.Event()
+    both.sign_in_window.on_visit = lambda: both.tcg_plus.entries["bnid-2"].discard(1)
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    assert "Cancel it on the TCG+ page that opens" in _message(fake_page)
+    assert _chips(view.control, "ana")[0].disabled  # waits for the window
+    both.sign_in_window.hold.set()
+    _finish_cancel_window()
+    assert both.sign_in_window.visits == [("token-2", "https://www.bandai-tcg-plus.com/event/1")]
+    assert both.sign_in_window.opened == [Area(100, 50, 1200, 900)]
+    assert _message(fake_page).startswith("ana's entry at Dragon Cards")
+    ana = _chips(view.control, "ana")[0]
+    assert not ana.selected and not ana.disabled and fake_page.launches == []
+
+
+def test_closing_the_tcg_plus_page_without_cancelling_says_so(fake_page, services, both):
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    _finish_cancel_window()
+    assert _message(fake_page).startswith("ana is still entered at Dragon Cards")
+    assert _chips(view.control, "ana")[0].selected and not _chips(view.control, "ana")[0].disabled
+
+
+def test_a_tcg_plus_window_that_cannot_open_falls_back_to_the_browser(fake_page, services, both):
+    both.sign_in_window.error = SignInWindowError("no WebView2")
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    _finish_cancel_window()
+    assert "Couldn't show the TCG+ window (no WebView2)" in _message(fake_page)
+    assert fake_page.launches == ["https://www.bandai-tcg-plus.com/event/1"]
+    assert _chips(view.control, "ana")[0].selected and not _chips(view.control, "ana")[0].disabled
+
+
+def test_tcg_plus_down_after_the_page_is_shown(fake_page, services, both):
+    both.sign_in_window.on_visit = lambda: setattr(both.tcg_plus, "down", SourceError("offline"))
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    _finish_cancel_window()
+    assert _message(fake_page) == "Could not reach TCG+: offline"
+    assert not _chips(view.control, "ana")[0].disabled
+
+
+def test_a_session_gone_after_the_page_drops_the_chip(fake_page, services, both):
+    both.sign_in_window.on_visit = lambda: setattr(both.tcg_plus, "valid", {"token-1"})
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    _finish_cancel_window()
+    assert "TCG+ signed ana out" in _message(fake_page)
+    assert not _chips(view.control, "ana") and _chips(view.control, "ran")
+
+
+def test_a_bug_while_cancelling_on_the_page_frees_the_chip(fake_page, services, both, caplog):
+    both.sign_in_window.on_visit = lambda: 1 / 0
+    view = _cancel_left_to_the_site(fake_page, services, both)
+    _finish_cancel_window()
+    assert "ZeroDivisionError" in _message(fake_page) and "failed" in caplog.text
+    assert not _chips(view.control, "ana")[0].disabled
+
+
+def test_the_cancel_outcome_is_dropped_when_the_app_closed_meanwhile(fake_page, services, both, caplog):
+    both.sign_in_window.hold = threading.Event()
+    _cancel_left_to_the_site(fake_page, services, both)
+    fake_page.run_task.side_effect = RuntimeError("event loop is closed")
+    with caplog.at_level(logging.INFO, logger="bounty_board.ui.views.store_entry"):
+        both.sign_in_window.hold.set()
+        _finish_cancel_window()
+    assert "not shown: window already closed" in caplog.text
 
 
 @pytest.mark.parametrize(

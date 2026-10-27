@@ -651,6 +651,8 @@
     "keep": "Anmeldung behalten",
     "signed_out": "TCG+ hat {name} abgemeldet. Melde den Spieler im Tab Spieler erneut an.",
     "failed": "TCG+ nicht erreichbar: {error}",
+    "window_title": "Bounty Board – auf TCG+ abmelden",
+    "window_failed": "Das TCG+-Fenster konnte nicht angezeigt werden ({error}). Die Veranstaltung wird im Browser geöffnet, um sie dort zurückzuziehen.",
     "filter": {
       "all": "Alle Events",
       "anyone": "Jemand angemeldet",
@@ -661,8 +663,10 @@
     "outcome": {
       "registered": "{name} ist bei {store}, {when}, angemeldet.",
       "waitlisted": "{store} ist am {when} voll: {name} steht auf der Warteliste.",
+      "already_entered": "{name} ist bereits bei {store}, {when}, angemeldet. Klicke erneut, um die Anmeldung zurückzuziehen.",
       "cancelled": "Anmeldung von {name} bei {store}, {when}, zurückgezogen.",
-      "cancel_on_site": "TCG+ nimmt die Abmeldung von {name} nicht aus der App an. Die Veranstaltung wird auf TCG+ geöffnet, um sie dort zurückzuziehen.",
+      "cancel_on_site": "TCG+ nimmt die Abmeldung von {name} nicht aus der App an. Ziehe sie auf der TCG+-Seite zurück, die sich öffnet, und schließe dann dieses Fenster.",
+      "still_entered": "{name} ist weiterhin bei {store}, {when}, angemeldet: Das TCG+-Fenster wurde ohne Abmeldung geschlossen.",
       "at_store": "{store} nimmt Anmeldungen selbst entgegen, nicht über TCG+. Frag im Laden nach.",
       "not_open": "Die Anmeldung für {store}, {when}, ist noch nicht geöffnet.",
       "closed": "TCG+ nimmt für {store}, {when}, keine Anmeldungen an (geschlossen, voll oder nicht für das Konto von {name}).",

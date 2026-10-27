@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/27 16:59:50.965976 )
+[//]: # (+ Revised: 	2026/10/27 17:00:57.298416 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -15,6 +15,12 @@ All notable changes to this project are documented here.
 ### Added
 
 - Added a log line naming each TCG+ event whose entry asks a questionnaire, with its number of questions
+- Added a fallback for a TCG+ cancellation the app can't send: the event's TCG+ page opens in the app's own window, signed in as that player, and once it closes the app checks with TCG+ whether the entry is gone (*cancelled* or *still entered*); the window logs the site's own API calls to `sign-in-window.log`
+
+### Fixed
+
+- Fixed cancelling a TCG+ entry from the app: every TCG+ call now asks for API version `v1` as the TCG+ website does, the only version that has had a cancel route since October 2026, and the empty answer to a cancel counts as done
+- Fixed a chip click right after the app starts registering a player who is already entered: their entries are read from TCG+ first, and the chip turns green with *already registered*
 
 ## [0.10.0] - 2026-10-27
 
