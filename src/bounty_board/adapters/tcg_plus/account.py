@@ -207,7 +207,10 @@ class TcgPlusAccounts:
                 return False
             raise SourceError(f"TCG+ questionnaire of event {event_id}: {ex.reason()}") from ex
         items = body.get("items")
-        return isinstance(items, list) and len(items) > 0
+        if not isinstance(items, list) or not items:
+            return False
+        logger.info("TCG+ event %d has a questionnaire (%d questions)", event_id, len(items))
+        return True
 
     def _version(self) -> str:
         """The TCG+ app version its site sends with every entry (from its master data, read once)."""

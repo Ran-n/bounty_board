@@ -12,6 +12,7 @@ of entries, with every refusal turned into an outcome or an error.
 import base64
 import datetime as dt
 import json
+import logging
 
 import httpx
 import pytest
@@ -152,6 +153,22 @@ def test_conditions_read_each_flag(api, overrides, expected):
 def test_a_questionnaire_with_items_needs_the_site(api):
     _mock_event(_event(), ok({"items": [{"question": "Deck?"}]}))
     assert api.conditions(TOKEN, EVENT).questionnaire is True
+
+
+@respx.mock
+def test_a_questionnaire_is_logged_with_its_event_and_size(api, caplog):
+    _mock_event(_event(), ok({"items": [{"question": "Deck?"}, {"question": "Leader?"}]}))
+    with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.account"):
+        api.conditions(TOKEN, EVENT)
+    assert f"TCG+ event {EVENT} has a questionnaire (2 questions)" in caplog.text
+
+
+@respx.mock
+def test_an_empty_questionnaire_is_not_logged(api, caplog):
+    _mock_event(_event())
+    with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.account"):
+        assert api.conditions(TOKEN, EVENT).questionnaire is False
+    assert "has a questionnaire" not in caplog.text
 
 
 @respx.mock

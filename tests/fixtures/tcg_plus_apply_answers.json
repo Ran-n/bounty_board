@@ -1,0 +1,16 @@
+{
+  "questionnaire_items": [
+    {
+      "id": "144089",
+      "answer": "Yes",
+      "title": "Have you played One Piece Card Game before?"
+    },
+    {
+      "id": "144090",
+      "answer": "Official Webpage (https://en.onepiece-cardgame.com/beginners/)",
+      "title": "How did you notice this event?"
+    }
+  ],
+  "pref_code_for_add_points": null,
+  "app_version": "2.64.1"
+}

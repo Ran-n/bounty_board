@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/27 14:31:29.237875 )
+[//]: # (+ Revised: 	2026/10/27 16:59:50.965976 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a log line naming each TCG+ event whose entry asks a questionnaire, with its number of questions
 
 ## [0.10.0] - 2026-10-27
 
