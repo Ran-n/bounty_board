@@ -9,8 +9,8 @@ jobs:
   check:
     runs-on: windows-latest  # the app is Windows-only: its tests import winreg and drive Windows toasts
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.2  # exact: setup-uv publishes no floating major tag
         with:
           version: "0.10.9"  # pinned: an unpinned uv asks the GitHub API, rate-limited on shared runners
           python-version: "3.14"
