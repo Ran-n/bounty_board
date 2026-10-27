@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/10/27 11:47:01.376600
+Revised: 2026/10/27 12:49:50.865479
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -255,7 +255,7 @@ def account_id(token: str) -> str:
         payload = token.split(".")[1]
         data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
         return str(data["bnid"]["userID"])
-    except (IndexError, ValueError, binascii.Error, KeyError, TypeError):
+    except IndexError, ValueError, binascii.Error, KeyError, TypeError:
         logger.warning("TCG+ session token names no account; duplicate sign-ins can't be told apart")
         return ""
 
@@ -292,5 +292,5 @@ def _event_id(entry: Any) -> int | None:
         return None
     try:
         return int(entry.get("event_id") or entry["id"])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return None
