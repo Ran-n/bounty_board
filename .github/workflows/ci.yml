@@ -1,0 +1,18 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: windows-latest  # the app is Windows-only: its tests import winreg and drive Windows toasts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.9"  # pinned: an unpinned uv asks the GitHub API, rate-limited on shared runners
+          python-version: "3.14"
+      - run: bash scripts/ci.sh
+        shell: bash

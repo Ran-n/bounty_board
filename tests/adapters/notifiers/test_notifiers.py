@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.188001
-Revised: 2026/10/04 16:56:04.629337
+Revised: 2026/10/27 12:11:17.944566
 """
 
 import json
+import logging
 import smtplib
 import subprocess
 from types import SimpleNamespace
@@ -79,6 +80,17 @@ def test_email_sends_with_saved_password():
     assert sent["Subject"] == MSG.title and sent["To"] == "you@x.test" and "full body" in sent.get_content()
 
 
+@pytest.mark.regression
+def test_email_log_leaves_the_addresses_out(caplog):
+    """The recipient used to be logged, and logs go whole into Save diagnostics."""
+    vault = FakeVault()
+    vault.set(SMTP_PASSWORD, "app-pass")
+    with caplog.at_level(logging.DEBUG, "bounty_board.adapters.notifiers.email"):
+        EmailNotifier(vault, MagicMock()).send(MSG, email_settings())
+    assert any("email sent" in r.getMessage() for r in caplog.records)
+    assert not any("x.test" in r.getMessage() for r in caplog.records)
+
+
 def test_email_without_password_fails_clearly():
     with pytest.raises(NotifyError, match="no SMTP password"):
         EmailNotifier(FakeVault(), MagicMock()).send(MSG, email_settings())
@@ -89,8 +101,9 @@ def test_email_smtp_failure_is_notify_error():
     vault.set(SMTP_PASSWORD, "x")
     smtp = MagicMock()
     smtp.return_value.__enter__.return_value.login.side_effect = smtplib.SMTPAuthenticationError(535, b"bad")
-    with pytest.raises(NotifyError, match="SMTP delivery"):
+    with pytest.raises(NotifyError, match="SMTP delivery") as raised:
         EmailNotifier(vault, smtp).send(MSG, email_settings())
+    assert "x.test" not in str(raised.value)  # the error is logged: no address in it
 
 
 def test_email_vault_failure_is_notify_error():

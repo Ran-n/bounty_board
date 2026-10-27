@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.107673
-Revised: 2026/10/06 11:06:26.107673
+Revised: 2026/10/19 13:05:14.502208
 
 ``StoreEventSource`` for Bandai TCG+: its public event search, the one the
 TCG+ website itself uses. No account is needed.
 
-The search can be narrowed to 5, 10, 25 or 50 km around a point; the
-smallest of those covering the wanted radius is asked for. Results come in
+The search is narrowed to the wanted radius around a point (the TCG+
+website only offers 5, 10, 25 and 50 km, but the API takes any). Results come in
 pages of ``PAGE_SIZE``; at most ``MAX_PAGES`` are read per search, and the
 listing is flagged incomplete when that wasn't enough.
 """
@@ -22,7 +22,6 @@ from bounty_board.adapters.official_site.client import SiteClient
 from bounty_board.adapters.tcg_plus.parser import ResponseError, parse_event_list
 from bounty_board.application.ports.site import SiteLayoutError
 from bounty_board.domain.geo import Coordinates
-from bounty_board.domain.preferences import STORE_SEARCH_RADII_KM
 from bounty_board.domain.store_events import StoreEvent, StoreListing
 
 logger = logging.getLogger("bounty_board.adapters.tcg_plus.source")
@@ -32,11 +31,6 @@ ONE_PIECE_EN = 4
 """TCG+ ``game_title_id`` of the ONE PIECE CARD GAME (English)."""
 PAGE_SIZE = 100
 MAX_PAGES = 10
-
-
-def search_radius(radius_km: int) -> int | None:
-    """Radius to ask TCG+ for; ``None`` (no limit) when the wanted one is bigger than any it offers."""
-    return next((r for r in STORE_SEARCH_RADII_KM if r >= radius_km), None)
 
 
 class TcgPlusEvents:
@@ -52,10 +46,8 @@ class TcgPlusEvents:
             "end_date": last_day.isoformat(),
             "limit": PAGE_SIZE,
             "order": 1,
+            "distance": radius_km,
         }
-        distance = search_radius(radius_km)
-        if distance is not None:
-            query["distance"] = distance
         events: dict[int, StoreEvent] = {}
         for number in range(MAX_PAGES):
             found, total = self._page(query | {"offset": number * PAGE_SIZE})

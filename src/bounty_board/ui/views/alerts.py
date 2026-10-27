@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/10 00:27:07.917890
+Revised: 2026/10/19 17:03:29.685668
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -33,7 +33,12 @@ ICONS = {
     AlertKind.STORE_EVENT_REMOVED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
     AlertKind.STORE_REMINDER: (ft.Icons.ALARM, "soon"),
     AlertKind.STORE_REGISTRATION_OPENING: (ft.Icons.HOW_TO_REG_OUTLINED, "info"),
+    AlertKind.NEW_PRODUCT: (ft.Icons.NEW_RELEASES_OUTLINED, "new"),
+    AlertKind.PRODUCT_CHANGED: (ft.Icons.EDIT_OUTLINED, "changed"),
+    AlertKind.PRODUCT_RELEASE_SOON: (ft.Icons.ALARM, "soon"),
+    AlertKind.PRODUCT_RELEASED: (ft.Icons.SHOPPING_BAG_OUTLINED, "info"),
 }
+"""Icon and colour of each kind; the summary, the test and kinds from a newer version get ``DEFAULT_ICON``."""
 DEFAULT_ICON = (ft.Icons.NOTIFICATIONS_OUTLINED, None)
 
 

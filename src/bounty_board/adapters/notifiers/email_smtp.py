@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.935600
-Revised: 2026/10/07 10:03:58.306388
+Revised: 2026/10/27 12:11:17.802898
 
 Email notifications over SMTP with implicit TLS (Gmail: port 465 + app password).
 """
@@ -46,5 +46,5 @@ class EmailNotifier:
                 smtp.login(e.sender, password)
                 smtp.send_message(mail)
         except (smtplib.SMTPException, OSError) as ex:
-            raise NotifyError(t("notify.email.failed", recipient=e.recipient, error=ex)) from ex
-        logger.info("email sent to %s: %s", e.recipient, message.title)
+            raise NotifyError(t("notify.email.failed", error=ex)) from ex  # no address: the error is logged
+        logger.info("email sent: %s", message.title)  # never the address: logs go into diagnostics

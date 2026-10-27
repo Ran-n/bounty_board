@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:07:48.679153
-Revised: 2026/10/08 14:07:03.746792
+Revised: 2026/10/19 12:40:37.505980
 
 Entering store events on Bandai TCG+ with the user's own account.
 
@@ -23,6 +23,8 @@ class EntryOutcome(StrEnum):
     """The event was full; the user is on the waiting list."""
     CANCELLED = "cancelled"
     """The user's entry was withdrawn."""
+    CANCEL_ON_SITE = "cancel_on_site"
+    """TCG+ took no cancel from the app; the user cancels on the TCG+ page."""
     AT_STORE = "at_store"
     """The store takes entries itself, not through TCG+."""
     NOT_OPEN = "not_open"

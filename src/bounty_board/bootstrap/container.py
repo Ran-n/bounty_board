@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/10 15:35:14.548288
+Revised: 2026/10/19 13:05:15.142016
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -29,6 +29,7 @@ from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
 from bounty_board.adapters.system_locale import system_locale_tag
 from bounty_board.adapters.tcg_plus.account import TcgPlusAccounts
+from bounty_board.adapters.tcg_plus.details import TcgPlusEventDetails
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, AppSignInWindow
 from bounty_board.adapters.tcg_plus.source import TcgPlusEvents
 from bounty_board.adapters.ticket_pages import HttpTicketPages
@@ -52,6 +53,7 @@ from bounty_board.application.scheduler import Scheduler
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.application.store_entries import StoreEntries
+from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
@@ -116,6 +118,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         prices,
         pictures,
         products,
+        stores,
         settings,
         utc_now,
         also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
@@ -129,6 +132,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         pictures=pictures,
         players=Players(uow, utc_now),
         stores=stores,
+        store_pages=StoreEventPages(TcgPlusEventDetails(site_client), utc_now),
         products=products,
         product_pictures=product_pictures,
         entries=entries,

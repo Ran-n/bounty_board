@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/10/11 15:48:21.351220
+Revised: 2026/10/27 12:19:27.779971
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -60,17 +60,33 @@ class Stores:
     SHOW_PAST = (333, 170)
     FIRST_STORE = (297, 259)
     """Dragon Cards' name on its event card: opens the store's page."""
-    FIRST_MAP = (420, 392)
+    FIRST_MAP = (552, 400)
+    FIRST_DETAILS = (440, 400)
+    """"Details" (then "Hide details") on Dragon Cards' event card."""
+    FIRST_MORE_DETAILS = (300, 587)
+    """"More details" (then "Fewer details") in that card's open details."""
+    FIRST_CARD: Box = (138, 242, 1143, 795)
+    """Dragon Cards' card and what unfolds below its buttons."""
     PAGE_BACK = (172, 126)
     PAGE_FAVOURITE = (258, 245)
     PAGE_MAP = (412, 245)
     LIST: Box = (138, 190, 1143, 650)
+    RADIUS_10 = (624, 173)
+    RADIUS_150 = (711, 173)
+    """Stops on the radius slider (5, 10, 15, 25, 35, 50, 75, 100, 150... km)."""
+    RADIUS_RESET = (807, 173)
+    BELOW_SECOND_CARD: Box = (138, 670, 1143, 795)
+    """Where a third card starts: empty with the two events within 25 km."""
 
 
 class Events:
-    SEARCH = (560, 112)
+    SEARCH = (474, 112)
+    ORDER = (905, 112)
     SHOW_REMOVED = (1030, 112)
-    LIST: Box = (138, 140, 1156, 240)
+    REGIONAL = (265, 158)
+    """The second level chip: the test world's pages are a Regional and a Fest (Major)."""
+    LIST: Box = (138, 185, 1156, 320)
+    """The group title and the first row of cards, under the level chips."""
 
 
 class Products:
@@ -93,6 +109,14 @@ class Map:
     BORDEAUX_PIN = (289, 291)
     """Bordeaux's tournament pin on the opening view."""
     PANEL_CLOSE = (1121, 274)
+    HOME_CLUSTER = (254, 302)
+    """The pins around home on the opening view, with store events on: a click zooms in on them."""
+    DRAGON_CARDS_PIN = (636, 360)
+    """Dragon Cards' store pin once zoomed in on home."""
+    STORE_DETAILS = (1018, 538)
+    """"Details" (then "Hide details") of the first event in Dragon Cards' store panel."""
+    BELOW_STORE_DETAILS: Box = (800, 560, 1156, 795)
+    """Where that event's details unfold."""
     MAP: Box = (138, 240, 1100, 795)
     PANEL: Box = (800, 240, 1156, 795)
     """Where the side panel of a focused or picked pin opens."""

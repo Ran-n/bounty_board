@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.471343
-Revised: 2026/10/09 12:49:34.733579
+Revised: 2026/10/19 13:05:15.446407
 
 Store events use case: searching around home, storing quietly what merely came
 into range, alerting about what is new, changed, cancelled or gone, and the
@@ -170,6 +170,39 @@ def test_events_outside_a_smaller_radius_are_neither_shown_nor_removed(wired, at
     wired.store_source.returns(store_event(1))
     assert wired.stores.update().alerts == []
     assert [v.event.id for v in wired.board.store_events()] == [1]
+
+
+def test_a_wider_radius_on_the_stores_tab_is_searched_and_listed(wired, at_home):
+    at_home.update(lambda s: setattr(s.view.stores, "radius_km", 150))
+    wired.store_source.returns(store_event(1), store_event(2, where=FAR))
+    wired.stores.update()
+    assert wired.store_source.searches[-1][1] == 150
+    assert [v.event.id for v in wired.board.store_events()] == [1, 2]
+    assert [v.event.id for v in wired.board.store_events(25)] == [1]  # what the slider shows while it moves
+
+
+def test_a_narrower_radius_on_the_stores_tab_lists_less_but_searches_the_whole_area(wired, at_home):
+    first_sync(wired, store_event(1), store_event(2, where=TOWN))
+    at_home.update(lambda s: setattr(s.view.stores, "radius_km", 10))
+    wired.store_source.returns(store_event(1), store_event(2, where=TOWN))
+    wired.stores.update()
+    assert wired.store_source.searches[-1][1] == 25
+    assert [v.event.id for v in wired.board.store_events()] == [1]
+
+
+def test_covers_says_whether_the_last_search_reached_a_radius_around_this_home(wired, at_home):
+    assert not wired.stores.covers(10)  # nothing searched yet this run
+    wired.store_source.returns(store_event(1))
+    wired.stores.update()
+    assert wired.stores.covers(10) and wired.stores.covers(25) and not wired.stores.covers(26)
+    at_home.update(lambda s: setattr(s.home, "latitude", 43.0))
+    assert not wired.stores.covers(10)  # a new home: nothing searched around it yet
+
+
+def test_a_failed_search_covers_nothing(wired, at_home):
+    wired.store_source.result = SourceError("TCG+ down")
+    wired.stores.update()
+    assert not wired.stores.covers(1)
 
 
 def test_reminder_is_sent_once_per_start_time(wired, at_home, clock):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/11 17:34:25.076415
+Revised: 2026/10/19 13:31:34.000561
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -64,8 +64,8 @@ class AlertSettings:
     """A reminder before a product comes out, and an alert on its release day."""
 
 
-STORE_SEARCH_RADII_KM = (5, 10, 25, 50)
-"""Radii TCG+ can search around a point; the store radius is capped at the largest."""
+MAX_STORE_RADIUS_KM = 500
+"""TCG+ searches any radius around a point; past this one a search could outgrow the pages read per search."""
 
 
 @dataclass(slots=True)
@@ -74,7 +74,7 @@ class StoreEventSettings:
 
     enabled: bool = True
     radius_km: int = 25
-    """Events this close to home are tracked and listed."""
+    """Events this close to home are tracked and listed; the Stores tab can list another radius for a while."""
     alert_radius_km: int = 10
     """Events this close to home alert; 0 = only favourite stores alert."""
     favourite_stores: list[int] = field(default_factory=list)
@@ -115,10 +115,18 @@ class RegionalFilters:
 GOING_ANYONE = "*"
 
 
+EVENT_ORDERS = ("soon", "published")
+
+
 @dataclass(slots=True)
 class EventFilters:
     query: str = ""
     show_removed: bool = False
+    order: str = "soon"
+    """``EVENT_ORDERS``: "soon" (coming up soonest first, then on now, over and undated) or "published" (newest
+    first seen first)."""
+    levels: list[str] | None = None
+    """Event levels picked (``events.EVENT_LEVELS``); ``None`` = every level."""
 
 
 @dataclass(slots=True)
@@ -133,6 +141,12 @@ class StoreFilters:
     registered: str = ""
     """Registered filter: empty = every event, ``GOING_ANYONE`` = any player signed in to TCG+, else one player's
     ID; only the events those players are entered in on TCG+ show."""
+    open_details: list[int] = field(default_factory=list)
+    """TCG+ IDs of the store events whose details are open, on the Stores tab and the Map tab's store panel."""
+    more_details: list[int] = field(default_factory=list)
+    """Those of ``open_details`` whose second step ("More details") is open too."""
+    radius_km: int | None = None
+    """Radius picked on the Stores tab; ``None`` = the one in settings (``StoreEventSettings.radius_km``)."""
 
 
 PRODUCT_ORDERS = ("coming_soon", "announced")
@@ -212,6 +226,17 @@ class Settings:
     def follows_region(self, region: str) -> bool:
         wanted = {r.casefold() for r in self.regions}
         return ALL_REGIONS in wanted or region.casefold() in wanted
+
+    @property
+    def store_radius_km(self) -> int:
+        """Radius the store events are listed within: the Stores tab's, else the one in settings."""
+        return self.view.stores.radius_km or self.stores.radius_km
+
+    @property
+    def store_search_radius_km(self) -> int:
+        """Radius TCG+ is searched within: the wider of the listed one and the one in settings, so alerts keep
+        coming from the whole area in settings while the Stores tab is narrowed."""
+        return max(self.store_radius_km, self.stores.radius_km)
 
     def alerts_for(self, region: str, tournament: str) -> bool:
         """Whether a tournament of this type in this region is worth an alert."""

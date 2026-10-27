@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/10/10 15:35:14.456605
+Revised: 2026/10/19 12:45:13.493329
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -23,6 +23,7 @@ from bounty_board.application.products import Products
 from bounty_board.application.scheduler import Scheduler
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.application.store_entries import StoreEntries
+from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 
@@ -37,6 +38,7 @@ class AppServices:
     pictures: PrizePictures
     players: Players
     stores: StoreEvents
+    store_pages: StoreEventPages
     products: Products
     product_pictures: ProductPictures
     entries: StoreEntries

@@ -79,6 +79,8 @@
     "capacity": "Prazas",
     "lottery": "Sorteo",
     "registration_opens_at": "Apertura da inscrición",
+    "end_date": "Data de fin",
+    "registration_closes_at": "Peche da inscrición",
     "cancelled": "Cancelado"
   },
   "alert": {
@@ -169,7 +171,7 @@
     "email": {
       "unreadable": "non se puido ler o contrasinal SMTP: {error}",
       "no_password": "non hai contrasinal SMTP gardado (Axustes → Correo)",
-      "failed": "fallou o envío SMTP a {recipient}: {error}"
+      "failed": "fallou o envío SMTP: {error}"
     },
     "telegram": {
       "unreadable": "non se puido ler o token do bot: {error}",
@@ -316,6 +318,47 @@
   "history": {
     "none": "Non hai cambios rexistrados."
   },
+  "details": {
+    "show": "Detalles",
+    "hide": "Agochar detalles",
+    "tip": "Todo o que TCG+ amosa deste evento: xogadores inscritos, formato, condicións e notas",
+    "loading": "Lendo o evento de TCG+…",
+    "failed": "Non se puido ler o evento de TCG+: {error}",
+    "retry": "Tentar de novo",
+    "refresh": "Actualizar",
+    "refresh_tip": "Volver ler o evento de TCG+",
+    "read_at": "Lido de TCG+ ás {when}",
+    "more": "Máis detalles",
+    "less": "Menos detalles",
+    "more_tip": "Tamaño de equipo, teléfono, condicións e notas da tenda, descrición do evento e os seus cambios",
+    "status": {
+      "accepting": "Inscrición aberta",
+      "closed": "Inscrición pechada",
+      "drawn": "Sorteo feito",
+      "running": "En curso",
+      "finished": "Rematado"
+    },
+    "players_in": "xogadores inscritos",
+    "places_left": {"one": "Queda {count} praza", "other": "Quedan {count} prazas"},
+    "full": "COMPLETO",
+    "entry_method": "Inscrición",
+    "first_come": "Por orde de chegada",
+    "lottery": "Sorteo entre quen se apunte",
+    "registration": "Prazo",
+    "opens": "abre {when}",
+    "closes": "pecha {when}",
+    "format": "Formato",
+    "team": "Equipos",
+    "team_of": "{count} xogadores por equipo",
+    "identity": "Control de identidade",
+    "identity_needed": "Compróbase a identidade ao inscribirse ou ao rexistrarse na tenda",
+    "at_store": "Inscrición só na tenda, non por TCG+",
+    "phone": "Teléfono da tenda",
+    "conditions": "Condicións",
+    "notes": "Notas da tenda",
+    "about": "Sobre o evento",
+    "changes": "Cambios rexistrados por TCG+"
+  },
   "tournaments": {
     "search": "Buscar cidade, país, organizador…",
     "export": "Exportar .ics",
@@ -326,7 +369,22 @@
   "events": {
     "search": "Buscar eventos…",
     "empty": "Aínda non hai eventos.",
-    "no_match": "Ningún evento coincide."
+    "no_match": "Ningún evento coincide.",
+    "order_switch": "Preme para ordenar por: {order}",
+    "order_soon": "Próximos primeiro",
+    "order_published": "Publicados recentemente",
+    "recently_published": "Publicados recentemente",
+    "coming_up": "Proximamente",
+    "on_now": "En curso",
+    "over": "Rematados",
+    "no_date": "Sen data",
+    "removed": "Retirados",
+    "level_store": "Tenda local",
+    "level_official_shop": "Official Shop",
+    "level_regional": "Rexional",
+    "level_major": "Maior",
+    "level_convention": "Convención",
+    "level_other": "Outros"
   },
   "product_category": {
     "others": "Outros",
@@ -385,6 +443,9 @@
     "needs_home": "Indica a túa localización da casa en Axustes para ver eventos de tenda preto de ti.",
     "empty": "Aínda non hai eventos de tenda a menos de {km} km. Búscanse en cada revisión.",
     "no_match": "Ningún evento de tenda coincide con estes filtros.",
+    "radius": "A menos de {km} km",
+    "radius_reset": "Volver a {km} km, o raio de Axustes",
+    "searching": "Buscando en TCG+…",
     "next": "próximo {when} · {events}"
   },
   "map": {
@@ -553,7 +614,7 @@
       "none": "Ningunha aínda: na lapela Tendas, fai clic no nome dunha tenda e despois en «Engadir ás tendas favoritas».",
       "store_id": "Tenda {id}",
       "remove_favourite": "Quitar das favoritas",
-      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; que tipos avisan, e os cambios, cancelacións, lembranzas e aperturas de inscrición, seguen os axustes de Avisos."
+      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; que tipos avisan, e os cambios, cancelacións, lembranzas e aperturas de inscrición, seguen os axustes de Avisos. A lapela Tendas pode amosar outro raio un tempo; un raio novo aquí volve ser o seu."
     },
     "system": {
       "title": "Sistema",
@@ -601,6 +662,7 @@
       "registered": "{name} está inscrito en {store}, {when}.",
       "waitlisted": "{store} está completo o {when}: {name} está na lista de espera.",
       "cancelled": "Inscrición de {name} en {store}, {when}, cancelada.",
+      "cancel_on_site": "TCG+ non acepta desde a app a cancelación de {name}. Abrindo o evento en TCG+ para cancelala alí.",
       "at_store": "{store} xestiona as inscricións pola súa conta, non a través de TCG+. Pregunta na tenda.",
       "not_open": "A inscrición para {store}, {when}, aínda non está aberta.",
       "closed": "TCG+ non admite inscricións para {store}, {when} (pechada, completa ou non dispoñible para a conta de {name}).",

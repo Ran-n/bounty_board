@@ -1,0 +1,10 @@
+# GitLab's shared runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
+check:
+  image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+  variables:
+    UV_LINK_MODE: copy
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - bash scripts/ci.sh lint

@@ -79,6 +79,8 @@
     "capacity": "Places",
     "lottery": "Lottery",
     "registration_opens_at": "Registration opens",
+    "end_date": "End date",
+    "registration_closes_at": "Registration closes",
     "cancelled": "Cancelled"
   },
   "alert": {
@@ -169,7 +171,7 @@
     "email": {
       "unreadable": "could not read the SMTP password: {error}",
       "no_password": "no SMTP password saved (Settings → Email)",
-      "failed": "SMTP delivery to {recipient} failed: {error}"
+      "failed": "SMTP delivery failed: {error}"
     },
     "telegram": {
       "unreadable": "could not read the bot token: {error}",
@@ -316,6 +318,47 @@
   "history": {
     "none": "No recorded changes."
   },
+  "details": {
+    "show": "Details",
+    "hide": "Hide details",
+    "tip": "Everything TCG+ shows about this event: players entered, format, conditions and notes",
+    "loading": "Reading the event from TCG+…",
+    "failed": "Couldn't read the event from TCG+: {error}",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "refresh_tip": "Read the event from TCG+ again",
+    "read_at": "Read from TCG+ at {when}",
+    "more": "More details",
+    "less": "Fewer details",
+    "more_tip": "Team size, phone, the store's conditions and notes, the event's description and its changes",
+    "status": {
+      "accepting": "Registration open",
+      "closed": "Registration closed",
+      "drawn": "Lottery drawn",
+      "running": "Under way",
+      "finished": "Finished"
+    },
+    "players_in": "players in",
+    "places_left": {"one": "{count} place left", "other": "{count} places left"},
+    "full": "FULL",
+    "entry_method": "Entry",
+    "first_come": "First come, first served",
+    "lottery": "Lottery among those who apply",
+    "registration": "Registration",
+    "opens": "opens {when}",
+    "closes": "closes {when}",
+    "format": "Format",
+    "team": "Teams",
+    "team_of": "{count} players per team",
+    "identity": "Identity check",
+    "identity_needed": "Players' identity is checked at entry or check-in",
+    "at_store": "Entry at the store only, not through TCG+",
+    "phone": "Store phone",
+    "conditions": "Conditions",
+    "notes": "Store notes",
+    "about": "About the event",
+    "changes": "Changes logged by TCG+"
+  },
   "tournaments": {
     "search": "Search city, country, organizer…",
     "export": "Export .ics",
@@ -326,7 +369,22 @@
   "events": {
     "search": "Search events…",
     "empty": "No events yet.",
-    "no_match": "No events match."
+    "no_match": "No events match.",
+    "order_switch": "Click to order by: {order}",
+    "order_soon": "Soon to happen",
+    "order_published": "Recently published",
+    "recently_published": "Recently published",
+    "coming_up": "Coming up",
+    "on_now": "On now",
+    "over": "Over",
+    "no_date": "No date",
+    "removed": "Removed",
+    "level_store": "Local store",
+    "level_official_shop": "Official Shop",
+    "level_regional": "Regional",
+    "level_major": "Major",
+    "level_convention": "Convention",
+    "level_other": "Other"
   },
   "product_category": {
     "others": "Other",
@@ -385,6 +443,9 @@
     "needs_home": "Set your home location in Settings to see store events near you.",
     "empty": "No store events within {km} km yet. They are looked up with every check.",
     "no_match": "No store events match these filters.",
+    "radius": "Within {km} km",
+    "radius_reset": "Back to {km} km, the radius in Settings",
+    "searching": "Searching TCG+…",
     "next": "next {when} · {events}"
   },
   "map": {
@@ -553,7 +614,7 @@
       "none": "None yet: on the Stores tab, click a store's name, then “Add to favourite stores”.",
       "store_id": "Store {id}",
       "remove_favourite": "Remove from favourites",
-      "note": "Store tournaments from Bandai TCG+, around your home location. Events within the alert radius (0 = favourites only) send alerts; which types alert, and changes, cancellations, reminders and registration openings, follow the settings under Alerts."
+      "note": "Store tournaments from Bandai TCG+, around your home location. Events within the alert radius (0 = favourites only) send alerts; which types alert, and changes, cancellations, reminders and registration openings, follow the settings under Alerts. The Stores tab can list another radius for a while; a new radius here is its default again."
     },
     "system": {
       "title": "System",
@@ -601,6 +662,7 @@
       "registered": "{name} is registered at {store}, {when}.",
       "waitlisted": "{store} is full on {when}: {name} is on the waiting list.",
       "cancelled": "{name}'s entry at {store}, {when}, is cancelled.",
+      "cancel_on_site": "TCG+ won't take {name}'s cancellation from the app. Opening the event on TCG+ to cancel there.",
       "at_store": "{store} takes entries itself, not through TCG+. Ask at the store.",
       "not_open": "Registration for {store}, {when}, hasn't opened yet.",
       "closed": "TCG+ isn't taking entries for {store}, {when} (closed, full or not for {name}'s account).",

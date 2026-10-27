@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.542042
-Revised: 2026/10/09 19:17:17.654879
+Revised: 2026/10/27 12:15:26.043976
 
 Stores tab and the Store events settings section, built on real data.
 """
@@ -13,13 +13,15 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from bounty_board import i18n
 from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.pricing import Money
 from bounty_board.ui.views.alerts import ICONS
+from bounty_board.ui.views.radius_filter import LABEL_WIDTH, RADIUS_STEPS_KM
 from bounty_board.ui.views.settings import SettingsView
 from bounty_board.ui.views.stores import StoresView
-from tests.fakes import HOME, MADRID, TOWN, store_event
-from tests.ui.conftest import texts, walk
+from tests.fakes import FAR, HOME, MADRID, TOWN, store_event
+from tests.ui.conftest import catalog, needs_windows_fonts, text_width, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -379,9 +381,12 @@ def test_settings_section_saves_radii_and_lists_favourites(fake_page, services, 
     for field in fields.values():
         field.update = lambda: None  # not on a real page
     radius = fields["Search within"]
-    radius.value = "60"
+    radius.value = "501"
     radius.on_blur(None)
     assert radius.error and services.settings.current.stores.radius_km == 25
+    radius.value = "60"  # past the 50 km the TCG+ website offers: the API takes it
+    radius.on_blur(None)
+    assert not radius.error and services.settings.current.stores.radius_km == 60
     radius.value = "10"
     radius.on_blur(None)
     assert services.settings.current.stores.radius_km == 10
@@ -392,6 +397,128 @@ def test_settings_section_saves_radii_and_lists_favourites(fake_page, services, 
     chip.on_delete(None)
     assert services.settings.current.stores.favourite_stores == []
     assert any("None yet" in t for t in texts(view.control))
+
+
+def test_a_new_radius_in_settings_is_the_stores_tabs_again(fake_page, services):
+    services.settings.update(lambda s: setattr(s.view.stores, "radius_km", 150))
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    radius = next(c for c in walk(view.control) if isinstance(c, ft.TextField) and c.label == "Search within")
+    radius.update = lambda: None
+    radius.value = "40"
+    radius.on_blur(None)
+    current = services.settings.current
+    assert current.stores.radius_km == 40 and current.view.stores.radius_km is None
+
+
+def _slider(view):
+    return next(c for c in walk(view.control) if isinstance(c, ft.Slider))
+
+
+def _slide_to(view, km, *, let_go=True):
+    slider = _slider(view)
+    slider.value = view._radius._steps.index(km)
+    slider.on_change(None)
+    if let_go:
+        slider.on_change_end(None)
+
+
+def _reset_button(view):
+    return next(c for c in walk(view.control) if isinstance(c, ft.IconButton) and c.icon == ft.Icons.RESTART_ALT)
+
+
+@pytest.fixture
+def around(wired, settings, clock):
+    """Events 1.3, 22 and 127 km from home, all stored by a search that reached far enough."""
+    settings.update(lambda s: setattr(s, "home", HOME))
+    settings.update(lambda s: setattr(s.view.stores, "radius_km", 150))
+    wired.store_source.returns(
+        store_event(1), store_event(2, store_id=30, store_name="Hobby Port", where=TOWN), store_event(3, where=FAR)
+    )
+    wired.stores.update()
+    settings.update(lambda s: setattr(s.view.stores, "radius_km", None))
+    return wired
+
+
+def _listed(view):
+    return [v.event.id for v in view.visible()]
+
+
+def test_the_radius_slider_filters_the_list_as_it_moves(fake_page, services, around):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert _listed(view) == [1, 2] and "Within 25 km" in texts(view.control)
+    _slide_to(view, 10, let_go=False)
+    assert _listed(view) == [1] and "Within 10 km" in texts(view.control)
+    assert services.settings.current.view.stores.radius_km is None  # saved only once let go
+    _slide_to(view, 150, let_go=False)
+    assert _listed(view) == [1, 2, 3]
+
+
+def test_letting_go_of_the_slider_remembers_the_radius_and_the_reset_forgets_it(fake_page, services, around):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert _reset_button(view).disabled  # on the radius in settings already
+    _slide_to(view, 10)
+    assert services.settings.current.view.stores.radius_km == 10
+    reset = _reset_button(view)
+    assert not reset.disabled and reset.tooltip == "Back to 25 km, the radius in Settings"
+    again = StoresView(fake_page, services)  # a new run
+    again.refresh()
+    assert _listed(again) == [1] and "Within 10 km" in texts(again.control)
+    _reset_button(again).on_click(None)
+    assert services.settings.current.view.stores.radius_km is None and _listed(again) == [1, 2]
+    assert _reset_button(again).disabled
+
+
+def test_sliding_back_onto_the_radius_in_settings_forgets_the_pick(fake_page, services, around):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    _slide_to(view, 50)
+    _slide_to(view, 25)
+    assert services.settings.current.view.stores.radius_km is None
+
+
+def test_the_slider_has_a_stop_on_a_radius_typed_in_settings(fake_page, services, around):
+    services.settings.update(lambda s: setattr(s.stores, "radius_km", 42))
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert 42 in view._radius._steps and "Within 42 km" in texts(view.control)
+
+
+def test_widening_past_the_area_searched_searches_tcg_plus_at_once(fake_page, services, wired, settings):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(store_event(1), store_event(3, where=FAR))
+    wired.stores.update()  # 25 km around home
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert _listed(view) == [1]
+    _slide_to(view, 10)
+    assert not wired.scheduler.checking_stores  # already searched
+    _slide_to(view, 150)
+    assert wired.scheduler.checking_stores and view._searching.visible and "Searching TCG+…" in texts(view.control)
+    wired.scheduler.run_once()  # the worker thread's next turn
+    assert wired.store_source.searches[-1][1] == 150
+    view.refresh()  # the scheduler's listeners refresh the open tab
+    assert _listed(view) == [1, 3] and not view._searching.visible
+
+
+def test_widening_without_a_home_or_with_store_events_off_searches_nothing(fake_page, services, wired, settings):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    _slide_to(view, 150)
+    settings.update(lambda s: setattr(s, "home", HOME))
+    settings.update(lambda s: setattr(s.stores, "enabled", False))
+    _slide_to(view, 300)
+    assert not wired.scheduler.checking_stores and wired.store_source.searches == []
+
+
+def test_the_empty_list_names_the_radius_on_the_slider(fake_page, services, settings):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    settings.update(lambda s: setattr(s.view.stores, "radius_km", 75))
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert any("No store events within 75 km" in t for t in texts(view.control))
 
 
 def test_settings_switches_save(fake_page, services):
@@ -409,3 +536,12 @@ def test_settings_switches_save(fake_page, services):
 def test_every_store_alert_kind_has_an_icon():
     store_kinds = [k for k in AlertKind if "store" in k.value]
     assert len(store_kinds) == 6 and all(k in ICONS for k in store_kinds)
+
+
+@pytest.mark.regression
+@needs_windows_fonts
+@pytest.mark.parametrize("language", sorted(i18n.LANGUAGES))
+def test_the_radius_label_fits_on_one_line_in_every_language(language):
+    """ "A menos de 500 km" (es, gl) used to be wider than its 100 px label and wrap under the slider."""
+    text = catalog(language)["stores"]["radius"]
+    assert max(text_width(language, text.format(km=km), 13) for km in RADIUS_STEPS_KM) <= LABEL_WIDTH

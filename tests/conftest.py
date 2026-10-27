@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/10 14:08:44.833861
+Revised: 2026/10/19 13:05:16.667520
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
@@ -31,6 +31,7 @@ from bounty_board.application.product_pictures import ProductPictures  # noqa: E
 from bounty_board.application.products import Products  # noqa: E402
 from bounty_board.application.scheduler import Scheduler  # noqa: E402
 from bounty_board.application.store_entries import StoreEntries  # noqa: E402
+from bounty_board.application.store_event_details import StoreEventPages  # noqa: E402
 from bounty_board.application.store_events import StoreEvents  # noqa: E402
 from bounty_board.application.ticket_prices import TicketPrices  # noqa: E402
 from bounty_board.application.timed_alerts import TimedAlerts  # noqa: E402
@@ -45,6 +46,7 @@ from tests.fakes import (  # noqa: E402
     FakeSettings,
     FakeSignInWindow,
     FakeSource,
+    FakeStoreEventDetails,
     FakeStoreSource,
     FakeTcgPlusApi,
     FakeTicketPages,
@@ -120,6 +122,8 @@ class Wired:
     sign_in_window: FakeSignInWindow
     vault: FakeVault
     entries: StoreEntries
+    store_details: FakeStoreEventDetails
+    store_pages: StoreEventPages
 
 
 @pytest.fixture
@@ -127,6 +131,7 @@ def wired(uow, settings, clock):
     source, notifier, geocoder = FakeSource(), FakeNotifier(), FakeGeocoder()
     store_source = FakeStoreSource()
     stores = StoreEvents(uow, store_source, settings, clock)
+    store_details = FakeStoreEventDetails()
     product_source = FakeProductSource()
     products = Products(uow, product_source, settings, clock)
     dispatcher = Dispatcher(uow, [notifier], settings, clock, fallback_link=EVENTS_URL)
@@ -151,6 +156,7 @@ def wired(uow, settings, clock):
         prices,
         pictures,
         products,
+        stores,
         settings,
         clock,
         tick_seconds=0.01,
@@ -180,4 +186,6 @@ def wired(uow, settings, clock):
         sign_in_window=sign_in_window,
         vault=vault,
         entries=entries,
+        store_details=store_details,
+        store_pages=StoreEventPages(store_details, clock),
     )

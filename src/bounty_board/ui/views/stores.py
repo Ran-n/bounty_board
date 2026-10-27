@@ -2,16 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/10/10 15:35:15.521791
+Revised: 2026/10/27 12:13:24.740849
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
 event series, time, address, distance, entry fee, places and registration
 opening, and a chip per player signed in to TCG+ to register or cancel
-them (``store_entry``). Search, the registered filter (every event, those
+them (``store_entry``), and a Details button that unfolds everything the
+TCG+ app shows for the event (``store_details``). Search, the registered filter (every event, those
 anyone signed in to TCG+ is entered in, or one player's), the event type menu
 (a checklist with how many events of each type the other filters leave),
-"Favourites only" and "Show past" are remembered between runs. "Map" opens
+"Favourites only", "Show past" and the radius are remembered between runs.
+The radius slider filters the list as it moves; letting go of it past the
+area already searched searches TCG+ again at once (``radius_filter``). "Map" opens
 the app's Map tab on the store (Google Maps only when it has no coordinates).
 
 Clicking a store's name opens its page in place of the list: address,
@@ -39,7 +42,9 @@ from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.check_menu import CheckMenu
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
 from bounty_board.ui.views.player_filter import PlayerFilter
+from bounty_board.ui.views.radius_filter import RadiusFilter
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
+from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
 
 
@@ -52,6 +57,7 @@ class StoresView:
         self._show_on_map = show_on_map or (lambda v: self._open(maps_link(v.event.address)))
         self._cards = CardCache()
         self._entry = EntryActions(page, services, self._render_and_update)
+        self._details = EventDetails(page, services, self._render_and_update)
         saved = services.settings.current.view.stores
         self._views: list[StoreEventView] = []
         self._expanded: set[int] = set()
@@ -88,19 +94,33 @@ class StoresView:
             t("entry.filter.tip"),
             t("entry.filter.needs_players"),
         )
+        self._radius = RadiusFilter(services.settings, self._radius_moved, self._radius_picked)
+        self._searching = ft.Row(
+            [ft.ProgressRing(width=14, height=14, stroke_width=2), ft.Text(t("stores.searching"), size=12)],
+            spacing=6,
+            visible=False,
+        )
         self._count = ft.Text(size=12, color=tk.MUTED)
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         self._filters = ft.Column(
             [
                 ft.Row([self._search, self._registered, self._types.control], spacing=8),
-                ft.Row([self._favourites, self._past, ft.Container(expand=True), self._count]),
+                ft.Row([
+                    self._favourites,
+                    self._past,
+                    self._radius.control,
+                    ft.Container(expand=True),
+                    self._searching,
+                    self._count,
+                ]),
             ],
             spacing=10,
         )
         self.control = ft.Column([self._filters, self._list], expand=True, spacing=10)
 
     def refresh(self) -> None:
-        self._views = self._s.board.store_events()
+        self._radius.sync()
+        self._views = self._s.board.store_events(self._radius.km)
         self._entry.refresh()
         self._render()
 
@@ -145,6 +165,8 @@ class StoresView:
         self._changed()
 
     def _render(self) -> None:
+        scheduler = self._s.scheduler
+        self._searching.visible = scheduler.checking_stores or scheduler.checking
         if self._registered_filter.set_players(self._entry.players):
             self._save()  # the player is signed out or gone: back to every event, and remembered so
         kinds = store_event_kinds(v.event for v in self._views)
@@ -155,9 +177,11 @@ class StoresView:
             self._store = None  # no longer listed near home: back to the list
         self._filters.visible = not own
         if own:
+            self._details.load_open(v.event.id for v in own)
             self._list.controls = self._store_page(own)
         else:
             shown = self.visible()
+            self._details.load_open(v.event.id for v in shown)
             self._count.value = t("count.of", shown=len(shown), total=tn("count.store_events", len(self._views)))
             self._list.controls = self._items(shown) or [
                 tk.empty_state(self._empty_text(), ft.Icons.STOREFRONT_OUTLINED)
@@ -193,6 +217,7 @@ class StoresView:
             opens is not None and opens <= now,
             tuple(history) if history is not None else None,
             self._entry.key(v),
+            self._details.key(v),
         )
         return self._cards.get(key, lambda: self._card(v, now, today, history, in_store))
 
@@ -276,7 +301,7 @@ class StoresView:
         if not stores.home.is_set:
             return t("stores.needs_home")
         if not self._views:
-            return t("stores.empty", km=stores.stores.radius_km)
+            return t("stores.empty", km=self._radius.km)
         if self._registered_filter.picked() is not None and self._without_registered_filter():
             return t("entry.filter.empty")
         return t("stores.no_match")
@@ -316,6 +341,7 @@ class StoresView:
                 ),
                 *self._entry.row(v, now),
                 self._actions(v, history is not None, in_store),
+                *self._details.panel(v),
                 *([history_panel(history)] if history is not None else []),
             ],
             spacing=3,
@@ -353,6 +379,7 @@ class StoresView:
                 tooltip=t("card.tcg_plus_tip"),
                 on_click=lambda _: self._open(e.link),
             ),
+            self._details.button(v),
         ]
         if not in_store:  # the store page has these once, in its header
             buttons.append(
@@ -377,8 +404,7 @@ class StoresView:
 
     def _toggle_favourite(self, store_id: int) -> None:
         self._s.stores.toggle_favourite(store_id)
-        self._views = self._s.board.store_events()
-        self._render_and_update()
+        self._reload_and_update()
 
     def _back(self) -> None:
         self.open_store(None)
@@ -389,6 +415,22 @@ class StoresView:
 
     def _save(self) -> None:
         self._s.settings.update(self.save_into)
+
+    def _radius_moved(self) -> None:
+        """The list follows the slider as it moves, from what is stored."""
+        self._reload_and_update()
+
+    def _reload_and_update(self) -> None:
+        self._views = self._s.board.store_events(self._radius.km)
+        self._render_and_update()
+
+    def _radius_picked(self) -> None:
+        """Search TCG+ again when the radius now reaches past the area searched last."""
+        settings = self._s.settings.current
+        wanted = settings.store_search_radius_km
+        if settings.stores.enabled and settings.home.is_set and not self._s.stores.covers(wanted):
+            self._s.scheduler.trigger_stores_check()
+        self._render_and_update()
 
     def _changed(self) -> None:
         self._save()

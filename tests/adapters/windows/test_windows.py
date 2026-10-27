@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/10/10 14:08:44.975167
+Revised: 2026/10/27 12:16:33.916712
 """
 
 import logging
@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from bounty_board.adapters.windows import single_instance
 from bounty_board.adapters.windows.autostart import RUN_KEY, VALUE_NAME, RegistryAutostart, launch_command
 from bounty_board.adapters.windows.browsers import CLIENTS_KEY, DETACHED, RegistryBrowsers, executable
 from bounty_board.adapters.windows.icon import draw_icon, draw_tray_icon, write_ico
@@ -126,6 +127,23 @@ def test_unknown_message_is_ignored(tmp_path):
         assert not shown.wait(0.5)
     finally:
         instance.release()
+
+
+@pytest.mark.regression
+def test_a_silent_connection_does_not_block_the_next_launch(tmp_path, monkeypatch):
+    """A connection that never sent anything used to hold the listener, so a second launch was never shown."""
+    monkeypatch.setattr(single_instance, "READ_TIMEOUT_S", 0.2)
+    first, second = SingleInstance(tmp_path / "s.lock"), SingleInstance(tmp_path / "s.lock")
+    shown = threading.Event()
+    assert first.acquire()
+    first.listen(shown.set)
+    try:
+        port = int((tmp_path / "s.port").read_text(encoding="ascii"))
+        with socket.create_connection(("127.0.0.1", port), timeout=3):
+            assert second.ask_existing_to_show()
+            assert shown.wait(3)
+    finally:
+        first.release()
 
 
 def test_icon_drawing(tmp_path):
@@ -303,3 +321,70 @@ def test_tray_menu_labels_follow_the_language_once_relabelled(monkeypatch):
     tray.relabel()
     assert rebuilt == [[t("tray.open"), t("tray.check"), t("tray.quit")]]
     assert t("tray.quit") != "Quit"
+
+
+class _FakeIcon:
+    """Stands in for ``pystray.Icon``: ``run`` blocks until ``stop``, like the real message loop."""
+
+    def __init__(self, *args, hang=False) -> None:
+        self.title = ""
+        self._stopped = threading.Event()
+        self._hang = hang
+
+    def run(self) -> None:
+        self._stopped.wait(10)
+
+    def stop(self) -> None:
+        if not self._hang:
+            self._stopped.set()
+
+
+def _tray(monkeypatch, hang=False) -> TrayIcon:
+    from bounty_board.adapters.windows import tray as tray_module
+
+    monkeypatch.setattr(tray_module.pystray, "Icon", lambda *a: _FakeIcon(*a, hang=hang))
+    return TrayIcon(on_open=lambda: None, on_check=lambda: None, on_quit=lambda: None)
+
+
+def test_tray_menu_items_call_their_handlers():
+    called = []
+    tray = TrayIcon(
+        on_open=lambda: called.append("open"),
+        on_check=lambda: called.append("check"),
+        on_quit=lambda: called.append("quit"),
+    )
+    items = [item for item in tray._icon.menu if item.text != "- - - -"]
+    for item in items:
+        item(tray._icon)
+    assert called == ["open", "check", "quit"]
+    assert items[0].default
+
+
+def test_tray_starts_on_its_own_thread_and_stops_cleanly(monkeypatch, caplog):
+    tray = _tray(monkeypatch)
+    with caplog.at_level(logging.INFO, "bounty_board.adapters.windows.tray"):
+        tray.start()
+        assert tray._thread.is_alive() and tray._thread.name == "bounty-board-tray" and tray._thread.daemon
+        tray.stop()
+    assert not tray._thread.is_alive()
+    assert [r.message for r in caplog.records] == ["tray icon started", "tray icon stopped"]
+
+
+def test_tray_stopped_before_it_started_is_fine(monkeypatch):
+    _tray(monkeypatch).stop()
+
+
+def test_tray_thread_that_will_not_stop_is_logged(monkeypatch, caplog):
+    tray = _tray(monkeypatch, hang=True)
+    tray.start()
+    monkeypatch.setattr(tray._thread, "join", lambda timeout: None)
+    with caplog.at_level(logging.ERROR, "bounty_board.adapters.windows.tray"):
+        tray.stop()
+    assert "tray thread did not stop" in caplog.text
+    tray._icon._stopped.set()
+
+
+def test_tray_tooltip_is_cut_to_what_windows_shows(monkeypatch):
+    tray = _tray(monkeypatch)
+    tray.set_tooltip("x" * 300)
+    assert tray._icon.title == "x" * 120

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.458383
-Revised: 2026/10/04 16:56:05.756566
+Revised: 2026/10/19 12:47:19.419232
 """
 
 import datetime as dt
@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from bounty_board.domain.dates import DateRange, parse_date_range
+from bounty_board.domain.dates import DateRange, Period, parse_date_range, parse_period
 
 
 @pytest.mark.parametrize(
@@ -71,3 +71,43 @@ def test_formatted_ranges_round_trip(start, extra_days):
 def test_never_raises_on_arbitrary_text(text):
     result = parse_date_range(text)
     assert result is None or result.start <= result.end
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end"),
+    [
+        ("January 15-17, 2027​", dt.date(2027, 1, 15), dt.date(2027, 1, 17)),
+        ("October 1 – December 31, 2026", dt.date(2026, 10, 1), dt.date(2026, 12, 31)),
+        ("Starting August 13, 2026", dt.date(2026, 8, 13), None),
+        ("January 2027", dt.date(2027, 1, 1), dt.date(2027, 1, 31)),
+        ("August - September 2026", dt.date(2026, 8, 1), dt.date(2026, 9, 30)),
+        ("August-September 2026", dt.date(2026, 8, 1), dt.date(2026, 9, 30)),
+        ("Sep – Oct, 2026", dt.date(2026, 9, 1), dt.date(2026, 10, 31)),
+        ("March 2026 – March 2027", dt.date(2026, 3, 1), dt.date(2027, 3, 31)),
+        ("December - January 2027", dt.date(2026, 12, 1), dt.date(2027, 1, 31)),
+        ("February 2028", dt.date(2028, 2, 1), dt.date(2028, 2, 29)),
+        ("August 2026 onwards", dt.date(2026, 8, 1), None),
+        ("October 2026 –", dt.date(2026, 10, 1), None),
+    ],
+)
+def test_parse_period_reads_event_page_periods(text, start, end):
+    assert parse_period(text) == Period(start, end)
+
+
+@pytest.mark.parametrize("text", ["", "TBA", "2026", "Event Season 2026", "Every weekend"])
+def test_parse_period_without_a_month_and_year_gives_none(text):
+    assert parse_period(text) is None
+
+
+def test_period_has_ended_only_after_its_end():
+    period = Period(dt.date(2026, 10, 1), dt.date(2026, 10, 31))
+    assert not period.has_ended(dt.date(2026, 10, 31))
+    assert period.has_ended(dt.date(2026, 11, 1))
+    assert not Period(dt.date(2026, 1, 1), None).has_ended(dt.date(2099, 1, 1))
+
+
+@pytest.mark.property
+@given(st.text(max_size=60))
+def test_parse_period_never_raises_and_never_ends_before_it_starts(text):
+    result = parse_period(text)
+    assert result is None or result.end is None or result.start <= result.end

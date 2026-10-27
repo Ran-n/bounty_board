@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.839588
-Revised: 2026/10/10 14:08:43.839588
+Revised: 2026/10/19 12:49:38.231993
 
-The All events tab: the search narrows the cards and is saved, and so is "Show removed".
+The All events tab: the search narrows the cards and is saved, and so are "Show removed", the order and the
+level chips.
 """
 
 import pytest
@@ -46,3 +47,21 @@ def test_show_removed_is_saved(tab, data):
     wait_until(lambda: _filters(data)["show_removed"], "show_removed saved as on")
     tab.click(*Events.SHOW_REMOVED)
     wait_until(lambda: not _filters(data)["show_removed"], "show_removed saved as off")
+
+
+def test_the_order_button_switches_and_is_saved(tab, data):
+    before = tab.shot(settle=0)
+    tab.click(*Events.ORDER)
+    wait_until(lambda: _filters(data)["order"] == "published", "the order saved as recently published")
+    assert changed(tab, before, tab.shot(settle=0.3), Events.LIST) > 0.5, "the group title did not change"
+    tab.click(*Events.ORDER)
+    wait_until(lambda: _filters(data)["order"] == "soon", "the order saved as soon to happen")
+
+
+def test_a_level_chip_narrows_the_cards_and_is_saved(tab, data):
+    before = tab.shot(settle=0)
+    tab.click(*Events.REGIONAL)
+    wait_until(lambda: _filters(data)["levels"] == ["major"], "Regional unpicked")
+    assert changed(tab, before, tab.shot(settle=0.3), Events.LIST) > 2, "the cards did not change"
+    tab.click(*Events.REGIONAL)
+    wait_until(lambda: _filters(data)["levels"] is None, "every level picked again")

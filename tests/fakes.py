@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/10 14:08:44.903349
+Revised: 2026/10/19 12:51:49.785969
 
 Test doubles for the application ports.
 """
@@ -25,6 +25,7 @@ from bounty_board.domain.pricing import Money
 from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
 from bounty_board.domain.products import Product, ProductDetails
 from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_event_details import EventStatus, LoggedChange, StoreEventDetails
 from bounty_board.domain.store_events import StoreEvent, StoreListing
 
 START = dt.datetime(2026, 10, 4, 10, 0, tzinfo=dt.UTC)
@@ -153,6 +154,22 @@ class FakeStoreSource:
         self.result = StoreListing(list(events), complete)
 
 
+class FakeStoreEventDetails:
+    """Event pages by TCG+ ID; a missing ID, or one mapped to an exception, raises like an unreadable page.
+    Reads are recorded."""
+
+    def __init__(self) -> None:
+        self.pages: dict[int, StoreEventDetails | Exception] = {}
+        self.reads: list[int] = []
+
+    def details(self, event_id: int) -> StoreEventDetails:
+        self.reads.append(event_id)
+        page = self.pages.get(event_id, SourceError(f"TCG+ event {event_id}: HTTP 404"))
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+
 class FakeProductSource:
     """The product list; ``result`` may be an exception to raise. Reads are counted."""
 
@@ -236,6 +253,7 @@ class FakeTcgPlusApi:
         self.renewals: dict[str, str] = {}
         self.conditions_for: dict[int, EntryConditions] = {}
         self.answer = EntryResult(EntryOutcome.REGISTERED)
+        self.cancel_answer = EntryResult(EntryOutcome.CANCELLED)
         self.entries: dict[str, set[int]] = {}
         self.down: SourceError | None = None
         self.calls: list[tuple[str, str, int]] = []
@@ -267,8 +285,9 @@ class FakeTcgPlusApi:
     def cancel(self, token: str, event_id: int) -> EntryResult:
         account = self._check(token)
         self.calls.append(("cancel", account.player_name, event_id))
-        self.entries.get(account.account_id, set()).discard(event_id)
-        return EntryResult(EntryOutcome.CANCELLED)
+        if self.cancel_answer.outcome is EntryOutcome.CANCELLED:
+            self.entries.get(account.account_id, set()).discard(event_id)
+        return self.cancel_answer
 
     def entered(self, token: str) -> set[int]:
         return set(self.entries.get(self._check(token).account_id, set()))
@@ -425,6 +444,40 @@ def store_event(
         store_link="https://dragon.test",
         listed_at=listed_at,
     )
+
+
+def store_event_details(
+    event_id: int = 101,
+    applicants: int = 5,
+    capacity: int | None = 16,
+    full: bool = False,
+    lottery: bool = False,
+    status: EventStatus = EventStatus.ACCEPTING,
+    changes: tuple[LoggedChange, ...] = (),
+    banner_url: str = "",
+    **more: object,
+) -> StoreEventDetails:
+    values: dict[str, object] = dict(
+        event_id=event_id,
+        status=status,
+        applicants=applicants,
+        capacity=capacity,
+        full=full,
+        lottery=lottery,
+        registration_opens_at=dt.datetime(2026, 9, 1, 17, tzinfo=dt.UTC),
+        registration_closes_at=None,
+        formats=("Constructed : Standard Regulation",),
+        team_size=1,
+        conditions="Themed Battle: Four Emperors leaders only",
+        notes="Doors open 30 minutes early",
+        description="For more information, see the official website.",
+        phone="986 000 000",
+        banner_url=banner_url,
+        identity_check=False,
+        at_store_only=False,
+        changes=changes,
+    )
+    return StoreEventDetails(**(values | more))  # type: ignore[arg-type]
 
 
 def product(

@@ -14,7 +14,7 @@ dependencies = [
     "httpx>=0.28",
     "keyring>=25",
     "pystray>=0.19",
-    "pillow>=11.1",
+    "pillow>=13.0",
     "blake3>=1.0",
     "tzdata>=2025.2",
     "pywebview>=6.2",
@@ -50,6 +50,7 @@ pythonpath = ["."]
 addopts = "--import-mode=importlib -m 'not live and not desktop and not desktop_real'"
 markers = [
     "property: hypothesis-driven property-based test",
+    "regression: pins a bug that was fixed; fails on the code before the fix",
     "ui: builds real Flet control trees against a fake Page",
     "live: reads the real official site; deselected unless run with -m live",
     "desktop: opens the real window and drives it with posted messages (your mouse and keyboard are left alone); deselected unless run with -m desktop",
@@ -63,9 +64,11 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
+fail_under = 98
 
 [tool.ruff]
 src = ["src"]
+extend-exclude = ["old"]
 target-version = "py314"
 line-length = 120
 preview = true

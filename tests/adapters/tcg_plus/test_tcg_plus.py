@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.398978
-Revised: 2026/10/06 11:06:26.398978
+Revised: 2026/10/19 13:05:15.251962
 
 Bandai TCG+ adapter: reading the event list JSON, and the paged, radius-limited
 search against the API (mocked with respx).
@@ -18,7 +18,7 @@ import respx
 
 from bounty_board.adapters.official_site.client import FetchError, SiteClient
 from bounty_board.adapters.tcg_plus.parser import ResponseError, parse_event, parse_event_list
-from bounty_board.adapters.tcg_plus.source import API_URL, MAX_PAGES, PAGE_SIZE, TcgPlusEvents, search_radius
+from bounty_board.adapters.tcg_plus.source import API_URL, MAX_PAGES, PAGE_SIZE, TcgPlusEvents
 from bounty_board.application.ports.site import SiteLayoutError
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.pricing import Money
@@ -109,18 +109,13 @@ def test_unexpected_response_shape_is_an_error(payload):
         parse_event_list(payload)
 
 
-@pytest.mark.parametrize(("wanted", "asked"), [(1, 5), (5, 5), (6, 10), (25, 25), (30, 50), (50, 50), (80, None)])
-def test_search_radius_is_the_smallest_offered_that_covers_it(wanted, asked):
-    assert search_radius(wanted) == asked
-
-
 @respx.mock
 def test_search_sends_the_area_and_dates(tcg, payload):
     route = respx.get(API_URL).respond(200, json=payload)
     listing = tcg.search(CENTRE, 20, FIRST, LAST)
     assert listing.complete and [e.id for e in listing.events] == [7566069, 7803030]
     query = parse_qs(urlsplit(str(route.calls[0].request.url)).query)
-    assert query["game_title_id"] == ["4"] and query["distance"] == ["25"]
+    assert query["game_title_id"] == ["4"] and query["distance"] == ["20"]
     assert query["current_lat"] == ["42.2406"] and query["current_lng"] == ["-8.7207"]
     assert query["start_date"] == ["2026-10-06"] and query["end_date"] == ["2026-12-05"]
     assert query["offset"] == ["0"] and query["limit"] == [str(PAGE_SIZE)]
@@ -145,11 +140,12 @@ def test_search_stops_after_max_pages_and_says_so(tcg, caplog):
     assert "more than" in caplog.text
 
 
+@pytest.mark.parametrize("radius", [1, 30, 80, 500])
 @respx.mock
-def test_search_without_a_matching_radius_sends_none(tcg):
+def test_search_sends_the_radius_asked_for_not_just_the_websites_choices(tcg, radius):
     route = respx.get(API_URL).respond(200, json=_page([], 0))
-    tcg.search(CENTRE, 80, FIRST, LAST)
-    assert "distance" not in parse_qs(urlsplit(str(route.calls[0].request.url)).query)
+    tcg.search(CENTRE, radius, FIRST, LAST)
+    assert parse_qs(urlsplit(str(route.calls[0].request.url)).query)["distance"] == [str(radius)]
 
 
 @respx.mock

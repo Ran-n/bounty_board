@@ -2,21 +2,21 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.249938
-Revised: 2026/10/09 19:08:55.135461
+Revised: 2026/10/19 13:05:14.829476
 
 Settings: store events from Bandai TCG+ (search radius, alert radius,
-favourite stores). Which store event types alert is under Alerts.
+favourite stores). Which store event types alert is under Alerts. A new
+search radius is the default again on the Stores tab too, which can pick
+another one for a while.
 """
 
 import flet as ft
 
 from bounty_board.application.services import AppServices
-from bounty_board.domain.preferences import STORE_SEARCH_RADII_KM
+from bounty_board.domain.preferences import MAX_STORE_RADIUS_KM, Settings
 from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting
-
-MAX_RADIUS_KM = STORE_SEARCH_RADII_KM[-1]
 
 
 def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
@@ -48,6 +48,13 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
         render_favourites()
         page.update()
 
+    def save_radius(km: int) -> None:
+        def change(s: Settings) -> None:
+            s.stores.radius_km = km
+            s.view.stores.radius_km = None  # the Stores tab follows the new default
+
+        settings.update(change)
+
     render_favourites()
     numbers = ft.Row(
         [
@@ -55,15 +62,15 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
                 t("settings.stores.search_within"),
                 current.radius_km,
                 1,
-                MAX_RADIUS_KM,
-                saver(settings, "stores.radius_km"),
+                MAX_STORE_RADIUS_KM,
+                save_radius,
                 "km",
             ),
             int_setting(
                 t("settings.stores.alert_within"),
                 current.alert_radius_km,
                 0,
-                MAX_RADIUS_KM,
+                MAX_STORE_RADIUS_KM,
                 saver(settings, "stores.alert_radius_km"),
                 "km",
             ),

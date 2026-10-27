@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/10/10 01:55:05.692816
+Revised: 2026/10/19 12:40:37.900404
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -263,6 +263,13 @@ def test_a_refused_cancellation_keeps_the_entry(signed_in, two):
     signed_in.entries.register(two.ran, 5)
     signed_in.tcg_plus.cancel = lambda token, event_id: EntryResult(EntryOutcome.REFUSED, "too late")
     assert signed_in.entries.cancel(two.ran, 5).outcome is EntryOutcome.REFUSED
+    assert signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_a_cancellation_left_to_the_site_keeps_the_entry(signed_in, two):
+    signed_in.entries.register(two.ran, 5)
+    signed_in.tcg_plus.cancel_answer = EntryResult(EntryOutcome.CANCEL_ON_SITE)
+    assert signed_in.entries.cancel(two.ran, 5).outcome is EntryOutcome.CANCEL_ON_SITE
     assert signed_in.entries.entered(two.ran, 5) is True
 
 

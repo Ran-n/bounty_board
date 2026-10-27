@@ -2,18 +2,21 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/10 15:35:15.970163
+Revised: 2026/10/27 12:15:25.751240
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
 """
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
 
+from bounty_board import i18n
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.notification_setup import NotificationSetup
@@ -52,6 +55,7 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog):
         pictures=wired.pictures,
         players=Players(uow, clock),
         stores=wired.stores,
+        store_pages=wired.store_pages,
         products=wired.products,
         product_pictures=wired.product_pictures,
         entries=wired.entries,
@@ -79,6 +83,17 @@ def seeded(wired):
     return wired
 
 
+class SavePicker:
+    """Stands in for ``ft.FilePicker`` and its Windows save dialog: answers ``answer`` and records what was asked."""
+
+    answer: str | None = None
+    asked: list[dict] = []
+
+    async def save_file(self, **options):
+        SavePicker.asked.append(options)
+        return SavePicker.answer
+
+
 def walk(control):
     """Every control in a tree, depth first."""
     yield control
@@ -98,3 +113,24 @@ def texts(control) -> list[str]:
 def zoom_map(view, zoom: float) -> None:
     """Report a camera zoom to the Map tab, as the window does while the user zooms."""
     view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom)))
+
+
+LOCALES = Path(i18n.__file__).parent / "locales"
+SEGOE_UI = Path("C:/Windows/Fonts/segoeui.ttf")
+"""Flutter's text font on Windows; Japanese falls back to Yu Gothic."""
+YU_GOTHIC = Path("C:/Windows/Fonts/YuGothM.ttc")
+needs_windows_fonts = pytest.mark.skipif(
+    not (SEGOE_UI.exists() and YU_GOTHIC.exists()), reason="needs the Windows fonts"
+)
+
+
+def catalog(language: str) -> dict:
+    """A language's text catalog, as shipped."""
+    return json.loads((LOCALES / f"{language}.json").read_text(encoding="utf-8"))
+
+
+def text_width(language: str, text: str, size: float) -> float:
+    """How wide the window draws ``text`` at ``size`` in ``language``'s font, in logical pixels."""
+    from PIL import ImageFont
+
+    return ImageFont.truetype(str(YU_GOTHIC if language == "ja" else SEGOE_UI), size).getlength(text)

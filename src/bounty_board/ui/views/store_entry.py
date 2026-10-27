@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/10/10 15:35:15.443405
+Revised: 2026/10/19 12:40:37.593347
 
 Entering store events from the app, shared by the Stores tab and the Map
 tab's store panel: a "Register on TCG+:" label, then one chip per player
@@ -35,7 +35,7 @@ from bounty_board.ui import toolkit as tk
 
 logger = logging.getLogger("bounty_board.ui.views.store_entry")
 
-FINISH_ON_SITE = {EntryOutcome.NEEDS_SITE, EntryOutcome.NEEDS_ADDRESS}
+FINISH_ON_SITE = {EntryOutcome.NEEDS_SITE, EntryOutcome.NEEDS_ADDRESS, EntryOutcome.CANCEL_ON_SITE}
 """Outcomes after which the event's TCG+ page is opened to finish there."""
 GOOD = {EntryOutcome.REGISTERED, EntryOutcome.WAITLISTED, EntryOutcome.CANCELLED}
 

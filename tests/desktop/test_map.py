@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.910237
-Revised: 2026/10/10 14:29:26.953815
+Revised: 2026/10/19 13:10:46.215197
 
 The Map tab: a tournament pin opens its panel beside the map, the zoom
 buttons zoom, "Show every pin" frames every pin again, and "Store events" and the region chips change the pins and
-are saved.
+are saved. A store event's Details unfold in the store panel, read from (the test world's) TCG+, and are saved
+as open.
 """
 
 import pytest
@@ -76,3 +77,34 @@ def test_a_region_chip_is_saved(tab, data):
     wait_until(lambda: "Oceania" not in (_filters(data)["regions"] or ["Oceania"]), "Oceania left out and saved")
     tab.click(*Map.REGION_OCEANIA)
     wait_until(lambda: "Oceania" in (_filters(data)["regions"] or ["Oceania"]), "Oceania back and saved")
+
+
+def test_store_event_details_unfold_in_the_store_panel_and_are_saved(tab, data):
+    tab.click(*Map.STORE_EVENTS)
+    wait_until(lambda: _filters(data)["stores"], "store events on the map saved as on")
+    tab.click(*Map.SHOW_ALL)  # the opening view, whatever earlier tests left
+    rest(tab)
+    tab.shot(settle=2.0)
+    tab.click(*Map.HOME_CLUSTER)
+    rest(tab)
+    tab.shot(settle=1.5)
+    tab.click(*Map.DRAGON_CARDS_PIN)
+    rest(tab)
+    closed = tab.shot(settle=1.5)
+    try:
+        tab.click(*Map.STORE_DETAILS)
+        wait_until(lambda: data.view()["stores"]["open_details"] == [101], "Dragon Cards' event details saved as open")
+        rest(tab)
+        assert changed(tab, closed, tab.shot(settle=1.5), Map.BELOW_STORE_DETAILS) > 3, "no details unfolded"
+        tab.click(*Map.STORE_DETAILS)
+        wait_until(lambda: data.view()["stores"]["open_details"] == [], "the details saved as closed")
+        rest(tab)
+        assert changed(tab, closed, tab.shot(settle=1.5), Map.BELOW_STORE_DETAILS) < 1.0, "the details stayed open"
+        assert "ERROR" not in data.errors()
+    finally:
+        tab.click(*Map.PANEL_CLOSE)
+        tab.click(*Map.STORE_EVENTS)
+        wait_until(lambda: not _filters(data)["stores"], "store events on the map saved as off")
+        tab.click(*Map.SHOW_ALL)
+        rest(tab)
+        tab.shot(settle=1.5)

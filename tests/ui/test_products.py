@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/10/10 01:31:57.122780
+Revised: 2026/10/19 17:03:32.001060
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
@@ -396,3 +396,24 @@ def test_the_order_button_switches_back(fake_page, services, listed, settings):
     view.switch_order()
     view.switch_order()
     assert settings.current.view.products.order == "coming_soon" and "COMING SOON · 2" in texts(view.control)
+
+
+@pytest.mark.regression
+def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(fake_page, services, listed, caplog):
+    """Only ``SourceError`` was caught: any other error ended the thread with "Reading the product page…" for
+    good."""
+    import asyncio
+    import threading
+
+    listed.product_source.details[ST36.link] = KeyError("facts")
+    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    with caplog.at_level("ERROR", "bounty_board.ui.views.products"):
+        open_tile(view, ST36.title)
+        for thread in threading.enumerate():
+            if thread.name == "bounty-board-product-page":
+                thread.join(timeout=5)
+    assert view._failed[ST36.link] == "KeyError: 'facts'" and ST36.link not in view._loading
+    assert "Reading the product page…" not in texts(view.control)
+    assert any(r.exc_info for r in caplog.records)

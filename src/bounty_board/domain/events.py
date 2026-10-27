@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.240625
-Revised: 2026/10/05 11:14:42.509886
+Revised: 2026/10/19 12:47:19.152402
 
 Domain value objects scraped from the official events site.
 
@@ -82,3 +82,24 @@ def tournament_type(page_title: str) -> str:
         if kind.casefold() in title:
             return kind
     return OTHER_TOURNAMENT
+
+
+EVENT_LEVELS = ("store", "official_shop", "regional", "major", "convention", "other")
+"""How big an event page's events are, smallest first: held at any local store, only at Official Shops,
+regional (Regionals, Treasure Cups, Extra Grand Battles), major (Finals, qualifiers, Fests, the
+Championship itself), convention demos, anything else."""
+_LEVEL_RULES = (
+    ("store", ("store", "pirates party", "regularly held")),
+    ("official_shop", ("official shop",)),
+    ("convention", ("convention",)),
+    ("regional", ("regional", "treasure cup", "extra grand battle")),
+    ("major", ("finals", "qualifier", "fest", "championship")),
+)
+"""First match wins, over the title and kinds together: "Store Championship" and "Extra Grand Battle for
+Stores" are store events, "Regionals Season 2 Side Event" is regional though its title says Championship."""
+
+
+def event_level(page: EventPage) -> str:
+    """Which of ``EVENT_LEVELS`` an event page is, from its title and kinds (the site has no level field)."""
+    text = f"{page.title} {page.kind}".casefold()
+    return next((level for level, words in _LEVEL_RULES if any(w in text for w in words)), "other")

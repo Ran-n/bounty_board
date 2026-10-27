@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/10/10 15:35:13.790929
+Revised: 2026/10/27 12:13:00.025675
 
-The entry point's uptime line on exit.
+The entry points: the start-up order and clean-up of ``run``, the sign-in window flag, the
+uptime line on exit, and ``src/main.py`` for ``flet build``.
 """
 
 import pytest
@@ -18,3 +19,179 @@ from bounty_board.__main__ import uptime
 )
 def test_uptime(seconds, text):
     assert uptime(seconds) == text
+
+
+class _Recorder:
+    """Stands in for everything ``run`` starts, recording each step in ``calls``."""
+
+    def __init__(self, monkeypatch, *, first=True, window=None) -> None:
+        import types
+
+        from bounty_board import __main__ as main
+
+        self.calls: list[tuple] = []
+        calls = self.calls
+        self.window = window
+        recorder = self
+
+        class Instance:
+            def __init__(self, path):
+                calls.append(("lock", path.name))
+
+            def acquire(self):
+                return first
+
+            def ask_existing_to_show(self):
+                calls.append(("show existing",))
+
+            def listen(self, show):
+                calls.append(("listen",))
+
+            def release(self):
+                calls.append(("release",))
+
+        class Tray:
+            def __init__(self, on_open, on_check, on_quit):
+                calls.append(("tray",))
+
+            def relabel(self):
+                calls.append(("relabel",))
+
+            def start(self):
+                calls.append(("tray start",))
+
+            def stop(self):
+                calls.append(("tray stop",))
+
+        class App:
+            def __init__(self, services, start_hidden, icon, on_loop):
+                calls.append(("app", start_hidden, icon.name))
+
+            def main(self, page):
+                pass
+
+            show = quit = main
+
+        services = types.SimpleNamespace(
+            start_at_logon=types.SimpleNamespace(sync=lambda: calls.append(("sync logon",))),
+            scheduler=types.SimpleNamespace(
+                trigger_check=lambda: None, start=lambda: calls.append(("scheduler start",))
+            ),
+            settings=types.SimpleNamespace(subscribe=lambda listener: calls.append(("subscribe",))),
+        )
+        built = types.SimpleNamespace(services=services, close=lambda: calls.append(("close",)))
+
+        def fake_run(target, view):
+            calls.append(("window", view))
+            if recorder.window is not None:
+                raise recorder.window
+
+        monkeypatch.setattr(main.paths, "data_dir", lambda: self.tmp)
+        monkeypatch.setattr(main, "setup_logging", lambda folder: calls.append(("logging",)))
+        monkeypatch.setattr(main.crash_hooks, "install", lambda: calls.append(("crash hooks",)))
+        monkeypatch.setattr(main, "log_run_header", lambda *a: calls.append(("header",)))
+        monkeypatch.setattr(main, "SingleInstance", Instance)
+        monkeypatch.setattr(main.container, "build", lambda *a: calls.append(("build",)) or built)
+        monkeypatch.setattr(main, "write_ico", lambda path: path)
+        monkeypatch.setattr(main, "DesktopApp", App)
+        monkeypatch.setattr(main, "TrayIcon", Tray)
+        monkeypatch.setattr(main.socket_close, "install", lambda: calls.append(("socket close",)))
+        monkeypatch.setattr(main.ft, "run", fake_run)
+        monkeypatch.setattr(main, "run_window", lambda: calls.append(("sign-in window",)) or 0)
+        self.main = main
+
+    def run(self, monkeypatch, tmp_path, *argv):
+        self.tmp = tmp_path
+        monkeypatch.setattr(self.main.sys, "argv", ["bounty-board", *argv])
+        self.main.run()
+        return [c[0] for c in self.calls]
+
+
+STARTED = [
+    "logging",
+    "crash hooks",
+    "header",
+    "lock",
+    "build",
+    "sync logon",
+    "app",
+    "tray",
+    "subscribe",
+    "listen",
+    "tray start",
+    "scheduler start",
+    "socket close",
+    "window",
+]
+STOPPED = ["tray stop", "close", "release"]
+
+
+def test_run_logs_first_then_starts_everything_and_cleans_up(monkeypatch, tmp_path):
+    import flet as ft
+
+    rec = _Recorder(monkeypatch)
+    assert rec.run(monkeypatch, tmp_path) == STARTED + STOPPED
+    assert ("app", False, "icon.ico") in rec.calls
+    assert ("window", ft.AppView.FLET_APP_HIDDEN) in rec.calls
+
+
+def test_minimized_starts_hidden(monkeypatch, tmp_path):
+    rec = _Recorder(monkeypatch)
+    rec.run(monkeypatch, tmp_path, "--minimized")
+    assert ("app", True, "icon.ico") in rec.calls
+
+
+def test_a_second_start_shows_the_first_window_and_stops(monkeypatch, tmp_path):
+    rec = _Recorder(monkeypatch, first=False)
+    assert rec.run(monkeypatch, tmp_path) == ["logging", "crash hooks", "header", "lock", "show existing"]
+
+
+def test_ctrl_c_still_cleans_up(monkeypatch, tmp_path, caplog):
+    rec = _Recorder(monkeypatch, window=KeyboardInterrupt())
+    with caplog.at_level("INFO", "bounty_board.main"):
+        assert rec.run(monkeypatch, tmp_path)[-3:] == STOPPED
+    assert "interrupted" in caplog.text and "stopped after" in caplog.text
+
+
+def test_a_fatal_error_is_logged_cleaned_up_and_raised(monkeypatch, tmp_path, caplog):
+    rec = _Recorder(monkeypatch, window=RuntimeError("no display"))
+    with caplog.at_level("ERROR", "bounty_board.main"), pytest.raises(RuntimeError, match="no display"):
+        rec.run(monkeypatch, tmp_path)
+    assert [c[0] for c in rec.calls][-3:] == STOPPED
+    assert any(r.message == "fatal error" and r.exc_info for r in caplog.records)
+
+
+def test_a_failed_start_releases_the_lock_without_a_tray(monkeypatch, tmp_path):
+    from bounty_board import __main__ as main
+
+    rec = _Recorder(monkeypatch)
+
+    def broken(*a):
+        raise OSError("database is locked")
+
+    monkeypatch.setattr(main.container, "build", broken)
+    with pytest.raises(OSError):
+        rec.run(monkeypatch, tmp_path)
+    assert [c[0] for c in rec.calls][-1] == "release" and ("tray stop",) not in rec.calls
+
+
+def test_the_sign_in_flag_only_runs_the_sign_in_window(monkeypatch, tmp_path):
+    from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG
+
+    rec = _Recorder(monkeypatch)
+    with pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path, SIGN_IN_FLAG)
+    assert stopped.value.code == 0 and [c[0] for c in rec.calls] == ["sign-in window"]
+
+
+def test_the_flet_build_entry_point_runs_the_app(monkeypatch):
+    """``flet build`` runs ``src/main.py``; it must start the same app as ``bounty-board``."""
+    import runpy
+    from pathlib import Path
+
+    from bounty_board import __main__ as main
+
+    started = []
+    monkeypatch.setattr(main, "run", lambda: started.append(True))
+    runpy.run_path(str(Path(__file__).parents[1] / "src" / "main.py"), run_name="__main__")
+    assert started == [True]

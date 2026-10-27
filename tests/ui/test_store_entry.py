@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/10/11 15:48:22.060692
+Revised: 2026/10/19 17:03:31.643691
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -145,6 +145,18 @@ def test_a_step_only_tcg_plus_can_do_opens_the_event_there(fake_page, services, 
     assert "Opening it on TCG+" in _message(fake_page)
     fake_page.run_task.assert_called()  # the browser opens on the page loop
     assert both.tcg_plus.calls == []
+
+
+def test_a_cancellation_tcg_plus_wont_take_opens_the_event_there(fake_page, services, both):
+    view = _stores(fake_page, services)
+    _chips(view.control, "ana")[0].on_select(None)
+    both.tcg_plus.cancel_answer = EntryResult(EntryOutcome.CANCEL_ON_SITE)
+    _chips(view.control, "ana")[0].on_select(None)
+    fake_page.run_task.reset_mock()
+    _buttons(view.control, "Cancel entry")[0].on_click(None)
+    assert "Opening the event on TCG+ to cancel there" in _message(fake_page)
+    fake_page.run_task.assert_called()  # the browser opens on the page loop
+    assert _chips(view.control, "ana")[0].selected
 
 
 @pytest.mark.parametrize(
@@ -514,3 +526,102 @@ def test_sign_in_is_disabled_while_a_window_is_open(fake_page, services, listed)
     view._accounts._waiting = _ids(services)["ran"]
     view.refresh()
     assert _sign_in_button(_card_of(view, "ana")).disabled
+
+
+@pytest.mark.regression
+def test_an_unexpected_sign_in_error_is_logged_and_sign_in_works_again(fake_page, services, listed, caplog):
+    """Only the expected errors were caught: any other ended the worker with every player's Sign in greyed out
+    until the app was restarted."""
+    listed.sign_in_window.error = KeyError("token")
+    view = _players(fake_page, services)
+    with caplog.at_level("ERROR", "bounty_board.ui.views.player_account"):
+        _click_sign_in(fake_page, _card_of(view, "ran"))
+        _finish_window()
+    assert _message(fake_page) == "Sign-in failed: KeyError: 'token'"
+    assert not _sign_in_button(_card_of(view, "ana")).disabled and not _sign_in_button(_card_of(view, "ran")).disabled
+    assert any(r.exc_info for r in caplog.records)
+
+
+def test_sign_in_window_token_refused(fake_page, services, listed):
+    listed.sign_in_window.token = "nonsense"
+    view = _players(fake_page, services)
+    _click_sign_in(fake_page, _card_of(view, "ran"))
+    _finish_window()
+    assert _message(fake_page) == "TCG+ didn't accept this token."
+
+
+def test_sign_in_window_with_tcg_plus_down(fake_page, services, listed, monkeypatch):
+    def down(player_id, over):
+        raise SourceError("TCG+ down")
+
+    monkeypatch.setattr(services.entries, "sign_in_with_window", down)
+    view = _players(fake_page, services)
+    _click_sign_in(fake_page, _card_of(view, "ran"))
+    _finish_window()
+    assert _message(fake_page) == "Sign-in failed: TCG+ down"
+
+
+def test_sign_in_window_finished_after_the_app_closed_is_logged(fake_page, services, listed, caplog):
+    view = _players(fake_page, services)
+    fake_page.run_task.side_effect = RuntimeError("destroyed session")
+    with caplog.at_level("INFO", "bounty_board.ui.views.player_account"):
+        _sign_in_button(_card_of(view, "ran")).on_click(None)
+        _finish_window()
+    assert "window already closed" in caplog.text
+
+
+def test_a_second_sign_in_while_one_window_is_open_does_nothing(fake_page, services, listed):
+    view = _players(fake_page, services)
+    ran = next(p for p in services.players.all() if p.handle == "ran")
+    view._accounts._waiting = _ids(services)["ana"]
+    view._accounts._open_window(ran)
+    assert listed.sign_in_window.opened == [] and view._accounts._waiting == _ids(services)["ana"]
+
+
+def test_sign_in_window_without_the_app_position(fake_page, services, listed):
+    fake_page.window.left = None
+    view = _players(fake_page, services)
+    _click_sign_in(fake_page, _card_of(view, "ran"))
+    _finish_window()
+    assert listed.sign_in_window.opened == [None]
+
+
+def test_an_empty_token_does_nothing(fake_page, services, listed, monkeypatch):
+    calls = []
+    monkeypatch.setattr(services.entries, "sign_in_with_token", lambda *a: calls.append(a))
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    field = _token_field(_card_of(view, "ana"))
+    field.value = "   "
+    field.on_blur(None)
+    assert calls == [] and field.error is None
+
+
+def test_a_token_with_tcg_plus_down(fake_page, services, listed, monkeypatch):
+    def down(player_id, token):
+        raise SourceError("TCG+ down")
+
+    monkeypatch.setattr(services.entries, "sign_in_with_token", down)
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    field = _token_field(_card_of(view, "ana"))
+    field.value = "token-2"
+    field.on_blur(None)
+    assert field.error == "Sign-in failed: TCG+ down"
+
+
+def test_closing_the_token_field(fake_page, services, listed):
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    _open_token(_card_of(view, "ana"))
+    assert not [c for c in walk(_card_of(view, "ana")) if isinstance(c, ft.TextField) and c.label == "Session token"]
+
+
+def test_sign_out_with_the_vault_locked_says_so(fake_page, services, both, monkeypatch):
+    def broken(player_id):
+        raise SecretVaultError("locked")
+
+    monkeypatch.setattr(services.entries, "sign_out", broken)
+    view = _players(fake_page, services)
+    _buttons(_card_of(view, "ran"), "Sign out")[0].on_click(None)
+    assert _message(fake_page) == "Could not save: locked"

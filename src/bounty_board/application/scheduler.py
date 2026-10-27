@@ -2,14 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/11 17:33:11.259771
+Revised: 2026/10/19 13:05:14.753479
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
 sends timed alerts every minute, and after each check looks things up in the
 background: new venues on the map, ticket prices, local copies of prize
 pictures, then any lookups passed as ``also`` (product pictures, the user's TCG+ entries). The
-product list can also be read on its own, when asked (``trigger_products_check``).
+product list can also be read on its own, when asked (``trigger_products_check``), and so can the
+store events near home (``trigger_stores_check``: the Stores tab's radius was widened).
 
 Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
 Listeners are called on the worker thread whenever data may have changed.
@@ -28,6 +29,7 @@ from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
 from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.products import Products
+from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
 
@@ -51,6 +53,7 @@ class Scheduler:
         prices: TicketPrices,
         pictures: PrizePictures,
         products: Products,
+        stores: StoreEvents,
         settings: SettingsRepository,
         clock: Clock,
         tick_seconds: float = TICK_SECONDS,
@@ -64,6 +67,7 @@ class Scheduler:
         self._prices = prices
         self._pictures = pictures
         self._products = products
+        self._stores = stores
         self._settings = settings
         self._clock = clock
         self._tick = tick_seconds
@@ -72,12 +76,15 @@ class Scheduler:
         self._wake = threading.Event()
         self._force_check = False
         self._force_products = False
+        self._force_stores = False
         self._thread: threading.Thread | None = None
         self._lookup_thread: threading.Thread | None = None
         self._listeners: list[Callable[[], None]] = []
         self.checking = False
         self.checking_products = False
         """Reading the product list on its own (a full check reads it too, under ``checking``)."""
+        self.checking_stores = False
+        """Searching the store events on their own (a full check searches them too, under ``checking``)."""
         self.last_error = ""
 
     def subscribe(self, listener: Callable[[], None]) -> None:
@@ -102,6 +109,12 @@ class Scheduler:
     def trigger_products_check(self) -> None:
         """Read the product list now, without the rest of a check."""
         self._force_products = True
+        self._wake.set()
+
+    def trigger_stores_check(self) -> None:
+        """Search the store events near home now, without the rest of a check."""
+        self._force_stores = True
+        self.checking_stores = True  # shown at once, not when the worker wakes
         self._wake.set()
 
     def stop(self, timeout: float = 10.0) -> None:
@@ -148,11 +161,15 @@ class Scheduler:
     def run_once(self) -> None:
         """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""
         if self._force_check or self.check_due():
-            self._force_check = self._force_products = False  # a full check reads the product list too
+            self._force_check = self._force_products = self._force_stores = False  # a full check does them all
             self._run_check()
-        elif self._force_products:
-            self._force_products = False
-            self._run_products_check()
+        elif self._force_products or self._force_stores:
+            if self._force_products:
+                self._force_products = False
+                self._run_products_check()
+            if self._force_stores:
+                self._force_stores = False
+                self._run_stores_check()
         else:
             due = self._timed.due()
             if due:
@@ -162,8 +179,8 @@ class Scheduler:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
-                self.run_once()
                 self.last_error = ""
+                self.run_once()
             except Exception as ex:  # keep the worker alive; the error is logged and shown in the UI
                 logger.exception("scheduler iteration failed")
                 self.last_error = f"{type(ex).__name__}: {ex}"
@@ -177,7 +194,7 @@ class Scheduler:
         try:
             self._check.run()
         finally:
-            self.checking = self.checking_products = False  # a requested products check was served too
+            self.checking = self.checking_products = self.checking_stores = False  # requested ones served too
             self._notify()
         self._start_lookups()
 
@@ -190,6 +207,19 @@ class Scheduler:
                 self._dispatcher.dispatch(update.alerts)
         finally:
             self.checking_products = False
+            self._notify()
+
+    def _run_stores_check(self) -> None:
+        self.checking_stores = True
+        self._notify()
+        try:
+            update = self._stores.update()
+            if update.alerts:
+                self._dispatcher.dispatch(update.alerts)
+            if update.problem:
+                self.last_error = update.problem  # shown in the header, like a failed iteration
+        finally:
+            self.checking_stores = False
             self._notify()
 
     def _start_lookups(self) -> None:

@@ -1,0 +1,19 @@
+# Codeberg (Forgejo Actions): enable Actions in the repository settings for this to run.
+# Its runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: codeberg-small
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+      - uses: https://github.com/astral-sh/setup-uv@v6
+        with:
+          version: "0.10.9"  # pinned: an unpinned uv asks the GitHub API, rate-limited on shared runners
+          python-version: "3.14"
+      - run: bash scripts/ci.sh lint

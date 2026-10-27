@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.895018
-Revised: 2026/10/07 08:42:53.550086
+Revised: 2026/10/27 12:45:05.003243
 
 Parser tests against saved copies of the real pages (tests/fixtures, 2026-10-04).
 """
@@ -237,3 +237,33 @@ def test_prize_pictures_dedupe_and_skip_images_before_any_caption():
 
 def test_no_prize_pictures_without_a_prize_section():
     assert parse_prize_pictures("<h4>Playmat</h4><img src='/m.webp'>") == ()
+
+
+ARCHIVE = """
+<h3>Archive</h3><div class="text-area"><div></div> <h5>North America 【Ended】</h5></div>
+<div class="text-area"><h5>Play!TCG</h5> <dl>
+<dd>Date: September 19-20, 2026<br>
+Kay Bailey Hutchison Convention Center Dallas 650 S Griffin St, Dallas, TX 75202 USA</dd>
+<dd>Link: Registration Link Coming Soon</dd></dl></div>
+<div class="text-area"><div></div> <h5>Europe [Ended]</h5></div>
+<div class="text-area"><h5>CS-International</h5> <dl>
+<dd>Date: September 4, 2026</dd><dd>Jaarbeurs Utrecht, Jaarbeursplein 6, 3521 AL Utrecht, Netherlands</dd>
+<dd>Registration <a href="https://tickets.test/x">Link</a></dd></dl></div>
+<div class="text-area"><h5>Oceania</h5></div>
+<div class="text-area"><h5>Tak Games</h5> <dl><dd>Date: January 22-24, 2027</dd><dd>Link: Registration</dd></dl></div>
+"""
+
+
+@pytest.mark.regression
+def test_archived_tournaments_keep_their_region_and_unlabelled_venue():
+    """Ended tournaments moved to an Archive block came out as "North America 【Ended】" with no venue."""
+    found = [(r.region, r.organizer, r.venue) for r in parse_regionals(ARCHIVE, "https://x.test/p")]
+    assert found == [
+        (
+            "North America",
+            "Play!TCG",
+            "Kay Bailey Hutchison Convention Center Dallas 650 S Griffin St, Dallas, TX 75202 USA",
+        ),
+        ("Europe", "CS-International", "Jaarbeurs Utrecht, Jaarbeursplein 6, 3521 AL Utrecht, Netherlands"),
+        ("Oceania", "Tak Games", ""),  # a link line after the date is no venue
+    ]

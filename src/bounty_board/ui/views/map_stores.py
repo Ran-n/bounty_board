@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/10/09 13:09:46.504067
+Revised: 2026/10/19 12:45:13.156064
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), and the side panel listing them. Store pins carry a shop icon
 and the "info" colour so they read apart from tournament pins. Each event
 in the panel has a chip per player signed in to TCG+ to register or cancel
-them (``store_entry``).
+them (``store_entry``), and a Details button that unfolds everything the
+TCG+ app shows for the event (``store_details``).
 """
 
 import datetime as dt
@@ -25,6 +26,7 @@ from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label
 from bounty_board.ui.views.map_clusters import text_width
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
+from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
 
 type StorePlace = tuple[StoreEventView, ...]
@@ -116,6 +118,7 @@ def store_panel(
     now: dt.datetime,
     today: dt.date,
     entry: EntryActions,
+    details: EventDetails,
     open_url: Callable[[str], None],
     toggle_favourite: Callable[[int], None],
     close: Callable[[], None],
@@ -141,12 +144,17 @@ def store_panel(
             )
         body.append(ft.Row(links, spacing=6, wrap=True))
     for v in place:
-        body += [ft.Divider(height=1), *_event_block(v, now, today, entry, open_url)]
+        body += [ft.Divider(height=1), *_event_block(v, now, today, entry, details, open_url)]
     return body
 
 
 def _event_block(
-    v: StoreEventView, now: dt.datetime, today: dt.date, entry: EntryActions, open_url: Callable[[str], None]
+    v: StoreEventView,
+    now: dt.datetime,
+    today: dt.date,
+    entry: EntryActions,
+    details: EventDetails,
+    open_url: Callable[[str], None],
 ) -> list[ft.Control]:
     e = v.event
     badges = [tk.badge(x) for x in (countdown(v.days_until(today)),) if x]
@@ -161,13 +169,18 @@ def _event_block(
         block.append(ft.Row(badges, spacing=6, wrap=True))
     block += entry.row(v, now)
     block.append(
-        ft.Row([
-            ft.FilledTonalButton(
-                t("card.open_in_tcg_plus"),
-                icon=ft.Icons.OPEN_IN_NEW,
-                tooltip=t("card.tcg_plus_tip"),
-                on_click=lambda _: open_url(e.link),
-            )
-        ])
+        ft.Row(
+            [
+                ft.FilledTonalButton(
+                    t("card.open_in_tcg_plus"),
+                    icon=ft.Icons.OPEN_IN_NEW,
+                    tooltip=t("card.tcg_plus_tip"),
+                    on_click=lambda _: open_url(e.link),
+                ),
+                details.button(v),
+            ],
+            spacing=2,
+            wrap=True,
+        )
     )
-    return block
+    return block + details.panel(v)

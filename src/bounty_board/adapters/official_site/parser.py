@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.232063
-Revised: 2026/10/07 08:42:52.745862
+Revised: 2026/10/27 12:45:18.607299
 
 HTML parsing for the official site (en.onepiece-cardgame.com).
 
@@ -14,6 +14,8 @@ There is no API; the pages are static and server-rendered.
   ``<h5>`` followed by ``Date:`` is one event whose heading is the organizer (or, when a ``<strong>`` name
   follows it in bold, as on the Finals pages' "[Season 1]" headings, that name); any other ``<h5>`` is a region
   header (North America, Europe, ...). ``<h4>`` headings naming a known region are region headers too.
+  The venue is its ``Venue:`` line; ended events moved to an "Archive" block drop that label and give the
+  address on the line after the date, under a region header marked "【Ended】" (left out of the region).
 - Pages without such blocks (conventions, BANDAI CARD GAMES Fest, Official Shop qualifiers) give their
   venues as a ``Location`` / ``Venue`` ``<h4>`` block (one address line per ``<br>``, or one venue per
   ``<li>``; "Booth:" lines dropped) next to a ``Date`` / ``Period`` one, or as ``Date:`` / ``Venue:`` /
@@ -57,6 +59,10 @@ _SUBHEADING = re.compile(r"<h[5-6]\b")
 _LOCATION_HEADINGS = {"location", "locations", "venue", "venues"}
 _DATE_HEADINGS = {"date", "dates", "period"}
 _VENUE_LABEL = re.compile(r"\bVenue:")
+_ENDED_MARK = re.compile(r"\s*[【\[(]\s*ended\s*[】\])]\s*$", re.I)
+"""What an Archive block adds to a region heading: "North America 【Ended】"."""
+_LABELLED = re.compile(r"^[A-Za-z][\w ]{0,30}:")
+_LINK_WORDS = re.compile(r"\b(?:registration|link)\b", re.I)
 _BOOTH = re.compile(r"^booth\b", re.I)
 _NEW_BADGE = re.compile(r"\s+NEW!?$")
 """The "NEW!" a venue list puts after a venue just added ("Official Shop Gurnee IL NEW!")."""
@@ -154,7 +160,7 @@ def _listed_regionals(page: str, page_url: str) -> list[Regional]:
     regionals = []
     for start, end in zip(starts, [*starts[1:], len(page)], strict=False):
         heading, _, body = page[start:end].partition("</h5>")
-        name = text_of(heading).replace("\n", " ")
+        name = _ENDED_MARK.sub("", text_of(heading).replace("\n", " "))
         lead = _LEAD_NAME.match(body)
         if lead:
             name, body = _one_line(lead.group(2)), body[lead.end() :]
@@ -164,7 +170,7 @@ def _listed_regionals(page: str, page_url: str) -> list[Regional]:
         if date is None:
             regions.append((start, name))
             continue
-        venue = _field(lines, "Venue") or ""
+        venue = _field(lines, "Venue") or _unlabelled_venue(lines)
         link = _REGISTRATION_LINK.search(body)
         regionals.append(
             Regional(
@@ -178,6 +184,17 @@ def _listed_regionals(page: str, page_url: str) -> list[Regional]:
             )
         )
     return regionals
+
+
+def _unlabelled_venue(lines: list[str]) -> str:
+    """The address an Archive block puts on the line after the date, without a "Venue:" label; empty when the
+    line after the date is labelled, a note or a link."""
+    stripped = [line.strip() for line in lines]
+    after = next((i + 1 for i, line in enumerate(stripped) if line.startswith("Date:")), len(stripped))
+    line = stripped[after] if after < len(stripped) else ""
+    if not line or _LABELLED.match(line) or line.startswith("*") or _LINK_WORDS.search(line):
+        return ""
+    return line
 
 
 def _detail(page: str, headings: set[str], stop_at_subheadings: bool) -> str | None:

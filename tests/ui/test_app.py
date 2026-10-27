@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/10/10 15:35:16.044700
+Revised: 2026/10/19 13:05:16.586026
 
 The window: close behaviour (quit or hide to the tray), the Hide to tray
 button, and window placement
@@ -215,6 +215,16 @@ def test_header_has_hide_button_when_given(fake_page, services):
 
 def test_header_has_no_hide_button_without_callback(fake_page, services):
     assert _hide_buttons(Shell(fake_page, services)) == []
+
+
+def test_header_says_when_store_events_are_searched_on_their_own(fake_page, services):
+    shell = Shell(fake_page, services)
+    services.scheduler.trigger_stores_check()
+    shell.refresh_status()
+    assert shell._spinner.visible and shell._status.value == "Searching TCG+…"
+    services.scheduler.run_once()
+    shell.refresh_status()
+    assert not shell._spinner.visible and shell._status.value != "Searching TCG+…"
 
 
 def _main_page(fake_page):

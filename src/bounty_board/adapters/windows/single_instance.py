@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.108013
-Revised: 2026/10/04 16:56:00.100710
+Revised: 2026/10/27 12:16:33.600278
 
 One running copy per user. The first instance holds a lock file and listens
 on a loopback port; a second launch finds the lock taken, asks the first one
@@ -19,6 +19,9 @@ from pathlib import Path
 logger = logging.getLogger("bounty_board.adapters.windows.single_instance")
 
 SHOW = b"show\n"
+READ_TIMEOUT_S = 3.0
+"""How long a connection may take to say something: a silent one must not block the next launch's request, nor
+the clean-up at exit."""
 
 
 class SingleInstance:
@@ -86,8 +89,9 @@ class SingleInstance:
                 return  # server socket closed by release()
             with conn:
                 try:
+                    conn.settimeout(READ_TIMEOUT_S)
                     data = conn.recv(16)
-                except OSError as ex:
+                except OSError as ex:  # TimeoutError included
                     logger.warning("instance message lost: %s", ex)
                     continue
             if data == SHOW:

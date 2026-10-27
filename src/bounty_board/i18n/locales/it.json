@@ -79,6 +79,8 @@
     "capacity": "Posti",
     "lottery": "Sorteggio",
     "registration_opens_at": "Apertura iscrizioni",
+    "end_date": "Data di fine",
+    "registration_closes_at": "Chiusura iscrizioni",
     "cancelled": "Annullato"
   },
   "alert": {
@@ -169,7 +171,7 @@
     "email": {
       "unreadable": "impossibile leggere la password SMTP: {error}",
       "no_password": "nessuna password SMTP salvata (Impostazioni → Email)",
-      "failed": "invio SMTP a {recipient} non riuscito: {error}"
+      "failed": "invio SMTP non riuscito: {error}"
     },
     "telegram": {
       "unreadable": "impossibile leggere il token del bot: {error}",
@@ -316,6 +318,47 @@
   "history": {
     "none": "Nessuna modifica registrata."
   },
+  "details": {
+    "show": "Dettagli",
+    "hide": "Nascondi dettagli",
+    "tip": "Tutto ciò che TCG+ mostra di questo evento: giocatori iscritti, formato, condizioni e note",
+    "loading": "Lettura dell'evento da TCG+…",
+    "failed": "Impossibile leggere l'evento da TCG+: {error}",
+    "retry": "Riprova",
+    "refresh": "Aggiorna",
+    "refresh_tip": "Rileggi l'evento da TCG+",
+    "read_at": "Letto da TCG+ alle {when}",
+    "more": "Altri dettagli",
+    "less": "Meno dettagli",
+    "more_tip": "Dimensione delle squadre, telefono, condizioni e note del negozio, descrizione dell'evento e modifiche",
+    "status": {
+      "accepting": "Iscrizioni aperte",
+      "closed": "Iscrizioni chiuse",
+      "drawn": "Sorteggio fatto",
+      "running": "In corso",
+      "finished": "Concluso"
+    },
+    "players_in": "giocatori iscritti",
+    "places_left": {"one": "{count} posto libero", "other": "{count} posti liberi"},
+    "full": "COMPLETO",
+    "entry_method": "Iscrizione",
+    "first_come": "In ordine di arrivo",
+    "lottery": "Sorteggio tra chi si iscrive",
+    "registration": "Iscrizioni",
+    "opens": "aprono {when}",
+    "closes": "chiudono {when}",
+    "format": "Formato",
+    "team": "Squadre",
+    "team_of": "{count} giocatori per squadra",
+    "identity": "Controllo d'identità",
+    "identity_needed": "L'identità dei giocatori viene verificata all'iscrizione o al check-in",
+    "at_store": "Iscrizione solo in negozio, non tramite TCG+",
+    "phone": "Telefono del negozio",
+    "conditions": "Condizioni",
+    "notes": "Note del negozio",
+    "about": "Informazioni sull'evento",
+    "changes": "Modifiche registrate da TCG+"
+  },
   "tournaments": {
     "search": "Cerca città, paese, organizzatore…",
     "export": "Esporta .ics",
@@ -326,7 +369,22 @@
   "events": {
     "search": "Cerca eventi…",
     "empty": "Ancora nessun evento.",
-    "no_match": "Nessun evento corrisponde."
+    "no_match": "Nessun evento corrisponde.",
+    "order_switch": "Clicca per ordinare per: {order}",
+    "order_soon": "Prossimi prima",
+    "order_published": "Pubblicati di recente",
+    "recently_published": "Pubblicati di recente",
+    "coming_up": "In arrivo",
+    "on_now": "In corso",
+    "over": "Finiti",
+    "no_date": "Senza data",
+    "removed": "Rimossi",
+    "level_store": "Negozio locale",
+    "level_official_shop": "Official Shop",
+    "level_regional": "Regionale",
+    "level_major": "Maggiore",
+    "level_convention": "Fiera",
+    "level_other": "Altro"
   },
   "product_category": {
     "others": "Altro",
@@ -385,6 +443,9 @@
     "needs_home": "Imposta la tua posizione di casa in Impostazioni per vedere gli eventi in negozio vicino a te.",
     "empty": "Ancora nessun evento in negozio entro {km} km. Vengono cercati a ogni controllo.",
     "no_match": "Nessun evento in negozio corrisponde a questi filtri.",
+    "radius": "Entro {km} km",
+    "radius_reset": "Torna a {km} km, il raggio delle Impostazioni",
+    "searching": "Ricerca su TCG+…",
     "next": "prossimo {when} · {events}"
   },
   "map": {
@@ -553,7 +614,7 @@
       "none": "Ancora nessuno: nella scheda Negozi, clicca il nome di un negozio, poi «Aggiungi ai negozi preferiti».",
       "store_id": "Negozio {id}",
       "remove_favourite": "Togli dai preferiti",
-      "note": "Tornei in negozio da Bandai TCG+, intorno a casa tua. Gli eventi entro il raggio di avviso (0 = solo preferiti) inviano avvisi; quali tipi avvisano, e modifiche, annullamenti, promemoria e aperture delle iscrizioni, seguono le impostazioni in Avvisi."
+      "note": "Tornei in negozio da Bandai TCG+, intorno a casa tua. Gli eventi entro il raggio di avviso (0 = solo preferiti) inviano avvisi; quali tipi avvisano, e modifiche, annullamenti, promemoria e aperture delle iscrizioni, seguono le impostazioni in Avvisi. La scheda Negozi può mostrare un altro raggio per un po'; un nuovo raggio qui torna a valere anche lì."
     },
     "system": {
       "title": "Sistema",
@@ -601,6 +662,7 @@
       "registered": "{name} è iscritto da {store}, {when}.",
       "waitlisted": "{store} è al completo il {when}: {name} è in lista d'attesa.",
       "cancelled": "Iscrizione di {name} da {store}, {when}, annullata.",
+      "cancel_on_site": "TCG+ non accetta dall'app l'annullamento di {name}. Apro l'evento su TCG+ per annullarlo lì.",
       "at_store": "{store} gestisce le iscrizioni da sé, non tramite TCG+. Chiedi in negozio.",
       "not_open": "Le iscrizioni per {store}, {when}, non sono ancora aperte.",
       "closed": "TCG+ non accetta iscrizioni per {store}, {when} (chiuse, al completo o non per l'account di {name}).",

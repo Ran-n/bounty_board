@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.412432
-Revised: 2026/10/10 14:08:44.412432
+Revised: 2026/10/19 13:31:34.250615
 
 The Stores tab: a store's name opens its page (remembered), where it can be
 made a favourite (saved in the settings, starred) and its Map button opens
-the app's Map tab; "Favourites only" and "Show past" are saved.
+the app's Map tab; "Favourites only" and "Show past" are saved; the radius
+slider narrows the list at once, and widening it searches TCG+ again.
 """
 
 import pytest
@@ -70,3 +71,48 @@ def test_the_map_button_opens_the_map_tab_on_the_store(tab, data):
     assert selected_tab(tab, shot) == "map"
     wait_until(lambda: data.view()["tab"] == "map", "the Map tab saved as open")
     assert changed(tab, plain_map, shot, Map.PANEL) > 10, "no store panel beside the map"
+
+
+def test_the_radius_slider_narrows_at_once_and_widening_searches_again(tab, data):
+    listed = tab.shot(settle=0)
+    tab.click(*Stores.RADIUS_10)
+    rest(tab)
+    wait_until(lambda: _filters(data)["radius_km"] == 10, "10 km saved as the Stores tab's radius")
+    narrowed = tab.shot(settle=0.5)
+    assert changed(tab, listed, narrowed, Stores.LIST) > 2, "Pontevedra Games (22 km) still listed"
+
+    tab.click(*Stores.RADIUS_150)
+    rest(tab)
+    wait_until(lambda: _filters(data)["radius_km"] == 150, "150 km saved as the Stores tab's radius")
+    widened = tab.shot(settle=2.0)  # the search on its own, then the refresh
+    assert changed(tab, listed, widened, Stores.BELOW_SECOND_CARD) > 2, (
+        "Coruña Duel Hall (127 km) not found by a search"
+    )
+
+    tab.click(*Stores.RADIUS_RESET)
+    rest(tab)
+    wait_until(lambda: _filters(data)["radius_km"] is None, "the radius back to the one in settings")
+    back = tab.shot(settle=0.5)
+    for box in (Stores.LIST, Stores.BELOW_SECOND_CARD):
+        assert changed(tab, listed, back, box) < 1.0, "the list did not come back"
+
+
+def test_details_unfold_in_two_steps_and_are_saved(tab, data):
+    closed = tab.shot(settle=0.5)
+    tab.click(*Stores.FIRST_DETAILS)
+    wait_until(lambda: _filters(data)["open_details"] == [101], "Dragon Cards' event details saved as open")
+    first = tab.shot(settle=1.5)
+    assert changed(tab, closed, first, Stores.FIRST_CARD) > 3, "no details unfolded"
+    try:
+        tab.click(*Stores.FIRST_MORE_DETAILS)
+        wait_until(lambda: _filters(data)["more_details"] == [101], "more details saved as open")
+        assert changed(tab, first, tab.shot(settle=1.5), Stores.FIRST_CARD) > 3, "no more details unfolded"
+    finally:
+        tab.click(*Stores.FIRST_DETAILS)
+        wait_until(
+            lambda: _filters(data)["open_details"] == _filters(data)["more_details"] == [],
+            "the details saved as closed",
+        )
+    rest(tab)  # no hover tooltip in the way
+    assert changed(tab, closed, tab.shot(settle=1.5), Stores.FIRST_CARD) < 1.0, "the details stayed open"
+    assert "ERROR" not in data.errors()

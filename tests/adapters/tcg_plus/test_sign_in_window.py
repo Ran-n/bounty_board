@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.246602
-Revised: 2026/10/10 01:55:05.543140
+Revised: 2026/10/19 17:03:32.732602
 
 The TCG+ sign-in window: the app's side of it (starting the window's
 process, the one-time secret, what comes back on the socket, closing) with a
@@ -339,3 +339,107 @@ def test_an_app_that_is_gone_is_logged(caplog):
         port = server.getsockname()[1]
     sign_in_window._sender(port, "x")({"token": "tok"})
     assert "could not reach the app" in caplog.text and "tok" not in caplog.text
+
+
+class _Events:
+    def __init__(self) -> None:
+        self.handlers: list = []
+
+    def __iadd__(self, handler):
+        self.handlers.append(handler)
+        return self
+
+
+class _FakeEngine:
+    """Stands in for the ``webview`` module: one screen, windows recorded, ``start`` recorded or failing."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.screens = [type("Screen", (), {"x": 0, "y": 0, "width": 1920, "height": 1080})()]
+        self.error = error
+        self.created: dict = {}
+        self.started: tuple = ()
+        self.window = None
+
+    def create_window(self, title, **options):
+        self.created = {"title": title, **options}
+        self.window = type("Window", (), {})()
+        self.window.events = type("WindowEvents", (), {"loaded": _Events(), "closed": _Events()})()
+        self.window.destroyed = False
+        self.window.destroy = lambda: setattr(self.window, "destroyed", True)
+        return self.window
+
+    def start(self, func, args, **options):
+        if self.error is not None:
+            raise self.error
+        self.started = (func, args, options)
+
+
+ESCAPED_LOOK = {
+    "title": "Sign <in>",
+    "loading": "Loading <b>",
+    "close": "Close",
+    "bg": "#111",
+    "fg": "#eee",
+    "dim": "#999",
+    "line": "#333",
+}
+
+
+def _run_window(monkeypatch, engine: _FakeEngine, over=(100, 50, 1200, 900)):
+    import sys
+
+    sent: list = []
+    monkeypatch.setitem(sys.modules, "webview", engine)
+    monkeypatch.setattr(sign_in_window, "_sender", lambda port, secret: sent.append)
+    config = {
+        "port": 5000,
+        "secret": "s",
+        "storage": "C:/profile",
+        "look": ESCAPED_LOOK,
+        "over": list(over) if over else None,
+    }
+    monkeypatch.setenv(SIGN_IN_ENV, json.dumps(config))
+    return sign_in_window.run_window(), sent
+
+
+def test_the_window_process_opens_the_window_over_the_app(monkeypatch):
+    engine = _FakeEngine()
+    code, sent = _run_window(monkeypatch, engine)
+    assert code == 0 and sent == []
+    created = engine.created
+    assert created["title"] == "Sign <in>" and created["frameless"] and created["background_color"] == "#111"
+    assert "Loading &lt;b&gt;" in created["html"] and "<b>" not in created["html"]  # page text is escaped
+    assert (created["x"], created["y"]) == sign_in_window.place(
+        sign_in_window.WINDOW_SIZE, Area(100, 50, 1200, 900), [Area(0, 0, 1920, 1080)]
+    )[:2]
+    func, args, options = engine.started
+    assert func is sign_in_window._watch and args[0] is engine.window
+    assert options == {"private_mode": False, "storage_path": "C:/profile"}
+    assert engine.window.events.loaded.handlers and engine.window.events.closed.handlers
+    created["js_api"].close()  # the title bar's close button
+    assert engine.window.destroyed
+    assert SIGN_IN_ENV not in __import__("os").environ  # the secret doesn't linger in the environment
+
+
+def test_the_window_process_without_the_app_position(monkeypatch):
+    engine = _FakeEngine()
+    code, _ = _run_window(monkeypatch, engine, over=None)
+    assert code == 0 and engine.created["x"] >= 0
+
+
+def test_an_engine_failure_is_sent_back_to_the_app(monkeypatch, caplog):
+    code, sent = _run_window(monkeypatch, _FakeEngine(error=RuntimeError("no WebView2")))
+    assert code == 1 and sent == [{"error": "RuntimeError: no WebView2"}]
+    assert "sign-in window failed" in caplog.text
+
+
+def test_a_window_that_will_not_end_is_logged(caplog):
+    class Stuck:
+        def wait(self, timeout):
+            raise subprocess.TimeoutExpired("window", timeout)
+
+        def kill(self):
+            raise OSError("access denied")
+
+    sign_in_window._end(Stuck(), 0.01)
+    assert "could not end the TCG+ sign-in window: access denied" in caplog.text

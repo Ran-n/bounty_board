@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/07 16:17:24.625401
+Revised: 2026/10/19 13:05:14.673444
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
@@ -150,16 +150,18 @@ class Board:
             )
         return views
 
-    def store_events(self) -> list[StoreEventView]:
-        """Stored store events within the current radius (all of them when home isn't set), by start time."""
+    def store_events(self, radius_km: int | None = None) -> list[StoreEventView]:
+        """Stored store events within ``radius_km`` of home (default: the listed radius, ``Settings.store_radius_km``;
+        all of them when home isn't set), by start time."""
         settings = self._settings.current
         origin, stores = home_of(settings), settings.stores
+        radius = radius_km or settings.store_radius_km
         with self._uow() as uow:
             tracked = uow.store_events.tracked()
         views = []
         for t in tracked:
             km = distance_from(origin, t.event)
-            if km is not None and km > stores.radius_km:
+            if km is not None and km > radius:
                 continue
             views.append(
                 StoreEventView(

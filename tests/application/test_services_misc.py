@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/11 17:33:11.595348
+Revised: 2026/10/19 13:05:15.661564
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -18,7 +18,7 @@ from bounty_board.application.ports.settings import SMTP_PASSWORD, TELEGRAM_TOKE
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.domain.geo import Coordinates, Place
-from tests.fakes import REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, product, regional
+from tests.fakes import HOME, REG_URL, FakeAutostart, FakeChatFinder, FakeVault, page, product, regional, store_event
 
 
 def seed(wired, *regionals):
@@ -161,6 +161,39 @@ def test_trigger_forces_a_check(wired):
     wired.scheduler.trigger_check()
     wired.scheduler.run_once()
     assert wired.board.last_run().id == 2
+
+
+def test_trigger_stores_check_searches_store_events_on_their_own(wired, settings, clock):
+    seed(wired, regional())
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(store_event(1))
+    wired.stores.update()  # stored quietly
+    wired.store_source.returns(store_event(1), store_event(2, listed_at=clock.now))
+    wired.scheduler.trigger_stores_check()
+    assert wired.scheduler.checking_stores  # shown at once, before the worker wakes
+    wired.scheduler.run_once()
+    assert len(wired.store_source.searches) == 2 and not wired.scheduler.checking_stores
+    assert wired.board.last_run().id == 1  # no site check
+    assert [v.event.id for v in wired.board.store_events()] == [1, 2]
+    assert "new_store_event" in [n.kind for n in wired.board.notifications()]  # its alert went out
+
+
+def test_a_failed_store_search_on_its_own_shows_in_the_header(wired, settings):
+    seed(wired, regional())
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.result = SourceError("TCG+ down")
+    wired.scheduler.trigger_stores_check()
+    wired.scheduler.run_once()
+    assert "TCG+ down" in wired.scheduler.last_error and not wired.scheduler.checking_stores
+
+
+def test_a_full_check_serves_a_requested_store_search(wired, settings):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.scheduler.trigger_stores_check()
+    wired.scheduler.trigger_check()
+    wired.scheduler.run_once()
+    wired.scheduler.run_once()
+    assert len(wired.store_source.searches) == 1 and not wired.scheduler.checking_stores
 
 
 def test_thread_starts_and_stops_cleanly(wired):

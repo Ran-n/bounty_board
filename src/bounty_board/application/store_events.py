@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/10/09 12:49:34.341512
+Revised: 2026/10/19 13:05:14.577919
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -19,6 +19,10 @@ Alerts go out for the event types picked in settings, at favourite stores
 and within the alert radius.
 Reminders and registration openings are clock-driven (``due``), sent once
 per start time / opening time, like the Regional ones.
+
+The search covers the wider of the radius in settings and the one picked on
+the Stores tab; ``covers`` says whether the last search reached a radius, so
+widening the tab's can search again straight away (``Scheduler.trigger_stores_check``).
 """
 
 import datetime as dt
@@ -71,6 +75,13 @@ class StoreEvents:
         self._source = source
         self._settings = settings
         self._clock = clock
+        self._searched: tuple[Coordinates, int] | None = None
+        """Home and radius of the last search this run; ``None`` until one succeeds."""
+
+    def covers(self, radius_km: int) -> bool:
+        """Whether the last search this run reached ``radius_km`` around the current home."""
+        origin = home_of(self._settings.current)
+        return self._searched is not None and self._searched[0] == origin and self._searched[1] >= radius_km
 
     def update(self) -> StoreUpdate:
         settings, now = self._settings.current, self._clock()
@@ -81,13 +92,14 @@ class StoreEvents:
         if origin is None:
             logger.info("store events skipped: no home location set")
             return StoreUpdate()
-        radius, today = settings.stores.radius_km, local_date(now)
+        radius, today = settings.store_search_radius_km, local_date(now)
         last_day = today + dt.timedelta(days=SEARCH_DAYS)
         try:
             listing = self._source.search(origin, radius, today, last_day)
         except SourceError as ex:
             logger.warning("store event search failed: %s", ex)
             return StoreUpdate(problem=f"store events: {ex}")
+        self._searched = (origin, radius)
 
         def in_range(e: StoreEvent) -> bool:
             km = distance_from(origin, e)
@@ -104,8 +116,9 @@ class StoreEvents:
             diff = diff_store_events(stored, fetched, expected)
             uow.store_events.apply_diff(diff, now)
         logger.info(
-            "store events: %d near home (%d new, %d changed, %d gone)",
+            "store events: %d within %d km of home (%d new, %d changed, %d gone)",
             len(fetched),
+            radius,
             len(diff.added),
             len(diff.changed),
             len(diff.removed),

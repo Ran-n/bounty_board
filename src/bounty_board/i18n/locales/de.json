@@ -79,6 +79,8 @@
     "capacity": "Plätze",
     "lottery": "Verlosung",
     "registration_opens_at": "Anmeldestart",
+    "end_date": "Enddatum",
+    "registration_closes_at": "Anmeldeschluss",
     "cancelled": "Abgesagt"
   },
   "alert": {
@@ -169,7 +171,7 @@
     "email": {
       "unreadable": "SMTP-Passwort konnte nicht gelesen werden: {error}",
       "no_password": "kein SMTP-Passwort gespeichert (Einstellungen → E-Mail)",
-      "failed": "SMTP-Zustellung an {recipient} fehlgeschlagen: {error}"
+      "failed": "SMTP-Zustellung fehlgeschlagen: {error}"
     },
     "telegram": {
       "unreadable": "Bot-Token konnte nicht gelesen werden: {error}",
@@ -316,6 +318,47 @@
   "history": {
     "none": "Keine Änderungen erfasst."
   },
+  "details": {
+    "show": "Details",
+    "hide": "Details ausblenden",
+    "tip": "Alles, was TCG+ zu diesem Event zeigt: angemeldete Spieler, Format, Bedingungen und Hinweise",
+    "loading": "Event wird von TCG+ gelesen…",
+    "failed": "Das Event konnte nicht von TCG+ gelesen werden: {error}",
+    "retry": "Erneut versuchen",
+    "refresh": "Aktualisieren",
+    "refresh_tip": "Das Event erneut von TCG+ lesen",
+    "read_at": "Von TCG+ gelesen um {when}",
+    "more": "Mehr Details",
+    "less": "Weniger Details",
+    "more_tip": "Teamgröße, Telefon, Bedingungen und Hinweise des Ladens, Beschreibung des Events und seine Änderungen",
+    "status": {
+      "accepting": "Anmeldung offen",
+      "closed": "Anmeldung geschlossen",
+      "drawn": "Verlosung erfolgt",
+      "running": "Läuft",
+      "finished": "Beendet"
+    },
+    "players_in": "Spieler angemeldet",
+    "places_left": {"one": "{count} Platz frei", "other": "{count} Plätze frei"},
+    "full": "VOLL",
+    "entry_method": "Teilnahme",
+    "first_come": "Wer zuerst kommt",
+    "lottery": "Verlosung unter allen Bewerbern",
+    "registration": "Anmeldung",
+    "opens": "ab {when}",
+    "closes": "bis {when}",
+    "format": "Format",
+    "team": "Teams",
+    "team_of": "{count} Spieler pro Team",
+    "identity": "Identitätsprüfung",
+    "identity_needed": "Die Identität wird bei der Anmeldung oder beim Check-in geprüft",
+    "at_store": "Anmeldung nur im Laden, nicht über TCG+",
+    "phone": "Telefon des Ladens",
+    "conditions": "Bedingungen",
+    "notes": "Hinweise des Ladens",
+    "about": "Über das Event",
+    "changes": "Von TCG+ erfasste Änderungen"
+  },
   "tournaments": {
     "search": "Stadt, Land, Veranstalter suchen…",
     "export": ".ics exportieren",
@@ -326,7 +369,22 @@
   "events": {
     "search": "Events suchen…",
     "empty": "Noch keine Events.",
-    "no_match": "Keine passenden Events."
+    "no_match": "Keine passenden Events.",
+    "order_switch": "Klicken, um zu sortieren nach: {order}",
+    "order_soon": "Demnächst zuerst",
+    "order_published": "Kürzlich veröffentlicht",
+    "recently_published": "Kürzlich veröffentlicht",
+    "coming_up": "Demnächst",
+    "on_now": "Läuft gerade",
+    "over": "Vorbei",
+    "no_date": "Ohne Datum",
+    "removed": "Entfernt",
+    "level_store": "Lokaler Laden",
+    "level_official_shop": "Official Shop",
+    "level_regional": "Regional",
+    "level_major": "Groß",
+    "level_convention": "Messe",
+    "level_other": "Sonstige"
   },
   "product_category": {
     "others": "Sonstiges",
@@ -385,6 +443,9 @@
     "needs_home": "Lege in den Einstellungen deinen Wohnort fest, um Store-Events in deiner Nähe zu sehen.",
     "empty": "Noch keine Store-Events im Umkreis von {km} km. Sie werden bei jeder Prüfung gesucht.",
     "no_match": "Keine Store-Events passen zu diesen Filtern.",
+    "radius": "Umkreis {km} km",
+    "radius_reset": "Zurück zu {km} km, dem Radius aus den Einstellungen",
+    "searching": "TCG+ wird durchsucht…",
     "next": "nächstes {when} · {events}"
   },
   "map": {
@@ -553,7 +614,7 @@
       "none": "Noch keine: Klicke im Tab Stores auf den Namen eines Stores und dann auf „Zu Lieblings-Stores hinzufügen“.",
       "store_id": "Store {id}",
       "remove_favourite": "Aus Favoriten entfernen",
-      "note": "Store-Turniere von Bandai TCG+ rund um deinen Wohnort. Events im Melderadius (0 = nur Favoriten) senden Meldungen; welche Arten sich melden sowie Änderungen, Absagen, Erinnerungen und Anmeldestarts folgen den Einstellungen unter Meldungen."
+      "note": "Store-Turniere von Bandai TCG+ rund um deinen Wohnort. Events im Melderadius (0 = nur Favoriten) senden Meldungen; welche Arten sich melden sowie Änderungen, Absagen, Erinnerungen und Anmeldestarts folgen den Einstellungen unter Meldungen. Der Tab Stores kann eine Weile einen anderen Radius zeigen; ein neuer Radius hier gilt dort wieder."
     },
     "system": {
       "title": "System",
@@ -601,6 +662,7 @@
       "registered": "{name} ist bei {store}, {when}, angemeldet.",
       "waitlisted": "{store} ist am {when} voll: {name} steht auf der Warteliste.",
       "cancelled": "Anmeldung von {name} bei {store}, {when}, zurückgezogen.",
+      "cancel_on_site": "TCG+ nimmt die Abmeldung von {name} nicht aus der App an. Die Veranstaltung wird auf TCG+ geöffnet, um sie dort zurückzuziehen.",
       "at_store": "{store} nimmt Anmeldungen selbst entgegen, nicht über TCG+. Frag im Laden nach.",
       "not_open": "Die Anmeldung für {store}, {when}, ist noch nicht geöffnet.",
       "closed": "TCG+ nimmt für {store}, {when}, keine Anmeldungen an (geschlossen, voll oder nicht für das Konto von {name}).",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/10 15:35:14.977507
+Revised: 2026/10/19 12:45:13.265537
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -70,6 +70,7 @@ from bounty_board.ui.views.map_stores import (
     store_places,
 )
 from bounty_board.ui.views.phone_country import flag_picture
+from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
 
 logger = logging.getLogger("bounty_board.ui.views.map")
@@ -138,6 +139,7 @@ class MapView:
         self._page = page
         self._s = services
         self._entry = EntryActions(page, services, self._refresh_and_update)
+        self._details = EventDetails(page, services, self._refresh_and_update)
         saved = services.settings.current.view.map
         self._types = ChipFilter(saved.types, self._filters_changed)
         self._regions = ChipFilter(saved.regions, self._filters_changed, lambda r: label("region", r))
@@ -620,11 +622,13 @@ class MapView:
     def _render_panel(self) -> None:
         store = next((p for p in self._store_places if p[0].event.store_id == self._selected_store), None)
         if store is not None:
+            self._details.load_open(v.event.id for v in store)
             body = store_panel(
                 store,
                 self._s.board.now(),
                 self._s.board.today(),
                 self._entry,
+                self._details,
                 self._open,
                 self._toggle_favourite,
                 lambda: self._select_store(None),

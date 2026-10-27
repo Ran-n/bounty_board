@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/10/10 01:31:57.029153
+Revised: 2026/10/19 17:03:29.298322
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -243,6 +243,9 @@ class ProductsView:
             pictures = self._s.products.details(link).pictures
         except SourceError as ex:
             problem = str(ex) or type(ex).__name__
+        except Exception as ex:  # a bug: logged in full, and the page says so instead of reading forever
+            logger.exception("product page %s failed", link)
+            problem = f"{type(ex).__name__}: {ex}"
 
         async def show() -> None:
             self._loading.discard(link)

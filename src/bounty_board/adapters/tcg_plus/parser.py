@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.039214
-Revised: 2026/10/08 13:28:06.464799
+Revised: 2026/10/19 12:41:14.602862
 
 Bandai TCG+ event list JSON → ``StoreEvent``.
 
@@ -21,6 +21,7 @@ read is skipped with a warning, so one odd entry doesn't lose the rest.
 
 import datetime as dt
 import logging
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -135,3 +136,16 @@ def moment(value: Any) -> dt.datetime | None:
         return None
     parsed = dt.datetime.fromisoformat(str(value))
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=dt.UTC)
+
+
+def key_words(key: str) -> str:
+    """A TCG+ key in words: ``alreadyApplied`` / ``already_applied`` → "already applied"."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key).replace("_", " ").lower()
+
+
+def whole_number(value: Any) -> int:
+    """The value as a whole number; 0 for nothing or anything unreadable."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0

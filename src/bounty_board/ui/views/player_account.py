@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/10/11 15:48:21.906835
+Revised: 2026/10/19 17:03:28.853878
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -115,6 +115,9 @@ class AccountRows:
             problem = self._taken_text(player, ex)
         except (SourceError, SecretVaultError) as ex:
             problem = t("players.tcg_plus.failed", error=ex)
+        except Exception as ex:  # a bug: logged in full, and Sign in works again instead of staying greyed out
+            logger.exception("TCG+ sign-in of player %d failed", player.id)
+            problem = t("players.tcg_plus.failed", error=f"{type(ex).__name__}: {ex}")
 
         async def show() -> None:
             self._waiting = None

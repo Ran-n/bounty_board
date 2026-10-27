@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/11 15:48:21.987119
+Revised: 2026/10/19 13:05:15.063078
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -177,13 +177,15 @@ class Shell:
 
     def refresh_status(self) -> None:
         scheduler, board = self._s.scheduler, self._s.board
-        self._spinner.visible = scheduler.checking or scheduler.checking_products
+        self._spinner.visible = scheduler.checking or scheduler.checking_products or scheduler.checking_stores
         self._check.disabled = scheduler.checking
         self._status.color = tk.MUTED
         if scheduler.checking:
             self._status.value = t("shell.checking")
         elif scheduler.checking_products:
             self._status.value = t("products.checking")
+        elif scheduler.checking_stores:
+            self._status.value = t("stores.searching")
         elif scheduler.last_error:
             self._status.value = t("shell.background_error", error=scheduler.last_error)
             self._status.color = tk.color("danger")

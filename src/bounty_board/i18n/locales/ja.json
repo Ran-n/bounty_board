@@ -79,6 +79,8 @@
     "capacity": "定員",
     "lottery": "抽選",
     "registration_opens_at": "申込開始",
+    "end_date": "終了日",
+    "registration_closes_at": "受付終了",
     "cancelled": "中止"
   },
   "alert": {
@@ -169,7 +171,7 @@
     "email": {
       "unreadable": "SMTP パスワードを読み込めませんでした: {error}",
       "no_password": "SMTP パスワードが保存されていません (設定 → メール)",
-      "failed": "{recipient} への SMTP 送信に失敗しました: {error}"
+      "failed": "SMTP 送信に失敗しました: {error}"
     },
     "telegram": {
       "unreadable": "ボットトークンを読み込めませんでした: {error}",
@@ -316,6 +318,47 @@
   "history": {
     "none": "記録された変更はありません。"
   },
+  "details": {
+    "show": "詳細",
+    "hide": "詳細を隠す",
+    "tip": "TCG+ がこのイベントについて表示するすべて：参加者数、フォーマット、参加条件、備考",
+    "loading": "TCG+ からイベントを読み込み中…",
+    "failed": "TCG+ からイベントを読み込めませんでした：{error}",
+    "retry": "再試行",
+    "refresh": "更新",
+    "refresh_tip": "TCG+ からイベントを再度読み込む",
+    "read_at": "TCG+ から {when} に取得",
+    "more": "さらに詳しく",
+    "less": "詳細を減らす",
+    "more_tip": "チーム人数、電話番号、店舗の参加条件と備考、イベント説明、変更履歴",
+    "status": {
+      "accepting": "受付中",
+      "closed": "受付終了",
+      "drawn": "抽選済み",
+      "running": "開催中",
+      "finished": "終了"
+    },
+    "players_in": "人が参加",
+    "places_left": {"one": "残り{count}枠", "other": "残り{count}枠"},
+    "full": "満員",
+    "entry_method": "参加方式",
+    "first_come": "先着順",
+    "lottery": "応募者から抽選",
+    "registration": "受付期間",
+    "opens": "{when} 開始",
+    "closes": "{when} 終了",
+    "format": "フォーマット",
+    "team": "チーム",
+    "team_of": "1チーム{count}人",
+    "identity": "本人確認",
+    "identity_needed": "参加申込またはチェックイン時に本人確認があります",
+    "at_store": "店舗でのみ受付（TCG+ からは申し込めません）",
+    "phone": "店舗の電話番号",
+    "conditions": "参加条件",
+    "notes": "店舗からの備考",
+    "about": "イベントについて",
+    "changes": "TCG+ に記録された変更"
+  },
   "tournaments": {
     "search": "都市、国、主催者を検索…",
     "export": ".ics を書き出す",
@@ -326,7 +369,22 @@
   "events": {
     "search": "イベントを検索…",
     "empty": "まだイベントがありません。",
-    "no_match": "一致するイベントはありません。"
+    "no_match": "一致するイベントはありません。",
+    "order_switch": "クリックで並べ替え: {order}",
+    "order_soon": "開催が近い順",
+    "order_published": "新着順",
+    "recently_published": "新着順",
+    "coming_up": "開催予定",
+    "on_now": "開催中",
+    "over": "終了",
+    "no_date": "日付なし",
+    "removed": "削除済み",
+    "level_store": "店舗",
+    "level_official_shop": "オフィシャルショップ",
+    "level_regional": "地区",
+    "level_major": "大型",
+    "level_convention": "コンベンション",
+    "level_other": "その他"
   },
   "product_category": {
     "others": "その他",
@@ -385,6 +443,9 @@
     "needs_home": "近くの店舗イベントを見るには設定で自宅の場所を設定してください。",
     "empty": "{km} km 以内の店舗イベントはまだありません。確認のたびに検索されます。",
     "no_match": "この条件に合う店舗イベントはありません。",
+    "radius": "{km} km以内",
+    "radius_reset": "設定の半径 ({km} km) に戻す",
+    "searching": "TCG+ を検索中…",
     "next": "次回 {when} · {events}"
   },
   "map": {
@@ -553,7 +614,7 @@
       "none": "まだありません: 店舗タブで店舗名をクリックし、「お気に入り店舗に追加」を押してください。",
       "store_id": "店舗 {id}",
       "remove_favourite": "お気に入りから外す",
-      "note": "自宅周辺の Bandai TCG+ 店舗大会です。通知範囲内のイベント (0 = お気に入りのみ) が通知されます。通知する種類と、変更・中止・リマインダー・申込開始は「通知」の設定に従います。"
+      "note": "自宅周辺の Bandai TCG+ 店舗大会です。通知範囲内のイベント (0 = お気に入りのみ) が通知されます。通知する種類と、変更・中止・リマインダー・申込開始は「通知」の設定に従います。「店舗」タブでは一時的に別の半径を表示できます。ここで半径を変えると、そちらも既定に戻ります。"
     },
     "system": {
       "title": "システム",
@@ -601,6 +662,7 @@
       "registered": "{name} は {store}({when})にエントリーしました。",
       "waitlisted": "{store}({when})は満員です。{name} はキャンセル待ちに登録されました。",
       "cancelled": "{name} の {store}({when})へのエントリーを取り消しました。",
+      "cancel_on_site": "TCG+ がアプリからの {name} のエントリー取消を受け付けません。TCG+ でイベントを開くので、そちらで取り消してください。",
       "at_store": "{store} は TCG+ ではなく店舗でエントリーを受け付けています。店舗にお問い合わせください。",
       "not_open": "{store}({when})のエントリーはまだ始まっていません。",
       "closed": "TCG+ は {store}({when})のエントリーを受け付けていません(締切・満員、または {name} のアカウントでは不可)。",

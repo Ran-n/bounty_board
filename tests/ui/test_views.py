@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/10 15:35:16.259693
+Revised: 2026/10/19 17:03:31.231491
 """
 
 from types import SimpleNamespace
@@ -19,7 +19,7 @@ from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.products import ProductsView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import SavePicker, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -259,24 +259,13 @@ def test_open_logs_folder_failure_shows_and_logs(fake_page, services, monkeypatc
     assert "no explorer" in caplog.text
 
 
-class _Picker:
-    """Stands in for the Windows save dialog."""
-
-    answer: str | None = None
-    asked: list[dict] = []
-
-    async def save_file(self, **options):
-        _Picker.asked.append(options)
-        return _Picker.answer
-
-
 def _save_diagnostics(fake_page, services, monkeypatch, answer):
     import asyncio
 
     from bounty_board.ui.views.settings import place_system
 
-    _Picker.answer, _Picker.asked = answer, []
-    monkeypatch.setattr(place_system.ft, "FilePicker", _Picker)
+    SavePicker.answer, SavePicker.asked = answer, []
+    monkeypatch.setattr(place_system.ft, "FilePicker", SavePicker)
     _button(_system(fake_page, services), "Save diagnostics…").on_click(None)
     task, *args = fake_page.run_task.call_args.args
     asyncio.run(task(*args))
@@ -285,8 +274,8 @@ def _save_diagnostics(fake_page, services, monkeypatch, answer):
 def test_save_diagnostics_success_message(fake_page, services, monkeypatch, tmp_path):
     target = tmp_path / "diag"
     _save_diagnostics(fake_page, services, monkeypatch, str(target))
-    assert _Picker.asked[0]["allowed_extensions"] == ["zip"]
-    assert _Picker.asked[0]["file_name"].startswith("bounty_board-diagnostics-")
+    assert SavePicker.asked[0]["allowed_extensions"] == ["zip"]
+    assert SavePicker.asked[0]["file_name"].startswith("bounty_board-diagnostics-")
     assert (tmp_path / "diag.zip").exists()
     shown = fake_page.show_dialog.call_args.args[0].content.value
     assert shown == f"Diagnostics saved to {tmp_path / 'diag.zip'}"

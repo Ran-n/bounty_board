@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/11 15:48:21.053563 )
+[//]: # (+ Revised: 	2026/10/27 11:38:29.867110 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -27,7 +27,7 @@ Bounty Board sits in your system tray and keeps an eye on the official events pa
 ## What it does
 
 - **Spots new events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
-- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. Register (and cancel) each player with their own TCG+ account in one click. Star your favourite stores so their events alert you at any distance, and pick which event types alert at all.
+- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. **Details** unfolds what the TCG+ app shows, in two steps: first how many players are in (big, with a bar filling towards the places), registration and format; then the store's conditions and notes, phone, description and change history. Register (and cancel) each player with their own TCG+ account in one click. Star your favourite stores so their events alert you at any distance, and pick which event types alert at all.
 - **Shows new products:** boosters, decks and other goods from the official product list, with picture, release date and price; coming soon first. You get an alert when a new one is announced, when a release date or price changes, the day before it comes out and on release day.
 - **Tracks changes:** moved dates, new venues, cancellations, and events that come back.
 - **Reminds you:** a few days before each Regional, and just before registration opens.

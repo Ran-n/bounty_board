@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/12 01:06:35.543086 )
+[//]: # (+ Revised: 	2026/10/27 12:45:18.676086 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,34 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added an order button to the All events tab: **Soon to happen** (grouped into Coming up, On now, Over and No date) or **Recently published** (newest first seen first), remembered between runs
+- Added level chips to the All events tab (**Local store**, **Official Shop**, **Regional**, **Major**, **Convention**, **Other**), read from each event page's title and tags and remembered between runs
+- Added a radius slider to the Stores tab (5–500 km): the list follows it as it moves, letting go past the area already searched searches TCG+ again at once (*Searching TCG+…* in the header), ↺ goes back to the radius in Settings, and the pick is remembered between runs
+- Added **Details** to every store event on the Stores tab and the Map tab's store panel: how many players are in (with a bar towards the places), where the event stands, how places are given, the registration window and the format; **More details** adds the banner, team size, identity checks, the store's phone, conditions, notes, description and the changes TCG+ logged; read when opened, kept 5 minutes, and which are open is remembered between runs
+- Added a CI check (format, lint and the tests with the coverage gate) on GitHub, GitLab and Codeberg, with `scripts/ci.sh` to run the same checks locally
+
+### Changed
+
+- Changed **Show removed** on the All events tab to list removed event pages in their own **Removed** group at the end
+- Changed **Search within** in Settings → Store events to take up to 500 km (was 50); TCG+ is now asked for the exact radius instead of the nearest of 5, 10, 25 or 50 km, and a new radius there resets the Stores tab's slider
+- Changed the SMTP failure message to leave out the recipient's address, as it is written to the log
+
+### Fixed
+
+- Fixed cancelling a TCG+ entry from the app failing since TCG+ dropped its cancel route: the entry's own ID is tried too, and when neither works the event opens on TCG+ to cancel there
+- Fixed product alerts showing the plain bell in the Alerts tab instead of their own icon and colour
+- Fixed an unexpected error during TCG+ sign-in leaving **Sign in** greyed out, and one on a product page leaving it reading forever; both are logged and shown now
+- Fixed the email recipient's address being written to the log, which **Save diagnostics…** includes
+- Fixed a connection to the app's local port that never sent anything stopping a second launch from bringing the window forward
+- Fixed ended tournaments the site moved to an Archive block coming in with no venue and "【Ended】" in their region
+- Fixed `alembic.ini` pointing at a migrations folder that no longer exists, so `alembic revision --autogenerate` failed
+
+### Security
+
+- Updated Pillow to 13.0 for CVE-2026-96636, CVE-2026-114501, CVE-2026-112398 and GHSA-78g4-xqwv-q3g8
 
 ## [0.8.0] - 2026-10-12
 

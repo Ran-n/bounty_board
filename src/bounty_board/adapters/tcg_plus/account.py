@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/10/10 00:19:37.679668
+Revised: 2026/10/27 11:47:01.376600
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -18,6 +18,12 @@ then drives:
 - ``DELETE /api/user/{id}/register`` → entry withdrawn;
 - ``GET  /api/user/my/event?selected_tab=1`` → the events entered.
 
+Since October 2026 TCG+ answers the withdraw call with a 404 "no route",
+for any ID and any User-Agent, although its website still makes that call.
+A cancel tries the event's ID, then the entry's own ``id`` from the entry
+list (next to the event's ``event_id``); when neither has a route, the user
+is sent to the TCG+ page to cancel there.
+
 The token travels in the ``X-Authentication`` header. It is a JWT whose
 payload names the Bandai Namco ID (``bnid.userID``), read without checking
 the signature only to tell accounts apart. A refusal comes as
@@ -30,14 +36,14 @@ import base64
 import binascii
 import json
 import logging
-import re
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
 
 from bounty_board.adapters.http_errors import one_line
 from bounty_board.adapters.official_site.client import USER_AGENT
-from bounty_board.adapters.tcg_plus.parser import clean_text, moment
+from bounty_board.adapters.tcg_plus.parser import clean_text, key_words, moment, whole_number
 from bounty_board.adapters.tcg_plus.source import ONE_PIECE_EN
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
 from bounty_board.application.ports.store_entries import SignedOutError
@@ -81,11 +87,16 @@ class _Refused(SourceError):
         ]
         return found
 
+    @property
+    def no_route(self) -> bool:
+        """TCG+ has no such address at all (404 with no fields at fault), rather than refusing the request."""
+        return self.status == 404 and not self.fields
+
     def reason(self) -> str:
         """The refusal in words: TCG+'s message keys, else the faulty fields, its message or the status."""
         keys = self.messages or sorted(self.fields)
         if keys:
-            return "; ".join(dict.fromkeys(_words(k) for k in keys))
+            return "; ".join(dict.fromkeys(key_words(k) for k in keys))
         return str(self.error.get("message") or f"HTTP {self.status}")
 
 
@@ -112,7 +123,7 @@ class TcgPlusAccounts:
         return EntryConditions(
             at_store=bool(event.get("no_use_tcg_plus")),
             event_cancelled=bool(event.get("is_canceled")),
-            team=_int(event.get("team_count")) > 1,
+            team=whole_number(event.get("team_count")) > 1,
             identity_check=any(
                 bool(event.get(k)) for k in ("is_mynumber_auth_entry", "event_application_face_recognition_setting")
             ),
@@ -133,14 +144,44 @@ class TcgPlusAccounts:
         return EntryResult(EntryOutcome.WAITLISTED if waiting else EntryOutcome.REGISTERED)
 
     def cancel(self, token: str, event_id: int) -> EntryResult:
-        try:
-            self._request("DELETE", f"/user/{event_id}/register", token=token, json={"cancel_reason": CANCEL_REASON})
-        except _Refused as ex:
-            return _refusal(ex)
-        return EntryResult(EntryOutcome.CANCELLED)
+        result = self._withdraw(token, event_id)
+        if result is not None:
+            return result
+        for entry_id in self._entry_ids(token, event_id):
+            result = self._withdraw(token, entry_id)
+            if result is not None:
+                return result
+        logger.warning("TCG+ event %d: no cancel route for any of its IDs; cancel on the site", event_id)
+        return EntryResult(EntryOutcome.CANCEL_ON_SITE)
 
     def entered(self, token: str) -> set[int]:
-        found: set[int] = set()
+        return {i for i in (_event_id(e) for e in self._my_events(token)) if i is not None}
+
+    # ------------------------------------------------------------- internals
+
+    def _withdraw(self, token: str, target: int) -> EntryResult | None:
+        """Withdraw by one ID; ``None`` when TCG+ has no route for it."""
+        try:
+            self._request("DELETE", f"/user/{target}/register", token=token, json={"cancel_reason": CANCEL_REASON})
+        except _Refused as ex:
+            if not ex.no_route:
+                return _refusal(ex)
+            logger.info("TCG+ has no cancel route for ID %d", target)
+            return None
+        return EntryResult(EntryOutcome.CANCELLED)
+
+    def _entry_ids(self, token: str, event_id: int) -> list[int]:
+        """The event's entry's own ``id`` on the entry list, when it differs from the event's.
+
+        An ID that is also another entered event's ID is left out, so a cancel never hits another entry.
+        """
+        entries = list(self._my_events(token))
+        events = {i for i in (_event_id(e) for e in entries) if i is not None}
+        own = {whole_number(e.get("id")) for e in entries if isinstance(e, dict) and _event_id(e) == event_id}
+        return sorted(i for i in own if i and i not in events)
+
+    def _my_events(self, token: str) -> Iterator[Any]:
+        """The upcoming entries on TCG+, page by page."""
         for number in range(MAX_ENTRY_PAGES):
             params = {
                 "selected_tab": 1,
@@ -152,13 +193,10 @@ class TcgPlusAccounts:
             events = body.get("events")
             if not isinstance(events, list):
                 raise SiteLayoutError("TCG+ entries: no event list in the answer")
-            found |= {i for i in (_event_id(e) for e in events) if i is not None}
-            if not events or (number + 1) * ENTRIES_PAGE >= _int(body.get("total")):
-                return found
-        logger.warning("TCG+: more than %d entries; read the first %d", MAX_ENTRY_PAGES * ENTRIES_PAGE, len(found))
-        return found
-
-    # ------------------------------------------------------------- internals
+            yield from events
+            if not events or (number + 1) * ENTRIES_PAGE >= whole_number(body.get("total")):
+                return
+        logger.warning("TCG+: more than %d entries; read only those", MAX_ENTRY_PAGES * ENTRIES_PAGE)
 
     def _has_questionnaire(self, token: str, event_id: int) -> bool:
         try:
@@ -256,15 +294,3 @@ def _event_id(entry: Any) -> int | None:
         return int(entry.get("event_id") or entry["id"])
     except (KeyError, TypeError, ValueError):
         return None
-
-
-def _words(key: str) -> str:
-    """``alreadyApplied`` / ``already_applied`` → "already applied"."""
-    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key).replace("_", " ").lower()
-
-
-def _int(value: Any) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0

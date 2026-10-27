@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.048077
-Revised: 2026/10/10 15:35:15.889130
+Revised: 2026/10/19 13:05:16.366735
 """
 
 import pytest
@@ -123,3 +123,19 @@ def test_debug_log_is_off_by_default_round_trips_and_old_files_load():
     on = Settings(debug_log=True)
     assert from_dict(to_dict(on)).debug_log is True
     assert from_dict({"theme": "gruvbox"}).debug_log is False
+
+
+def test_the_stores_tab_radius_overrides_the_listed_one_but_never_narrows_the_search():
+    s = Settings()
+    assert s.store_radius_km == s.store_search_radius_km == 25  # nothing picked on the tab: the one in settings
+    s.view.stores.radius_km = 100
+    assert s.store_radius_km == s.store_search_radius_km == 100
+    s.view.stores.radius_km = 5
+    assert s.store_radius_km == 5 and s.store_search_radius_km == 25  # alerts still come from the whole area
+
+
+def test_the_stores_tab_radius_survives_a_round_trip_and_old_files_have_none():
+    s = Settings()
+    s.view.stores.radius_km = 150
+    assert from_dict(to_dict(s)).view.stores.radius_km == 150
+    assert from_dict({"view": {"stores": {"query": "x"}}}).view.stores.radius_km is None

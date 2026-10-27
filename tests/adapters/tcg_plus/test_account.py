@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/10/10 00:19:38.193191
+Revised: 2026/10/19 12:40:37.804194
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -265,6 +265,73 @@ def test_cancel_refused(api):
         return_value=refused(400, validations={"event": ["notCancelable"]})
     )
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not cancelable")
+
+
+NO_ROUTE = {"exception": [{"message": 'No routes found for "/api/user/x/register".'}]}
+
+
+def _entries(*entries: dict) -> None:
+    respx.get(f"{API_URL}/user/my/event").mock(return_value=ok({"events": list(entries), "total": len(entries)}))
+
+
+@respx.mock
+def test_cancel_does_not_read_the_entry_list_when_the_event_id_works(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    entries = respx.get(f"{API_URL}/user/my/event")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
+    assert not entries.called
+
+
+@respx.mock
+def test_cancel_with_no_route_for_the_event_tries_its_entry_id(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=refused(404, **NO_ROUTE))
+    entry = respx.delete(f"{API_URL}/user/555/register").mock(return_value=ok({}))
+    _entries({"id": 555, "event_id": EVENT}, {"id": 556, "event_id": 9})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
+    assert json.loads(entry.calls.last.request.content) == {"cancel_reason": CANCEL_REASON}
+
+
+@respx.mock
+def test_cancel_with_no_route_for_any_id_sends_the_user_to_the_site(api):
+    respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    _entries({"id": 555, "event_id": EVENT})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
+
+
+@respx.mock
+def test_cancel_with_no_entry_on_the_list_sends_the_user_to_the_site(api):
+    deletes = respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    _entries({"id": EVENT})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
+    assert deletes.call_count == 1
+
+
+@respx.mock
+def test_cancel_never_uses_an_entry_id_that_is_another_entered_event(api):
+    deletes = respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    _entries({"id": 9, "event_id": EVENT}, {"id": 9})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
+    assert [str(c.request.url) for c in deletes.calls] == [f"{API_URL}/user/{EVENT}/register"]
+
+
+@respx.mock
+def test_cancel_refused_by_the_entry_id_is_reported(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=refused(404, **NO_ROUTE))
+    respx.delete(f"{API_URL}/user/555/register").mock(
+        return_value=refused(400, validations={"event": ["notCancelable"]})
+    )
+    _entries({"id": 555, "event_id": EVENT})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not cancelable")
+
+
+@respx.mock
+def test_a_404_naming_a_field_is_a_refusal_not_a_missing_route(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
+        return_value=refused(404, validations={"event": ["notFound"]})
+    )
+    entries = respx.get(f"{API_URL}/user/my/event")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not found")
+    assert not entries.called
 
 
 # ---------------------------------------------------------------- entries

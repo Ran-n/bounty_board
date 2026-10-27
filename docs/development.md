@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/10/11 17:33:11.674889 )
+[//]: # (+ Revised: 	2026/10/27 12:11:41.096870 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -23,7 +23,8 @@ Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your rea
 
 ```powershell
 uv run pytest            # everything
-uv run pytest --cov      # with coverage
+uv run pytest --cov      # with coverage; fails under 98% (fail_under in pyproject.toml: raise it as coverage grows)
+uv run pytest -m regression  # the pinned bug fixes (each fails on the code before its fix)
 uv run pytest -m ui      # only the Flet widget-tree tests
 uv run pytest -m live    # contract test against the real official site, events and product list (needs the network; not in "everything")
 uv run pytest -m desktop      # the real window, every tab, tray and restarts (Windows; your mouse and keyboard stay yours; ~5 min; not in "everything")
@@ -57,6 +58,10 @@ Ask for the zip from Settings → System → **Save diagnostics…** (or just `b
 uv run ruff format src tests
 uv run ruff check src tests
 ```
+
+## Continuous integration
+
+`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh lint`: everything up to the tests.
 
 ## Translations
 

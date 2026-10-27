@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/10/11 17:33:11.356126
+Revised: 2026/10/19 13:05:16.746341
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -50,12 +50,14 @@ from bounty_board.application.scheduler import Scheduler
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.application.store_entries import StoreEntries
+from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.bootstrap.logging_setup import level_from_env
 from bounty_board.bootstrap.run_header import header_lines
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.store_event_details import LoggedChange
 from tests.fakes import (
     EVENTS_URL,
     FAR,
@@ -72,6 +74,7 @@ from tests.fakes import (
     FakeProductSource,
     FakeSignInWindow,
     FakeSource,
+    FakeStoreEventDetails,
     FakeStoreSource,
     FakeTcgPlusApi,
     FakeTicketPages,
@@ -80,6 +83,7 @@ from tests.fakes import (
     product,
     regional,
     store_event,
+    store_event_details,
 )
 
 logger = logging.getLogger("bounty_board.tests.world")
@@ -126,6 +130,22 @@ STORE_EVENTS = (
         lottery=True,
     ),
 )
+STORE_EVENT_PAGES = (
+    store_event_details(
+        101,
+        applicants=12,
+        changes=(
+            LoggedChange(
+                dt.datetime(2026, 9, 30, 15, 35, tzinfo=dt.UTC),
+                "starts_at",
+                "Sat 03 Oct 2026 10:30",
+                "Sat 10 Oct 2026 17:00",
+            ),
+        ),
+    ),
+    store_event_details(102, applicants=32, capacity=32, full=True),
+)
+"""What each store event's Details show; 103 has no page, so its Details show the read failing."""
 PRODUCTS = (
     product(),
     product(
@@ -231,6 +251,8 @@ def build(home: Path) -> World:
     product_files = HttpPictureFiles(home / "product_pictures", product_server, kind="product picture")
     product_pictures = ProductPictures(uow, product_files, products)
     entries = StoreEntries(FakeTcgPlusApi(), FakeSignInWindow(), FakeVault(), uow, clock)
+    store_details = FakeStoreEventDetails()
+    store_details.pages = {p.event_id: p for p in STORE_EVENT_PAGES}
     scheduler = Scheduler(
         uow,
         check,
@@ -240,6 +262,7 @@ def build(home: Path) -> World:
         prices,
         pictures,
         products,
+        stores,
         settings,
         clock,
         tick_seconds=0.5,
@@ -254,6 +277,7 @@ def build(home: Path) -> World:
         pictures=pictures,
         players=Players(uow, clock),
         stores=stores,
+        store_pages=StoreEventPages(store_details, clock),
         products=products,
         product_pictures=product_pictures,
         entries=entries,
