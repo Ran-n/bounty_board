@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/19 13:05:15.142016
+Revised: 2026/10/27 14:02:37.601060
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -23,6 +23,7 @@ from bounty_board.adapters.notifiers.telegram import TelegramNotifier
 from bounty_board.adapters.notifiers.toast import ToastNotifier
 from bounty_board.adapters.official_site.client import SiteClient
 from bounty_board.adapters.official_site.source import OfficialSite
+from bounty_board.adapters.page_window import READ_PAGE_FLAG, PageWindow
 from bounty_board.adapters.picture_files import HttpPictureFiles
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
@@ -68,10 +69,12 @@ class Container:
     services: AppServices
     engine: Engine
     http: httpx.Client
+    page_window: PageWindow
 
     def close(self) -> None:
         """Stop background work and release resources. Safe to call more than once."""
         self.services.entries.close_sign_in_window()
+        self.page_window.close()  # before the scheduler, so a lookup waiting on it returns
         self.services.scheduler.stop()
         self.http.close()
         self.engine.dispose()
@@ -98,7 +101,10 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     timed = TimedAlerts(uow, settings, utc_now, also=(stores, products))
     check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, utc_now)
     geocoding = GeocodeVenues(uow, NominatimGeocoder(http), settings, utc_now)
-    prices = TicketPrices(uow, HttpTicketPages(http), utc_now)
+    page_window = PageWindow(
+        lambda: app_argv(READ_PAGE_FLAG), data_dir / "page_window", paths.log_dir() / "page-window.log"
+    )
+    prices = TicketPrices(uow, HttpTicketPages(http, browser=page_window), utc_now)
     pictures = PrizePictures(uow, HttpPictureFiles(data_dir / "prize_pictures", http))
     product_files = HttpPictureFiles(data_dir / "product_pictures", http, kind="product picture")
     product_pictures = ProductPictures(uow, product_files, products)
@@ -147,7 +153,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         log_level_env=logging_setup.level_from_env(),
     )
     logger.info("services built (database %s)", db_file)
-    return Container(services, engine, http)
+    return Container(services, engine, http, page_window)
 
 
 def _follow_language(settings: JsonSettingsRepository) -> None:

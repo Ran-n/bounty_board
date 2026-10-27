@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/10/07 14:44:36.904240
+Revised: 2026/10/27 14:02:37.533232
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -14,19 +14,22 @@ Eventbrite event (PPG's pages do) has up to ``MAX_FOLLOWED`` of those read too.
 
 Pages that build their price with JavaScript (Weeztix, SangSang, Weezevent
 widgets) yield no price. Shops behind a bot wall (Tixr uses DataDome) refuse
-every scripted visitor on purpose; that is logged at INFO, not as a fault, and
-those Regionals get no price.
+every scripted visitor on purpose; that is logged at INFO, not as a fault,
+and the page is read again in the hidden ``browser`` window, which the wall
+lets through. Without one, those Regionals get no price.
 """
 
 import json
 import logging
 import re
 from collections.abc import Iterator
+from typing import Protocol
 
 import httpx
 
 from bounty_board.adapters.html_text import visible_text
 from bounty_board.adapters.http_errors import one_line
+from bounty_board.adapters.page_window import PageWindowError
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.pricing import page_currency
 
@@ -43,10 +46,17 @@ _OFFER_TYPES = {"Offer", "AggregateOffer"}
 _BOT_WALL_HEADERS = {"x-datadome": "DataDome", "cf-mitigated": "Cloudflare"}
 
 
+class Browser(Protocol):
+    def read(self, url: str) -> str:
+        """The page's HTML. Raises ``PageWindowError``."""
+        ...
+
+
 class HttpTicketPages:
-    def __init__(self, client: httpx.Client, timeout_s: float = TIMEOUT_S) -> None:
+    def __init__(self, client: httpx.Client, timeout_s: float = TIMEOUT_S, browser: Browser | None = None) -> None:
         self._client = client
         self._timeout = timeout_s
+        self._browser = browser
 
     def read(self, url: str) -> TicketPage:
         page = self._get(url)
@@ -73,12 +83,21 @@ class HttpTicketPages:
         except httpx.HTTPError as ex:
             reason = one_line(ex)
             wall = _bot_wall(ex)
-            if wall:
-                logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", url, wall, reason)
-            else:
+            if not wall:
                 logger.warning("ticket page %s unavailable: %s", url, reason)
-            raise TicketPageError(f"{url}: {reason}") from ex
+                raise TicketPageError(f"{url}: {reason}") from ex
+            logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", url, wall, reason)
+            if self._browser is None:
+                raise TicketPageError(f"{url}: {reason}") from ex
+            return self._in_browser(url)
         return response.text
+
+    def _in_browser(self, url: str) -> str:
+        try:
+            return self._browser.read(url)
+        except PageWindowError as ex:
+            logger.warning("ticket page %s unavailable in the page window: %s", url, ex)
+            raise TicketPageError(f"{url}: {ex}") from ex
 
 
 def _bot_wall(ex: httpx.HTTPError) -> str:

@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.506908
-Revised: 2026/10/06 11:02:53.625629
+Revised: 2026/10/27 14:02:37.811897
 
-``HttpTicketPages`` against mocked HTTP.
+``HttpTicketPages`` against mocked HTTP, with a fake page window for pages behind a bot wall.
 """
 
 import logging
@@ -13,6 +13,7 @@ import httpx
 import pytest
 import respx
 
+from bounty_board.adapters.page_window import PageWindowError
 from bounty_board.adapters.ticket_pages import BROWSER_UA, HttpTicketPages, offer_lines
 from bounty_board.application.ports.tickets import TicketPageError
 
@@ -94,6 +95,71 @@ def test_bot_wall_on_linked_eventbrite_page_keeps_the_organizer_page(pages, capl
     respx.get("https://www.eventbrite.com/e/regional-1").respond(403, headers={"X-DataDome": "protected"})
     assert pages.read(URL).text == "Tickets €20"
     assert [r.levelname for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"] == ["INFO"]
+
+
+class FakeBrowser:
+    """The page window: ``pages`` maps a URL to its HTML; any other URL fails."""
+
+    def __init__(self, pages: dict[str, str]) -> None:
+        self.pages = pages
+        self.read_urls: list[str] = []
+
+    def read(self, url: str) -> str:
+        self.read_urls.append(url)
+        if url not in self.pages:
+            raise PageWindowError("still behind the bot wall's challenge after 30 s")
+        return self.pages[url]
+
+
+@pytest.fixture
+def browser():
+    return FakeBrowser({URL: HUMANITIX})
+
+
+@pytest.fixture
+def pages_with_browser(browser):
+    with httpx.Client() as client:
+        yield HttpTicketPages(client, browser=browser)
+
+
+@respx.mock
+def test_a_page_behind_a_bot_wall_is_read_in_the_page_window(pages_with_browser, browser, caplog):
+    caplog.set_level(logging.INFO)
+    respx.get(URL).respond(403, headers={"X-DataDome": "protected"})
+    page = pages_with_browser.read(URL)
+    assert page.text.splitlines()[0] == "Regionals Competitor Entry Price: 65 AUD"
+    assert browser.read_urls == [URL]
+    assert [r.levelname for r in caplog.records if r.name == "bounty_board.adapters.ticket_pages"] == ["INFO"]
+
+
+@respx.mock
+def test_a_page_the_window_cannot_read_either_is_a_warning(pages_with_browser, browser, caplog):
+    browser.pages = {}
+    respx.get(URL).respond(403, headers={"X-DataDome": "protected"})
+    with pytest.raises(TicketPageError, match="challenge"):
+        pages_with_browser.read(URL)
+    warning = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert [r.getMessage() for r in warning] == [
+        f"ticket page {URL} unavailable in the page window: still behind the bot wall's challenge after 30 s"
+    ]
+
+
+@respx.mock
+@pytest.mark.parametrize("response", [httpx.Response(403), httpx.Response(500, headers={"X-DataDome": "x"})])
+def test_only_a_bot_wall_sends_the_page_to_the_window(pages_with_browser, browser, response):
+    respx.get(URL).mock(return_value=response)
+    with pytest.raises(TicketPageError):
+        pages_with_browser.read(URL)
+    assert browser.read_urls == []
+
+
+@respx.mock
+def test_a_linked_page_behind_a_bot_wall_is_read_in_the_window_too(pages_with_browser, browser):
+    linked = "https://www.eventbrite.com/e/regional-1"
+    browser.pages = {linked: EVENTBRITE}
+    respx.get(URL).respond(200, text=f'<a href="{linked}">Tickets</a>')
+    respx.get(linked).respond(403, headers={"X-DataDome": "protected"})
+    assert pages_with_browser.read(URL).text.splitlines()[0] == "One Piece Offline Regional - Knoxville Price: 37.0 USD"
 
 
 @respx.mock

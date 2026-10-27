@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/10/10 15:35:14.213159
+Revised: 2026/10/27 14:02:37.669573
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -10,8 +10,10 @@ Options:
   --minimized   start hidden in the tray (used by "start at logon")
 
 The app also starts itself with ``--tcg-plus-sign-in`` to show the TCG+
-sign-in window in a process of its own (``adapters.tcg_plus.sign_in_window``);
-that copy takes no instance lock and shows nothing else.
+sign-in window in a process of its own (``adapters.tcg_plus.sign_in_window``),
+and with ``--read-page`` to read a ticket page behind a bot wall in a hidden
+window (``adapters.page_window``); those copies take no instance lock and
+show nothing else.
 
 Shutdown is the same on every path (tray Quit, window destroyed, Ctrl+C):
 stop the scheduler and tray, close resources, release the instance lock.
@@ -31,6 +33,7 @@ import time
 
 import flet as ft
 
+from bounty_board.adapters.page_window import READ_PAGE_FLAG, run_reader
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, run_window
 from bounty_board.adapters.windows import socket_close
 from bounty_board.adapters.windows.icon import write_ico
@@ -48,6 +51,8 @@ def run() -> None:
     args = _parse_args(sys.argv[1:])
     if args.tcg_plus_sign_in:
         sys.exit(run_window())
+    if args.read_page:
+        sys.exit(run_reader())
     started = time.monotonic()
     setup_logging(paths.log_dir())
     crash_hooks.install()
@@ -102,6 +107,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="bounty-board", description="Watch official card game events.")
     parser.add_argument("--minimized", action="store_true", help="start hidden in the tray")
     parser.add_argument(SIGN_IN_FLAG, action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(READ_PAGE_FLAG, action="store_true", help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
 

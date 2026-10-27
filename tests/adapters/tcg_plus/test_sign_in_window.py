@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.246602
-Revised: 2026/10/19 17:03:32.732602
+Revised: 2026/10/27 14:02:37.738871
 
 The TCG+ sign-in window: the app's side of it (starting the window's
 process, the one-time secret, what comes back on the socket, closing) with a
@@ -14,8 +14,8 @@ opened here.
 
 import json
 import socket
-import subprocess
 import threading
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -29,6 +29,9 @@ from bounty_board.adapters.tcg_plus.sign_in_window import (
     place,
 )
 from bounty_board.application.ports.store_entries import Area, SignInWindowError
+from tests.adapters.windows.process_fakes import FakeStarter as _FakeStarter
+
+FakeStarter = partial(_FakeStarter, SIGN_IN_ENV)
 
 LOOK = {
     "title": 'Bounty Board – "TCG+" sign-in',
@@ -41,53 +44,7 @@ LOOK = {
 }
 
 
-class FakeProcess:
-    """The window's process: ``exit_code`` once it has ended."""
-
-    def __init__(self) -> None:
-        self.exit_code: int | None = None
-        self.killed = False
-        self.ended = threading.Event()
-
-    def poll(self) -> int | None:
-        return self.exit_code
-
-    def wait(self, timeout: float | None = None) -> int:
-        if not self.ended.wait(timeout):
-            raise subprocess.TimeoutExpired("window", timeout)
-        return self.exit_code
-
-    def kill(self) -> None:
-        self.killed = True
-        self.end(1)
-
-    def end(self, code: int) -> None:
-        self.exit_code = code
-        self.ended.set()
-
-
-class FakeStarter:
-    """Stands in for ``Popen``: records the start, then plays ``script`` against the app's socket."""
-
-    def __init__(self, script=None) -> None:
-        self.script = script
-        self.process = FakeProcess()
-        self.config: dict = {}
-        self.args: list[str] = []
-
-    def __call__(self, args, env, **kwargs):
-        self.args = args
-        self.config = json.loads(env[SIGN_IN_ENV])
-        if self.script is not None:
-            threading.Thread(target=self.script, args=(self,), daemon=True).start()
-        return self.process
-
-    def send(self, message: dict, secret: str | None = None) -> None:
-        with socket.create_connection(("127.0.0.1", self.config["port"]), timeout=5) as conn:
-            conn.sendall(json.dumps({"secret": secret or self.config["secret"], **message}).encode())
-
-
-def _window(tmp_path: Path, starter: FakeStarter) -> AppSignInWindow:
+def _window(tmp_path: Path, starter: _FakeStarter) -> AppSignInWindow:
     return AppSignInWindow(
         lambda: ["app.exe", "--tcg-plus-sign-in"],
         lambda: LOOK,
@@ -99,7 +56,7 @@ def _window(tmp_path: Path, starter: FakeStarter) -> AppSignInWindow:
     )
 
 
-def _signs_in(starter: FakeStarter) -> None:
+def _signs_in(starter: _FakeStarter) -> None:
     starter.send({"token": " the-token \n"})
     starter.process.end(0)
 
@@ -180,8 +137,7 @@ def test_close_ends_the_open_window(tmp_path):
     result = {}
     worker = threading.Thread(target=lambda: result.setdefault("token", window.capture()))
     worker.start()
-    while not starter.config:
-        threading.Event().wait(0.01)
+    starter.wait_started()
     window.close()
     worker.join(5)
     assert result == {"token": None} and starter.process.killed
@@ -196,8 +152,7 @@ def test_one_window_at_a_time(tmp_path):
     window = _window(tmp_path, starter)
     worker = threading.Thread(target=window.capture)
     worker.start()
-    while not starter.config:
-        threading.Event().wait(0.01)
+    starter.wait_started()
     with pytest.raises(SignInWindowError, match="already open"):
         window.capture()
     window.close()
@@ -325,22 +280,6 @@ def test_the_window_needs_the_app_to_start_it(monkeypatch):
     assert sign_in_window.run_window() == 2
 
 
-def test_the_window_reports_back_to_the_app():
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        server.settimeout(5)
-        send = sign_in_window._sender(server.getsockname()[1], "s3cret")
-        threading.Thread(target=send, args=({"token": "tok"},), daemon=True).start()
-        conn, _ = server.accept()
-        assert sign_in_window._receive(conn) == {"secret": "s3cret", "token": "tok"}
-
-
-def test_an_app_that_is_gone_is_logged(caplog):
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        port = server.getsockname()[1]
-    sign_in_window._sender(port, "x")({"token": "tok"})
-    assert "could not reach the app" in caplog.text and "tok" not in caplog.text
-
-
 class _Events:
     def __init__(self) -> None:
         self.handlers: list = []
@@ -390,7 +329,7 @@ def _run_window(monkeypatch, engine: _FakeEngine, over=(100, 50, 1200, 900)):
 
     sent: list = []
     monkeypatch.setitem(sys.modules, "webview", engine)
-    monkeypatch.setattr(sign_in_window, "_sender", lambda port, secret: sent.append)
+    monkeypatch.setattr(sign_in_window, "sender", lambda port, secret: sent.append)
     config = {
         "port": 5000,
         "secret": "s",
@@ -431,15 +370,3 @@ def test_an_engine_failure_is_sent_back_to_the_app(monkeypatch, caplog):
     code, sent = _run_window(monkeypatch, _FakeEngine(error=RuntimeError("no WebView2")))
     assert code == 1 and sent == [{"error": "RuntimeError: no WebView2"}]
     assert "sign-in window failed" in caplog.text
-
-
-def test_a_window_that_will_not_end_is_logged(caplog):
-    class Stuck:
-        def wait(self, timeout):
-            raise subprocess.TimeoutExpired("window", timeout)
-
-        def kill(self):
-            raise OSError("access denied")
-
-    sign_in_window._end(Stuck(), 0.01)
-    assert "could not end the TCG+ sign-in window: access denied" in caplog.text

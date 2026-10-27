@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/10/27 11:47:01.462706 )
+[//]: # (+ Revised: 	2026/10/27 14:02:38.030035 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -25,6 +25,7 @@ src/bounty_board/
                      the user's TCG+ account (account.py) → TcgPlusAccountApi (token sign-in, enter, cancel, entries)
                      sign-in window (sign_in_window.py)   → SignInWindow (pywebview, in a second process)
     ticket_pages.py  organizers' ticket pages             → TicketPages
+    page_window.py   a page behind a bot wall, in a hidden pywebview window (second process), for ticket_pages
     picture_files.py prize pictures saved on disk          → PictureFiles
     html_text.py     HTML → plain text, shared by the page readers
     sqlite/          SQLAlchemy tables, Alembic, repos    → UnitOfWork + repositories
@@ -33,7 +34,7 @@ src/bounty_board/
     settings_json.py                                      → SettingsRepository
     keyring_vault.py                                      → SecretVault
     system_locale.py Windows display language (else the process locale) → i18n.configure
-    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), installed browsers (StartMenuInternet) → BrowserCatalog
+    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), installed browsers (StartMenuInternet) → BrowserCatalog, a pywebview window's second process (window_process.py: start, one-time secret, answer over 127.0.0.1, end)
   ui/            Flet views (a driving adapter); talks to application/ only
   i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
   bootstrap/     composition root: paths, logging (crash_hooks.py, run_header.py), wiring
@@ -67,7 +68,7 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `TimedAlerts` | Reminders N days before an event and registration-opening alerts, plus other clock-driven sources passed as `also` (store events, product releases). Each one is deduplicated against the notification log since the last change of the relevant field. |
 | `Dispatcher` | Log alerts, then send one batched message per enabled channel; record each channel's result. |
 | `GeocodeVenues` | Fill the venue cache (coordinates and country) in the background, asking again for venues located before countries were kept, and set the home location. |
-| `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`). Prices only come from ticket pages. |
+| `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`). A page behind a bot wall (Tixr's DataDome, Cloudflare) is read again in the hidden page window (`adapters.page_window`), one at a time. Prices only come from ticket pages. |
 | `PrizePictures`, `ProductPictures` | Save a local copy of every stored prize picture, every product's list picture and the pictures of product pages read this session, in the background (`prize_pictures\`, `product_pictures\` in the data folder, named by the URL's BLAKE3 hash; shared logic in `SavedPictures`). The UI shows the saved copy, by its file path, when there is one, else the URL: a path lets the window read the file itself, where the bytes would go through the app (a tab of 200 product pictures, 13 MB, didn't render). Copies are never deleted. |
 | `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
 | `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
@@ -144,7 +145,7 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 Every quit path (window closed, tray Quit, Ctrl+C, fatal error) goes through the same `finally` in `__main__.run()`. Window close and tray Quit first save the window placement, the open tab and every tab's filters in one `settings.json` write.
 
 1. stop the tray;
-2. close the TCG+ sign-in window if one is open (`StoreEntries.close_sign_in_window`, ending its process);
+2. close the TCG+ sign-in window if one is open (`StoreEntries.close_sign_in_window`, ending its process), and the page window (`PageWindow.close`, ending its process and refusing further reads);
 3. stop the scheduler and the lookup thread (joined with a timeout, logged if one hangs);
 4. close the HTTP client and the database engine;
 5. release the instance lock.

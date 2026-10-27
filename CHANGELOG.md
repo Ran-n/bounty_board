@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/27 12:48:08.310311 )
+[//]: # (+ Revised: 	2026/10/27 14:22:56.124104 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added reading of ticket pages behind a bot wall (Tixr's DataDome, Cloudflare) in a hidden Edge WebView2 window, so Tixr Regionals get an entry price once Tixr lists tickets; the window keeps its own profile in `page_window\` and logs to `page-window.log`
 
 ## [0.9.0] - 2026-10-27
 

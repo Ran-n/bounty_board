@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/19 13:31:33.742214 )
+[//]: # (+ Revised: 	2026/10/27 14:02:38.204231 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -77,7 +77,7 @@ Passwords and tokens (including your TCG+ session) are stored in Windows Credent
 ## Prizes and entry prices
 
 - **Prizes** come from the official tournament page. They are the same for every event on that page, from the participation pack up to the champion's playmat, and each prize shows its pictures from the official page (click one to view it big inside the app: scroll or pinch to zoom, drag to pan, **Open in browser** for the original). Pictures are saved on your PC after each check, so they still show offline or after the site removes them. When the prize list changes, the old and new lists appear in the card's **History**.
-- **Entry prices** are read from each tournament's ticket page after every check, including the price data Humanitix and Eventbrite publish, and Eventbrite pages an organizer's page links to. Many ticket shops (Weezevent, Weeztix, SangSang, most Humanitix pages) only show prices in the browser, or not until sales open, so some Regionals have no price. Tixr blocks apps from its pages altogether, so its Regionals never have one. Those show no price badge; prices can't be set by hand.
+- **Entry prices** are read from each tournament's ticket page after every check, including the price data Humanitix and Eventbrite publish, and Eventbrite pages an organizer's page links to. Many ticket shops (Weezevent, Weeztix, SangSang, most Humanitix pages) only show prices in the browser, or not until sales open, so some Regionals have no price. Tixr blocks apps from its pages, so the app reads those in a hidden browser window (Microsoft Edge WebView2) instead; they still have no price while Tixr lists no tickets. Those show no price badge; prices can't be set by hand.
 
 ## Registering
 
@@ -148,8 +148,9 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 | `prize_pictures\` | saved copies of the prize pictures |
 | `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open |
 | `tcg_plus_window\` | the sign-in window's browser profile: the TCG+ site's files and your language/region/game answer, never a session |
+| `page_window\` | the hidden page window's browser profile: cached files and the cookies ticket shops' bot walls hand out |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` and the app tells you. |
-| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` holds the sign-in window's own messages. Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
+| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the sign-in window's and the hidden page window's own messages. Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
 
 ## Reporting a problem
 

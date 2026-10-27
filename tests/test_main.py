@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/10/27 12:13:00.025675
+Revised: 2026/10/27 14:02:37.957421
 
-The entry points: the start-up order and clean-up of ``run``, the sign-in window flag, the
+The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
 """
 
@@ -98,6 +98,7 @@ class _Recorder:
         monkeypatch.setattr(main.socket_close, "install", lambda: calls.append(("socket close",)))
         monkeypatch.setattr(main.ft, "run", fake_run)
         monkeypatch.setattr(main, "run_window", lambda: calls.append(("sign-in window",)) or 0)
+        monkeypatch.setattr(main, "run_reader", lambda: calls.append(("page window",)) or 0)
         self.main = main
 
     def run(self, monkeypatch, tmp_path, *argv):
@@ -182,6 +183,15 @@ def test_the_sign_in_flag_only_runs_the_sign_in_window(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as stopped:
         rec.run(monkeypatch, tmp_path, SIGN_IN_FLAG)
     assert stopped.value.code == 0 and [c[0] for c in rec.calls] == ["sign-in window"]
+
+
+def test_the_read_page_flag_only_runs_the_page_window(monkeypatch, tmp_path):
+    from bounty_board.adapters.page_window import READ_PAGE_FLAG
+
+    rec = _Recorder(monkeypatch)
+    with pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path, READ_PAGE_FLAG)
+    assert stopped.value.code == 0 and [c[0] for c in rec.calls] == ["page window"]
 
 
 def test_the_flet_build_entry_point_runs_the_app(monkeypatch):

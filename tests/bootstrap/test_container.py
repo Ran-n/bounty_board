@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.228500
-Revised: 2026/10/19 17:03:35.378187
+Revised: 2026/10/27 14:02:37.887224
 
 The composition root: ``build`` wires a working app on a fresh data folder
 (migrated database, settings file, the real adapters) without going online,
@@ -15,6 +15,7 @@ import logging
 import pytest
 from sqlalchemy import inspect
 
+from bounty_board.adapters.page_window import READ_PAGE_FLAG, PageWindowError
 from bounty_board.adapters.sqlite.tables import Base
 from bounty_board.bootstrap import container
 from bounty_board.bootstrap.logging_setup import ROOT_LOGGER
@@ -55,3 +56,13 @@ def test_close_releases_everything_and_can_run_twice(tmp_path, monkeypatch, capl
         result.close()
     assert result.http.is_closed
     assert caplog.text.count("resources released") == 2
+    with pytest.raises(PageWindowError, match="closing"):  # a lookup still running gets no new window
+        result.page_window.read("https://tickets.test/regional")
+
+
+def test_the_page_window_is_wired_into_the_ticket_pages(built, tmp_path):
+    window = built.page_window
+    assert window._storage == tmp_path / "page_window"
+    assert window._log_file.name == "page-window.log"
+    assert window._command()[-1] == READ_PAGE_FLAG
+    assert built.services.prices._pages._browser is window
