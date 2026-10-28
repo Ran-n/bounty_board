@@ -2,17 +2,25 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:07:48.679153
-Revised: 2026/10/27 16:16:20.775333
+Revised: 2026/10/28 09:30:05.124996
 
 Entering store events on Bandai TCG+ with the user's own account.
 
 Before registering, the event's entry conditions are read from TCG+ and
-checked here. Anything the app can't do for the user (a questionnaire, a
-team, an identity check, the store taking entries itself) is answered with
-the reason, so the user knows to finish on the TCG+ site or at the store.
+checked here. Anything the app can't do for the user (a team, an identity
+check, a questionnaire with a kind of question it doesn't know, the store
+taking entries itself) is answered with the reason, so the user knows to
+finish on the TCG+ site or at the store.
+
+Some events ask a questionnaire before entering (``Questionnaire``): free
+text, a number, one choice or several. The app shows it and sends the
+answers with the entry; ``missing_answers`` says which required questions
+are still unanswered.
 """
 
 import datetime as dt
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -35,9 +43,16 @@ class EntryOutcome(StrEnum):
     CLOSED = "closed"
     EVENT_CANCELLED = "event_cancelled"
     NEEDS_SITE = "needs_site"
-    """A step only the TCG+ site can do: questionnaire, team, identity check, new terms."""
+    """A step only the TCG+ site can do: a questionnaire the app can't show, team, identity check, new terms."""
+    MISSING_ANSWERS = "missing_answers"
+    """The event's questionnaire has required questions left unanswered."""
     NEEDS_ADDRESS = "needs_address"
     """TCG+ wants the user's address in their profile first."""
+    TIME_CLASH = "time_clash"
+    """The user is already entered in another event starting within 2 hours; TCG+ takes one entry per time slot.
+    ``EntryResult.detail`` names that event when the app knows it."""
+    NOT_ENTERED = "not_entered"
+    """A cancel found no entry on TCG+ (cancelled elsewhere already, or never made)."""
     REFUSED = "refused"
     """TCG+ said no; ``EntryResult.detail`` says why, in TCG+'s own words."""
 
@@ -52,6 +67,71 @@ class EntryResult:
     detail: str = ""
 
 
+NUMBER_ANSWER = re.compile(r"-?\d+(\.\d+)?")
+"""A number answer: digits, maybe signed, maybe with decimals (what a number field on the TCG+ site takes)."""
+
+
+class QuestionKind(StrEnum):
+    TEXT = "text"
+    NUMBER = "number"
+    SINGLE = "single"
+    """One of the options."""
+    MULTIPLE = "multiple"
+    """Any of the options."""
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    """One question TCG+ asks before entering an event."""
+
+    id: int
+    kind: QuestionKind
+    title: str
+    required: bool = False
+    options: tuple[str, ...] = ()
+    """The choices of a ``SINGLE`` or ``MULTIPLE`` question, as TCG+ words them."""
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    question: Question
+    values: tuple[str, ...]
+    """One value for text, number and single choice; the ticked options, in the order ticked, for multiple."""
+
+
+@dataclass(frozen=True, slots=True)
+class Questionnaire:
+    """What TCG+ asks before entering an event; no questions when it asks nothing."""
+
+    questions: tuple[Question, ...] = ()
+    """In TCG+'s order."""
+    intro: str = ""
+    """Shown above the questions."""
+    unsupported: bool = False
+    """It has a kind of question the app can't show, so the entry is left to the TCG+ site."""
+
+
+def answered(answer: Answer) -> bool:
+    """Whether the answer is a usable one for its question: not blank, a number for a number question, and only
+    the question's own options for a choice."""
+    q, values = answer.question, answer.values
+    if not values or not all(v.strip() for v in values):
+        return False
+    if q.kind is QuestionKind.MULTIPLE:
+        return set(values) <= set(q.options)
+    if len(values) != 1:
+        return False
+    if q.kind is QuestionKind.SINGLE:
+        return values[0] in q.options
+    return q.kind is not QuestionKind.NUMBER or NUMBER_ANSWER.fullmatch(values[0].strip()) is not None
+
+
+def missing_answers(questions: Sequence[Question], answers: Sequence[Answer]) -> list[Question]:
+    """The required questions without a usable answer, in order."""
+    done = {a.question.id for a in answers if answered(a)}
+    return [q for q in questions if q.required and q.id not in done]
+
+
 @dataclass(frozen=True, slots=True)
 class EntryConditions:
     """What TCG+ says about entering one event, read just before registering."""
@@ -62,7 +142,7 @@ class EntryConditions:
     """Entered as a team of several players."""
     identity_check: bool = False
     """My Number card or face registration (Japan)."""
-    questionnaire: bool = False
+    questionnaire: Questionnaire = Questionnaire()
     appliable: bool = True
     """TCG+ lets this user apply right now."""
     opens_at: dt.datetime | None = None
@@ -75,7 +155,7 @@ def entry_blocker(conditions: EntryConditions, now: dt.datetime) -> EntryResult 
         return EntryResult(EntryOutcome.EVENT_CANCELLED)
     if c.at_store:
         return EntryResult(EntryOutcome.AT_STORE)
-    if c.team or c.identity_check or c.questionnaire:
+    if c.team or c.identity_check or c.questionnaire.unsupported:
         return EntryResult(EntryOutcome.NEEDS_SITE)
     if c.opens_at is not None and now < c.opens_at:
         return EntryResult(EntryOutcome.NOT_OPEN)

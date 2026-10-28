@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/19 13:05:15.063078
+Revised: 2026/10/27 19:06:23.124555
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -10,7 +10,9 @@ and every tab's filters are remembered between runs.
 
 A tab stays in the page once opened and is only hidden when another is
 picked: swapping tabs out made the window receive and build the whole tab
-again on every visit, which took seconds on the bigger ones.
+again on every visit, which took seconds on the bigger ones. A hidden tab
+is isolated, so the page updates every click and keystroke make skip it
+instead of diffing every tab ever opened.
 """
 
 import logging
@@ -230,4 +232,7 @@ class Shell:
             self._content.controls.append(self._mounted[index])
         for i, holder in self._mounted.items():
             holder.visible = i == index
+            # Flet diffs the whole page on every update; an isolated holder is skipped, so hidden tabs cost
+            # nothing. What changes in one meanwhile is still tracked and goes out once it is shown again.
+            holder._isolated = i != index
         self.refresh_status()

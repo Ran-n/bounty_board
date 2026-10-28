@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.313701
-Revised: 2026/10/05 12:50:19.637992
+Revised: 2026/10/27 23:07:13.186210
 
 Prize support listed on a tournament page. Every event on that page shares it.
 
@@ -86,3 +86,14 @@ def headline(table: PrizeTable) -> str:
         if tier.items:
             return f"{tier.label}: {tier.items[0]}"
     return ""
+
+
+def cover(table: PrizeTable, gallery: PrizeGallery) -> str:
+    """The picture that best shows a page's prizes: the highest placing's first prize with one, else the
+    gallery's first picture; ``""`` when the page has none."""
+    for tier in reversed(table):
+        for item in tier.items:
+            urls = pictures_for(item, gallery)
+            if urls:
+                return urls[0]
+    return next((p.urls[0] for p in gallery if p.urls), "")

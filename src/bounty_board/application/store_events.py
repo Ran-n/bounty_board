@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/10/19 13:05:14.577919
+Revised: 2026/10/28 09:30:05.972298
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -18,7 +18,9 @@ as a burst of alerts.
 Alerts go out for the event types picked in settings, at favourite stores
 and within the alert radius.
 Reminders and registration openings are clock-driven (``due``), sent once
-per start time / opening time, like the Regional ones.
+per start time / opening time, like the Regional ones. With "entered only"
+on, reminders go out just for the events a player signed in to TCG+ is
+entered in (``EntryBook``).
 
 The search covers the wider of the radius in settings and the one picked on
 the Stores tab; ``covers`` says whether the last search reached a radius, so
@@ -28,8 +30,10 @@ widening the tab's can search again straight away (``Scheduler.trigger_stores_ch
 import datetime as dt
 import logging
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from bounty_board.application.clock import Clock, local_date
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store import UnitOfWork, UnitOfWorkFactory
@@ -39,6 +43,7 @@ from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.geo import Coordinates, distance_km
 from bounty_board.domain.preferences import Settings
 from bounty_board.domain.store_events import StoreEvent, diff_store_events
+from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.application.store_events")
 
@@ -67,14 +72,26 @@ def distance_from(origin: Coordinates | None, event: StoreEvent) -> float | None
     return distance_km(origin, event.coordinates)
 
 
+class EntryBook(Protocol):
+    def entered_by_anyone(self, event_id: int) -> bool:
+        """Whether a player signed in to TCG+ is entered in the event (``StoreEntries``)."""
+        ...
+
+
 class StoreEvents:
     def __init__(
-        self, uow: UnitOfWorkFactory, source: StoreEventSource, settings: SettingsRepository, clock: Clock
+        self,
+        uow: UnitOfWorkFactory,
+        source: StoreEventSource,
+        settings: SettingsRepository,
+        clock: Clock,
+        entries: EntryBook,
     ) -> None:
         self._uow = uow
         self._source = source
         self._settings = settings
         self._clock = clock
+        self._entries = entries
         self._searched: tuple[Coordinates, int] | None = None
         """Home and radius of the last search this run; ``None`` until one succeeds."""
 
@@ -98,7 +115,7 @@ class StoreEvents:
             listing = self._source.search(origin, radius, today, last_day)
         except SourceError as ex:
             logger.warning("store event search failed: %s", ex)
-            return StoreUpdate(problem=f"store events: {ex}")
+            return StoreUpdate(problem=t("failure.store_events", error=failure_text(ex, Source.TCG_PLUS)))
         self._searched = (origin, radius)
 
         def in_range(e: StoreEvent) -> bool:
@@ -175,6 +192,7 @@ class StoreEvents:
                 days_left = (e.starts_at.date() - today).days
                 if (
                     settings.alerts.reminders
+                    and (not settings.alerts.reminders_entered_only or self._entries.entered_by_anyone(e.id))
                     and days_left <= settings.stores.remind_days_before
                     and not _sent(uow, AlertKind.STORE_REMINDER, e.id, "starts_at")
                 ):

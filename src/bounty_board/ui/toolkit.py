@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/27 14:59:13.909373
+Revised: 2026/10/28 10:35:13.668690
 
 Small shared widgets and helpers used across views.
 """
@@ -102,7 +102,7 @@ def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:
             return
     except BrowserLaunchError as ex:
         logger.error("could not open %s in the chosen browser: %s", url, ex)
-        show_message(page, t("common.browser_failed", error=str(ex)), error=True)
+        show_message(page, t("common.browser_failed", browser=ex.browser), error=True)
     page.run_task(launch)
 
 

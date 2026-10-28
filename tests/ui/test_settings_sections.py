@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.502576
-Revised: 2026/10/19 17:03:33.791795
+Revised: 2026/10/28 10:35:15.872957
 
 Settings sections' handlers: home by place name (typed, found, not found,
 service down, cleared), start at logon refused by Windows, Telegram chat
@@ -85,7 +85,9 @@ def test_the_location_service_down_says_why(fake_page, services, wired):
     section, field = _home(fake_page, services)
     field.value = "Vigo, Spain"
     _button(section, "Set").on_click(None)
-    assert field.error == "Location service unavailable: timed out"
+    assert field.error == (
+        "The location service (OpenStreetMap) couldn't be reached. Check the connection and try again."
+    )
     assert not _button(section, "Set").disabled  # usable again after a failure
 
 
@@ -123,7 +125,7 @@ def test_start_at_logon_refused_by_windows_switches_back(fake_page, services, mo
     with caplog.at_level(logging.ERROR, "bounty_board.ui.views.settings.place_system"):
         switch.on_change(SimpleNamespace(control=switch))
     assert switch.value is False
-    assert _shown(fake_page) == "Could not change start at logon: access denied"
+    assert _shown(fake_page) == "Could not change start at logon: Windows didn't allow it (no permission there)."
     assert "changing start at logon failed" in caplog.text
 
 
@@ -148,7 +150,7 @@ class _BrokenVault(FakeVault):
 
 
 def _channels(fake_page, services, wired, vault=None, finder=None):
-    setup = NotificationSetup(wired.dispatcher, vault or FakeVault(), finder or FakeChatFinder("5"), services.settings)
+    setup = NotificationSetup(wired.dispatcher, vault or FakeVault(), finder or FakeChatFinder("5"))
     return channels_section(fake_page, dataclasses.replace(services, notification_setup=setup))
 
 
@@ -168,9 +170,10 @@ def test_detecting_with_no_messages_says_what_to_do(fake_page, services, wired):
 
 
 def test_detecting_with_telegram_down_says_why(fake_page, services, wired):
-    section = _channels(fake_page, services, wired, finder=FakeChatFinder(error=NotifyError("401 Unauthorized")))
+    refused = NotifyError("Telegram doesn't accept the bot token: check it in Settings → Telegram.")
+    section = _channels(fake_page, services, wired, finder=FakeChatFinder(error=refused))
     _button(section, "Detect from last message").on_click(None)
-    assert _shown(fake_page) == "Could not reach Telegram: 401 Unauthorized"
+    assert _shown(fake_page) == f"Couldn't find the chat: {refused}"
 
 
 def test_a_typed_chat_id_is_saved_trimmed(fake_page, services, wired):
@@ -180,13 +183,16 @@ def test_a_typed_chat_id_is_saved_trimmed(fake_page, services, wired):
     assert services.settings.current.telegram.chat_id == "77"
 
 
-def test_secret_fields_say_whether_a_secret_is_saved_and_save_it(fake_page, services, wired):
+def test_secret_fields_show_the_saved_secret_masked_and_save_a_new_one(fake_page, services, wired):
     vault = FakeVault()
-    vault.set("telegram_token", "x")
+    vault.set("telegram_token", "123:abc")
     section = _channels(fake_page, services, wired, vault=vault)
     token, password = _field(section, "Bot token"), _field(section, "App password")
-    assert token.hint_text == "Saved in Windows Credential Manager (type to replace)"
-    assert password.hint_text == "Not saved yet" and password.password
+    assert token.value == "123:abc" and token.password and token.can_reveal_password
+    assert token.helper == "Saved in Windows Credential Manager"
+    assert password.value == "" and password.hint_text == "Not saved yet" and password.helper is None
+    token.on_blur(None)  # unchanged: nothing written back
+    assert vault.values["telegram_token"] == "123:abc"
     password.value = " secret "
     password.on_submit(None)
     assert vault.values["smtp_password"] == "secret" and password.error is None
@@ -195,7 +201,7 @@ def test_secret_fields_say_whether_a_secret_is_saved_and_save_it(fake_page, serv
 def test_secret_fields_when_credential_manager_fails(fake_page, services, wired):
     section = _channels(fake_page, services, wired, vault=_BrokenVault())
     token = _field(section, "Bot token")
-    assert token.hint_text == "Credential store unavailable: locked"
+    assert token.hint_text == "Windows Credential Manager can't be read right now. The details are in the log."
     token.value = "123:abc"
     token.on_submit(None)
-    assert token.error == "Could not save: locked"
+    assert token.error == "Couldn't save it in Windows Credential Manager. The details are in the log."

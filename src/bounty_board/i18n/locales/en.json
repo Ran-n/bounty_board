@@ -6,7 +6,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "open_in_browser": "Open in browser",
-    "browser_failed": "Could not open {error}. Opened in the default browser instead.",
+    "browser_failed": "Couldn't open {browser}. Opened in the default browser instead.",
     "copied": "{what} copied",
     "copy_what": "Copy {what_lower}",
     "labelled": "{label}: {value}"
@@ -165,19 +165,27 @@
   "notify": {
     "more": "+{count} more",
     "toast": {
-      "no_powershell": "could not start PowerShell: {error}",
-      "failed": "PowerShell exited with {code}: {error}"
+      "no_powershell": "Windows notifications can't be shown: PowerShell didn't start. The details are in the log.",
+      "failed": "Windows didn't show the notification. The details are in the log."
     },
     "email": {
-      "unreadable": "could not read the SMTP password: {error}",
+      "unreadable": "The email password couldn't be read from Windows Credential Manager.",
       "no_password": "no SMTP password saved (Settings → Email)",
-      "failed": "SMTP delivery failed: {error}"
+      "auth": "The mail server didn't accept the address and password: check them in Settings → Email (Gmail needs an app password).",
+      "address": "The mail server refused an email address: check From and To in Settings → Email.",
+      "unreachable": "Couldn't reach the mail server: check the SMTP host and port in Settings → Email, and the connection.",
+      "refused": "The mail server refused the message. The details are in the log.",
+      "no_account": "no email account set up (Settings → Email: From and SMTP host)"
     },
     "telegram": {
-      "unreadable": "could not read the bot token: {error}",
+      "unreadable": "The Telegram bot token couldn't be read from Windows Credential Manager.",
       "no_token": "no Telegram bot token saved (Settings → Telegram)",
-      "failed": "Telegram {method} failed: {error}",
-      "rejected": "Telegram {method} rejected: {reason}"
+      "failed": "Couldn't reach Telegram. Check the internet connection and try again in a while.",
+      "rejected": "Telegram refused the message. The details are in the log.",
+      "bad_token": "Telegram doesn't accept the bot token: check it in Settings → Telegram.",
+      "blocked": "The bot can't write to that chat (blocked, or removed from it): unblock or add it again in Telegram.",
+      "busy": "Telegram is limiting messages right now. Try again in a while.",
+      "no_chat": "Telegram can't find that chat: send the bot a message, then look up the chat again."
     }
   },
   "tray": {
@@ -215,7 +223,9 @@
       "phone_country_code": "Phone country code",
       "phone": "Phone",
       "country": "Country",
-      "birth_date": "Date of birth"
+      "birth_date": "Date of birth",
+      "alert_email": "Alert email",
+      "telegram_chat_id": "Telegram chat ID"
     },
     "error": {
       "email": "Enter an email like name@example.com",
@@ -224,7 +234,8 @@
       "phone": "Use digits, spaces and an optional leading +",
       "bandai_id": "The player ID is digits only",
       "birth_date": "Use YYYY-MM-DD, e.g. 2001-04-23",
-      "future": "The date is in the future"
+      "future": "The date is in the future",
+      "telegram_chat_id": "A chat ID is digits only (a group's starts with -)"
     }
   },
   "tab": {
@@ -471,7 +482,9 @@
     "hint": {
       "birth_date": "YYYY-MM-DD",
       "bandai_id": "digits only",
-      "phone": "600 000 000"
+      "phone": "600 000 000",
+      "alert_email": "where to send them (no Email saved)",
+      "telegram_chat_id": "message the app's bot, then search"
     },
     "phone_country": "Phone's country",
     "pick_from_list": "Pick from the list",
@@ -499,7 +512,7 @@
       "window_title": "Bounty Board – TCG+ sign-in",
       "waiting": "Sign in in the TCG+ window…",
       "loading": "Loading TCG+…",
-      "window_failed": "Couldn't show the sign-in window ({error}). Use a token instead.",
+      "window_failed": "Couldn't show the sign-in window. Use a token instead.",
       "use_token": "Use a token",
       "sign_out": "Sign out",
       "token": "Session token",
@@ -509,7 +522,13 @@
       "done": "{player}: {account}.",
       "taken": "That TCG+ account is already {other}'s. Each player needs their own Bandai Namco ID; sign {player} in with a different account.",
       "use_token_tip": "Sign in on the TCG+ website, then copy the userToken value from your browser's local storage (DevTools → Application → Local Storage). The app never sees your password."
-    }
+    },
+    "email_alerts": "Email alerts",
+    "telegram_alerts": "Telegram alerts",
+    "send_test": "Send test",
+    "test_nowhere": "Nothing to send to: switch on email or Telegram and fill in where.",
+    "no_alert_email": "Email is on but has no address: nothing is sent",
+    "no_chat_id": "Telegram is on but has no chat ID: nothing is sent"
   },
   "alerts": {
     "mark_all_read": "Mark all read",
@@ -564,6 +583,7 @@
       "removals": "Cancelled or removed events",
       "ended": "Events that ended",
       "reminders": "Reminder before a tournament",
+      "reminders_entered_only": "Remind only for events I'm going to or entered in",
       "registration_opening": "Registration opening",
       "heads_up": "Registration heads-up",
       "check_every": "Check every"
@@ -582,15 +602,15 @@
       "bot_token": "Bot token",
       "chat_id": "Chat ID",
       "detect": "Detect from last message",
-      "telegram_unreachable": "Could not reach Telegram: {error}",
+      "telegram_unreachable": "Couldn't find the chat: {error}",
       "no_messages": "No messages found. Send your bot any message, then try again.",
       "chat_found": "Chat found and saved."
     },
     "secret": {
-      "saved": "Saved in Windows Credential Manager (type to replace)",
+      "saved": "Saved in Windows Credential Manager",
       "not_saved": "Not saved yet",
-      "unavailable": "Credential store unavailable: {error}",
-      "save_failed": "Could not save: {error}"
+      "unavailable": "Windows Credential Manager can't be read right now. The details are in the log.",
+      "save_failed": "Couldn't save it in Windows Credential Manager. The details are in the log."
     },
     "home": {
       "title": "Home location",
@@ -601,7 +621,7 @@
       "pick_on_map": "Pick on map",
       "not_set": "Not set",
       "type_first": "Type a place first",
-      "unavailable": "Location service unavailable: {error}",
+      "unavailable": "The location service (OpenStreetMap) couldn't be reached. Check the connection and try again.",
       "not_found": "Place not found; try “City, Country”",
       "note": "Used for distance badges, the distance filter, the map and the store event search. Looked up once via OpenStreetMap, or use Pick on map to click the exact point."
     },
@@ -649,10 +669,15 @@
     "confirm_cancel": "Cancel {name}'s entry?",
     "cancel": "Cancel entry",
     "keep": "Keep entry",
+    "questionnaire_title": "TCG+ asks before entering {name}:",
+    "questionnaire_submit": "Register",
+    "questionnaire_required_tip": "Answer the questions marked * first",
+    "questionnaire_back": "Back",
+    "questionnaire_number": "Enter a number",
     "signed_out": "TCG+ signed {name} out. Sign them in again on the Players tab.",
-    "failed": "Could not reach TCG+: {error}",
     "window_title": "Bounty Board – cancel on TCG+",
-    "window_failed": "Couldn't show the TCG+ window ({error}). Opening the event in your browser to cancel there.",
+    "window_failed": "Couldn't show the TCG+ window. Opening the event in your browser to cancel there.",
+    "clash_with": "{store}, {when}",
     "filter": {
       "all": "All events",
       "anyone": "Anyone registered",
@@ -671,10 +696,68 @@
       "not_open": "Registration for {store}, {when}, hasn't opened yet.",
       "closed": "TCG+ isn't taking entries for {store}, {when} (closed, full or not for {name}'s account).",
       "event_cancelled": "{store} cancelled this event.",
-      "needs_site": "This event needs a step only the TCG+ site can do (a questionnaire, a team, an ID check or new terms). Opening it on TCG+.",
+      "needs_site": "This event needs a step only the TCG+ site can do (a questionnaire the app can't show, a team, an ID check or new terms). Opening it on TCG+.",
       "needs_address": "TCG+ needs {name}'s address in their profile first. Opening TCG+.",
-      "refused": "TCG+ refused {name}: {detail}"
+      "time_clash": "{name} is already entered in another event starting within 2 hours of {store}, {when}. TCG+ takes one entry per time slot: cancel the other one first.",
+      "time_clash_named": "{name} is already entered at {detail}, which starts within 2 hours of {store}, {when}. TCG+ takes one entry per time slot: cancel that one first.",
+      "not_entered": "TCG+ has no entry of {name}'s at {store}, {when} (already cancelled, or never made).",
+      "refused": "TCG+ refused {name}: {detail}",
+      "missing_answers": "Answer every question marked * to register {name}."
     }
+  },
+  "failure": {
+    "source": {
+      "tcg_plus": "TCG+",
+      "official_site": "the One Piece site"
+    },
+    "unreachable": "Couldn't reach {source}. Check the internet connection and try again in a while.",
+    "layout": "{source} sent an answer the app doesn't understand; the site may have changed. The details are in the log.",
+    "missing": "{source} no longer has this page: it may have been removed.",
+    "signed_out": "{source} no longer accepts the sign-in. Sign in again on the Players tab.",
+    "vault": "Windows Credential Manager couldn't be read or written. The details are in the log.",
+    "bug": "Something went wrong inside the app. The details are in the log.",
+    "on_page": "{page}: {error}",
+    "no_regionals": "No tournaments could be read on “{page}”, which listed some before; the page may have changed.",
+    "missed_venues": {
+      "one": "{count} venue on “{page}” couldn't be read.",
+      "other": "{count} venues on “{page}” couldn't be read."
+    },
+    "store_events": "Store events: {error}",
+    "products": "Product list: {error}",
+    "os": {
+      "denied": "Windows didn't allow it (no permission there).",
+      "not_found": "The file or folder isn't there any more.",
+      "disk_full": "The disk is full.",
+      "other": "Windows refused it. The details are in the log."
+    }
+  },
+  "tcg_plus_refusal": {
+    "suspended": "The account is suspended on TCG+ as a penalty, so it can't enter events for now.",
+    "account_closed": "This TCG+ account has been closed. To enter events, contact TCG+ through its inquiry form.",
+    "age": "The account doesn't meet TCG+'s minimum age.",
+    "full": "The event is full.",
+    "ended": "The event has already ended.",
+    "series_limit": "The account has already entered this event series as many times as TCG+ allows.",
+    "monthly_limit": "The account has reached TCG+'s limit of entries for this month.",
+    "ask_store": "TCG+ already has an application for this event. Ask the store how it stands.",
+    "deck": "This event needs a deck registered on TCG+ first.",
+    "face_review": "This event needs a face photo on the account, and TCG+ is still reviewing it. Contact TCG+ if it takes long.",
+    "face_rejected": "This event needs a face photo on the account, and TCG+ rejected the one sent.",
+    "try_later": "TCG+ couldn't take the entry just now. Try again in a while.",
+    "no_cancel": "This event doesn't let players cancel their own entry. Ask the store.",
+    "too_late_to_cancel": "The event has already begun, so the entry can't be cancelled any more.",
+    "answers_missing": "TCG+ says a required question is still unanswered.",
+    "answer_too_long": "An answer is too long for TCG+ (4,000 characters at most).",
+    "answer_number": "TCG+ wants a number as the answer to one of the questions.",
+    "questions_closed": "The event's questions are closed on TCG+, so it can't be entered any more.",
+    "judge": "Certified judges can't play in this event.",
+    "not_accepted": "TCG+ didn't accept what the app sent for this event.",
+    "not_allowed": "TCG+ doesn't let this account do that.",
+    "not_found": "TCG+ can't find this event any more.",
+    "server": "TCG+ had a problem on its side. Try again in a while.",
+    "unknown": "TCG+ gave a reason the app doesn't know yet (TCG+ code {code}).",
+    "no_words": "TCG+ turned this down for a reason the app has no words for yet (TCG+ code {code}).",
+    "status": "TCG+ answered with an error and gave no reason (HTTP {status}). Try again in a while."
   },
   "going": {
     "label": "Going:",

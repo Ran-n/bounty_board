@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/19 13:05:15.661564
+Revised: 2026/10/28 09:30:07.680570
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -12,6 +12,7 @@ import threading
 import pytest
 
 from bounty_board.application.notification_setup import NotificationSetup
+from bounty_board.application.players import Players
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.ports.notify import NotifyError
 from bounty_board.application.ports.settings import SMTP_PASSWORD, TELEGRAM_TOKEN
@@ -91,22 +92,26 @@ def test_home_picked_on_the_map(wired, settings):
 
 def test_notification_setup(wired, settings):
     vault = FakeVault()
-    setup = NotificationSetup(wired.dispatcher, vault, FakeChatFinder("77"), settings)
-    assert not setup.has_smtp_password()
+    setup = NotificationSetup(wired.dispatcher, vault, FakeChatFinder("77"))
+    assert setup.smtp_password() == ""
     setup.save_smtp_password("pw")
     setup.save_telegram_token("tok")
-    assert vault.values == {SMTP_PASSWORD: "pw", TELEGRAM_TOKEN: "tok"} and setup.has_telegram_token()
-    assert setup.detect_telegram_chat() == "77" and settings.current.telegram.chat_id == "77"
+    assert vault.values == {SMTP_PASSWORD: "pw", TELEGRAM_TOKEN: "tok"}
+    assert (setup.smtp_password(), setup.telegram_token()) == ("pw", "tok")
+    assert setup.find_telegram_chat() == "77" and settings.current.telegram.chat_id == ""  # the field saves it
     assert setup.send_test().deliveries[0].ok and wired.notifier.sent[-1].title.endswith("it works!")
 
 
-def test_detect_chat_none_or_error(wired, settings):
-    assert NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder(""), settings).detect_telegram_chat() == ""
-    assert settings.current.telegram.chat_id == ""
+def test_a_player_test_goes_through_the_dispatcher(wired, uow, clock):
+    ana = Players(uow, clock).add()
+    setup = NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder(""))
+    assert setup.send_player_test(ana.id).deliveries == ()  # no contact switched on
+
+
+def test_find_chat_none_or_error(wired):
+    assert NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("")).find_telegram_chat() == ""
     with pytest.raises(NotifyError):
-        NotificationSetup(
-            wired.dispatcher, FakeVault(), FakeChatFinder(error=NotifyError("x")), settings
-        ).detect_telegram_chat()
+        NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder(error=NotifyError("x"))).find_telegram_chat()
 
 
 # ---------------------------------------------------------------- start at logon
@@ -184,7 +189,11 @@ def test_a_failed_store_search_on_its_own_shows_in_the_header(wired, settings):
     wired.store_source.result = SourceError("TCG+ down")
     wired.scheduler.trigger_stores_check()
     wired.scheduler.run_once()
-    assert "TCG+ down" in wired.scheduler.last_error and not wired.scheduler.checking_stores
+    assert (
+        wired.scheduler.last_error
+        == "Store events: Couldn't reach TCG+. Check the internet connection and try again in a while."
+    )
+    assert not wired.scheduler.checking_stores
 
 
 def test_a_full_check_serves_a_requested_store_search(wired, settings):
@@ -219,7 +228,8 @@ def test_loop_survives_and_reports_unexpected_errors(wired):
     wired.scheduler.start()
     assert reported.wait(5)
     wired.scheduler.stop(timeout=5)
-    assert "db locked" in wired.scheduler.last_error and len(calls) >= 1
+    assert wired.scheduler.last_error == "Something went wrong inside the app. The details are in the log."
+    assert len(calls) >= 1
 
 
 def test_background_lookups_locate_venues_then_read_ticket_pages(wired):

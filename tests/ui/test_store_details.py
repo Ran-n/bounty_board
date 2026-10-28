@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.691679
-Revised: 2026/10/27 12:15:25.448740
+Revised: 2026/10/28 09:30:08.110343
 
 A store event's Details on the Stores tab and the Map tab's store panel:
 the button, reading on open (inline here instead of on a thread), what the
@@ -241,7 +241,7 @@ def test_lottery_hidden_capacity_and_store_only_entry(view, stocked):
 def test_a_failed_read_says_why_and_retries(view, stocked):
     _details_button(view.control, 1).on_click(None)  # Hobby Port: no page
     shown = texts(view.control)
-    assert "Couldn't read the event from TCG+: TCG+ event 2: HTTP 404" in shown
+    assert "Couldn't read the event from TCG+: TCG+ no longer has this page: it may have been removed." in shown
     stocked.store_details.pages[2] = store_event_details(2, applicants=3)
     _button(view.control, "Try again").on_click(None)
     shown = texts(view.control)
@@ -254,7 +254,12 @@ def test_a_failed_refresh_keeps_what_was_read(view, stocked):
     stocked.store_details.pages[1] = SourceError("TCG+ down")
     _button(view.control, "Refresh").on_click(None)
     shown = texts(view.control)
-    assert "Couldn't read the event from TCG+: TCG+ down" in shown and _count(shown) == ("12", "/ 16")
+    assert (
+        "Couldn't read the event from TCG+: Couldn't reach TCG+. Check the internet connection and try again "
+        "in a while."
+        in shown
+        and _count(shown) == ("12", "/ 16")
+    )
 
 
 def test_while_reading_it_says_so(loop_page, services, stocked):
@@ -335,7 +340,9 @@ def test_an_unexpected_error_is_logged_and_shown_instead_of_reading_forever(view
     with caplog.at_level(logging.ERROR, "bounty_board.ui.views.store_details"):
         _details_button(view.control).on_click(None)
     shown = texts(view.control)
-    assert "Couldn't read the event from TCG+: KeyError: 'status'" in shown
+    assert (
+        "Couldn't read the event from TCG+: Something went wrong inside the app. The details are in the log." in shown
+    )
     assert "Reading the event from TCG+…" not in shown
     assert any(r.exc_info and "details of TCG+ event 1 failed" in r.message for r in caplog.records)
 
@@ -384,7 +391,9 @@ def test_cards_are_rebuilt_only_when_their_details_change(view):
 def test_store_page_cards_have_details_too(view, stocked):
     view.open_store(30)
     _details_button(view.control).on_click(None)
-    assert "Couldn't read the event from TCG+: TCG+ event 2: HTTP 404" in texts(view.control)
+    assert "Couldn't read the event from TCG+: TCG+ no longer has this page: it may have been removed." in texts(
+        view.control
+    )
 
 
 def test_map_store_panel_has_details(loop_page, services, stocked):

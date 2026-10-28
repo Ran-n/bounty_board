@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.089701
-Revised: 2026/10/07 16:17:27.342977
+Revised: 2026/10/28 16:10:21.809560
 
 Saved players: add, edit field by field (validated), delete.
 """
@@ -92,3 +92,23 @@ def test_going_marks_are_logged_by_id_only(players, wired, caplog):
     with caplog.at_level(logging.INFO, logger="bounty_board.application.players"):
         players.set_going(v.id, ana.id, True)
     assert f"player {ana.id} going to tournament {v.id}" in caplog.text and "Secretname" not in caplog.text
+
+
+def test_switches_save_on_and_off(players):
+    ana = players.add()
+    assert players.set_switch(ana.id, "email_alerts", True).email_alerts is True
+    assert players.set_switch(ana.id, "telegram_alerts", True).telegram_alerts is True
+    players.set_switch(ana.id, "email_alerts", False)
+    [saved] = players.all()
+    assert saved.email_alerts is False and saved.telegram_alerts is True
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("name", ["email", "first_name", "nope"])
+def test_switch_refuses_a_field_that_is_not_on_off(players, name):
+    """``set_switch`` used to write a bool into any field it was given, a text field included."""
+    ana = players.add()
+    players.set_field(ana.id, "first_name", "Ana")
+    with pytest.raises(ValueError, match="on/off"):
+        players.set_switch(ana.id, name, True)
+    assert players.all()[0].first_name == "Ana"

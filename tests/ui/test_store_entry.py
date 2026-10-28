@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/10/27 16:16:21.109726
+Revised: 2026/10/28 16:10:21.996206
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import logging
 import threading
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
@@ -21,7 +22,17 @@ import pytest
 from bounty_board.application.ports.settings import SecretVaultError, tcg_plus_account, tcg_plus_token
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store_entries import Area, SignInWindowError
-from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult
+from bounty_board.domain.preferences import to_dict
+from bounty_board.domain.store_entries import (
+    Answer,
+    EntryConditions,
+    EntryOutcome,
+    EntryResult,
+    Question,
+    QuestionKind,
+    Questionnaire,
+)
+from bounty_board.ui.views import store_entry
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.stores import StoresView
@@ -67,8 +78,23 @@ def both(listed, services):
     return listed
 
 
-def _stores(fake_page, services) -> StoresView:
+@pytest.fixture(autouse=True)
+def page_loop(fake_page):
+    """Tasks handed to the page run at once; a browser launch is only recorded."""
+    launches: list[str] = []
+    fake_page.launch_url = lambda url: asyncio.sleep(0, launches.append(url))
+    fake_page.run_task.side_effect = _run_now
+    fake_page.launches = launches
+
+
+def _now(target, *args) -> None:
+    """Starts a TCG+ request inline instead of on a thread."""
+    target(*args)
+
+
+def _stores(fake_page, services, start=_now) -> StoresView:
     view = StoresView(fake_page, services)
+    view._entry._start = start
     view.refresh()
     return view
 
@@ -148,27 +174,175 @@ def test_entries_read_from_tcg_plus_show_per_player(fake_page, services, both):
     assert ran == {True, False} and ana == {False}
 
 
-def test_a_step_only_tcg_plus_can_do_opens_the_event_there(fake_page, services, both):
-    both.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=True)}
+def test_a_questionnaire_the_app_cant_show_opens_the_event_on_tcg_plus(fake_page, services, both):
+    both.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=Questionnaire((PLAYED,), unsupported=True))}
     view = _stores(fake_page, services)
-    fake_page.run_task.reset_mock()
     _chips(view.control, "ran")[0].on_select(None)
-    assert "Opening it on TCG+" in _message(fake_page)
-    fake_page.run_task.assert_called()  # the browser opens on the page loop
-    assert both.tcg_plus.calls == []
+    assert "a questionnaire the app can't show" in _message(fake_page)
+    assert fake_page.launches == ["https://www.bandai-tcg-plus.com/event/1"]
+    assert both.tcg_plus.calls == [] and _chips(view.control, "ran")
+
+
+# ---------------------------------------------------------------- questionnaires
+
+PLAYED = Question(11, QuestionKind.SINGLE, "Played before?", True, ("Yes", "No"))
+COMMENT = Question(12, QuestionKind.TEXT, "Anything to add?")
+AGE = Question(13, QuestionKind.NUMBER, "Age")
+DECKS = Question(14, QuestionKind.MULTIPLE, "Decks", True, ("Red", "Blue", "Green"))
+ASKS = Questionnaire((PLAYED, COMMENT, AGE, DECKS), "Thanks for applying.")
+
+
+@pytest.fixture
+def asking(both, monkeypatch):
+    """Event 1 asks ``ASKS`` before entering; controls update in place without a real page."""
+    both.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=ASKS)}
+    for kind in (ft.FilledButton, ft.TextField, ft.Checkbox, ft.RadioGroup):
+        monkeypatch.setattr(kind, "update", lambda self: None)
+    return both
+
+
+def _open_questionnaire(fake_page, services) -> StoresView:
+    view = _stores(fake_page, services)
+    _chips(view.control, "ran")[0].on_select(None)
+    return view
+
+
+def _of(control, kind):
+    """Controls of a kind in the open questionnaire (none when no questionnaire is open)."""
+    forms = [
+        c
+        for c in walk(control)
+        if isinstance(c, ft.Column) and c.controls and texts(c.controls[0])[:1] == ["TCG+ asks before entering ran:"]
+    ]
+    return [c for form in forms for c in walk(form) if isinstance(c, kind)]
+
+
+def _answer_required(view) -> None:
+    """Answers "Played before?" with No and ticks Blue then Red."""
+    group = _of(view.control, ft.RadioGroup)[0]
+    group.value = "No"
+    group.on_change(SimpleNamespace(control=group))
+    boxes = {b.label: b for b in _of(view.control, ft.Checkbox)}
+    for label in ("Blue", "Red"):
+        boxes[label].value = True
+        boxes[label].on_change(SimpleNamespace(control=boxes[label]))
+
+
+def _register(view):
+    return _buttons(view.control, "Register")[0]
+
+
+def test_a_questionnaire_shows_its_fields_in_place_of_the_chips(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    shown = texts(view.control)
+    assert "TCG+ asks before entering ran:" in shown and "Thanks for applying." in shown
+    assert "Played before? *" in shown and "Decks *" in shown
+    assert "Anything to add?" in shown and "Age" in shown and len(_of(view.control, ft.TextField)) == 2
+    assert [r.value for r in walk(_of(view.control, ft.RadioGroup)[0]) if isinstance(r, ft.Radio)] == ["Yes", "No"]
+    assert [b.label for b in _of(view.control, ft.Checkbox)] == ["Red", "Blue", "Green"]
+    assert len(_chips(view.control, "ran")) == 1  # only the other event's chip row
+    assert asking.tcg_plus.calls == [] and not fake_page.show_dialog.called  # no dialog
+
+
+def test_register_stays_dimmed_until_every_required_question_is_answered(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    register = _register(view)
+    assert register.disabled and register.tooltip == "Answer the questions marked * first"
+    group = _of(view.control, ft.RadioGroup)[0]
+    group.value = "Yes"
+    group.on_change(SimpleNamespace(control=group))
+    assert register.disabled
+    _answer_required(view)
+    assert not register.disabled and register.tooltip is None
+
+
+def test_registering_sends_the_answers_and_shows_the_player_in(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    age = _of(view.control, ft.TextField)[1]
+    age.value = "17"
+    age.on_change(SimpleNamespace(control=age))
+    _register(view).on_click(None)
+    assert asking.tcg_plus.answers_for[1] == (
+        Answer(PLAYED, ("No",)),
+        Answer(AGE, ("17",)),
+        Answer(DECKS, ("Blue", "Red")),
+    )
+    assert _message(fake_page).startswith("ran is registered at Dragon Cards")
+    ran = _chips(view.control, "ran")[0]
+    assert ran.selected and not _of(view.control, ft.RadioGroup)
+
+
+@pytest.mark.regression
+def test_text_in_an_optional_number_question_keeps_register_dimmed(fake_page, services, asking):
+    """Text typed into an optional number question used to pass the form, then was dropped without a word on
+    the way to TCG+."""
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    age = _of(view.control, ft.TextField)[1]
+    age.value = "seventeen"
+    age.on_change(SimpleNamespace(control=age))
+    assert age.error == "Enter a number" and _register(view).disabled
+    age.value = "17"
+    age.on_change(SimpleNamespace(control=age))
+    assert age.error is None and not _register(view).disabled
+
+
+def test_blank_optional_answers_are_not_sent(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    comment = _of(view.control, ft.TextField)[0]
+    comment.value = "   "
+    comment.on_change(SimpleNamespace(control=comment))
+    assert comment.error is None and not _register(view).disabled
+    _register(view).on_click(None)
+    assert [a.question for a in asking.tcg_plus.answers_for[1]] == [PLAYED, DECKS]
+
+
+def test_back_brings_the_chips_back_and_drops_the_answers(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    _buttons(view.control, "Back")[0].on_click(None)
+    assert len(_chips(view.control, "ran")) == 2 and not _of(view.control, ft.RadioGroup)
+    _chips(view.control, "ran")[0].on_select(None)
+    assert _register(view).disabled  # a fresh form
+    assert asking.tcg_plus.calls == []
+
+
+def test_answers_tcg_plus_refuses_stay_on_screen_to_fix(fake_page, services, asking):
+    asking.tcg_plus.answer = EntryResult(EntryOutcome.REFUSED, "answer out of range")
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    _register(view).on_click(None)
+    assert _message(fake_page) == "TCG+ refused ran: answer out of range"
+    assert _of(view.control, ft.RadioGroup)[0].value == "No"
+    assert {b.label for b in _of(view.control, ft.Checkbox) if b.value} == {"Blue", "Red"}
+    assert not _register(view).disabled
+
+
+def test_a_questionnaire_changed_meanwhile_says_what_is_missing(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    newer = Question(15, QuestionKind.TEXT, "Leader?", True)
+    asking.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=Questionnaire((*ASKS.questions, newer)))}
+    _register(view).on_click(None)
+    assert _message(fake_page) == "Answer every question marked * to register ran."
+    assert asking.tcg_plus.calls == [] and _of(view.control, ft.RadioGroup)
+
+
+def test_the_answers_are_not_kept_for_the_next_run(fake_page, services, asking, settings):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    assert "Blue" not in json.dumps(to_dict(settings.current), default=str)
+    assert not _of(_stores(fake_page, services).control, ft.RadioGroup)  # a new window starts with the chips
 
 
 def _cancel_left_to_the_site(fake_page, services, both) -> StoresView:
-    """Ana registered at event 1, then Cancel entry clicked; TCG+ won't take it from the app. Tasks the worker
-    hands to the page run at once, a browser launch only recorded."""
+    """Ana registered at event 1, then Cancel entry clicked; TCG+ won't take it from the app."""
     view = _stores(fake_page, services)
     _chips(view.control, "ana")[0].on_select(None)
     both.tcg_plus.cancel_answer = EntryResult(EntryOutcome.CANCEL_ON_SITE)
     _chips(view.control, "ana")[0].on_select(None)
-    launches: list[str] = []
-    fake_page.launch_url = lambda url: asyncio.sleep(0, launches.append(url))
-    fake_page.run_task.side_effect = _run_now
-    fake_page.launches = launches
     _buttons(view.control, "Cancel entry")[0].on_click(None)
     return view
 
@@ -212,7 +386,7 @@ def test_a_tcg_plus_window_that_cannot_open_falls_back_to_the_browser(fake_page,
     both.sign_in_window.error = SignInWindowError("no WebView2")
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
-    assert "Couldn't show the TCG+ window (no WebView2)" in _message(fake_page)
+    assert _message(fake_page).startswith("Couldn't show the TCG+ window. Opening the event in your browser")
     assert fake_page.launches == ["https://www.bandai-tcg-plus.com/event/1"]
     assert _chips(view.control, "ana")[0].selected and not _chips(view.control, "ana")[0].disabled
 
@@ -221,7 +395,7 @@ def test_tcg_plus_down_after_the_page_is_shown(fake_page, services, both):
     both.sign_in_window.on_visit = lambda: setattr(both.tcg_plus, "down", SourceError("offline"))
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
-    assert _message(fake_page) == "Could not reach TCG+: offline"
+    assert _message(fake_page) == "Couldn't reach TCG+. Check the internet connection and try again in a while."
     assert not _chips(view.control, "ana")[0].disabled
 
 
@@ -237,7 +411,10 @@ def test_a_bug_while_cancelling_on_the_page_frees_the_chip(fake_page, services, 
     both.sign_in_window.on_visit = lambda: 1 / 0
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
-    assert "ZeroDivisionError" in _message(fake_page) and "failed" in caplog.text
+    assert (
+        _message(fake_page) == "Something went wrong inside the app. The details are in the log."
+        and "failed" in caplog.text
+    )
     assert not _chips(view.control, "ana")[0].disabled
 
 
@@ -256,6 +433,8 @@ def test_the_cancel_outcome_is_dropped_when_the_app_closed_meanwhile(fake_page, 
     [
         (EntryResult(EntryOutcome.WAITLISTED), "ran is on the waiting list"),
         (EntryResult(EntryOutcome.REFUSED, "penalty user"), "TCG+ refused ran: penalty user"),
+        (EntryResult(EntryOutcome.TIME_CLASH), "ran is already entered in another event starting within 2 hours"),
+        (EntryResult(EntryOutcome.NOT_ENTERED), "TCG+ has no entry of ran's at Dragon Cards"),
     ],
 )
 def test_each_answer_is_reported(fake_page, services, both, answer, expected):
@@ -265,11 +444,79 @@ def test_each_answer_is_reported(fake_page, services, both, answer, expected):
     assert expected in _message(fake_page)
 
 
+def test_a_clash_the_app_places_names_the_other_entry(fake_page, services, both, monkeypatch):
+    named = EntryResult(EntryOutcome.TIME_CLASH, "Hobby Port, Sat 10 Oct · 18:30")
+    monkeypatch.setattr(services.entries, "enter", lambda player_id, event_id: named)
+    view = _stores(fake_page, services)
+    _chips(view.control, "ran")[0].on_select(None)
+    assert _message(fake_page).startswith(
+        "ran is already entered at Hobby Port, Sat 10 Oct · 18:30, which starts within 2 hours of Dragon Cards"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [(EntryResult(EntryOutcome.NOT_ENTERED), False), (EntryResult(EntryOutcome.TIME_CLASH, "Hobby Port"), True)],
+)
+def test_no_entry_to_cancel_is_news_and_a_clash_a_problem(fake_page, services, both, monkeypatch, answer, error):
+    shown = []
+    monkeypatch.setattr(store_entry.tk, "show_message", lambda page, text, error=False: shown.append(error))
+    both.tcg_plus.answer = answer
+    view = _stores(fake_page, services)
+    _chips(view.control, "ran")[0].on_select(None)
+    assert shown == [error]
+
+
+def test_the_window_stays_responsive_while_tcg_plus_answers(fake_page, services, both):
+    started = []
+    view = _stores(fake_page, services, start=lambda target, *args: started.append((target, args)))
+    _chips(view.control, "ran")[0].on_select(None)
+    assert both.tcg_plus.calls == []  # not asked from the click itself
+    ran = _chips(view.control, "ran")[0]
+    assert ran.disabled and ran.label.value == "ran…"
+    target, args = started[0]
+    target(*args)
+    assert both.tcg_plus.calls == [("register", "Ran", 1)]
+    ran = _chips(view.control, "ran")[0]
+    assert ran.selected and not ran.disabled
+
+
+def test_a_request_runs_on_its_own_thread(fake_page, services, both):
+    view = _stores(fake_page, services, start=store_entry._on_thread)
+    _chips(view.control, "ran")[0].on_select(None)
+    for thread in threading.enumerate():
+        if thread.name == store_entry.REQUEST_THREAD:
+            thread.join(timeout=5)
+    assert both.tcg_plus.calls == [("register", "Ran", 1)] and _chips(view.control, "ran")[0].selected
+
+
+def test_a_bug_while_asking_tcg_plus_frees_the_chip(fake_page, services, both, caplog):
+    both.tcg_plus.down = ZeroDivisionError("division by zero")
+    view = _stores(fake_page, services)
+    _chips(view.control, "ran")[0].on_select(None)
+    assert (
+        _message(fake_page) == "Something went wrong inside the app. The details are in the log."
+        and "TCG+ request for player" in caplog.text
+    )
+    assert not _chips(view.control, "ran")[0].disabled
+
+
+def test_an_answer_is_dropped_when_the_app_closed_meanwhile(fake_page, services, both, caplog):
+    started = []
+    view = _stores(fake_page, services, start=lambda target, *args: started.append((target, args)))
+    _chips(view.control, "ran")[0].on_select(None)
+    fake_page.run_task.side_effect = RuntimeError("event loop is closed")
+    with caplog.at_level(logging.INFO, logger="bounty_board.ui.views.store_entry"):
+        target, args = started[0]
+        target(*args)
+    assert "not shown: window already closed" in caplog.text
+
+
 def test_tcg_plus_down_is_shown(fake_page, services, both):
     both.tcg_plus.down = SourceError("offline")
     view = _stores(fake_page, services)
     _chips(view.control, "ran")[0].on_select(None)
-    assert _message(fake_page) == "Could not reach TCG+: offline"
+    assert _message(fake_page) == "Couldn't reach TCG+. Check the internet connection and try again in a while."
     assert _chips(view.control, "ran")[0].disabled is False  # usable again
 
 
@@ -284,6 +531,7 @@ def test_an_expired_session_drops_that_players_chip(fake_page, services, both):
 def test_the_map_panel_registers_too(fake_page, services, both):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(fake_page, services)
+    view._entry._start = _now
     view.refresh()
     view._select_store(7)
     _chips(view._panel, "ran")[0].on_select(None)
@@ -541,7 +789,7 @@ def test_sign_in_window_that_cannot_open(fake_page, services, listed):
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
     _finish_window()
-    assert _message(fake_page) == "Couldn't show the sign-in window (no WebView2). Use a token instead."
+    assert _message(fake_page) == "Couldn't show the sign-in window. Use a token instead."
 
 
 def test_sign_in_window_with_another_players_account(fake_page, services, listed):
@@ -586,7 +834,10 @@ def test_delete_keeps_the_player_when_the_vault_fails(fake_page, services, both,
     monkeypatch.setattr(services.entries, "sign_out", broken)
     view._ask(ran)
     view._delete(ran)
-    assert "locked" in _message(fake_page) and ran in _ids(services).values()
+    assert (
+        _message(fake_page) == "Couldn't save it in Windows Credential Manager. The details are in the log."
+        and ran in _ids(services).values()
+    )
 
 
 def test_account_state_sits_in_the_card_header(fake_page, services, listed):
@@ -629,7 +880,7 @@ def test_an_unexpected_sign_in_error_is_logged_and_sign_in_works_again(fake_page
     with caplog.at_level("ERROR", "bounty_board.ui.views.player_account"):
         _click_sign_in(fake_page, _card_of(view, "ran"))
         _finish_window()
-    assert _message(fake_page) == "Sign-in failed: KeyError: 'token'"
+    assert _message(fake_page) == "Sign-in failed: Something went wrong inside the app. The details are in the log."
     assert not _sign_in_button(_card_of(view, "ana")).disabled and not _sign_in_button(_card_of(view, "ran")).disabled
     assert any(r.exc_info for r in caplog.records)
 
@@ -650,7 +901,10 @@ def test_sign_in_window_with_tcg_plus_down(fake_page, services, listed, monkeypa
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
     _finish_window()
-    assert _message(fake_page) == "Sign-in failed: TCG+ down"
+    assert (
+        _message(fake_page)
+        == "Sign-in failed: Couldn't reach TCG+. Check the internet connection and try again in a while."
+    )
 
 
 def test_sign_in_window_finished_after_the_app_closed_is_logged(fake_page, services, listed, caplog):
@@ -699,7 +953,7 @@ def test_a_token_with_tcg_plus_down(fake_page, services, listed, monkeypatch):
     field = _token_field(_card_of(view, "ana"))
     field.value = "token-2"
     field.on_blur(None)
-    assert field.error == "Sign-in failed: TCG+ down"
+    assert field.error == "Sign-in failed: Couldn't reach TCG+. Check the internet connection and try again in a while."
 
 
 def test_closing_the_token_field(fake_page, services, listed):
@@ -716,4 +970,26 @@ def test_sign_out_with_the_vault_locked_says_so(fake_page, services, both, monke
     monkeypatch.setattr(services.entries, "sign_out", broken)
     view = _players(fake_page, services)
     _buttons(_card_of(view, "ran"), "Sign out")[0].on_click(None)
-    assert _message(fake_page) == "Could not save: locked"
+    assert _message(fake_page) == "Couldn't save it in Windows Credential Manager. The details are in the log."
+
+
+def _vault_locked(services, monkeypatch, caplog):
+    def broken():
+        raise SecretVaultError("locked")
+
+    monkeypatch.setattr(services.entries, "accounts", broken)
+    caplog.set_level(logging.ERROR)
+
+
+def test_store_cards_with_the_vault_locked_show_the_sign_in_button(fake_page, services, both, monkeypatch, caplog):
+    _vault_locked(services, monkeypatch, caplog)
+    view = _stores(fake_page, services)
+    assert not _chips(view.control, "ran") and _buttons(view.control, "Register")
+    assert any("TCG+ sessions unreadable" in r.getMessage() for r in caplog.records)
+
+
+def test_players_tab_with_the_vault_locked_says_so(fake_page, services, both, monkeypatch, caplog):
+    _vault_locked(services, monkeypatch, caplog)
+    _players(fake_page, services)
+    assert _message(fake_page) == "Windows Credential Manager can't be read right now. The details are in the log."
+    assert any("TCG+ sessions unreadable" in r.getMessage() for r in caplog.records)

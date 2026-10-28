@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/10/11 17:34:25.235391
+Revised: 2026/10/27 19:06:23.724533
 
 Settings: what to follow (regions, event keywords) and which alerts to get
 (tournament and store event types, switches, timings).
@@ -31,6 +31,7 @@ ALERT_TOGGLES = (
     "removals",
     "ended",
     "reminders",
+    "reminders_entered_only",
     "registration_opening",
 )
 """Alert switches; each is labelled by ``settings.alerts.<name>`` in the catalog."""

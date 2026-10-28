@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.454365
-Revised: 2026/10/07 10:03:59.620953
+Revised: 2026/10/28 10:35:13.809666
 
 Save Regionals as an .ics file the user picks.
 """
@@ -13,6 +13,7 @@ from pathlib import Path
 import flet as ft
 
 from bounty_board.application.board import Board, RegionalView
+from bounty_board.application.failures import os_failure_text
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 
@@ -39,7 +40,7 @@ def export_calendar(page: ft.Page, board: Board, views: list[RegionalView], file
             target.write_text(board.calendar(dated), encoding="utf-8", newline="")
         except OSError as ex:
             logger.error("writing %s failed: %s", target, ex)
-            tk.show_message(page, t("calendar.save_failed", name=target.name, error=ex), error=True)
+            tk.show_message(page, t("calendar.save_failed", name=target.name, error=os_failure_text(ex)), error=True)
             return
         logger.info("exported %d regional(s) to %s", len(dated), target)
         tk.show_message(page, t("calendar.saved", events=tn("count.events", len(dated)), name=target.name))

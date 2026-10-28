@@ -6,7 +6,7 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "open_in_browser": "Im Browser öffnen",
-    "browser_failed": "{error} konnte nicht geöffnet werden. Stattdessen im Standardbrowser geöffnet.",
+    "browser_failed": "{browser} konnte nicht geöffnet werden. Stattdessen im Standardbrowser geöffnet.",
     "copied": "{what} kopiert",
     "copy_what": "{what} kopieren",
     "labelled": "{label}: {value}"
@@ -165,19 +165,27 @@
   "notify": {
     "more": "+{count} weitere",
     "toast": {
-      "no_powershell": "PowerShell konnte nicht gestartet werden: {error}",
-      "failed": "PowerShell wurde mit {code} beendet: {error}"
+      "no_powershell": "Windows-Benachrichtigungen können nicht angezeigt werden: PowerShell ist nicht gestartet. Details stehen im Protokoll.",
+      "failed": "Windows hat die Benachrichtigung nicht angezeigt. Details stehen im Protokoll."
     },
     "email": {
-      "unreadable": "SMTP-Passwort konnte nicht gelesen werden: {error}",
+      "unreadable": "Das E-Mail-Passwort konnte nicht aus der Windows-Anmeldeinformationsverwaltung gelesen werden.",
       "no_password": "kein SMTP-Passwort gespeichert (Einstellungen → E-Mail)",
-      "failed": "SMTP-Zustellung fehlgeschlagen: {error}"
+      "auth": "Der Mailserver hat Adresse und Passwort nicht akzeptiert: Prüfe sie unter Einstellungen → E-Mail (Gmail braucht ein App-Passwort).",
+      "address": "Der Mailserver hat eine Adresse abgelehnt: Prüfe Von und An unter Einstellungen → E-Mail.",
+      "unreachable": "Der Mailserver war nicht erreichbar: Prüfe SMTP-Server und Port unter Einstellungen → E-Mail sowie die Verbindung.",
+      "refused": "Der Mailserver hat die Nachricht abgelehnt. Details stehen im Protokoll.",
+      "no_account": "kein E-Mail-Konto eingerichtet (Einstellungen → E-Mail: Von und SMTP-Server)"
     },
     "telegram": {
-      "unreadable": "Bot-Token konnte nicht gelesen werden: {error}",
+      "unreadable": "Das Telegram-Bot-Token konnte nicht aus der Windows-Anmeldeinformationsverwaltung gelesen werden.",
       "no_token": "kein Telegram-Bot-Token gespeichert (Einstellungen → Telegram)",
-      "failed": "Telegram {method} fehlgeschlagen: {error}",
-      "rejected": "Telegram {method} abgelehnt: {reason}"
+      "failed": "Telegram war nicht erreichbar. Prüfe die Internetverbindung und versuche es in einer Weile noch einmal.",
+      "rejected": "Telegram hat die Nachricht abgelehnt. Details stehen im Protokoll.",
+      "bad_token": "Telegram akzeptiert das Bot-Token nicht: Prüfe es unter Einstellungen → Telegram.",
+      "blocked": "Der Bot kann in diesen Chat nicht schreiben (blockiert oder entfernt): Entsperre ihn oder füge ihn in Telegram wieder hinzu.",
+      "busy": "Telegram begrenzt gerade die Nachrichten. Versuche es in einer Weile noch einmal.",
+      "no_chat": "Telegram findet diesen Chat nicht: Schreib dem Bot eine Nachricht und such den Chat dann erneut."
     }
   },
   "tray": {
@@ -215,7 +223,9 @@
       "phone_country_code": "Ländervorwahl",
       "phone": "Telefon",
       "country": "Land",
-      "birth_date": "Geburtsdatum"
+      "birth_date": "Geburtsdatum",
+      "alert_email": "E-Mail für Hinweise",
+      "telegram_chat_id": "Telegram-Chat-ID"
     },
     "error": {
       "email": "Gib eine E-Mail wie name@beispiel.de ein",
@@ -224,7 +234,8 @@
       "phone": "Nur Ziffern, Leerzeichen und optional ein + am Anfang",
       "bandai_id": "Die Spieler-ID besteht nur aus Ziffern",
       "birth_date": "Verwende JJJJ-MM-TT, z. B. 2001-04-23",
-      "future": "Das Datum liegt in der Zukunft"
+      "future": "Das Datum liegt in der Zukunft",
+      "telegram_chat_id": "Eine Chat-ID besteht nur aus Ziffern (die einer Gruppe beginnt mit -)"
     }
   },
   "tab": {
@@ -471,7 +482,9 @@
     "hint": {
       "birth_date": "JJJJ-MM-TT",
       "bandai_id": "nur Ziffern",
-      "phone": "0151 0000000"
+      "phone": "0151 0000000",
+      "alert_email": "wohin senden (keine E-Mail gespeichert)",
+      "telegram_chat_id": "dem Bot der App schreiben, dann suchen"
     },
     "phone_country": "Land des Telefons",
     "pick_from_list": "Aus der Liste wählen",
@@ -499,7 +512,7 @@
       "window_title": "Bounty Board – TCG+-Anmeldung",
       "waiting": "Melde dich im TCG+-Fenster an…",
       "loading": "TCG+ wird geladen…",
-      "window_failed": "Das Anmeldefenster konnte nicht angezeigt werden ({error}). Verwende stattdessen ein Token.",
+      "window_failed": "Das Anmeldefenster konnte nicht angezeigt werden. Verwende stattdessen ein Token.",
       "use_token": "Token verwenden",
       "sign_out": "Abmelden",
       "token": "Sitzungstoken",
@@ -509,7 +522,13 @@
       "done": "{player}: {account}.",
       "taken": "Dieses TCG+-Konto gehört bereits {other}. Jeder Spieler braucht eine eigene Bandai Namco ID; melde {player} mit einem anderen Konto an.",
       "use_token_tip": "Melde dich auf der TCG+-Website an und kopiere den Wert userToken aus dem lokalen Speicher des Browsers (DevTools → Anwendung → Lokaler Speicher). Die App sieht dein Passwort nie."
-    }
+    },
+    "email_alerts": "Hinweise per E-Mail",
+    "telegram_alerts": "Hinweise per Telegram",
+    "send_test": "Test senden",
+    "test_nowhere": "Kein Ziel: E-Mail oder Telegram einschalten und angeben, wohin.",
+    "no_alert_email": "E-Mail ist an, aber ohne Adresse: es wird nichts gesendet",
+    "no_chat_id": "Telegram ist an, aber ohne Chat-ID: es wird nichts gesendet"
   },
   "alerts": {
     "mark_all_read": "Alle als gelesen markieren",
@@ -564,6 +583,7 @@
       "removals": "Abgesagte oder entfernte Events",
       "ended": "Beendete Events",
       "reminders": "Erinnerung vor einem Turnier",
+      "reminders_entered_only": "Nur an Events erinnern, zu denen ich gehe oder angemeldet bin",
       "registration_opening": "Anmeldestart",
       "heads_up": "Vorwarnung zur Anmeldung",
       "check_every": "Prüfen alle"
@@ -582,15 +602,15 @@
       "bot_token": "Bot-Token",
       "chat_id": "Chat-ID",
       "detect": "Aus letzter Nachricht erkennen",
-      "telegram_unreachable": "Telegram nicht erreichbar: {error}",
+      "telegram_unreachable": "Der Chat wurde nicht gefunden: {error}",
       "no_messages": "Keine Nachrichten gefunden. Schick deinem Bot eine Nachricht und versuche es erneut.",
       "chat_found": "Chat gefunden und gespeichert."
     },
     "secret": {
-      "saved": "In der Windows-Anmeldeinformationsverwaltung gespeichert (tippen zum Ersetzen)",
+      "saved": "In der Windows-Anmeldeinformationsverwaltung gespeichert",
       "not_saved": "Noch nicht gespeichert",
-      "unavailable": "Anmeldeinformationsspeicher nicht verfügbar: {error}",
-      "save_failed": "Speichern fehlgeschlagen: {error}"
+      "unavailable": "Die Windows-Anmeldeinformationsverwaltung kann gerade nicht gelesen werden. Details stehen im Protokoll.",
+      "save_failed": "Konnte nicht in der Windows-Anmeldeinformationsverwaltung gespeichert werden. Details stehen im Protokoll."
     },
     "home": {
       "title": "Wohnort",
@@ -601,7 +621,7 @@
       "pick_on_map": "Auf der Karte wählen",
       "not_set": "Nicht festgelegt",
       "type_first": "Gib zuerst einen Ort ein",
-      "unavailable": "Ortungsdienst nicht verfügbar: {error}",
+      "unavailable": "Der Standortdienst (OpenStreetMap) war nicht erreichbar. Prüfe die Verbindung und versuche es noch einmal.",
       "not_found": "Ort nicht gefunden; versuche „Stadt, Land“",
       "note": "Wird für Entfernungsangaben, den Entfernungsfilter, die Karte und die Store-Event-Suche verwendet. Einmal über OpenStreetMap gesucht, oder wähle mit „Auf der Karte wählen“ den genauen Punkt."
     },
@@ -649,10 +669,15 @@
     "confirm_cancel": "Anmeldung von {name} zurückziehen?",
     "cancel": "Anmeldung zurückziehen",
     "keep": "Anmeldung behalten",
+    "questionnaire_title": "TCG+ fragt vor der Anmeldung von {name}:",
+    "questionnaire_submit": "Anmelden",
+    "questionnaire_required_tip": "Beantworte zuerst die mit * markierten Fragen",
+    "questionnaire_back": "Zurück",
+    "questionnaire_number": "Gib eine Zahl ein",
     "signed_out": "TCG+ hat {name} abgemeldet. Melde den Spieler im Tab Spieler erneut an.",
-    "failed": "TCG+ nicht erreichbar: {error}",
     "window_title": "Bounty Board – auf TCG+ abmelden",
-    "window_failed": "Das TCG+-Fenster konnte nicht angezeigt werden ({error}). Die Veranstaltung wird im Browser geöffnet, um sie dort zurückzuziehen.",
+    "window_failed": "Das TCG+-Fenster konnte nicht angezeigt werden. Die Veranstaltung wird im Browser geöffnet, um sie dort zurückzuziehen.",
+    "clash_with": "{store}, {when}",
     "filter": {
       "all": "Alle Events",
       "anyone": "Jemand angemeldet",
@@ -671,10 +696,68 @@
       "not_open": "Die Anmeldung für {store}, {when}, ist noch nicht geöffnet.",
       "closed": "TCG+ nimmt für {store}, {when}, keine Anmeldungen an (geschlossen, voll oder nicht für das Konto von {name}).",
       "event_cancelled": "{store} hat dieses Event abgesagt.",
-      "needs_site": "Dieses Event braucht einen Schritt, der nur auf der TCG+-Website geht (Fragebogen, Team, Ausweisprüfung oder neue Bedingungen). Wird auf TCG+ geöffnet.",
+      "needs_site": "Dieses Event braucht einen Schritt, der nur auf der TCG+-Website geht (Fragebogen, den die App nicht zeigen kann, Team, Ausweisprüfung oder neue Bedingungen). Wird auf TCG+ geöffnet.",
       "needs_address": "TCG+ braucht zuerst die Adresse von {name} im Profil. TCG+ wird geöffnet.",
-      "refused": "TCG+ hat {name} abgelehnt: {detail}"
+      "time_clash": "{name} ist bereits für ein anderes Event angemeldet, das weniger als 2 Stunden vor oder nach {store}, {when}, beginnt. TCG+ erlaubt nur eine Anmeldung pro Zeitraum: Melde {name} zuerst dort ab.",
+      "time_clash_named": "{name} ist bereits bei {detail} angemeldet, das weniger als 2 Stunden vor oder nach {store}, {when}, beginnt. TCG+ erlaubt nur eine Anmeldung pro Zeitraum: Melde {name} zuerst dort ab.",
+      "not_entered": "TCG+ hat keine Anmeldung von {name} bei {store}, {when} (schon storniert oder nie erfolgt).",
+      "refused": "TCG+ hat {name} abgelehnt: {detail}",
+      "missing_answers": "Beantworte alle mit * markierten Fragen, um {name} anzumelden."
     }
+  },
+  "failure": {
+    "source": {
+      "tcg_plus": "TCG+",
+      "official_site": "die One-Piece-Website"
+    },
+    "unreachable": "{source} war nicht erreichbar. Prüfe die Internetverbindung und versuche es in einer Weile noch einmal.",
+    "layout": "{source} hat eine Antwort geschickt, die die App nicht versteht; die Website hat sich vielleicht geändert. Details stehen im Protokoll.",
+    "missing": "{source} hat diese Seite nicht mehr: Sie wurde vielleicht entfernt.",
+    "signed_out": "{source} akzeptiert die Anmeldung nicht mehr. Melde dich im Tab Spieler erneut an.",
+    "vault": "Die Windows-Anmeldeinformationsverwaltung konnte nicht gelesen oder beschrieben werden. Details stehen im Protokoll.",
+    "bug": "In der App ist etwas schiefgelaufen. Details stehen im Protokoll.",
+    "on_page": "{page}: {error}",
+    "no_regionals": "Auf „{page}“, wo vorher Turniere standen, konnte keines gelesen werden; die Seite hat sich vielleicht geändert.",
+    "missed_venues": {
+      "one": "{count} Austragungsort auf „{page}“ konnte nicht gelesen werden.",
+      "other": "{count} Austragungsorte auf „{page}“ konnten nicht gelesen werden."
+    },
+    "store_events": "Laden-Events: {error}",
+    "products": "Produktliste: {error}",
+    "os": {
+      "denied": "Windows hat es nicht erlaubt (keine Berechtigung dort).",
+      "not_found": "Die Datei oder der Ordner ist nicht mehr da.",
+      "disk_full": "Der Datenträger ist voll.",
+      "other": "Windows hat es abgelehnt. Details stehen im Protokoll."
+    }
+  },
+  "tcg_plus_refusal": {
+    "suspended": "Das Konto ist bei TCG+ als Strafe gesperrt und kann sich vorerst nicht für Events anmelden.",
+    "account_closed": "Dieses TCG+-Konto wurde geschlossen. Um sich für Events anzumelden, wende dich über das Kontaktformular an TCG+.",
+    "age": "Das Konto erfüllt das Mindestalter von TCG+ nicht.",
+    "full": "Das Event ist ausgebucht.",
+    "ended": "Das Event ist bereits vorbei.",
+    "series_limit": "Das Konto hat sich bereits so oft für diese Eventreihe angemeldet, wie TCG+ erlaubt.",
+    "monthly_limit": "Das Konto hat das Anmeldelimit von TCG+ für diesen Monat erreicht.",
+    "ask_store": "TCG+ hat bereits eine Anmeldung für dieses Event. Frag im Laden nach, wie es darum steht.",
+    "deck": "Für dieses Event muss zuerst ein Deck bei TCG+ registriert sein.",
+    "face_review": "Dieses Event verlangt ein Gesichtsfoto im Konto, und TCG+ prüft es noch. Wende dich an TCG+, wenn es lange dauert.",
+    "face_rejected": "Dieses Event verlangt ein Gesichtsfoto im Konto, und TCG+ hat das gesendete abgelehnt.",
+    "try_later": "TCG+ konnte die Anmeldung gerade nicht annehmen. Versuche es in einer Weile noch einmal.",
+    "no_cancel": "Bei diesem Event können Spieler ihre Anmeldung nicht selbst stornieren. Frag im Laden nach.",
+    "too_late_to_cancel": "Das Event hat bereits begonnen, die Anmeldung kann nicht mehr storniert werden.",
+    "answers_missing": "Laut TCG+ ist eine Pflichtfrage noch unbeantwortet.",
+    "answer_too_long": "Eine Antwort ist für TCG+ zu lang (höchstens 4.000 Zeichen).",
+    "answer_number": "TCG+ erwartet bei einer der Fragen eine Zahl als Antwort.",
+    "questions_closed": "Die Fragen des Events sind bei TCG+ geschlossen, eine Anmeldung ist nicht mehr möglich.",
+    "judge": "Zertifizierte Judges dürfen bei diesem Event nicht spielen.",
+    "not_accepted": "TCG+ hat nicht angenommen, was die App für dieses Event gesendet hat.",
+    "not_allowed": "TCG+ erlaubt das diesem Konto nicht.",
+    "not_found": "TCG+ findet dieses Event nicht mehr.",
+    "server": "TCG+ hatte ein Problem auf seiner Seite. Versuche es in einer Weile noch einmal.",
+    "unknown": "TCG+ hat einen Grund genannt, den die App noch nicht kennt (TCG+-Code {code}).",
+    "no_words": "TCG+ hat das aus einem Grund abgelehnt, für den die App noch keinen Text hat (TCG+-Code {code}).",
+    "status": "TCG+ hat mit einem Fehler ohne Grund geantwortet (HTTP {status}). Versuche es in einer Weile noch einmal."
   },
   "going": {
     "label": "Dabei:",

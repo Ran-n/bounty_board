@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/10/27 16:16:21.043057
+Revised: 2026/10/28 16:10:21.934327
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -21,10 +21,23 @@ from bounty_board.application.ports.settings import SecretVaultError, tcg_plus_a
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store_entries import Area, SignedOutError, SignInWindowError
 from bounty_board.application.store_entries import AccountTakenError, StoreEntries
-from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_entries import (
+    Answer,
+    EntryConditions,
+    EntryOutcome,
+    EntryResult,
+    Question,
+    QuestionKind,
+    Questionnaire,
+    TcgPlusAccount,
+)
+from tests.fakes import HOME, MADRID, store_event
 
 RAN = TcgPlusAccount("Ran", "bnid-1")
 ANA = TcgPlusAccount("Ana", "bnid-2")
+PLAYED = Question(11, QuestionKind.SINGLE, "Played before?", True, ("Yes", "No"))
+COMMENT = Question(12, QuestionKind.TEXT, "Anything to add?")
+ASKS = Questionnaire((PLAYED, COMMENT), "Thanks for applying.")
 
 
 @dataclass
@@ -61,6 +74,14 @@ def test_a_pasted_token_keeps_the_session_and_reads_entries(wired, two):
     assert wired.entries.accounts() == {two.ran: RAN}
     assert wired.entries.entered(two.ran, 5) is True and wired.entries.entered(two.ran, 7) is False
     assert wired.entries.entered(two.ana, 5) is None
+
+
+def test_entered_by_anyone_covers_every_signed_in_player(wired, two):
+    wired.tcg_plus.entries = {"bnid-1": {5}, "bnid-2": {6}}
+    assert wired.entries.entered_by_anyone(5) is False  # nobody's entries read yet
+    wired.entries.sign_in_with_token(two.ran, "token-1")
+    wired.entries.sign_in_with_token(two.ana, "token-2")
+    assert [wired.entries.entered_by_anyone(i) for i in (5, 6, 7)] == [True, True, False]
 
 
 def test_two_players_two_accounts(wired, two):
@@ -165,6 +186,13 @@ def test_a_damaged_account_entry_still_counts_as_signed_in(wired, two, uow, cloc
     assert fresh.accounts() == {two.ana: TcgPlusAccount("")}
 
 
+def test_an_account_entry_that_is_not_an_object_still_counts_as_signed_in(wired, two, uow, clock):
+    wired.vault.set(tcg_plus_token(two.ana), "token-2")
+    wired.vault.set(tcg_plus_account(two.ana), '["Ana", "bnid-2"]')
+    fresh = StoreEntries(wired.tcg_plus, wired.sign_in_window, wired.vault, uow, clock)
+    assert fresh.account(two.ana) == TcgPlusAccount("") and fresh.account(two.ran) is None
+
+
 def test_sessions_of_deleted_players_are_ignored(wired, two, uow, clock):
     _keep(wired, 999, "token-2", ANA)
     fresh = StoreEntries(wired.tcg_plus, wired.sign_in_window, wired.vault, uow, clock)
@@ -239,7 +267,7 @@ def test_a_refusal_leaves_the_event_not_entered(signed_in, two, answer):
 
 def test_a_blocked_event_is_never_sent(signed_in, two, clock):
     signed_in.tcg_plus.conditions_for = {
-        5: EntryConditions(questionnaire=True),
+        5: EntryConditions(questionnaire=Questionnaire(unsupported=True)),
         6: EntryConditions(opens_at=clock.now + dt.timedelta(hours=1)),
     }
     assert signed_in.entries.register(two.ran, 5).outcome is EntryOutcome.NEEDS_SITE
@@ -247,10 +275,169 @@ def test_a_blocked_event_is_never_sent(signed_in, two, clock):
     assert signed_in.tcg_plus.calls == []
 
 
+# ---------------------------------------------------------------- questionnaires
+
+
+def test_entering_an_event_without_questions_registers_at_once(signed_in, two):
+    assert signed_in.entries.enter(two.ran, 5) == EntryResult(EntryOutcome.REGISTERED)
+    assert signed_in.tcg_plus.answers_for == {5: ()} and signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_entering_an_event_with_questions_hands_them_back_unsent(signed_in, two):
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    assert signed_in.entries.enter(two.ran, 5) == ASKS
+    assert signed_in.tcg_plus.calls == [] and signed_in.entries.entered(two.ran, 5) is False
+
+
+@pytest.mark.parametrize(
+    ("conditions", "outcome"),
+    [
+        (EntryConditions(questionnaire=Questionnaire((PLAYED,), unsupported=True)), EntryOutcome.NEEDS_SITE),
+        (EntryConditions(questionnaire=ASKS, appliable=False), EntryOutcome.CLOSED),
+    ],
+)
+def test_entering_a_blocked_event_says_why_before_any_question(signed_in, two, conditions, outcome):
+    signed_in.tcg_plus.conditions_for = {5: conditions}
+    assert signed_in.entries.enter(two.ran, 5).outcome is outcome
+
+
+def test_entering_an_event_already_entered_asks_nothing(signed_in, two):
+    signed_in.tcg_plus.entries = {"bnid-1": {5}}
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    assert signed_in.entries.enter(two.ran, 5) == EntryResult(EntryOutcome.ALREADY_ENTERED)
+
+
+def test_the_answers_go_with_the_entry(signed_in, two):
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    answers = [Answer(PLAYED, ("No",)), Answer(COMMENT, ("First time!",))]
+    assert signed_in.entries.register(two.ran, 5, answers).outcome is EntryOutcome.REGISTERED
+    assert signed_in.tcg_plus.answers_for[5] == tuple(answers)
+
+
+@pytest.mark.parametrize("answers", [[], [Answer(COMMENT, ("hi",))], [Answer(PLAYED, ("Maybe",))]])
+def test_a_required_question_unanswered_is_never_sent(signed_in, two, answers):
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    assert signed_in.entries.register(two.ran, 5, answers) == EntryResult(EntryOutcome.MISSING_ANSWERS)
+    assert signed_in.tcg_plus.calls == []
+
+
+def test_answers_to_a_questionnaire_that_changed_meanwhile_are_checked_again(signed_in, two):
+    asked_now = Question(13, QuestionKind.SINGLE, "Played before?", True, ("Yes", "No"))
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=Questionnaire((asked_now, COMMENT)))}
+    stale = [Answer(PLAYED, ("Yes",)), Answer(COMMENT, ("hi",))]
+    assert signed_in.entries.register(two.ran, 5, stale).outcome is EntryOutcome.MISSING_ANSWERS
+    assert signed_in.tcg_plus.calls == []
+
+
+def test_answers_take_the_question_as_tcg_plus_words_it_now(signed_in, two):
+    reworded = Question(11, QuestionKind.SINGLE, "Have you played before?", True, ("Yes", "No"))
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=Questionnaire((reworded,)))}
+    signed_in.entries.register(two.ran, 5, [Answer(PLAYED, ("Yes",)), Answer(COMMENT, ("dropped",))])
+    assert signed_in.tcg_plus.answers_for[5] == (Answer(reworded, ("Yes",)),)
+
+
+def test_a_renewed_session_still_sends_the_answers(signed_in, two):
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    signed_in.tcg_plus.valid = {"token-2"}
+    signed_in.tcg_plus.renewals = {"token-1": "token-1b"}
+    assert signed_in.entries.register(two.ran, 5, [Answer(PLAYED, ("Yes",))]).outcome is EntryOutcome.REGISTERED
+    assert signed_in.tcg_plus.answers_for[5] == (Answer(PLAYED, ("Yes",)),)
+
+
+def test_the_answers_are_counted_in_the_log_never_written(signed_in, two, caplog):
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=ASKS)}
+    with caplog.at_level("INFO", logger="bounty_board.application.store_entries"):
+        signed_in.entries.register(two.ran, 5, [Answer(PLAYED, ("Yes",)), Answer(COMMENT, ("secret-ish",))])
+    assert "2 answer(s)" in caplog.text and "secret-ish" not in caplog.text
+
+
 def test_registration_opens_on_the_clock(signed_in, two, clock):
     signed_in.tcg_plus.conditions_for = {6: EntryConditions(opens_at=clock.now + dt.timedelta(hours=1))}
     clock.advance(hours=1)
     assert signed_in.entries.register(two.ran, 6).outcome is EntryOutcome.REGISTERED
+
+
+def _listed(wired, settings, *events) -> None:
+    """These store events, as the app has them after a search."""
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(*events)
+    wired.stores.update()
+
+
+CLASH = EntryResult(EntryOutcome.TIME_CLASH)
+EIGHT_PM = dt.datetime(2026, 10, 10, 20, 0, tzinfo=MADRID)
+
+
+def test_a_clash_names_the_entry_within_two_hours(signed_in, two, settings):
+    _listed(
+        signed_in,
+        settings,
+        store_event(1),
+        store_event(
+            2, store_id=20, store_name="Hobby Port", starts_at=dt.datetime(2026, 10, 10, 18, 30, tzinfo=MADRID)
+        ),
+        store_event(3, store_id=30, store_name="Far Away", starts_at=EIGHT_PM + dt.timedelta(hours=3)),
+    )
+    signed_in.tcg_plus.answer = CLASH
+    signed_in.tcg_plus.entries = {"bnid-1": {2, 3}}
+    result = signed_in.entries.register(two.ran, 1)
+    assert result == EntryResult(EntryOutcome.TIME_CLASH, "Hobby Port, Sat 10 Oct · 18:30")
+    assert signed_in.entries.entered(two.ran, 1) is False
+
+
+def test_a_clash_names_the_closest_of_several(signed_in, two, settings):
+    _listed(
+        signed_in,
+        settings,
+        store_event(1),
+        store_event(2, store_id=40, store_name="Early", starts_at=dt.datetime(2026, 10, 10, 15, 30, tzinfo=MADRID)),
+        store_event(3, store_id=50, store_name="Close", starts_at=dt.datetime(2026, 10, 10, 17, 30, tzinfo=MADRID)),
+    )
+    signed_in.tcg_plus.answer = CLASH
+    signed_in.tcg_plus.entries = {"bnid-1": {2, 3}}
+    assert signed_in.entries.register(two.ran, 1).detail.startswith("Close,")
+
+
+@pytest.mark.parametrize(
+    ("listed", "entries"),
+    [
+        ((store_event(1),), {2}),  # the clashing entry isn't among the store events
+        ((store_event(2, store_id=20, store_name="Hobby Port"),), {2}),  # the event entered isn't either
+        ((store_event(1), store_event(2, starts_at=EIGHT_PM + dt.timedelta(hours=3))), {2}),  # nothing close
+    ],
+)
+def test_a_clash_the_app_cant_place_stays_unnamed(signed_in, two, settings, listed, entries):
+    _listed(signed_in, settings, *listed)
+    signed_in.tcg_plus.answer = CLASH
+    signed_in.tcg_plus.entries = {"bnid-1": entries}
+    assert signed_in.entries.register(two.ran, 1) == CLASH
+
+
+def test_a_clash_with_tcg_plus_gone_meanwhile_uses_the_entries_known(signed_in, two, settings, caplog):
+    _listed(
+        signed_in,
+        settings,
+        store_event(1),
+        store_event(2, store_id=20, store_name="Hobby Port", starts_at=dt.datetime(2026, 10, 10, 18, 0, tzinfo=MADRID)),
+    )
+    signed_in.tcg_plus.entries = {"bnid-1": {2}}
+    signed_in.entries.refresh()
+
+    def clash_then_down(token, event_id, answers=()):
+        signed_in.tcg_plus.down = SourceError("offline")
+        return CLASH
+
+    signed_in.tcg_plus.register = clash_then_down
+    assert signed_in.entries.register(two.ran, 1).detail.startswith("Hobby Port,")
+    assert "unreadable to name the clash" in caplog.text
+
+
+def test_a_cancel_tcg_plus_has_no_entry_for_unmarks_it(signed_in, two):
+    signed_in.tcg_plus.entries = {"bnid-1": {5}}
+    signed_in.entries.refresh()
+    signed_in.tcg_plus.cancel_answer = EntryResult(EntryOutcome.NOT_ENTERED)
+    assert signed_in.entries.cancel(two.ran, 5).outcome is EntryOutcome.NOT_ENTERED
+    assert signed_in.entries.entered(two.ran, 5) is False
 
 
 def test_cancel_withdraws_and_unmarks(signed_in, two):
@@ -404,13 +591,29 @@ def test_refresh_logs_an_unreadable_vault(signed_in, caplog):
     assert "reading the TCG+ sessions failed: locked" in caplog.text
 
 
-def test_the_scheduler_refreshes_entries_after_lookups(signed_in, two):
+def test_the_scheduler_refreshes_entries_in_its_lookups(signed_in, two):
     signed_in.tcg_plus.entries = {"bnid-1": {5}}
     seen = []
     signed_in.scheduler.subscribe(lambda: seen.append(1))
     signed_in.scheduler._start_lookups()
     signed_in.scheduler._lookup_thread.join(10)
     assert signed_in.entries.entered(two.ran, 5) is True and seen
+
+
+def test_entries_are_read_before_the_slow_lookups(signed_in, two, monkeypatch):
+    """Regression: after a restart the entries waited ~70 s behind bot-walled ticket pages, so the Stores
+    tab's registered filter showed nothing meanwhile."""
+    signed_in.tcg_plus.entries = {"bnid-1": {5}}
+    known_when_geocoding = []
+
+    def geocode(stop):
+        known_when_geocoding.append(signed_in.entries.entered(two.ran, 5))
+        return False
+
+    monkeypatch.setattr(signed_in.geocoding, "fill_missing", geocode)
+    signed_in.scheduler._start_lookups()
+    signed_in.scheduler._lookup_thread.join(10)
+    assert known_when_geocoding == [True]
 
 
 def test_tokens_never_reach_the_log(wired, two, caplog):

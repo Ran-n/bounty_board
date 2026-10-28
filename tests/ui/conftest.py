@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/27 12:15:25.751240
+Revised: 2026/10/27 19:28:48.704915
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -59,7 +59,7 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog):
         products=wired.products,
         product_pictures=wired.product_pictures,
         entries=wired.entries,
-        notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5"), settings),
+        notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5")),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(browser_catalog, settings),
         diagnostics=Diagnostics(settings, uow, tmp_path / "logs", lambda: ["==== Bounty Board test started ===="]),

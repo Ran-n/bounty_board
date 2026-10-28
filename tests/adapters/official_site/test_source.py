@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.409529
-Revised: 2026/10/07 14:44:37.156191
+Revised: 2026/10/28 09:30:07.106579
 """
 
 import httpx
@@ -12,7 +12,7 @@ import respx
 from bounty_board.adapters.official_site.client import FetchError, SiteClient
 from bounty_board.adapters.official_site.parser import EVENTS_URL
 from bounty_board.adapters.official_site.source import OfficialSite
-from bounty_board.application.ports.site import SiteLayoutError, SourceError
+from bounty_board.application.ports.site import MissingError, SiteLayoutError, SourceError
 
 REG_URL = "https://en.onepiece-cardgame.com/events/regional-season2-26-27.html"
 
@@ -55,6 +55,21 @@ def test_http_error_logs_one_line_with_the_status(site, caplog):
     with pytest.raises(FetchError, match="HTTP 503 Service Unavailable"):
         site.fetch_event_pages()
     assert f"fetching {EVENTS_URL} failed: HTTP 503 Service Unavailable" in caplog.messages
+
+
+@respx.mock
+def test_a_page_that_is_gone_is_a_missing_page(site):
+    respx.get(REG_URL).respond(404)
+    with pytest.raises(MissingError):
+        site.fetch_regionals(REG_URL)
+
+
+@respx.mock
+def test_other_http_errors_are_not_missing_pages(site):
+    respx.get(EVENTS_URL).respond(503)
+    with pytest.raises(FetchError) as info:
+        site.fetch_event_pages()
+    assert not isinstance(info.value, MissingError)
 
 
 @respx.mock

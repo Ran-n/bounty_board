@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 00:26:30.971863
-Revised: 2026/10/10 00:27:09.108448
+Revised: 2026/10/28 10:35:15.589435
 
 Settings → System "Open links in": the browser list, saving the pick, the note
 when the saved browser is gone, and links opening in the picked browser (or
@@ -91,10 +91,10 @@ def test_open_url_without_a_choice_uses_the_default(fake_page, services, install
 
 def test_a_launch_failure_says_so_and_opens_in_the_default(fake_page, services, installed):
     services.browsers.choose("FIREFOX.EXE")
-    installed.error = BrowserLaunchError("Firefox: access denied")
+    installed.error = BrowserLaunchError("Firefox", "access denied")
     tk.open_url(fake_page, services.browsers, "https://x.test/a")
     snack = fake_page.show_dialog.call_args.args[0]
-    assert texts(snack) == ["Could not open Firefox: access denied. Opened in the default browser instead."]
+    assert texts(snack) == ["Couldn't open Firefox. Opened in the default browser instead."]
     fake_page.run_task.assert_called_once()
 
 

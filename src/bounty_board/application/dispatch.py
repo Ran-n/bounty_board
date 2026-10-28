@@ -2,22 +2,29 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/10/10 00:12:52.069499
+Revised: 2026/10/27 23:10:36.030382
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
-fire a dozen toasts.
+fire a dozen toasts; a ``per_alert`` channel (Telegram) gets one message per
+alert instead, alerts about a tournament page carrying its prize picture
+(``AlertPictures``). Players with their own contacts also get the alerts about
+their events (``PlayerAlerts``).
 """
 
 import logging
 from dataclasses import dataclass
+from functools import partial
 
+from bounty_board.application.alert_pictures import AlertPictures
+from bounty_board.application.batches import BatchDelivery, deliver
 from bounty_board.application.clock import Clock
-from bounty_board.application.ports.notify import Message, Notifier, NotifyError
+from bounty_board.application.player_alerts import PlayerAlerts
+from bounty_board.application.ports.notify import Message, Notifier
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import Delivery, NewNotification, UnitOfWorkFactory
+from bounty_board.domain import alerts as alerts_domain
 from bounty_board.domain.alerts import Alert
-from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import t, tn
 
 logger = logging.getLogger("bounty_board.application.dispatch")
@@ -43,28 +50,54 @@ class Dispatcher:
         settings: SettingsRepository,
         clock: Clock,
         fallback_link: str,
+        players: PlayerAlerts | None = None,
+        pictures: AlertPictures | None = None,
     ) -> None:
         self._uow = uow
         self._notifiers = notifiers
         self._settings = settings
         self._clock = clock
         self._fallback_link = fallback_link
+        self._players = players
+        self._pictures = pictures
 
     def dispatch(self, alerts: list[Alert]) -> DispatchResult:
         if not alerts:
             return DispatchResult((), ())
         ids = self.record(alerts)
+        if self._pictures is not None:
+            alerts = self._pictures.add(alerts)
         settings = self._settings.current
-        message = compose(alerts, self._fallback_link)
-        deliveries = tuple(self._deliver(n, message, settings) for n in self._notifiers if n.is_enabled(settings))
-        if not deliveries:
+        sent = []
+        for n in self._notifiers:
+            if n.is_enabled(settings):
+                send = partial(n.send, settings=settings)
+                sent += deliver(send, n.per_alert, alerts, range(len(alerts)), self._compose, n.channel)
+        if not sent:
             logger.warning("%d alert(s) logged but no notification channel is enabled", len(alerts))
+        if self._players is not None:
+            sent += self._players.send(alerts, self._compose, settings)
+        return self._keep(ids, sent)
+
+    def test_player(self, player_id: int) -> DispatchResult:
+        """Log a test alert and send it to one player's own contacts only."""
+        test = [alerts_domain.test()]
+        ids = self.record(test)
+        sent = (
+            []
+            if self._players is None
+            else self._players.send_test(player_id, test, self._compose, self._settings.current)
+        )
+        return self._keep(ids, sent)
+
+    def _keep(self, ids: tuple[int, ...], sent: list[BatchDelivery]) -> DispatchResult:
+        """Record each delivery on the alerts it carried."""
         now = self._clock()
         with self._uow() as uow:
-            for notification_id in ids:
-                for delivery in deliveries:
-                    uow.notifications.add_delivery(notification_id, delivery, now)
-        return DispatchResult(ids, deliveries)
+            for d in sent:
+                for i in d.indexes:
+                    uow.notifications.add_delivery(ids[i], d.delivery, now)
+        return DispatchResult(ids, tuple(d.delivery for d in sent))
 
     def record(self, alerts: list[Alert]) -> tuple[int, ...]:
         """Log alerts without delivering them (used for what the first-run summary already covers)."""
@@ -76,19 +109,15 @@ class Dispatcher:
         logger.info("logged %d alert(s): %s", len(alerts), " | ".join(a.headline for a in alerts))
         return ids
 
-    def _deliver(self, notifier: Notifier, message: Message, settings: Settings) -> Delivery:
-        try:
-            notifier.send(message, settings)
-        except NotifyError as ex:
-            logger.error("%s delivery failed: %s", notifier.channel, ex)
-            return Delivery(notifier.channel, False, str(ex))
-        return Delivery(notifier.channel, True, "")
+    def _compose(self, alerts: list[Alert]) -> Message:
+        return compose(alerts, self._fallback_link)
 
 
 def compose(alerts: list[Alert], fallback_link: str) -> Message:
     if len(alerts) == 1:
         alert = alerts[0]
-        return Message(f"{APP_TITLE}: {alert.headline}", (alert.headline,), alert.detail, alert.link or fallback_link)
+        title, link = f"{APP_TITLE}: {alert.headline}", alert.link or fallback_link
+        return Message(title, (alert.headline,), alert.detail, link, alert.image)
     title = f"{APP_TITLE}: {tn('dispatch.updates', len(alerts))}"
     body = "\n\n".join(a.detail for a in alerts) + "\n\n" + t("dispatch.all_events", link=fallback_link)
     return Message(title, tuple(a.headline for a in alerts), body, fallback_link)

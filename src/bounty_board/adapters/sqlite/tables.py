@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/10 00:12:51.917300
+Revised: 2026/10/27 22:34:12.573290
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -234,6 +234,11 @@ class PlayerRow(Base):
     phone: Mapped[str] = mapped_column(String, nullable=False, default="")
     country: Mapped[str] = mapped_column(String, nullable=False, default="")
     birth_date: Mapped[str] = mapped_column(String, nullable=False, default="")
+    email_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    alert_email: Mapped[str] = mapped_column(String, nullable=False, default="")
+    """Empty = ``email``."""
+    telegram_chat_id: Mapped[str] = mapped_column(String, nullable=False, default="")
+    telegram_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class AttendanceRow(Base):

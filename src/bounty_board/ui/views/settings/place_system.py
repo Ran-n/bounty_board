@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/10 15:35:15.370224
+Revised: 2026/10/28 10:35:13.949030
 
 Settings: home location (for distances and the map; typed, or picked on the
 Map tab) and system integration: tray, start at logon, browser, the data
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import flet as ft
 
+from bounty_board.application.failures import os_failure_text
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.services import AppServices
 from bounty_board.i18n import decimal, t
@@ -51,7 +52,8 @@ def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[],
         try:
             found = services.geocoding.set_home(place)
         except GeocodeError as ex:
-            field.error = t("settings.home.unavailable", error=ex)
+            logger.warning("setting home to the typed place failed: %s", ex)
+            field.error = t("settings.home.unavailable")
         else:
             field.error = None if found else t("settings.home.not_found")
         finally:
@@ -94,7 +96,7 @@ def system_section(page: ft.Page, services: AppServices) -> ft.Container:
         except OSError as ex:
             logger.error("changing start at logon failed: %s", ex)
             e.control.value = not e.control.value
-            tk.show_message(page, t("settings.system.logon_failed", error=ex), error=True)
+            tk.show_message(page, t("settings.system.logon_failed", error=os_failure_text(ex)), error=True)
             page.update()
 
     return section(
@@ -160,7 +162,7 @@ def _open_in_explorer(page: ft.Page, folder: Path) -> None:
         os.startfile(folder)  # noqa: S606 -- opens Explorer on our own folder
     except OSError as ex:
         logger.error("opening %s in Explorer failed: %s", folder, ex)
-        tk.show_message(page, t("settings.system.folder_failed", error=ex), error=True)
+        tk.show_message(page, t("settings.system.folder_failed", error=os_failure_text(ex)), error=True)
 
 
 async def pick_diagnostics_target(page: ft.Page, services: AppServices) -> None:
@@ -180,7 +182,7 @@ def save_diagnostics(page: ft.Page, services: AppServices, target: Path) -> None
         services.diagnostics.build(target)
     except OSError as ex:
         logger.exception("saving the diagnostics to %s failed", target)
-        tk.show_message(page, t("settings.system.diagnostics_failed", error=ex), error=True)
+        tk.show_message(page, t("settings.system.diagnostics_failed", error=os_failure_text(ex)), error=True)
         return
     tk.show_message(page, t("settings.system.diagnostics_saved", path=target))
 

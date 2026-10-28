@@ -6,7 +6,7 @@
     "cancel": "Annulla",
     "delete": "Elimina",
     "open_in_browser": "Apri nel browser",
-    "browser_failed": "Impossibile aprire {error}. Aperto invece nel browser predefinito.",
+    "browser_failed": "Impossibile aprire {browser}. Aperto nel browser predefinito.",
     "copied": "{what}: copiato",
     "copy_what": "Copia {what_lower}",
     "labelled": "{label}: {value}"
@@ -165,19 +165,27 @@
   "notify": {
     "more": "+{count} altri",
     "toast": {
-      "no_powershell": "impossibile avviare PowerShell: {error}",
-      "failed": "PowerShell è terminato con {code}: {error}"
+      "no_powershell": "Impossibile mostrare le notifiche di Windows: PowerShell non si è avviato. I dettagli sono nel registro.",
+      "failed": "Windows non ha mostrato la notifica. I dettagli sono nel registro."
     },
     "email": {
-      "unreadable": "impossibile leggere la password SMTP: {error}",
+      "unreadable": "Impossibile leggere la password dell'email da Gestione credenziali di Windows.",
       "no_password": "nessuna password SMTP salvata (Impostazioni → Email)",
-      "failed": "invio SMTP non riuscito: {error}"
+      "auth": "Il server di posta non ha accettato indirizzo e password: controllali in Impostazioni → Email (Gmail richiede una password per le app).",
+      "address": "Il server di posta ha rifiutato un indirizzo: controlla Da e A in Impostazioni → Email.",
+      "unreachable": "Impossibile raggiungere il server di posta: controlla server e porta SMTP in Impostazioni → Email, e la connessione.",
+      "refused": "Il server di posta ha rifiutato il messaggio. I dettagli sono nel registro.",
+      "no_account": "nessun account email configurato (Impostazioni → Email: Da e server SMTP)"
     },
     "telegram": {
-      "unreadable": "impossibile leggere il token del bot: {error}",
+      "unreadable": "Impossibile leggere il token del bot Telegram da Gestione credenziali di Windows.",
       "no_token": "nessun token del bot Telegram salvato (Impostazioni → Telegram)",
-      "failed": "Telegram {method} non riuscito: {error}",
-      "rejected": "Telegram {method} rifiutato: {reason}"
+      "failed": "Impossibile raggiungere Telegram. Controlla la connessione a Internet e riprova tra un po'.",
+      "rejected": "Telegram ha rifiutato il messaggio. I dettagli sono nel registro.",
+      "bad_token": "Telegram non accetta il token del bot: controllalo in Impostazioni → Telegram.",
+      "blocked": "Il bot non può scrivere in quella chat (bloccato o rimosso): sbloccalo o aggiungilo di nuovo in Telegram.",
+      "busy": "Telegram sta limitando i messaggi in questo momento. Riprova tra un po'.",
+      "no_chat": "Telegram non trova quella chat: invia un messaggio al bot, poi cerca di nuovo la chat."
     }
   },
   "tray": {
@@ -215,7 +223,9 @@
       "phone_country_code": "Prefisso internazionale",
       "phone": "Telefono",
       "country": "Paese",
-      "birth_date": "Data di nascita"
+      "birth_date": "Data di nascita",
+      "alert_email": "Email per gli avvisi",
+      "telegram_chat_id": "ID chat Telegram"
     },
     "error": {
       "email": "Inserisci un'email come nome@esempio.com",
@@ -224,7 +234,8 @@
       "phone": "Usa cifre, spazi e un + iniziale facoltativo",
       "bandai_id": "L'ID giocatore contiene solo cifre",
       "birth_date": "Usa AAAA-MM-GG, ad es. 2001-04-23",
-      "future": "La data è nel futuro"
+      "future": "La data è nel futuro",
+      "telegram_chat_id": "Un ID chat contiene solo cifre (quello di un gruppo inizia con -)"
     }
   },
   "tab": {
@@ -471,7 +482,9 @@
     "hint": {
       "birth_date": "AAAA-MM-GG",
       "bandai_id": "solo cifre",
-      "phone": "300 000 0000"
+      "phone": "300 000 0000",
+      "alert_email": "dove inviarli (nessuna Email salvata)",
+      "telegram_chat_id": "scrivi al bot dell'app, poi cerca"
     },
     "phone_country": "Paese del telefono",
     "pick_from_list": "Scegli dall'elenco",
@@ -499,7 +512,7 @@
       "window_title": "Bounty Board – accesso a TCG+",
       "waiting": "Accedi nella finestra di TCG+…",
       "loading": "Caricamento di TCG+…",
-      "window_failed": "Impossibile mostrare la finestra di accesso ({error}). Usa un token.",
+      "window_failed": "Impossibile mostrare la finestra di accesso. Usa un token.",
       "use_token": "Usa un token",
       "sign_out": "Esci",
       "token": "Token di sessione",
@@ -509,7 +522,13 @@
       "done": "{player}: {account}.",
       "taken": "Questo account TCG+ è già di {other}. Ogni giocatore ha bisogno del proprio Bandai Namco ID; accedi come {player} con un altro account.",
       "use_token_tip": "Accedi al sito TCG+, poi copia il valore userToken dall'archiviazione locale del browser (DevTools → Applicazione → Archiviazione locale). L'app non vede mai la tua password."
-    }
+    },
+    "email_alerts": "Avvisi via email",
+    "telegram_alerts": "Avvisi su Telegram",
+    "send_test": "Invia prova",
+    "test_nowhere": "Nessuna destinazione: attiva l'email o Telegram e indica dove.",
+    "no_alert_email": "L'email è attiva ma senza indirizzo: non si invia nulla",
+    "no_chat_id": "Telegram è attivo ma senza ID chat: non si invia nulla"
   },
   "alerts": {
     "mark_all_read": "Segna tutto come letto",
@@ -564,6 +583,7 @@
       "removals": "Eventi annullati o rimossi",
       "ended": "Eventi terminati",
       "reminders": "Promemoria prima di un torneo",
+      "reminders_entered_only": "Ricorda solo gli eventi a cui vado o a cui sono iscritto",
       "registration_opening": "Apertura iscrizioni",
       "heads_up": "Preavviso iscrizioni",
       "check_every": "Controlla ogni"
@@ -582,15 +602,15 @@
       "bot_token": "Token del bot",
       "chat_id": "ID chat",
       "detect": "Rileva dall'ultimo messaggio",
-      "telegram_unreachable": "Impossibile raggiungere Telegram: {error}",
+      "telegram_unreachable": "Impossibile trovare la chat: {error}",
       "no_messages": "Nessun messaggio trovato. Invia un messaggio qualsiasi al tuo bot, poi riprova.",
       "chat_found": "Chat trovata e salvata."
     },
     "secret": {
-      "saved": "Salvato in Gestione credenziali di Windows (scrivi per sostituirlo)",
+      "saved": "Salvato in Gestione credenziali di Windows",
       "not_saved": "Non ancora salvato",
-      "unavailable": "Archivio credenziali non disponibile: {error}",
-      "save_failed": "Impossibile salvare: {error}"
+      "unavailable": "Gestione credenziali di Windows non è leggibile in questo momento. I dettagli sono nel registro.",
+      "save_failed": "Impossibile salvare in Gestione credenziali di Windows. I dettagli sono nel registro."
     },
     "home": {
       "title": "Posizione di casa",
@@ -601,7 +621,7 @@
       "pick_on_map": "Scegli sulla mappa",
       "not_set": "Non impostata",
       "type_first": "Scrivi prima un luogo",
-      "unavailable": "Servizio di localizzazione non disponibile: {error}",
+      "unavailable": "Impossibile raggiungere il servizio di localizzazione (OpenStreetMap). Controlla la connessione e riprova.",
       "not_found": "Luogo non trovato; prova «Città, Paese»",
       "note": "Serve per i badge di distanza, il filtro per distanza, la mappa e la ricerca degli eventi in negozio. Cercata una volta tramite OpenStreetMap, oppure usa Scegli sulla mappa per cliccare il punto esatto."
     },
@@ -649,10 +669,15 @@
     "confirm_cancel": "Annullare l'iscrizione di {name}?",
     "cancel": "Annulla iscrizione",
     "keep": "Mantieni iscrizione",
+    "questionnaire_title": "TCG+ chiede prima di iscrivere {name}:",
+    "questionnaire_submit": "Iscriviti",
+    "questionnaire_required_tip": "Rispondi prima alle domande segnate con *",
+    "questionnaire_back": "Indietro",
+    "questionnaire_number": "Inserisci un numero",
     "signed_out": "TCG+ ha disconnesso {name}. Fallo accedere di nuovo nella scheda Giocatori.",
-    "failed": "Impossibile raggiungere TCG+: {error}",
     "window_title": "Bounty Board – annulla su TCG+",
-    "window_failed": "Impossibile mostrare la finestra di TCG+ ({error}). Apro l'evento nel browser per annullarlo lì.",
+    "window_failed": "Impossibile mostrare la finestra di TCG+. Apro l'evento nel browser per annullarlo lì.",
+    "clash_with": "{store}, {when}",
     "filter": {
       "all": "Tutti gli eventi",
       "anyone": "Qualcuno iscritto",
@@ -671,10 +696,68 @@
       "not_open": "Le iscrizioni per {store}, {when}, non sono ancora aperte.",
       "closed": "TCG+ non accetta iscrizioni per {store}, {when} (chiuse, al completo o non per l'account di {name}).",
       "event_cancelled": "{store} ha annullato questo evento.",
-      "needs_site": "Questo evento richiede un passaggio possibile solo sul sito TCG+ (questionario, squadra, verifica d'identità o nuove condizioni). Apertura su TCG+.",
+      "needs_site": "Questo evento richiede un passaggio possibile solo sul sito TCG+ (questionario che l'app non può mostrare, squadra, verifica d'identità o nuove condizioni). Apertura su TCG+.",
       "needs_address": "TCG+ richiede prima l'indirizzo di {name} nel profilo. Apertura di TCG+.",
-      "refused": "TCG+ ha rifiutato {name}: {detail}"
+      "time_clash": "{name} è già iscritto a un altro evento che inizia a meno di 2 ore da {store}, {when}. TCG+ accetta una sola iscrizione per fascia oraria: annulla prima l'altra.",
+      "time_clash_named": "{name} è già iscritto a {detail}, che inizia a meno di 2 ore da {store}, {when}. TCG+ accetta una sola iscrizione per fascia oraria: annulla prima quella.",
+      "not_entered": "TCG+ non ha nessuna iscrizione di {name} a {store}, {when} (già annullata, o mai fatta).",
+      "refused": "TCG+ ha rifiutato {name}: {detail}",
+      "missing_answers": "Rispondi a tutte le domande segnate con * per iscrivere {name}."
     }
+  },
+  "failure": {
+    "source": {
+      "tcg_plus": "TCG+",
+      "official_site": "il sito di One Piece"
+    },
+    "unreachable": "{source} non risponde. Controlla la connessione a Internet e riprova tra un po'.",
+    "layout": "{source} ha inviato una risposta che l'app non capisce; il sito potrebbe essere cambiato. I dettagli sono nel registro.",
+    "missing": "{source} non ha più questa pagina: potrebbe essere stata rimossa.",
+    "signed_out": "{source} non accetta più l'accesso. Accedi di nuovo nella scheda Giocatori.",
+    "vault": "Impossibile leggere o scrivere in Gestione credenziali di Windows. I dettagli sono nel registro.",
+    "bug": "Qualcosa è andato storto nell'app. I dettagli sono nel registro.",
+    "on_page": "{page}: {error}",
+    "no_regionals": "Nessun torneo leggibile su «{page}», che prima ne elencava; la pagina potrebbe essere cambiata.",
+    "missed_venues": {
+      "one": "{count} sede su «{page}» non è stata letta.",
+      "other": "{count} sedi su «{page}» non sono state lette."
+    },
+    "store_events": "Eventi nei negozi: {error}",
+    "products": "Elenco prodotti: {error}",
+    "os": {
+      "denied": "Windows non l'ha consentito (nessun permesso lì).",
+      "not_found": "Il file o la cartella non c'è più.",
+      "disk_full": "Il disco è pieno.",
+      "other": "Windows l'ha rifiutato. I dettagli sono nel registro."
+    }
+  },
+  "tcg_plus_refusal": {
+    "suspended": "L'account è sospeso su TCG+ come penalità, quindi per ora non può iscriversi agli eventi.",
+    "account_closed": "Questo account TCG+ è stato chiuso. Per iscriversi agli eventi, contatta TCG+ dal suo modulo di contatto.",
+    "age": "L'account non raggiunge l'età minima di TCG+.",
+    "full": "L'evento è al completo.",
+    "ended": "L'evento è già terminato.",
+    "series_limit": "L'account si è già iscritto a questa serie di eventi tutte le volte che TCG+ consente.",
+    "monthly_limit": "L'account ha raggiunto il limite di iscrizioni di TCG+ per questo mese.",
+    "ask_store": "TCG+ ha già una richiesta per questo evento. Chiedi al negozio a che punto è.",
+    "deck": "Questo evento richiede prima un mazzo registrato su TCG+.",
+    "face_review": "Questo evento richiede una foto del viso sull'account, e TCG+ la sta ancora verificando. Contatta TCG+ se ci vuole molto.",
+    "face_rejected": "Questo evento richiede una foto del viso sull'account, e TCG+ ha rifiutato quella inviata.",
+    "try_later": "TCG+ non ha potuto accettare l'iscrizione in questo momento. Riprova tra un po'.",
+    "no_cancel": "Questo evento non permette ai giocatori di annullare da soli l'iscrizione. Chiedi al negozio.",
+    "too_late_to_cancel": "L'evento è già iniziato, quindi l'iscrizione non si può più annullare.",
+    "answers_missing": "Secondo TCG+ una domanda obbligatoria è ancora senza risposta.",
+    "answer_too_long": "Una risposta è troppo lunga per TCG+ (al massimo 4.000 caratteri).",
+    "answer_number": "TCG+ vuole un numero come risposta a una delle domande.",
+    "questions_closed": "Le domande dell'evento sono chiuse su TCG+, quindi non ci si può più iscrivere.",
+    "judge": "I giudici certificati non possono giocare a questo evento.",
+    "not_accepted": "TCG+ non ha accettato ciò che l'app ha inviato per questo evento.",
+    "not_allowed": "TCG+ non consente questa operazione a questo account.",
+    "not_found": "TCG+ non trova più questo evento.",
+    "server": "TCG+ ha avuto un problema dal suo lato. Riprova tra un po'.",
+    "unknown": "TCG+ ha indicato un motivo che l'app non conosce ancora (codice TCG+ {code}).",
+    "no_words": "TCG+ ha rifiutato per un motivo per cui l'app non ha ancora un testo (codice TCG+ {code}).",
+    "status": "TCG+ ha risposto con un errore senza indicare il motivo (HTTP {status}). Riprova tra un po'."
   },
   "going": {
     "label": "Ci vanno:",

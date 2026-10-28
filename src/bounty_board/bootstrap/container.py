@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/27 14:02:37.601060
+Revised: 2026/10/27 23:07:13.009017
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -19,6 +19,7 @@ from bounty_board import i18n
 from bounty_board.adapters.keyring_vault import KeyringVault
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
 from bounty_board.adapters.notifiers.email_smtp import EmailNotifier
+from bounty_board.adapters.notifiers.photos import SavedPhotos
 from bounty_board.adapters.notifiers.telegram import TelegramNotifier
 from bounty_board.adapters.notifiers.toast import ToastNotifier
 from bounty_board.adapters.official_site.client import SiteClient
@@ -37,6 +38,7 @@ from bounty_board.adapters.ticket_pages import HttpTicketPages
 from bounty_board.adapters.windows.autostart import RegistryAutostart
 from bounty_board.adapters.windows.browsers import RegistryBrowsers
 from bounty_board.adapters.windows.self_launch import app_argv
+from bounty_board.application.alert_pictures import AlertPictures
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
@@ -45,6 +47,7 @@ from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
+from bounty_board.application.player_alerts import PlayerAlerts
 from bounty_board.application.players import Players
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.prize_pictures import PrizePictures
@@ -92,11 +95,27 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     vault = KeyringVault()
     site_client = SiteClient(http)
     source = OfficialSite(site_client)
-    stores = StoreEvents(uow, TcgPlusEvents(site_client), settings, utc_now)
+    window = AppSignInWindow(
+        lambda: app_argv(SIGN_IN_FLAG),
+        sign_in_window_look,
+        data_dir / "tcg_plus_window",
+        paths.log_dir() / "sign-in-window.log",
+    )
+    entries = StoreEntries(TcgPlusAccounts(http), window, vault, uow, utc_now)
+    stores = StoreEvents(uow, TcgPlusEvents(site_client), settings, utc_now, entries)
     products = Products(uow, source, settings, utc_now)
-    telegram = TelegramNotifier(vault, http)
+    product_files = HttpPictureFiles(data_dir / "product_pictures", http, kind="product picture")
+    prize_files = HttpPictureFiles(data_dir / "prize_pictures", http)
+    photos = SavedPhotos([product_files, prize_files], http)
+    email, telegram = EmailNotifier(vault), TelegramNotifier(vault, http, photos=photos)
     dispatcher = Dispatcher(
-        uow, [ToastNotifier(), EmailNotifier(vault), telegram], settings, utc_now, fallback_link=source.events_url
+        uow,
+        [ToastNotifier(), email, telegram],
+        settings,
+        utc_now,
+        fallback_link=source.events_url,
+        players=PlayerAlerts(uow, [email, telegram], entries),
+        pictures=AlertPictures(uow),
     )
     timed = TimedAlerts(uow, settings, utc_now, also=(stores, products))
     check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, utc_now)
@@ -105,16 +124,8 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         lambda: app_argv(READ_PAGE_FLAG), data_dir / "page_window", paths.log_dir() / "page-window.log"
     )
     prices = TicketPrices(uow, HttpTicketPages(http, browser=page_window), utc_now)
-    pictures = PrizePictures(uow, HttpPictureFiles(data_dir / "prize_pictures", http))
-    product_files = HttpPictureFiles(data_dir / "product_pictures", http, kind="product picture")
+    pictures = PrizePictures(uow, prize_files)
     product_pictures = ProductPictures(uow, product_files, products)
-    window = AppSignInWindow(
-        lambda: app_argv(SIGN_IN_FLAG),
-        sign_in_window_look,
-        data_dir / "tcg_plus_window",
-        paths.log_dir() / "sign-in-window.log",
-    )
-    entries = StoreEntries(TcgPlusAccounts(http), window, vault, uow, utc_now)
     scheduler = Scheduler(
         uow,
         check,
@@ -127,7 +138,8 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         stores,
         settings,
         utc_now,
-        also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
+        first=(("TCG+ entries", entries.refresh),),
+        also=(("product pictures", product_pictures.fill_missing),),
     )
     services = AppServices(
         board=Board(uow, settings, utc_now),
@@ -142,7 +154,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         products=products,
         product_pictures=product_pictures,
         entries=entries,
-        notification_setup=NotificationSetup(dispatcher, vault, telegram, settings),
+        notification_setup=NotificationSetup(dispatcher, vault, telegram),
         start_at_logon=StartAtLogon(RegistryAutostart(), settings),
         browsers=Browsers(RegistryBrowsers(), settings),
         diagnostics=Diagnostics(

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/10/27 12:19:27.779971
+Revised: 2026/10/28 09:29:21.146586
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -79,6 +79,20 @@ class Stores:
     """Where a third card starts: empty with the two events within 25 km."""
 
 
+class Questionnaire:
+    """Dragon Cards' card on the Stores tab in the ``world.QUESTIONNAIRE_ENV`` world, in English."""
+
+    CHIP = (400, 364)
+    """The signed-in player's "Register on TCG+" chip."""
+    FORM: Box = (210, 345, 1143, 795)
+    """Where the questionnaire unfolds in place of the chip row."""
+    PLAYED_NO = (238, 469)
+    NOTICED_FRIEND = (238, 594)
+    REGISTER: Box = (224, 755, 338, 785)
+    """The questionnaire's Register button: dimmed until both required questions are answered."""
+    BACK = (374, 769)
+
+
 class Events:
     SEARCH = (474, 112)
     ORDER = (905, 112)
@@ -125,14 +139,14 @@ class Map:
 class Players:
     ADD = (205, 108)
     FIRST_NAME = (271, 223)
-    SECOND_MORE = (1106, 359)
+    SECOND_MORE = (1106, 411)
     """The ⋮ button at the end of the second card's header."""
-    DELETE_ITEM = (1040, 371)
+    DELETE_ITEM = (1040, 423)
     """"Delete player…" in the second card's open ⋮ menu."""
-    CONFIRM_DELETE = (1008, 357)
-    KEEP = (1098, 357)
+    CONFIRM_DELETE = (1008, 409)
+    KEEP = (1098, 409)
     """The second card's "Delete <name>? Delete / Keep" question."""
-    SECOND_CARD: Box = (138, 320, 1143, 500)
+    SECOND_CARD: Box = (138, 372, 1143, 600)
 
 
 class Alerts:

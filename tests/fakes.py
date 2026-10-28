@@ -2,20 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/27 14:59:14.109931
+Revised: 2026/10/28 09:30:08.391068
 
 Test doubles for the application ports.
 """
 
 import datetime as dt
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from zoneinfo import ZoneInfo
 
 from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
 from bounty_board.application.ports.notify import Message, NotifyError
 from bounty_board.application.ports.pictures import PictureError
-from bounty_board.application.ports.site import RegionalsPage, SourceError
+from bounty_board.application.ports.site import MissingError, RegionalsPage, SourceError
 from bounty_board.application.ports.store_entries import Area, SignedOutError
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.events import EventPage, Regional
@@ -24,7 +24,7 @@ from bounty_board.domain.preferences import HomeLocation, Settings, from_dict, t
 from bounty_board.domain.pricing import Money
 from bounty_board.domain.prizes import PrizeGallery, PrizePicture, PrizeTable, PrizeTier
 from bounty_board.domain.products import Product, ProductDetails
-from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_entries import Answer, EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange, StoreEventDetails
 from bounty_board.domain.store_events import StoreEvent, StoreListing
 
@@ -86,11 +86,18 @@ class FakeSettings:
 
 
 class FakeNotifier:
-    def __init__(self, channel: str = "fake", enabled: bool = True, fail: str | None = None) -> None:
+    def __init__(
+        self, channel: str = "fake", enabled: bool = True, fail: str | None = None, per_alert: bool = False
+    ) -> None:
         self.channel = channel
+        self.per_alert = per_alert
         self.enabled = enabled
         self.fail = fail
         self.sent: list[Message] = []
+        self.sent_to: list[tuple[str, Message]] = []
+        """Messages sent to a player's own address."""
+        self.main = ""
+        """Where this channel sends every alert (``main_address``)."""
 
     def is_enabled(self, settings: Settings) -> bool:
         return self.enabled
@@ -99,6 +106,14 @@ class FakeNotifier:
         if self.fail:
             raise NotifyError(self.fail)
         self.sent.append(message)
+
+    def send_to(self, address: str, message: Message, settings: Settings) -> None:
+        if self.fail:
+            raise NotifyError(self.fail)
+        self.sent_to.append((address, message))
+
+    def main_address(self, settings: Settings) -> str:
+        return self.main if self.enabled else ""
 
 
 class FakeSource:
@@ -164,7 +179,7 @@ class FakeStoreEventDetails:
 
     def details(self, event_id: int) -> StoreEventDetails:
         self.reads.append(event_id)
-        page = self.pages.get(event_id, SourceError(f"TCG+ event {event_id}: HTTP 404"))
+        page = self.pages.get(event_id, MissingError(f"TCG+ event {event_id}: HTTP 404"))
         if isinstance(page, Exception):
             raise page
         return page
@@ -258,6 +273,8 @@ class FakeTcgPlusApi:
         self.down: SourceError | None = None
         self.calls: list[tuple[str, str, int]] = []
         """(action, account name, event ID)."""
+        self.answers_for: dict[int, tuple[Answer, ...]] = {}
+        """The answers sent with each event's latest register."""
 
     def renew(self, token: str) -> str:
         self._reachable()
@@ -275,9 +292,10 @@ class FakeTcgPlusApi:
         self._check(token)
         return self.conditions_for.get(event_id, EntryConditions())
 
-    def register(self, token: str, event_id: int) -> EntryResult:
+    def register(self, token: str, event_id: int, answers: Sequence[Answer] = ()) -> EntryResult:
         account = self._check(token)
         self.calls.append(("register", account.player_name, event_id))
+        self.answers_for[event_id] = tuple(answers)
         if self.answer.outcome.entered:
             self.entries.setdefault(account.account_id, set()).add(event_id)
         return self.answer

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:27.787341
-Revised: 2026/10/10 00:12:52.446629
+Revised: 2026/10/28 09:30:06.109105
 
 Use case: keep the official product list up to date, alert about new
 products and changed release dates or prices, and serve the list to the UI.
@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 from bounty_board.application.board import RECENT
 from bounty_board.application.clock import Clock, local_date
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.products import ProductSource
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import SourceError
@@ -36,6 +37,7 @@ from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.products import Product, ProductDetails, diff_products, is_announcement
+from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.application.products")
 
@@ -82,8 +84,8 @@ class Products:
             fetched = self._source.fetch_products()
         except SourceError as ex:
             logger.warning("product list could not be read: %s", ex)
-            self.problem = str(ex)
-            return ProductUpdate(problem=f"products: {ex}")
+            self.problem = failure_text(ex, Source.OFFICIAL_SITE)
+            return ProductUpdate(problem=t("failure.products", error=self.problem))
         self.problem = ""
         with self._uow() as uow:
             stored, previous = uow.products.stored(), uow.products.last_read()

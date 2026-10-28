@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/19 13:05:14.753479
+Revised: 2026/10/28 09:30:06.254946
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
 sends timed alerts every minute, and after each check looks things up in the
-background: new venues on the map, ticket prices, local copies of prize
-pictures, then any lookups passed as ``also`` (product pictures, the user's TCG+ entries). The
+background: first any lookups passed as ``first`` (the user's TCG+ entries, one
+quick call per player, so a restart doesn't hide them behind slow page reads),
+then new venues on the map, ticket prices, local copies of prize pictures, then
+any lookups passed as ``also`` (product pictures). The
 product list can also be read on its own, when asked (``trigger_products_check``), and so can the
 store events near home (``trigger_stores_check``: the Stores tab's radius was widened).
 
@@ -24,6 +26,7 @@ from collections.abc import Callable, Sequence
 from bounty_board.application.check_site import CheckSite
 from bounty_board.application.clock import Clock
 from bounty_board.application.dispatch import Dispatcher
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
@@ -57,6 +60,7 @@ class Scheduler:
         settings: SettingsRepository,
         clock: Clock,
         tick_seconds: float = TICK_SECONDS,
+        first: Sequence[Lookup] = (),
         also: Sequence[Lookup] = (),
     ) -> None:
         self._uow = uow
@@ -71,6 +75,7 @@ class Scheduler:
         self._settings = settings
         self._clock = clock
         self._tick = tick_seconds
+        self._first = tuple(first)
         self._also = tuple(also)
         self._stop = threading.Event()
         self._wake = threading.Event()
@@ -183,7 +188,7 @@ class Scheduler:
                 self.run_once()
             except Exception as ex:  # keep the worker alive; the error is logged and shown in the UI
                 logger.exception("scheduler iteration failed")
-                self.last_error = f"{type(ex).__name__}: {ex}"
+                self.last_error = failure_text(ex, Source.OFFICIAL_SITE)
                 self._notify()
             self._wake.wait(self._tick)
             self._wake.clear()
@@ -228,6 +233,7 @@ class Scheduler:
 
         def work() -> None:
             for name, lookup in (
+                *self._first,
                 ("venue geocoding", self._geocode.fill_missing),
                 ("ticket prices", self._prices.refresh),
                 ("prize pictures", self._pictures.fill_missing),

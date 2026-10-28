@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/19 13:05:16.667520
+Revised: 2026/10/27 23:07:13.535991
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
@@ -22,10 +22,12 @@ import pytest  # noqa: E402
 from bounty_board import i18n  # noqa: E402
 from bounty_board.adapters.sqlite.db import make_engine, migrate  # noqa: E402
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory  # noqa: E402
+from bounty_board.application.alert_pictures import AlertPictures
 from bounty_board.application.board import Board  # noqa: E402
 from bounty_board.application.check_site import CheckSite  # noqa: E402
 from bounty_board.application.dispatch import Dispatcher  # noqa: E402
 from bounty_board.application.geocode_venues import GeocodeVenues  # noqa: E402
+from bounty_board.application.player_alerts import PlayerAlerts  # noqa: E402
 from bounty_board.application.prize_pictures import PrizePictures  # noqa: E402
 from bounty_board.application.product_pictures import ProductPictures  # noqa: E402
 from bounty_board.application.products import Products  # noqa: E402
@@ -105,6 +107,10 @@ class Wired:
     product_source: FakeProductSource
     products: Products
     notifier: FakeNotifier
+    player_email: FakeNotifier
+    """Sends a player their own alerts by email."""
+    player_telegram: FakeNotifier
+    """Sends a player their own alerts on Telegram."""
     geocoder: FakeGeocoder
     dispatcher: Dispatcher
     timed: TimedAlerts
@@ -130,11 +136,23 @@ class Wired:
 def wired(uow, settings, clock):
     source, notifier, geocoder = FakeSource(), FakeNotifier(), FakeGeocoder()
     store_source = FakeStoreSource()
-    stores = StoreEvents(uow, store_source, settings, clock)
+    tcg_plus, vault = FakeTcgPlusApi(), FakeVault()
+    sign_in_window = FakeSignInWindow()
+    entries = StoreEntries(tcg_plus, sign_in_window, vault, uow, clock)
+    stores = StoreEvents(uow, store_source, settings, clock, entries)
     store_details = FakeStoreEventDetails()
     product_source = FakeProductSource()
     products = Products(uow, product_source, settings, clock)
-    dispatcher = Dispatcher(uow, [notifier], settings, clock, fallback_link=EVENTS_URL)
+    player_email, player_telegram = FakeNotifier("email"), FakeNotifier("telegram")
+    dispatcher = Dispatcher(
+        uow,
+        [notifier],
+        settings,
+        clock,
+        fallback_link=EVENTS_URL,
+        players=PlayerAlerts(uow, [player_email, player_telegram], entries),
+        pictures=AlertPictures(uow),
+    )
     timed = TimedAlerts(uow, settings, clock, also=(stores, products))
     check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, clock)
     geocoding = GeocodeVenues(uow, geocoder, settings, clock)
@@ -144,9 +162,6 @@ def wired(uow, settings, clock):
     pictures = PrizePictures(uow, picture_files)
     product_picture_files = FakePictureFiles()
     product_pictures = ProductPictures(uow, product_picture_files, products)
-    tcg_plus, vault = FakeTcgPlusApi(), FakeVault()
-    sign_in_window = FakeSignInWindow()
-    entries = StoreEntries(tcg_plus, sign_in_window, vault, uow, clock)
     scheduler = Scheduler(
         uow,
         check,
@@ -160,7 +175,8 @@ def wired(uow, settings, clock):
         settings,
         clock,
         tick_seconds=0.01,
-        also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
+        first=(("TCG+ entries", entries.refresh),),
+        also=(("product pictures", product_pictures.fill_missing),),
     )
     return Wired(
         source=source,
@@ -169,6 +185,8 @@ def wired(uow, settings, clock):
         product_source=product_source,
         products=products,
         notifier=notifier,
+        player_email=player_email,
+        player_telegram=player_telegram,
         geocoder=geocoder,
         dispatcher=dispatcher,
         timed=timed,

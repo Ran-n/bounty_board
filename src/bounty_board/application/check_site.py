@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/11 17:24:37.571801
+Revised: 2026/10/28 09:30:05.835796
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from bounty_board.application.alert_policy import page_alerts, regional_alerts
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.dispatch import Dispatcher
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import EventSource, SiteLayoutError, SourceError
 from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
@@ -35,6 +36,7 @@ from bounty_board.domain.diff import diff_pages, diff_regionals
 from bounty_board.domain.events import EventPage, tournament_type
 from bounty_board.domain.preferences import Settings
 from bounty_board.domain.prizes import prize_change
+from bounty_board.i18n import t, tn
 
 logger = logging.getLogger("bounty_board.application.check_site")
 
@@ -78,12 +80,13 @@ class CheckSite:
             pages = self._source.fetch_event_pages()
         except SiteLayoutError as ex:
             logger.error("site check failed: %s", ex)
-            self._dispatcher.dispatch([alerts.site_warning(str(ex)), *early])
-            return self._finish(run_id, _failed(str(ex), stores.found), first_run)
+            problem = failure_text(ex, Source.OFFICIAL_SITE)
+            self._dispatcher.dispatch([alerts.site_warning(problem), *early])
+            return self._finish(run_id, _failed(problem, stores.found), first_run)
         except SourceError as ex:
             logger.warning("site check failed: %s", ex)
             self._dispatcher.dispatch(early)
-            return self._finish(run_id, _failed(str(ex), stores.found), first_run)
+            return self._finish(run_id, _failed(failure_text(ex, Source.OFFICIAL_SITE), stores.found), first_run)
 
         found, warnings, regional_count, problems = self._update(
             pages, self._clock(), self._settings.current, first_run
@@ -120,7 +123,8 @@ class CheckSite:
             try:
                 listing = self._source.fetch_regionals(url)
             except SourceError as ex:
-                problems.append(str(ex))
+                logger.warning("tournament page %s unreadable: %s", url, ex)
+                problems.append(t("failure.on_page", page=titles[url], error=failure_text(ex, Source.OFFICIAL_SITE)))
                 continue
             if listing.missed:
                 warning = self._missed_venues(titles[url], url, listing.missed, problems)
@@ -134,7 +138,7 @@ class CheckSite:
                 # listed any (side-event pages) is fine; one that used to is a parsing problem.
                 if any(not s.removed for s in stored_regionals):
                     logger.warning("no regionals parsed on %s, which listed some before; skipped", url)
-                    problems.append(f"no regionals parsed on {url}")
+                    problems.append(t("failure.no_regionals", page=titles[url]))
                 else:
                     logger.debug("no regionals listed on %s", url)
                 continue
@@ -160,7 +164,7 @@ class CheckSite:
         """Report venues a page names but the parser couldn't read: every run in the log and the run's
         problems, and once per page as an alert (``None`` once that was sent)."""
         logger.warning("%d venue(s) on %s could not be parsed; the page layout is new", missed, url)
-        problems.append(f"{missed} venue(s) not read on {url}")
+        problems.append(tn("failure.missed_venues", missed, page=title))
         with self._uow() as uow:
             if uow.notifications.sent_for_page(AlertKind.SITE_WARNING.value, url, None):
                 return None
@@ -182,10 +186,13 @@ class CheckSite:
             tracked = uow.events.regionals()
         titles = {p.url: p.title for p in pages}
         upcoming = []
-        for t in tracked:
-            span, kind = parse_date_range(t.regional.date_text), tournament_type(titles.get(t.regional.page_url, ""))
-            if settings.alerts_for(t.regional.region, kind) and span is not None and span.end >= today:
-                upcoming.append((span.start, t.regional, kind))
+        for one in tracked:
+            span, kind = (
+                parse_date_range(one.regional.date_text),
+                tournament_type(titles.get(one.regional.page_url, "")),
+            )
+            if settings.alerts_for(one.regional.region, kind) and span is not None and span.end >= today:
+                upcoming.append((span.start, one.regional, kind))
         upcoming.sort(key=lambda entry: entry[0])
         self._dispatcher.record(self._timed.due())
         self._dispatcher.dispatch([alerts.summary(pages, [(r, kind) for _, r, kind in upcoming])])

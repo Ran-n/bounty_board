@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.309621
-Revised: 2026/10/27 16:16:20.841978
+Revised: 2026/10/28 16:10:21.555924
 
 Use case: enter store events on Bandai TCG+, each saved player with their
 own TCG+ account.
@@ -24,6 +24,10 @@ kept twice.
 Before registering, the event's entry conditions are read from TCG+ and
 anything the app can't do (``domain.store_entries.entry_blocker``) is
 answered without trying. Nothing is ever entered unless the user asks.
+When the event asks a questionnaire, the first try (``enter``) hands the
+questions back instead; ``register`` then sends the user's answers, after
+reading the conditions again, so answers are never sent to a questionnaire
+that changed meanwhile.
 
 Which events each player has entered is read from TCG+ after signing in,
 after each check (``refresh``), and kept up to date after every entry or
@@ -32,12 +36,17 @@ cancellation.
 A cancellation TCG+ won't take from the app (``CANCEL_ON_SITE``) is done on
 the event's TCG+ page, shown in the same window signed in as the player
 (``cancel_on_site``); the entries are read again once it closes.
+
+TCG+ takes one entry per time slot: refused because of another entry
+starting within two hours (``TIME_CLASH``), the answer names that entry when
+it is among the store events the app has.
 """
 
+import datetime as dt
 import json
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from bounty_board.application.clock import Clock
 from bounty_board.application.ports.settings import SecretVault, SecretVaultError, tcg_plus_account, tcg_plus_token
@@ -50,9 +59,22 @@ from bounty_board.application.ports.store_entries import (
     SignInWindow,
     TcgPlusAccountApi,
 )
-from bounty_board.domain.store_entries import EntryOutcome, EntryResult, TcgPlusAccount, entry_blocker
+from bounty_board.domain.store_entries import (
+    Answer,
+    EntryOutcome,
+    EntryResult,
+    Questionnaire,
+    TcgPlusAccount,
+    answered,
+    entry_blocker,
+    missing_answers,
+)
+from bounty_board.i18n import format_date, t
 
 logger = logging.getLogger("bounty_board.application.store_entries")
+
+CLASH_WINDOW = dt.timedelta(hours=2)
+"""How close two events' starts are when TCG+ takes only one of them (its ``EVEventAppliedUser002``)."""
 
 
 class AccountTakenError(Exception):
@@ -139,6 +161,11 @@ class StoreEntries:
         events = self._entered.get(player_id)
         return None if events is None else event_id in events
 
+    def entered_by_anyone(self, event_id: int) -> bool:
+        """Whether any signed-in player is entered in the event; entries not read yet count as not entered."""
+        with self._lock:
+            return any(event_id in events for events in self._entered.values())
+
     def refresh(self, stop: threading.Event | None = None) -> bool:
         """Read every signed-in player's entries from TCG+; returns whether any changed.
 
@@ -149,42 +176,53 @@ class StoreEntries:
         except SecretVaultError as ex:  # a background lookup logs instead of raising
             logger.error("reading the TCG+ sessions failed: %s", ex)
             return False
-        before = dict(self._entered)
+        with self._lock:
+            before = dict(self._entered)
         for player_id in players:
             if stop is not None and stop.is_set():
                 break
             self._refresh_player(player_id)
-        return self._entered != before
+        with self._lock:
+            return self._entered != before
 
-    def register(self, player_id: int, event_id: int) -> EntryResult:
-        """Enter the player, unless the event's conditions say the app can't, or TCG+ already lists the entry
-        (read first when the player's entries aren't known yet, as right after the app starts).
-
-        Raises ``SignedOutError`` / ``SourceError``.
+    def enter(self, player_id: int, event_id: int) -> EntryResult | Questionnaire:
+        """A click on the player's chip: enter the player, or, when the event asks a questionnaire first, its
+        questions (to answer, then ``register``). As ``register`` otherwise.
         """
-        if self.entered(player_id, event_id) is None:
-            entered = frozenset(self._call(player_id, self._api.entered))
-            with self._lock:
-                self._entered[player_id] = entered
-            if event_id in entered:
-                logger.info("player %d is already entered in TCG+ event %d; not entered again", player_id, event_id)
-                return EntryResult(EntryOutcome.ALREADY_ENTERED)
-        conditions = self._call(player_id, lambda token: self._api.conditions(token, event_id))
-        blocked = entry_blocker(conditions, self._clock())
-        if blocked is not None:
-            logger.info("player %d not entered in TCG+ event %d: %s", player_id, event_id, blocked.outcome)
-            return blocked
-        result = self._call(player_id, lambda token: self._api.register(token, event_id))
-        logger.info("player %d, TCG+ event %d: %s %s", player_id, event_id, result.outcome, result.detail)
-        if result.outcome.entered:
-            self._mark(player_id, event_id, True)
-        return result
+        ready = self._prepare(player_id, event_id)
+        if isinstance(ready, Questionnaire) and ready.questions:
+            logger.info("player %d, TCG+ event %d: %d question(s) to answer", player_id, event_id, len(ready.questions))
+            return ready
+        return ready if isinstance(ready, EntryResult) else self._send(player_id, event_id, ())
+
+    def register(self, player_id: int, event_id: int, answers: Sequence[Answer] = ()) -> EntryResult:
+        """Enter the player with these answers to the event's questionnaire, unless the event's conditions say
+        the app can't, a required question is left unanswered (``MISSING_ANSWERS``), or TCG+ already lists the
+        entry (read first when the player's entries aren't known yet, as right after the app starts).
+
+        Answers to questions the event no longer asks are dropped. Raises ``SignedOutError`` / ``SourceError``.
+        """
+        ready = self._prepare(player_id, event_id)
+        if isinstance(ready, EntryResult):
+            return ready
+        asked = {q.id: q for q in ready.questions}
+        given = tuple(Answer(asked[a.question.id], a.values) for a in answers if a.question.id in asked and answered(a))
+        missing = missing_answers(ready.questions, given)
+        if missing:
+            logger.info(
+                "player %d not entered in TCG+ event %d: %d required question(s) unanswered",
+                player_id,
+                event_id,
+                len(missing),
+            )
+            return EntryResult(EntryOutcome.MISSING_ANSWERS)
+        return self._send(player_id, event_id, given)
 
     def cancel(self, player_id: int, event_id: int) -> EntryResult:
         """Withdraw the player from the event. Raises ``SignedOutError`` / ``SourceError``."""
         result = self._call(player_id, lambda token: self._api.cancel(token, event_id))
         logger.info("player %d, TCG+ event %d: %s %s", player_id, event_id, result.outcome, result.detail)
-        if result.outcome is EntryOutcome.CANCELLED:
+        if result.outcome in (EntryOutcome.CANCELLED, EntryOutcome.NOT_ENTERED):
             self._mark(player_id, event_id, False)
         return result
 
@@ -210,6 +248,71 @@ class StoreEntries:
         return result
 
     # ------------------------------------------------------------- internals
+
+    def _prepare(self, player_id: int, event_id: int) -> EntryResult | Questionnaire:
+        """Before entering: why not (already entered, or the event's conditions), else what the event asks."""
+        if self.entered(player_id, event_id) is None:
+            entered = frozenset(self._call(player_id, self._api.entered))
+            with self._lock:
+                self._entered[player_id] = entered
+            if event_id in entered:
+                logger.info("player %d is already entered in TCG+ event %d; not entered again", player_id, event_id)
+                return EntryResult(EntryOutcome.ALREADY_ENTERED)
+        conditions = self._call(player_id, lambda token: self._api.conditions(token, event_id))
+        blocked = entry_blocker(conditions, self._clock())
+        if blocked is not None:
+            logger.info("player %d not entered in TCG+ event %d: %s", player_id, event_id, blocked.outcome)
+            return blocked
+        return conditions.questionnaire
+
+    def _send(self, player_id: int, event_id: int, answers: tuple[Answer, ...]) -> EntryResult:
+        """Enter the player on TCG+ with these answers (counted in the log, never written there)."""
+        result = self._call(player_id, lambda token: self._api.register(token, event_id, answers))
+        logger.info(
+            "player %d, TCG+ event %d, %d answer(s): %s %s",
+            player_id,
+            event_id,
+            len(answers),
+            result.outcome,
+            result.detail,
+        )
+        if result.outcome.entered:
+            self._mark(player_id, event_id, True)
+        if result.outcome is EntryOutcome.TIME_CLASH:
+            return self._clash(player_id, event_id)
+        return result
+
+    def _clash(self, player_id: int, event_id: int) -> EntryResult:
+        """``TIME_CLASH``, naming the player's entry it clashes with: read from TCG+ again, then the one starting
+        within ``CLASH_WINDOW`` of the event among the store events the app has. Unnamed when it has none."""
+        try:
+            entered = frozenset(self._call(player_id, self._api.entered))
+        except SourceError as ex:
+            logger.warning("player %d's TCG+ entries unreadable to name the clash: %s", player_id, ex)
+            entered = self._entered.get(player_id, frozenset())
+        else:
+            with self._lock:
+                self._entered[player_id] = entered
+        with self._uow() as uow:
+            events = {s.event.id: s.event for s in uow.store_events.tracked()}
+        target = events.get(event_id)
+        if target is None:
+            logger.info("TCG+ event %d is not among the store events; its clash is left unnamed", event_id)
+            return EntryResult(EntryOutcome.TIME_CLASH)
+        others = [
+            events[i]
+            for i in entered
+            if i != event_id and i in events and abs(events[i].starts_at - target.starts_at) <= CLASH_WINDOW
+        ]
+        if not others:
+            logger.info(
+                "player %d's entry clashing with TCG+ event %d is not among the store events", player_id, event_id
+            )
+            return EntryResult(EntryOutcome.TIME_CLASH)
+        other = min(others, key=lambda e: abs(e.starts_at - target.starts_at))
+        logger.info("player %d, TCG+ event %d clashes with their entry in event %d", player_id, event_id, other.id)
+        when = format_date(other.starts_at, "weekday_day_month_time")
+        return EntryResult(EntryOutcome.TIME_CLASH, t("entry.clash_with", store=other.store_name, when=when))
 
     def _call[T](self, player_id: int, request: Callable[[str], T]) -> T:
         """Run ``request`` with the player's token, renewing it once if TCG+ turns it down."""

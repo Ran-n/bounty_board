@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/10/07 18:34:26.823629
+Revised: 2026/10/28 16:10:21.682336
 
 Players whose details get typed into tournament registration forms.
 
-Saved so each field can be copied with one click while registering. Pure
-data and validation, no I/O.
+Saved so each field can be copied with one click while registering, plus
+where each player wants the alerts about their own events. Pure data and
+validation, no I/O.
 """
 
 import datetime as dt
@@ -31,6 +32,9 @@ PLAYER_FIELDS = (
 """Copyable fields, in the order registration forms usually ask for them.
 ``phone_country_code`` is derived from ``phone_country``, the field actually saved."""
 
+ALERT_SWITCHES = ("email_alerts", "telegram_alerts")
+"""The on/off fields: whether a player gets their own alerts on each channel."""
+
 
 def player_field_label(name: str) -> str:
     """Display name of a player field in the language in use."""
@@ -39,6 +43,8 @@ def player_field_label(name: str) -> str:
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _PHONE = re.compile(r"\+?[\d ()./-]{6,20}")
+_CHAT_ID = re.compile(r"-?\d{1,20}")
+"""A Telegram chat ID: a person's is positive, a group's negative."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +63,28 @@ class Player:
     """Country name as listed in ``PHONE_COUNTRIES`` (what registration forms ask for), or empty."""
     birth_date: str = ""
     """ISO date (YYYY-MM-DD) or empty."""
+    email_alerts: bool = False
+    """Email this player the alerts about their own events."""
+    alert_email: str = ""
+    """Where their alerts go; empty = ``email``."""
+    telegram_chat_id: str = ""
+    """Telegram chat their alerts go to (through the app's bot), kept while ``telegram_alerts`` is off."""
+    telegram_alerts: bool = False
+    """Send this player the alerts about their own events on Telegram."""
+
+    @property
+    def alert_address(self) -> str:
+        """Where their alert emails go: ``alert_email``, else their own ``email``."""
+        return self.alert_email or self.email
+
+    @property
+    def contacts(self) -> dict[str, str]:
+        """Where this player gets the alerts about their own events, per notifier channel."""
+        found = {
+            "email": self.alert_address if self.email_alerts else "",
+            "telegram": self.telegram_chat_id if self.telegram_alerts else "",
+        }
+        return {channel: address for channel, address in found.items() if address}
 
     @property
     def display_name(self) -> str:
@@ -84,7 +112,8 @@ class Player:
 
     def cleaned(self) -> Player:
         """Same player with every text field stripped of surrounding spaces and the phone country upper case."""
-        stripped = replace(self, **{f.name: getattr(self, f.name).strip() for f in fields(self) if f.name != "id"})
+        texts = {f.name: v.strip() for f in fields(self) if isinstance(v := getattr(self, f.name), str)}
+        stripped = replace(self, **texts)
         return replace(stripped, phone_country=stripped.phone_country.upper())
 
 
@@ -93,8 +122,10 @@ def field_error(name: str, value: str, today: dt.date) -> str | None:
     value = value.strip()
     if not value:
         return None
-    if name == "email" and not _EMAIL.fullmatch(value):
+    if name in ("email", "alert_email") and not _EMAIL.fullmatch(value):
         return t("player.error.email")
+    if name == "telegram_chat_id" and not _CHAT_ID.fullmatch(value):
+        return t("player.error.telegram_chat_id")
     if name == "phone_country" and phone_country(value) is None:
         return t("player.error.phone_country")
     if name == "country" and country_named(value) is None:

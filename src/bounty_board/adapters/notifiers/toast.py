@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.083079
-Revised: 2026/10/07 10:03:58.448915
+Revised: 2026/10/28 10:35:14.864002
 
 Windows toast notifications through the WinRT API, driven by PowerShell.
 
@@ -39,6 +39,7 @@ $n = [Windows.UI.Notifications.ToastNotification]::new($x)
 
 class ToastNotifier:
     channel = "toast"
+    per_alert = False
 
     def __init__(self, runner=subprocess.run) -> None:
         self._run = runner
@@ -58,9 +59,13 @@ class ToastNotifier:
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except (OSError, subprocess.TimeoutExpired) as ex:
-            raise NotifyError(t("notify.toast.no_powershell", error=ex)) from ex
+            logger.error("starting PowerShell for a toast failed: %s", ex)
+            raise NotifyError(t("notify.toast.no_powershell")) from ex
         if result.returncode != 0:
-            raise NotifyError(t("notify.toast.failed", code=result.returncode, error=result.stderr.strip()[:300]))
+            logger.error(
+                "PowerShell exited with %d showing a toast: %s", result.returncode, result.stderr.strip()[:300]
+            )
+            raise NotifyError(t("notify.toast.failed"))
         logger.info("toast shown: %s", message.title)
 
 

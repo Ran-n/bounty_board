@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/10/27 16:38:16.007044
+Revised: 2026/10/28 10:30:18.589051
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -13,6 +13,7 @@ import base64
 import datetime as dt
 import json
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -26,13 +27,41 @@ from bounty_board.adapters.tcg_plus.account import (
     TcgPlusAccounts,
     account_id,
 )
-from bounty_board.application.ports.site import SiteLayoutError, SourceError
+from bounty_board.application.ports.site import RefusedError, SiteLayoutError, SourceError
 from bounty_board.application.ports.store_entries import SignedOutError
-from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_entries import (
+    Answer,
+    EntryConditions,
+    EntryOutcome,
+    EntryResult,
+    Question,
+    QuestionKind,
+    Questionnaire,
+    TcgPlusAccount,
+)
 
 TOKEN = "jwt-abc"
 EVENT = 8164001
 MASTER = {"success": {"master": {"app_version": [{"logical_name": "app", "value": "2.63.1", "sort_order": 1}]}}}
+FIXTURES = Path(__file__).parents[2] / "fixtures"
+QUESTIONNAIRE = json.loads((FIXTURES / "tcg_plus_questionnaire.json").read_text(encoding="utf-8"))
+"""A real ``before_application_questionnaire`` answer (event 6739627): two required radio questions."""
+APPLY_ANSWERS = json.loads((FIXTURES / "tcg_plus_apply_answers.json").read_text(encoding="utf-8"))
+"""The apply body the TCG+ site sends for that questionnaire, read from its code; TCG+ accepted it live (2026-10-28)."""
+PLAYED = Question(144089, QuestionKind.SINGLE, "Have you played One Piece Card Game before?", True, ("Yes", "No"))
+NOTICED = Question(
+    144090,
+    QuestionKind.SINGLE,
+    "How did you notice this event?",
+    True,
+    (
+        "Social Media",
+        "Store information",
+        "Friend",
+        "Official Webpage (https://en.onepiece-cardgame.com/beginners/)",
+        "Other",
+    ),
+)
 
 
 @pytest.fixture
@@ -149,15 +178,77 @@ def test_conditions_read_each_flag(api, overrides, expected):
         assert getattr(found, name) == value
 
 
+def _item(**overrides) -> dict:
+    return {"id": 7, "type": 3, "title": "Deck?", "answer_list": [], "required": False, "order": 1} | overrides
+
+
 @respx.mock
-def test_a_questionnaire_with_items_needs_the_site(api):
-    _mock_event(_event(), ok({"items": [{"question": "Deck?"}]}))
-    assert api.conditions(TOKEN, EVENT).questionnaire is True
+def test_a_real_questionnaire_is_read_with_its_questions_and_intro(api):
+    _mock_event(_event(), httpx.Response(200, json=QUESTIONNAIRE))
+    assert api.conditions(TOKEN, EVENT).questionnaire == Questionnaire(
+        (PLAYED, NOTICED), "Thank your for applying for the event. Please answer a few questions."
+    )
+
+
+@respx.mock
+def test_each_question_type_has_its_kind_and_questions_come_in_order(api):
+    items = [
+        _item(id=1, type=6, answer_list=["A", "B"], order=5, required=True),
+        _item(id=2, type=2, answer_list=["X", "Y"], order=4),
+        _item(id=3, type=5, order=3),
+        _item(id=4, type=3, order=2),
+        _item(id=5, type=4, answer_list=["Yes"], order=1),
+    ]
+    _mock_event(_event(), ok({"items": items}))
+    found = api.conditions(TOKEN, EVENT).questionnaire
+    assert [(q.id, q.kind) for q in found.questions] == [
+        (5, QuestionKind.SINGLE),
+        (4, QuestionKind.TEXT),
+        (3, QuestionKind.NUMBER),
+        (2, QuestionKind.MULTIPLE),
+        (1, QuestionKind.SINGLE),
+    ]
+    assert found.questions[-1] == Question(1, QuestionKind.SINGLE, "Deck?", True, ("A", "B"))
+    assert not found.unsupported and found.intro == ""
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("item", "logged"),
+    [
+        (_item(id=9, type=8), "question 9 has an unknown type 8"),
+        (_item(id=9, sub_questions=[{"id": 10, "type": 3, "title": "Why?"}]), "question 9 has follow-up questions"),
+    ],
+)
+def test_a_question_the_app_cant_show_leaves_the_entry_to_the_site(api, caplog, item, logged):
+    _mock_event(_event(), ok({"items": [_item(id=1), item]}))
+    with caplog.at_level(logging.WARNING, logger="bounty_board.adapters.tcg_plus.account"):
+        found = api.conditions(TOKEN, EVENT).questionnaire
+    assert found.unsupported and [q.id for q in found.questions] == [1]
+    assert f"TCG+ event {EVENT}: {logged}" in caplog.text
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"type": 3, "title": "Deck?"},
+        {"id": 7, "title": "Deck?"},
+        {"id": 7, "type": 3},
+        _item(id="seven"),
+        _item(type=4, answer_list=[]),
+        "Deck?",
+    ],
+)
+def test_a_question_missing_its_parts_is_a_layout_error(api, item):
+    _mock_event(_event(), ok({"items": [item]}))
+    with pytest.raises(SiteLayoutError, match="questionnaire"):
+        api.conditions(TOKEN, EVENT)
 
 
 @respx.mock
 def test_a_questionnaire_is_logged_with_its_event_and_size(api, caplog):
-    _mock_event(_event(), ok({"items": [{"question": "Deck?"}, {"question": "Leader?"}]}))
+    _mock_event(_event(), httpx.Response(200, json=QUESTIONNAIRE))
     with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.account"):
         api.conditions(TOKEN, EVENT)
     assert f"TCG+ event {EVENT} has a questionnaire (2 questions)" in caplog.text
@@ -167,21 +258,26 @@ def test_a_questionnaire_is_logged_with_its_event_and_size(api, caplog):
 def test_an_empty_questionnaire_is_not_logged(api, caplog):
     _mock_event(_event())
     with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.account"):
-        assert api.conditions(TOKEN, EVENT).questionnaire is False
+        assert api.conditions(TOKEN, EVENT).questionnaire == Questionnaire()
     assert "has a questionnaire" not in caplog.text
 
 
 @respx.mock
 def test_no_questionnaire_page_means_no_questionnaire(api):
     _mock_event(_event(), refused(404))
-    assert api.conditions(TOKEN, EVENT).questionnaire is False
+    assert api.conditions(TOKEN, EVENT).questionnaire == Questionnaire()
 
 
 @respx.mock
-def test_a_questionnaire_that_cant_be_read_is_an_error(api):
-    _mock_event(_event(), refused(500, message="boom"))
-    with pytest.raises(SourceError, match="questionnaire"):
+def test_a_questionnaire_that_cant_be_read_is_a_refusal_in_words(api, caplog):
+    _mock_event(_event(), refused(500, alert="serverErrorMessage"))
+    with (
+        caplog.at_level(logging.WARNING, logger="bounty_board.adapters.tcg_plus.account"),
+        pytest.raises(RefusedError) as caught,
+    ):
         api.conditions(TOKEN, EVENT)
+    assert caught.value.reason() == "TCG+ had a problem on its side. Try again in a while."
+    assert f"TCG+ questionnaire of event {EVENT} refused" in caplog.text
 
 
 @respx.mock
@@ -218,6 +314,43 @@ def test_register_sends_what_the_site_sends(api):
 
 
 @respx.mock
+def test_register_sends_the_answers_as_the_site_does(api):
+    respx.get(f"{API_URL}/masterdata").mock(
+        return_value=httpx.Response(200, json={"success": {"master": {"app_version": [{"value": "2.64.1"}]}}})
+    )
+    route = respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
+    answers = [
+        Answer(NOTICED, ("Official Webpage (https://en.onepiece-cardgame.com/beginners/)",)),
+        Answer(PLAYED, ("Yes",)),
+    ]
+    assert api.register(TOKEN, EVENT, answers).outcome is EntryOutcome.REGISTERED
+    assert json.loads(route.calls.last.request.content) == APPLY_ANSWERS  # sorted by question id
+
+
+@respx.mock
+def test_several_ticked_options_go_joined_in_the_order_ticked(api):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    route = respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
+    decks = Question(3, QuestionKind.MULTIPLE, "Decks", True, ("Red", "Blue", "Green"))
+    age = Question(12, QuestionKind.NUMBER, "Age")
+    api.register(TOKEN, EVENT, [Answer(age, ("17",)), Answer(decks, ("Green", "Red"))])
+    assert json.loads(route.calls.last.request.content)["questionnaire_items"] == [
+        {"id": "3", "answer": "Green,Red", "title": "Decks"},
+        {"id": "12", "answer": "17", "title": "Age"},
+    ]
+
+
+@respx.mock
+def test_answers_tcg_plus_refuses_are_put_in_its_words(api):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(
+        return_value=refused(400, validations={"questionnaire_items": ["questionnaireRequired"]})
+    )
+    result = api.register(TOKEN, EVENT, [Answer(PLAYED, ("Yes",))])
+    assert result.outcome is EntryOutcome.REFUSED and result.detail  # TCG+'s reason, in words
+
+
+@respx.mock
 def test_register_on_a_full_event_goes_on_the_waiting_list(api):
     respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
     respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "alternate winning"}))
@@ -242,24 +375,83 @@ def test_new_terms_need_the_site(api):
 
 @respx.mock
 @pytest.mark.parametrize(
+    ("error", "outcome"),
+    [
+        ({"validations": {"event": ['EVEventAppliedUser002|{"n": 1}']}}, EntryOutcome.TIME_CLASH),
+        ({"alert": "EVEventAppliedUser002"}, EntryOutcome.TIME_CLASH),
+        ({"exception": [{"message": "EVEventAppliedUser001"}]}, EntryOutcome.ALREADY_ENTERED),
+        ({"validations": {"event": ["EVAppliableEvent001"]}}, EntryOutcome.CLOSED),
+        ({"validations": {"event": ["ECEventOnTheDayReception003"]}}, EntryOutcome.EVENT_CANCELLED),
+        ({"validations": {"user": ["ESUserAgree001"]}}, EntryOutcome.NEEDS_SITE),
+    ],
+)
+def test_codes_with_an_outcome_of_their_own_become_it(api, error, outcome):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    assert api.register(TOKEN, EVENT) == EntryResult(outcome)
+
+
+@respx.mock
+@pytest.mark.parametrize(
     ("error", "detail"),
     [
-        (
-            {"validations": {"event": ['alreadyApplied|{"n": 1}', "overMaxJoinCount"]}},
-            "already applied; over max join count",
-        ),
-        ({"validations": {"judge_user_participation": "judgeUser"}}, "judge user"),
-        ({"alert": "penaltyUserMessage"}, "penalty user message"),
-        ({"exception": [{"message": "penaltyUser"}]}, "penalty user"),
-        ({"validations": {"some_field": []}}, "some field"),
-        ({"message": "Server says no"}, "Server says no"),
-        ({}, "HTTP 409"),
+        ({"alert": "penaltyUserMessage"}, "The account is suspended on TCG+ as a penalty"),
+        ({"exception": [{"message": "ECEventApply011"}]}, "The event is full."),
+        ({"validations": {"event": ['EVEventClass021|{"max": 32}']}}, "The capacity must be 32 or less."),
+        ({"validations": {"event": ['EEEvent022|{"limit": 3}']}}, "under 3 characters"),
+        ({"validations": {"event": ["EEEvent022"]}}, "under … characters"),
+        ({"validations": {"event": ["EVEventClass021|not json"]}}, "The capacity must be … or less."),
+        ({"validations": {"event": ["brandNewCode"]}}, "a reason the app doesn't know yet (TCG+ code brandNewCode)"),
+        ({"validations": {"some_field": []}}, "(TCG+ code some_field)"),
+        ({"message": "noSpacesCode"}, "(TCG+ code noSpacesCode)"),
+        ({"message": "Server says no"}, "gave no reason (HTTP 409)"),
+        ({"exception": [{"message": 'No routes found for "/x".'}]}, "gave no reason (HTTP 409)"),
+        ({"alert": "errAlertMessage"}, "TCG+ didn't accept what the app sent for this event."),
+        ({}, "gave no reason (HTTP 409)"),
     ],
 )
 def test_other_refusals_are_put_in_words(api, error, detail):
     respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
     respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(409, **error))
-    assert api.register(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, detail)
+    result = api.register(TOKEN, EVENT)
+    assert result.outcome is EntryOutcome.REFUSED and detail in result.detail
+
+
+@respx.mock
+def test_two_codes_read_as_one_text_each_once(api):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    error = {"validations": {"a": ["ECEventApply011", "ECEventOnTheDayReception002"], "b": ["ECEventApply025"]}}
+    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    detail = api.register(TOKEN, EVENT).detail
+    assert detail == "The event is full. The account has reached TCG+'s limit of entries for this month."
+
+
+@respx.mock
+def test_tcg_plus_sentences_are_logged_never_shown(api, caplog):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    error = {"exception": [{"message": 'No routes found for "/x".'}], "alert": "ECEventApply011"}
+    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    with caplog.at_level(logging.WARNING):
+        result = api.register(TOKEN, EVENT)
+    assert result == EntryResult(EntryOutcome.REFUSED, "The event is full.")
+    assert 'No routes found for "/x".' in caplog.text and "has no text" not in caplog.text
+
+
+@respx.mock
+def test_a_cancel_tcg_plus_finds_no_entry_for_is_not_entered(api):
+    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
+        return_value=refused(400, validations={"event": ["EVUserCheckinCode002"]})
+    )
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.NOT_ENTERED)
+
+
+@respx.mock
+def test_an_unknown_code_is_logged_to_be_added(api, caplog):
+    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, alert="brandNewCode"))
+    with caplog.at_level(logging.WARNING, logger="bounty_board.adapters.tcg_plus.refusals"):
+        api.register(TOKEN, EVENT)
+    assert "TCG+ refusal code 'brandNewCode' has no text" in caplog.text
 
 
 @respx.mock
@@ -276,12 +468,16 @@ def test_cancel_withdraws_the_entry(api):
     assert json.loads(route.calls.last.request.content) == {"cancel_reason": CANCEL_REASON}
 
 
+TOO_LATE = "The event has already begun, so the entry can't be cancelled any more."
+NO_CANCEL = "This event doesn't let players cancel their own entry. Ask the store."
+
+
 @respx.mock
 def test_cancel_refused(api):
     respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
-        return_value=refused(400, validations={"event": ["notCancelable"]})
+        return_value=refused(400, validations={"event": ["EEEventCancel001"]})
     )
-    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not cancelable")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, TOO_LATE)
 
 
 NO_ROUTE = {"exception": [{"message": 'No routes found for "/api/user/x/register".'}]}
@@ -335,10 +531,10 @@ def test_cancel_never_uses_an_entry_id_that_is_another_entered_event(api):
 def test_cancel_refused_by_the_entry_id_is_reported(api):
     respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=refused(404, **NO_ROUTE))
     respx.delete(f"{API_URL}/user/555/register").mock(
-        return_value=refused(400, validations={"event": ["notCancelable"]})
+        return_value=refused(400, validations={"event": ["EEEventCancel001"]})
     )
     _entries({"id": 555, "event_id": EVENT})
-    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not cancelable")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, TOO_LATE)
 
 
 @respx.mock
@@ -358,16 +554,18 @@ def test_every_call_asks_for_the_sites_api_version(api):
 @respx.mock
 def test_an_empty_answer_other_than_no_content_is_a_refusal(api):
     respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(500))
-    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "HTTP 500")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(
+        EntryOutcome.REFUSED, "TCG+ answered with an error and gave no reason (HTTP 500). Try again in a while."
+    )
 
 
 @respx.mock
 def test_a_404_naming_a_field_is_a_refusal_not_a_missing_route(api):
     respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
-        return_value=refused(404, validations={"event": ["notFound"]})
+        return_value=refused(404, validations={"event": ["ECEventCancel001"]})
     )
     entries = respx.get(f"{API_URL}/user/my/event")
-    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, "not found")
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, NO_CANCEL)
     assert not entries.called
 
 

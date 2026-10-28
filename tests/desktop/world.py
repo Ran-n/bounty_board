@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/10/19 13:05:16.746341
+Revised: 2026/10/28 09:30:08.532277
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -15,12 +15,22 @@ Alerts are written to ``sent.jsonl`` in the data folder instead of being
 sent, and pictures come from an offline HTTP transport through the real
 picture adapter. A test can make the next check find one more tournament by creating
 ``NEW_TOURNAMENT_FLAG`` there.
+
+With ``QUESTIONNAIRE_ENV`` set, the first player is signed in to TCG+ and
+Dragon Cards' event asks TCG+'s real two-question questionnaire plus a free
+text one before entering (``QUESTIONNAIRE``).
+
+With ``CLASH_ENV`` set, the first player is signed in to TCG+ and already
+entered at ``CLASH_OTHER`` (an hour after Dragon Cards' event), so TCG+
+refuses Dragon Cards' with its two-hour clash. ``LANGUAGE_ENV`` sets the
+language the world starts in (English otherwise).
 """
 
 import datetime as dt
 import io
 import json
 import logging
+import os
 import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -42,6 +52,7 @@ from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.ports.notify import Message
+from bounty_board.application.ports.settings import tcg_plus_account, tcg_plus_token
 from bounty_board.application.ports.site import RegionalsPage
 from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.product_pictures import ProductPictures
@@ -57,11 +68,20 @@ from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.bootstrap.logging_setup import level_from_env
 from bounty_board.bootstrap.run_header import header_lines
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.store_entries import (
+    EntryConditions,
+    EntryOutcome,
+    EntryResult,
+    Question,
+    QuestionKind,
+    Questionnaire,
+)
 from bounty_board.domain.store_event_details import LoggedChange
 from tests.fakes import (
     EVENTS_URL,
     FAR,
     HOME,
+    MADRID,
     NEAR,
     REG_URL,
     START,
@@ -95,6 +115,24 @@ FEST_URL = "https://example.test/events/fest.html"
 PRIZE_COLOUR = (200, 120, 40)
 PRODUCT_COLOUR = (40, 120, 200)
 """Every prize and product picture is a plain square of its colour, easy to find on screen."""
+QUESTIONNAIRE_ENV = "BOUNTY_BOARD_TEST_QUESTIONNAIRE"
+CLASH_ENV = "BOUNTY_BOARD_TEST_CLASH"
+LANGUAGE_ENV = "BOUNTY_BOARD_TEST_LANGUAGE"
+QUESTIONNAIRE_EVENT = 101
+QUESTIONNAIRE = Questionnaire(
+    (
+        Question(144089, QuestionKind.SINGLE, "Have you played One Piece Card Game before?", True, ("Yes", "No")),
+        Question(
+            144090,
+            QuestionKind.SINGLE,
+            "How did you notice this event?",
+            True,
+            ("Social Media", "Store information", "Friend", "Official Webpage", "Other"),
+        ),
+        Question(144091, QuestionKind.TEXT, "Anything the organiser should know?"),
+    ),
+    "Thank you for applying for the event. Please answer a few questions.",
+)
 
 TOURNAMENTS = (
     regional(
@@ -130,6 +168,14 @@ STORE_EVENTS = (
         lottery=True,
     ),
 )
+CLASH_OTHER = store_event(
+    event_id=104,
+    store_id=10,
+    store_name="Hobby Port",
+    where=NEAR,
+    starts_at=dt.datetime(2026, 10, 10, 18, 0, tzinfo=MADRID),
+)
+"""Only in the ``CLASH_ENV`` world: starts an hour after Dragon Cards' event."""
 STORE_EVENT_PAGES = (
     store_event_details(
         101,
@@ -167,8 +213,9 @@ PRODUCTS = (
 
 
 def seeded_settings(s: Settings) -> None:
-    """The world's starting settings: English, home in Vigo, toasts off (alerts go to ``SENT_FILE``)."""
-    s.language = "en"
+    """The world's starting settings: English (or ``LANGUAGE_ENV``), home in Vigo, toasts off (alerts go to
+    ``SENT_FILE``)."""
+    s.language = os.environ.get(LANGUAGE_ENV, "en")
     s.toast_enabled = False
     s.home = HOME
     s.regions = ["Europe", "Oceania"]
@@ -195,6 +242,7 @@ class FileNotifier:
     """Writes each alert as one JSON line to ``SENT_FILE``, where a test can read it."""
 
     channel = "test"
+    per_alert = False
 
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -239,7 +287,14 @@ def build(home: Path) -> World:
     store_source.returns(*STORE_EVENTS)
     product_source = FakeProductSource()
     product_source.result = list(PRODUCTS)
-    stores = StoreEvents(uow, store_source, settings, clock)
+    tcg_plus, vault = FakeTcgPlusApi(), FakeVault()
+    if os.environ.get(QUESTIONNAIRE_ENV):
+        _ask_questionnaire(tcg_plus, vault)
+    if os.environ.get(CLASH_ENV):
+        _clash(tcg_plus, vault)
+        store_source.returns(*STORE_EVENTS, CLASH_OTHER)
+    entries = StoreEntries(tcg_plus, FakeSignInWindow(), vault, uow, clock)
+    stores = StoreEvents(uow, store_source, settings, clock, entries)
     products = Products(uow, product_source, settings, clock)
     dispatcher = Dispatcher(uow, [FileNotifier(home / SENT_FILE)], settings, clock, fallback_link=EVENTS_URL)
     timed = TimedAlerts(uow, settings, clock, also=(stores, products))
@@ -250,7 +305,6 @@ def build(home: Path) -> World:
     pictures = PrizePictures(uow, HttpPictureFiles(home / "prize_pictures", prize_server))
     product_files = HttpPictureFiles(home / "product_pictures", product_server, kind="product picture")
     product_pictures = ProductPictures(uow, product_files, products)
-    entries = StoreEntries(FakeTcgPlusApi(), FakeSignInWindow(), FakeVault(), uow, clock)
     store_details = FakeStoreEventDetails()
     store_details.pages = {p.event_id: p for p in STORE_EVENT_PAGES}
     scheduler = Scheduler(
@@ -266,7 +320,8 @@ def build(home: Path) -> World:
         settings,
         clock,
         tick_seconds=0.5,
-        also=(("product pictures", product_pictures.fill_missing), ("TCG+ entries", entries.refresh)),
+        first=(("TCG+ entries", entries.refresh),),
+        also=(("product pictures", product_pictures.fill_missing),),
     )
     services = AppServices(
         board=Board(uow, settings, clock),
@@ -281,7 +336,7 @@ def build(home: Path) -> World:
         products=products,
         product_pictures=product_pictures,
         entries=entries,
-        notification_setup=NotificationSetup(dispatcher, FakeVault(), FakeChatFinder("5"), settings),
+        notification_setup=NotificationSetup(dispatcher, FakeVault(), FakeChatFinder("5")),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(FakeBrowserCatalog(), settings),
         diagnostics=Diagnostics(settings, uow, home / "logs", lambda: header_lines(home, level_from_env())),
@@ -290,6 +345,26 @@ def build(home: Path) -> World:
         log_level_env=level_from_env(),
     )
     return World(services, engine, (prize_server, product_server))
+
+
+def _sign_in_first_player(tcg_plus: FakeTcgPlusApi, vault: FakeVault) -> None:
+    """The first player (added on the first start) signed in as Ran."""
+    account = tcg_plus.accounts["token-1"]
+    vault.set(tcg_plus_token(1), "token-1")
+    vault.set(tcg_plus_account(1), json.dumps({"name": account.player_name, "id": account.account_id}))
+
+
+def _clash(tcg_plus: FakeTcgPlusApi, vault: FakeVault) -> None:
+    """Ran entered at ``CLASH_OTHER``; any other entry is refused with TCG+'s two-hour clash."""
+    _sign_in_first_player(tcg_plus, vault)
+    tcg_plus.entries = {tcg_plus.accounts["token-1"].account_id: {CLASH_OTHER.id}}
+    tcg_plus.answer = EntryResult(EntryOutcome.TIME_CLASH)
+
+
+def _ask_questionnaire(tcg_plus: FakeTcgPlusApi, vault: FakeVault) -> None:
+    """The first player signed in as Ran; Dragon Cards' event asks ``QUESTIONNAIRE``."""
+    _sign_in_first_player(tcg_plus, vault)
+    tcg_plus.conditions_for = {QUESTIONNAIRE_EVENT: EntryConditions(questionnaire=QUESTIONNAIRE)}
 
 
 def fill(s: AppServices) -> None:

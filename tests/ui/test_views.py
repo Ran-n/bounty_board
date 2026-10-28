@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/19 17:03:31.231491
+Revised: 2026/10/28 16:10:22.062127
 """
 
 from types import SimpleNamespace
@@ -133,6 +133,17 @@ def test_settings_theme_swatch_and_switch_save(fake_page, services):
     assert services.settings.current.alerts.reminders is False
 
 
+def test_settings_entered_only_reminders_switch_saves(fake_page, services):
+    view = SettingsView(fake_page, services)
+    view.refresh()
+    label = "Remind only for events I'm going to or entered in"
+    toggle = next(c for c in walk(view.control) if isinstance(c, ft.Switch) and c.label == label)
+    assert toggle.value is False
+    toggle.value = True
+    toggle.on_change(SimpleNamespace(control=toggle))
+    assert services.settings.current.alerts.reminders_entered_only is True
+
+
 def test_settings_sections_run_from_where_and_what_to_alerts_to_the_app(fake_page, services):
     view = SettingsView(fake_page, services)
     view.refresh()
@@ -186,6 +197,17 @@ def test_visited_tabs_stay_in_the_page_and_only_the_open_one_shows(fake_page, se
     shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=0)))
     assert shell._content.controls == [tournaments, settings]
     assert tournaments.visible and not settings.visible
+
+
+def test_hidden_tabs_are_left_out_of_page_updates(fake_page, services, seeded):
+    """Flet skips an isolated control's children when diffing the page: only the open tab is diffed."""
+    shell = Shell(fake_page, services)
+    shell.start()
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=SETTINGS_TAB)))
+    tournaments, settings = shell._content.controls
+    assert tournaments.is_isolated() and not settings.is_isolated()
+    shell._navigate(SimpleNamespace(control=SimpleNamespace(selected_index=0)))
+    assert not tournaments.is_isolated() and settings.is_isolated()
 
 
 def test_badges_use_active_theme_colours(fake_page, services, seeded):
@@ -255,7 +277,8 @@ def test_open_logs_folder_failure_shows_and_logs(fake_page, services, monkeypatc
     monkeypatch.setattr(place_system.os, "startfile", broken, raising=False)
     with caplog.at_level("ERROR", logger="bounty_board.ui.views.settings.place_system"):
         _button(_system(fake_page, services), "Open logs folder").on_click(None)
-    assert "Could not open the folder: no explorer" in fake_page.show_dialog.call_args.args[0].content.value
+    shown = fake_page.show_dialog.call_args.args[0].content.value
+    assert shown == "Could not open the folder: Windows refused it. The details are in the log."
     assert "no explorer" in caplog.text
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.159667
-Revised: 2026/10/07 14:44:36.984330
+Revised: 2026/10/28 09:30:05.411706
 
 HTTP access to the official site.
 """
@@ -12,7 +12,7 @@ import logging
 import httpx
 
 from bounty_board.adapters.http_errors import one_line
-from bounty_board.application.ports.site import SourceError
+from bounty_board.application.ports.site import MissingError, SourceError
 
 logger = logging.getLogger("bounty_board.adapters.official_site.client")
 
@@ -21,6 +21,10 @@ USER_AGENT = "Mozilla/5.0 (bounty_board; event watcher)"
 
 class FetchError(SourceError):
     """A page could not be downloaded."""
+
+
+class PageMissingError(FetchError, MissingError):
+    """The page is gone (HTTP 404)."""
 
 
 class SiteClient:
@@ -34,6 +38,7 @@ class SiteClient:
         except httpx.HTTPError as ex:
             reason = one_line(ex)
             logger.warning("fetching %s failed: %s", url, reason)
-            raise FetchError(f"{url}: {reason}") from ex
+            missing = isinstance(ex, httpx.HTTPStatusError) and ex.response.status_code == 404
+            raise (PageMissingError if missing else FetchError)(f"{url}: {reason}") from ex
         logger.debug("fetched %s (%d bytes)", url, len(response.content))
         return response.text

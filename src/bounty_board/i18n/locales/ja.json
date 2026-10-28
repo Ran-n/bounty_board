@@ -6,7 +6,7 @@
     "cancel": "キャンセル",
     "delete": "削除",
     "open_in_browser": "ブラウザで開く",
-    "browser_failed": "{error} を開けませんでした。代わりに既定のブラウザーで開きました。",
+    "browser_failed": "{browser} を開けませんでした。代わりに既定のブラウザーで開きました。",
     "copied": "{what}をコピーしました",
     "copy_what": "{what}をコピー",
     "labelled": "{label}: {value}"
@@ -165,19 +165,27 @@
   "notify": {
     "more": "ほか{count}件",
     "toast": {
-      "no_powershell": "PowerShell を起動できませんでした: {error}",
-      "failed": "PowerShell がコード {code} で終了しました: {error}"
+      "no_powershell": "PowerShell を起動できなかったため、Windows の通知を表示できません。詳細はログにあります。",
+      "failed": "Windows が通知を表示しませんでした。詳細はログにあります。"
     },
     "email": {
-      "unreadable": "SMTP パスワードを読み込めませんでした: {error}",
+      "unreadable": "Windows 資格情報マネージャーからメールのパスワードを読み取れませんでした。",
       "no_password": "SMTP パスワードが保存されていません (設定 → メール)",
-      "failed": "SMTP 送信に失敗しました: {error}"
+      "auth": "メールサーバーがアドレスとパスワードを受け付けませんでした。設定 → メールで確認してください（Gmail ではアプリ パスワードが必要です）。",
+      "address": "メールサーバーがメールアドレスを拒否しました。設定 → メールで差出人と宛先を確認してください。",
+      "unreachable": "メールサーバーに接続できませんでした。設定 → メールの SMTP ホストとポート、および接続を確認してください。",
+      "refused": "メールサーバーがメッセージを拒否しました。詳細はログにあります。",
+      "no_account": "メールアカウントが未設定です (設定 → メール: 送信元と SMTP サーバー)"
     },
     "telegram": {
-      "unreadable": "ボットトークンを読み込めませんでした: {error}",
+      "unreadable": "Windows 資格情報マネージャーから Telegram ボットのトークンを読み取れませんでした。",
       "no_token": "Telegram ボットトークンが保存されていません (設定 → Telegram)",
-      "failed": "Telegram {method} に失敗しました: {error}",
-      "rejected": "Telegram {method} が拒否されました: {reason}"
+      "failed": "Telegram に接続できませんでした。インターネット接続を確認し、しばらくしてからもう一度お試しください。",
+      "rejected": "Telegram がメッセージを拒否しました。詳細はログにあります。",
+      "bad_token": "Telegram がボットのトークンを受け付けません。設定 → Telegram で確認してください。",
+      "blocked": "ボットがそのチャットに書き込めません（ブロックまたは削除されています）。Telegram でブロックを解除するか、もう一度追加してください。",
+      "busy": "Telegram が現在メッセージを制限しています。しばらくしてからもう一度お試しください。",
+      "no_chat": "Telegram でそのチャットが見つかりません。ボットにメッセージを送ってから、もう一度チャットを探してください。"
     }
   },
   "tray": {
@@ -215,7 +223,9 @@
       "phone_country_code": "国番号",
       "phone": "電話番号",
       "country": "国",
-      "birth_date": "生年月日"
+      "birth_date": "生年月日",
+      "alert_email": "通知用メール",
+      "telegram_chat_id": "Telegram チャット ID"
     },
     "error": {
       "email": "name@example.com のようなメールアドレスを入力してください",
@@ -224,7 +234,8 @@
       "phone": "数字、スペース、先頭の + (任意) を使ってください",
       "bandai_id": "プレイヤーIDは数字のみです",
       "birth_date": "YYYY-MM-DD 形式で入力してください (例: 2001-04-23)",
-      "future": "未来の日付です"
+      "future": "未来の日付です",
+      "telegram_chat_id": "チャット ID は数字のみです (グループは - で始まります)"
     }
   },
   "tab": {
@@ -471,7 +482,9 @@
     "hint": {
       "birth_date": "YYYY-MM-DD",
       "bandai_id": "数字のみ",
-      "phone": "090 0000 0000"
+      "phone": "090 0000 0000",
+      "alert_email": "送信先 (メール未保存)",
+      "telegram_chat_id": "アプリのボットにメッセージを送ってから検索"
     },
     "phone_country": "電話番号の国",
     "pick_from_list": "一覧から選択",
@@ -499,7 +512,7 @@
       "window_title": "Bounty Board – TCG+ ログイン",
       "waiting": "TCG+ のウィンドウでログインしてください…",
       "loading": "TCG+ を読み込み中…",
-      "window_failed": "ログイン用ウィンドウを表示できませんでした（{error}）。代わりにトークンを使ってください。",
+      "window_failed": "ログイン用ウィンドウを表示できませんでした。代わりにトークンを使ってください。",
       "use_token": "トークンを使う",
       "sign_out": "ログアウト",
       "token": "セッショントークン",
@@ -509,7 +522,13 @@
       "done": "{player}: {account}。",
       "taken": "その TCG+ アカウントはすでに {other} のものです。プレイヤーごとに別のバンダイナムコID が必要です。別のアカウントで {player} をログインさせてください。",
       "use_token_tip": "TCG+ サイトでログインし、ブラウザのローカルストレージから userToken の値をコピーしてください（DevTools → アプリケーション → ローカルストレージ）。アプリがパスワードを見ることはありません。"
-    }
+    },
+    "email_alerts": "メール通知",
+    "telegram_alerts": "Telegram 通知",
+    "send_test": "テスト送信",
+    "test_nowhere": "送信先がありません: メールか Telegram をオンにして送信先を入力してください。",
+    "no_alert_email": "メールがオンですがアドレスがありません: 何も送信されません",
+    "no_chat_id": "Telegram がオンですがチャット ID がありません: 何も送信されません"
   },
   "alerts": {
     "mark_all_read": "すべて既読にする",
@@ -564,6 +583,7 @@
       "removals": "中止・削除されたイベント",
       "ended": "終了したイベント",
       "reminders": "大会前のリマインダー",
+      "reminders_entered_only": "参加予定・エントリー済みのイベントだけリマインド",
       "registration_opening": "申込開始",
       "heads_up": "申込開始の事前通知",
       "check_every": "確認間隔"
@@ -582,15 +602,15 @@
       "bot_token": "ボットトークン",
       "chat_id": "チャット ID",
       "detect": "最新のメッセージから検出",
-      "telegram_unreachable": "Telegram に接続できませんでした: {error}",
+      "telegram_unreachable": "チャットが見つかりませんでした：{error}",
       "no_messages": "メッセージが見つかりません。ボットに何かメッセージを送ってから、もう一度お試しください。",
       "chat_found": "チャットを見つけて保存しました。"
     },
     "secret": {
-      "saved": "Windows 資格情報マネージャーに保存済み (入力すると置き換え)",
+      "saved": "Windows 資格情報マネージャーに保存済み",
       "not_saved": "まだ保存されていません",
-      "unavailable": "資格情報ストアを利用できません: {error}",
-      "save_failed": "保存できませんでした: {error}"
+      "unavailable": "現在 Windows 資格情報マネージャーを読み取れません。詳細はログにあります。",
+      "save_failed": "Windows 資格情報マネージャーに保存できませんでした。詳細はログにあります。"
     },
     "home": {
       "title": "自宅の場所",
@@ -601,7 +621,7 @@
       "pick_on_map": "地図で選ぶ",
       "not_set": "未設定",
       "type_first": "先に場所を入力してください",
-      "unavailable": "位置情報サービスを利用できません: {error}",
+      "unavailable": "位置情報サービス（OpenStreetMap）に接続できませんでした。接続を確認してもう一度お試しください。",
       "not_found": "場所が見つかりません。「都市, 国」の形式でお試しください",
       "note": "距離の表示、距離での絞り込み、地図、店舗イベントの検索に使います。OpenStreetMap で一度だけ検索します。「地図で選ぶ」で正確な地点をクリックすることもできます。"
     },
@@ -649,10 +669,15 @@
     "confirm_cancel": "{name} のエントリーを取り消しますか?",
     "cancel": "エントリー取消",
     "keep": "エントリーを維持",
+    "questionnaire_title": "{name} のエントリー前に TCG+ からの質問:",
+    "questionnaire_submit": "エントリー",
+    "questionnaire_required_tip": "* の付いた質問に先に答えてください",
+    "questionnaire_back": "戻る",
+    "questionnaire_number": "数値を入力してください",
     "signed_out": "TCG+ から {name} がログアウトされました。プレイヤータブで再度ログインしてください。",
-    "failed": "TCG+ に接続できませんでした: {error}",
     "window_title": "Bounty Board – TCG+ で取消",
-    "window_failed": "TCG+ のウィンドウを表示できませんでした（{error}）。ブラウザーでイベントを開くので、そちらで取り消してください。",
+    "window_failed": "TCG+ のウィンドウを表示できませんでした。ブラウザーでイベントを開くので、そちらで取り消してください。",
+    "clash_with": "{store}（{when}）",
     "filter": {
       "all": "すべてのイベント",
       "anyone": "誰かが登録済み",
@@ -671,10 +696,68 @@
       "not_open": "{store}({when})のエントリーはまだ始まっていません。",
       "closed": "TCG+ は {store}({when})のエントリーを受け付けていません(締切・満員、または {name} のアカウントでは不可)。",
       "event_cancelled": "{store} はこのイベントを中止しました。",
-      "needs_site": "このイベントには TCG+ サイトでしかできない手続き(アンケート、チーム、本人確認、新しい規約)が必要です。TCG+ で開きます。",
+      "needs_site": "このイベントには TCG+ サイトでしかできない手続き(アプリで表示できないアンケート、チーム、本人確認、新しい規約)が必要です。TCG+ で開きます。",
       "needs_address": "先に {name} の TCG+ プロフィールに住所を登録する必要があります。TCG+ を開きます。",
-      "refused": "TCG+ に {name} のエントリーを拒否されました: {detail}"
+      "time_clash": "{name} は {store}（{when}）の前後 2 時間以内に始まる別のイベントにすでにエントリーしています。TCG+ では同じ時間帯にエントリーできるのは 1 つだけです。先にそちらをキャンセルしてください。",
+      "time_clash_named": "{name} は {store}（{when}）の前後 2 時間以内に始まる {detail} にすでにエントリーしています。TCG+ では同じ時間帯にエントリーできるのは 1 つだけです。先にそちらをキャンセルしてください。",
+      "not_entered": "TCG+ には {store}（{when}）への {name} のエントリーがありません（キャンセル済み、またはエントリーしていません）。",
+      "refused": "TCG+ に {name} のエントリーを拒否されました: {detail}",
+      "missing_answers": "{name} をエントリーするには * の付いた質問すべてに答えてください。"
     }
+  },
+  "failure": {
+    "source": {
+      "tcg_plus": "TCG+",
+      "official_site": "ONE PIECE 公式サイト"
+    },
+    "unreachable": "{source} に接続できませんでした。インターネット接続を確認し、しばらくしてからもう一度お試しください。",
+    "layout": "{source} からの応答をアプリが理解できませんでした。サイトが変更された可能性があります。詳細はログにあります。",
+    "missing": "{source} にこのページはもうありません。削除された可能性があります。",
+    "signed_out": "{source} がログインを受け付けなくなりました。プレイヤータブでもう一度ログインしてください。",
+    "vault": "Windows 資格情報マネージャーの読み書きができませんでした。詳細はログにあります。",
+    "bug": "アプリ内で問題が発生しました。詳細はログにあります。",
+    "on_page": "{page}：{error}",
+    "no_regionals": "以前は大会が載っていた「{page}」から大会を読み取れませんでした。ページが変更された可能性があります。",
+    "missed_venues": {
+      "one": "「{page}」の会場 {count} 件を読み取れませんでした。",
+      "other": "「{page}」の会場 {count} 件を読み取れませんでした。"
+    },
+    "store_events": "店舗イベント：{error}",
+    "products": "商品一覧：{error}",
+    "os": {
+      "denied": "Windows で許可されませんでした（その場所への権限がありません）。",
+      "not_found": "ファイルまたはフォルダーがもうありません。",
+      "disk_full": "ディスクがいっぱいです。",
+      "other": "Windows に拒否されました。詳細はログにあります。"
+    }
+  },
+  "tcg_plus_refusal": {
+    "suspended": "このアカウントはペナルティにより TCG+ で利用停止中のため、現在はイベントにエントリーできません。",
+    "account_closed": "この TCG+ アカウントは退会済みです。イベントにエントリーするには、TCG+ のお問い合わせフォームから連絡してください。",
+    "age": "このアカウントは TCG+ の年齢制限を満たしていません。",
+    "full": "このイベントは定員に達しています。",
+    "ended": "このイベントはすでに終了しています。",
+    "series_limit": "このアカウントは、このイベントシリーズに TCG+ で認められる上限回数までエントリー済みです。",
+    "monthly_limit": "このアカウントは今月の TCG+ のエントリー上限に達しています。",
+    "ask_store": "このイベントにはすでに申し込みがあります。状況は店舗に確認してください。",
+    "deck": "このイベントには、先に TCG+ でのデッキ登録が必要です。",
+    "face_review": "このイベントにはアカウントへの顔写真登録が必要ですが、TCG+ で審査中です。時間がかかる場合は TCG+ に問い合わせてください。",
+    "face_rejected": "このイベントにはアカウントへの顔写真登録が必要ですが、送信した写真は TCG+ で承認されませんでした。",
+    "try_later": "TCG+ が現在エントリーを受け付けられませんでした。しばらくしてからもう一度お試しください。",
+    "no_cancel": "このイベントはプレイヤー自身によるキャンセルができません。店舗に問い合わせてください。",
+    "too_late_to_cancel": "イベントがすでに始まっているため、エントリーはキャンセルできません。",
+    "answers_missing": "TCG+ によると、必須の質問にまだ回答していません。",
+    "answer_too_long": "回答が TCG+ の上限（4,000 文字）を超えています。",
+    "answer_number": "TCG+ では、質問のひとつに数値で回答する必要があります。",
+    "questions_closed": "このイベントのアンケートは TCG+ で締め切られているため、エントリーできません。",
+    "judge": "認定ジャッジはこのイベントに参加できません。",
+    "not_accepted": "このイベントについてアプリが送信した内容を TCG+ が受け付けませんでした。",
+    "not_allowed": "このアカウントではその操作は TCG+ で許可されていません。",
+    "not_found": "TCG+ でこのイベントが見つからなくなりました。",
+    "server": "TCG+ 側で問題が発生しました。しばらくしてからもう一度お試しください。",
+    "unknown": "TCG+ がアプリでまだ扱っていない理由を返しました（TCG+ コード {code}）。",
+    "no_words": "TCG+ に拒否されましたが、その理由の文言はアプリにまだありません（TCG+ コード {code}）。",
+    "status": "TCG+ が理由なしのエラーを返しました（HTTP {status}）。しばらくしてからもう一度お試しください。"
   },
   "going": {
     "label": "参加:",

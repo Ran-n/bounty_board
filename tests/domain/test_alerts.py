@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/11 17:24:37.657300
+Revised: 2026/10/27 22:36:18.892272
 """
 
 import datetime as dt
@@ -125,6 +125,13 @@ def test_product_changed_alert_shows_values_as_the_user_reads_them():
     a = alerts.product_changed(product(), changes)
     assert a.kind is AlertKind.PRODUCT_CHANGED and a.headline.startswith("PRODUCT CHANGED: ")
     assert "Category: Other → Decks" in a.detail and "Release date: (empty) → 04 Dec 2026" in a.detail
+
+
+def test_product_alerts_carry_the_product_picture():
+    changed = alerts.product_changed(product(), (FieldChange("price", "", "USD $5"),))
+    made = [alerts.new_product(product()), changed, alerts.product_release_soon(7, product(), 3)]
+    assert {a.image for a in made + [alerts.product_released(7, product())]} == {product().image}
+    assert alerts.new_regional(4, regional()).image == "" and alerts.test().image == ""
 
 
 EXTRA_BATTLE = "September 25 - October 11, 2026"

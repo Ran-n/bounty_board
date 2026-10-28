@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.225502
-Revised: 2026/10/27 14:59:13.704230
+Revised: 2026/10/28 09:29:19.377394
 
 Port: the user's own Bandai TCG+ account (sign-in, entering store events).
 
@@ -14,11 +14,12 @@ window can show a TCG+ page signed in with it, for what TCG+ only takes from
 its own site.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
 from bounty_board.application.ports.site import SourceError
-from bounty_board.domain.store_entries import EntryConditions, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_entries import Answer, EntryConditions, EntryResult, TcgPlusAccount
 
 
 class SignedOutError(SourceError):
@@ -76,9 +77,13 @@ class TcgPlusAccountApi(Protocol):
         """Who the token belongs to. Raises ``SignedOutError``."""
         ...
 
-    def conditions(self, token: str, event_id: int) -> EntryConditions: ...
+    def conditions(self, token: str, event_id: int) -> EntryConditions:
+        """What TCG+ says about entering the event, its questionnaire included. Raises ``SiteLayoutError``."""
+        ...
 
-    def register(self, token: str, event_id: int) -> EntryResult: ...
+    def register(self, token: str, event_id: int, answers: Sequence[Answer] = ()) -> EntryResult:
+        """Enter the event, with the answers to its questionnaire (none when it asks nothing)."""
+        ...
 
     def cancel(self, token: str, event_id: int) -> EntryResult: ...
 

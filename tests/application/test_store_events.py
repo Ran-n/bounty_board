@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.471343
-Revised: 2026/10/19 13:05:15.446407
+Revised: 2026/10/28 09:30:07.823533
 
 Store events use case: searching around home, storing quietly what merely came
 into range, alerting about what is new, changed, cancelled or gone, and the
@@ -13,6 +13,7 @@ import datetime as dt
 
 import pytest
 
+from bounty_board.application.players import Players
 from bounty_board.application.ports.site import SourceError
 from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.pricing import Money
@@ -57,7 +58,10 @@ def test_searches_around_home_for_the_coming_weeks(wired, at_home, clock):
 def test_search_failure_is_reported_and_nothing_changes(wired, at_home):
     wired.store_source.result = SourceError("api.bandai-tcg-plus.com: 403")
     update = wired.stores.update()
-    assert update.problem == "store events: api.bandai-tcg-plus.com: 403" and update.alerts == []
+    assert (
+        update.problem == "Store events: Couldn't reach TCG+. Check the internet connection and try again in a while."
+        and update.alerts == []
+    )
     assert wired.board.store_events() == []
 
 
@@ -225,6 +229,17 @@ def test_no_reminder_too_early_or_when_turned_off(wired, at_home):
     assert wired.stores.due() == []
 
 
+def test_entered_only_reminds_just_the_events_a_signed_in_player_is_entered_in(wired, at_home, uow, clock):
+    at_home.update(
+        lambda s: (setattr(s.stores, "remind_days_before", 7), setattr(s.alerts, "reminders_entered_only", True))
+    )
+    first_sync(wired, store_event(1), store_event(2))
+    assert wired.stores.due() == []  # nobody signed in: no entries known
+    wired.tcg_plus.entries = {"bnid-1": {2}}
+    wired.entries.sign_in_with_token(Players(uow, clock).add().id, "token-1")
+    assert [a.store_event_id for a in wired.stores.due()] == [2]
+
+
 def test_registration_opening_alert_inside_its_window_only(wired, at_home, clock):
     opens = clock.now + dt.timedelta(minutes=20)
     first_sync(wired, store_event(1, opens_at=opens))
@@ -291,7 +306,11 @@ def test_store_search_problem_is_noted_on_a_good_run(wired, at_home):
     wired.source.pages = [page()]
     wired.store_source.result = SourceError("403")
     report = wired.check.run()
-    assert report.outcome.ok and "store events: 403" in report.outcome.error
+    assert (
+        report.outcome.ok
+        and "Store events: Couldn't reach TCG+. Check the internet connection and try again in a while."
+        in report.outcome.error
+    )
 
 
 def test_timed_alerts_include_store_reminders(wired, at_home):

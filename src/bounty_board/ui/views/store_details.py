@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:45:12.928785
-Revised: 2026/10/27 12:15:25.152378
+Revised: 2026/10/28 09:30:06.690721
 
 A store event's full TCG+ page inside its card, shared by the Stores tab
 and the Map tab's store panel, unfolding in two steps:
@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable
 import flet as ft
 
 from bounty_board.application.board import StoreEventView
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
@@ -178,11 +179,11 @@ class EventDetails:
         try:
             self._s.store_pages.read(event_id, fresh)
         except SourceError as ex:
-            problem = str(ex) or type(ex).__name__
-            logger.info("details of TCG+ event %d not read: %s", event_id, problem)
+            logger.info("details of TCG+ event %d not read: %s", event_id, ex)
+            problem = failure_text(ex, Source.TCG_PLUS)
         except Exception as ex:  # a bug: logged in full, and the panel says so instead of reading forever
             logger.exception("details of TCG+ event %d failed", event_id)
-            problem = f"{type(ex).__name__}: {ex}"
+            problem = failure_text(ex, Source.TCG_PLUS)
 
         async def show() -> None:
             self._loading.discard(event_id)

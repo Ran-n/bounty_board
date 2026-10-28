@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 00:26:30.895435
-Revised: 2026/10/10 00:27:09.036180
+Revised: 2026/10/28 10:35:15.732979
 
 Which browser opens links: the sorted list, the saved choice, a choice that is
 no longer installed, and launch failures.
@@ -70,6 +70,6 @@ def test_choose_saves_and_an_empty_key_clears(browsers, settings):
 
 def test_a_launch_failure_propagates(browsers, catalog):
     browsers.choose("FIREFOX.EXE")
-    catalog.error = BrowserLaunchError("Firefox: access denied")
+    catalog.error = BrowserLaunchError("Firefox", "access denied")
     with pytest.raises(BrowserLaunchError, match="Firefox"):
         browsers.open("https://x.test")

@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/10/11 15:48:21.836239
+Revised: 2026/10/28 10:35:14.249904
 
 Players tab: the people you register for tournaments. Each card opens with a
 header (initials, name, and a muted line with username and player ID; then
 the TCG+ sign-in from ``player_account`` and a ⋮ menu holding Delete),
 followed by two rows of fields: tournament identity, then contact and
-personal details. Every field is edited in place (saved on Enter or when you
+personal details; and a row saying where the player gets the alerts about
+their own events (email switch and address, Telegram chat ID with a detect
+button). Every field is edited in place (saved on Enter or when you
 leave it) and has a copy button at its end; the same details appear under a
 tournament when you press Register. Countries are picked from a list and the
 date of birth from a calendar (or typed). Signing a player in to their own
@@ -16,6 +18,8 @@ TCG+ account lets the Stores tab and the map register them for store events.
 """
 
 import datetime as dt
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import flet as ft
@@ -33,6 +37,10 @@ from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
 from bounty_board.ui.views.player_account import AccountRows
 from bounty_board.ui.views.settings.fields import text_setting
+from bounty_board.ui.views.telegram_chat import detect_into
+from bounty_board.ui.views.test_result import show_test_result
+
+logger = logging.getLogger("bounty_board.ui.views.players")
 
 HINTS = {"birth_date": "players.hint.birth_date", "bandai_id": "players.hint.bandai_id", "phone": "players.hint.phone"}
 """Catalog keys of the hints shown in empty fields."""
@@ -41,6 +49,9 @@ FIELD_ROWS = (("first_name", "last_name", "username", "bandai_id"), ("email", "p
 reach them and their personal details. The dialling code has no field: it comes from the phone's country picker."""
 FIELD_COLUMNS = {"xs": 12, "sm": 6, "md": 3}
 """Grid width of each field: four per row on a normal window, two on a narrow one, one on a very narrow one."""
+CHANNEL_COLUMNS = {"xs": 12, "md": 6}
+"""Grid width of each alerts channel (its switch, then its field): email on the left half, Telegram on the right, so
+neither moves when the other's field shows or hides; one under the other on a narrow window."""
 HEADER_COLUMNS = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
 """Grid width of the header's identity and its controls: side by side on a normal window; on a narrow one the
 controls drop under the name instead of squeezing it."""
@@ -58,6 +69,10 @@ def picked_day(value: dt.date | None) -> dt.date | None:
     if isinstance(value, dt.datetime):
         return (value.astimezone() if value.tzinfo else value).date()
     return value
+
+
+def _same_email(a: str, b: str) -> bool:
+    return bool(b) and a.strip().casefold() == b.strip().casefold()
 
 
 def _first_letter(text: str) -> str:
@@ -116,6 +131,123 @@ class _Identity:
         )
 
 
+class _AlertsRow:
+    """Where a player gets the alerts about their own events: an email switch and the address, a Telegram switch
+    and the chat ID (its search button detects it from the last message to the app's bot), then Send test and a
+    warning naming a switched-on channel with nowhere to send. Each field shows only while its switch is on. The
+    address starts as the player's Email and follows it until another one is typed; typing their Email back makes
+    it follow again."""
+
+    def __init__(
+        self, page: ft.Page, services: AppServices, player: Player, save: Callable[[str, str], str | None]
+    ) -> None:
+        self._page = page
+        self._s = services
+        self._player = player
+        """As last saved from this card (the card keeps the player it was built with)."""
+        self._save = save
+        self._address = text_setting(
+            player_field_label("alert_email"),
+            player.alert_address,
+            self._save_address,
+            hint=t("players.hint.alert_email"),
+            width=None,
+        )
+        self._chat = text_setting(
+            player_field_label("telegram_chat_id"),
+            player.telegram_chat_id,
+            lambda text: self._saved(self._save("telegram_chat_id", text)),
+            hint=t("players.hint.telegram_chat_id"),
+            width=None,
+        )
+        self._chat.suffix_icon = ft.IconButton(
+            ft.Icons.SEARCH,
+            tooltip=t("settings.channels.detect"),
+            icon_size=18,
+            on_click=detect_into(page, self._chat, services.notification_setup.find_telegram_chat),
+        )
+        self._test = ft.TextButton(t("players.send_test"), icon=ft.Icons.SEND, on_click=self._send_test)
+        self._warning = ft.Text(size=12, color=tk.color("danger"))
+        self._footer = ft.Container(
+            ft.Row([self._test, self._warning], spacing=12, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            col=12,
+        )
+        halves: list[ft.Control] = []
+        self._cells: dict[str, ft.Container] = {}
+        for name, field in (("email_alerts", self._address), ("telegram_alerts", self._chat)):
+            on = getattr(player, name)
+            cell = self._cells[name] = ft.Container(field, expand=True, visible=on)
+            switch = ft.Switch(
+                label=t(f"players.{name}"),
+                value=on,
+                on_change=lambda e, name=name: self._toggle(name, bool(e.control.value)),
+            )
+            row = ft.Row([switch, cell], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+            halves.append(ft.Container(row, col=CHANNEL_COLUMNS))
+        self._check()
+        self.control = ft.ResponsiveRow(
+            [*halves, self._footer], spacing=12, run_spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER
+        )
+
+    def follow_email(self, saved: Player) -> None:
+        """Their Email was saved: an address that follows it shows the new one."""
+        self._player = saved
+        if not saved.alert_email:
+            self._address.value = saved.email
+        if saved.email_alerts:  # hidden, the field goes out with its value when its switch shows it
+            self._address.update()
+        self._check(update=True)
+
+    def _save_address(self, text: str) -> str | None:
+        own = self._player.email
+        return self._saved(self._save("alert_email", "" if _same_email(text, own) else text))
+
+    def _saved(self, error: str | None) -> str | None:
+        """After a field saved (or was turned down): reload the player and say again what's missing."""
+        if error is None:
+            self._reload()
+            self._check(update=True)
+        return error
+
+    def _toggle(self, name: str, on: bool) -> None:
+        """Save an alerts switch and show or hide its field."""
+        self._player = self._s.players.set_switch(self._player.id, name, on)
+        self._cells[name].visible = on
+        self._cells[name].update()
+        self._check(update=True)
+
+    def _check(self, update: bool = False) -> None:
+        """Show Send test while a channel is on, and name each switched-on channel with nowhere to send."""
+        p = self._player
+        missing = [
+            t(key)
+            for on, address, key in (
+                (p.email_alerts, p.alert_address, "players.no_alert_email"),
+                (p.telegram_alerts, p.telegram_chat_id, "players.no_chat_id"),
+            )
+            if on and not address
+        ]
+        was_shown = self._footer.visible
+        self._footer.visible = p.email_alerts or p.telegram_alerts
+        self._warning.value = " · ".join(missing)
+        self._warning.visible = bool(missing)
+        if update and (was_shown or self._footer.visible):  # hidden both times: nothing to redraw
+            self._footer.update()
+
+    def _reload(self) -> None:
+        self._player = next((p for p in self._s.players.all() if p.id == self._player.id), self._player)
+
+    def _send_test(self, _) -> None:
+        self._test.disabled = True
+        self._test.update()
+        try:
+            result = self._s.notification_setup.send_player_test(self._player.id)
+        finally:
+            self._test.disabled = False
+        show_test_result(self._page, result, t("players.test_nowhere"))
+        self._page.update()
+
+
 class PlayersView:
     def __init__(self, page: ft.Page, services: AppServices) -> None:
         self._page = page
@@ -123,6 +255,8 @@ class PlayersView:
         self._confirm_delete: int | None = None
         self._cards = CardCache()
         self._accounts = AccountRows(page, services, self._rerender)
+        self._email_followers: dict[int, Callable[[Player], None]] = {}
+        """Per player, what their card's Alert email does when their Email is saved."""
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
         add = ft.FilledTonalButton(t("players.add"), icon=ft.Icons.PERSON_ADD_ALT_1, on_click=lambda _: self._add())
         note = ft.Text(
@@ -138,7 +272,8 @@ class PlayersView:
         try:
             accounts = self._s.entries.accounts()
         except SecretVaultError as ex:
-            tk.show_message(self._page, t("settings.secret.unavailable", error=ex), error=True)
+            logger.error("TCG+ sessions unreadable: %s", ex)
+            tk.show_message(self._page, t("settings.secret.unavailable"), error=True)
             accounts = {}
         self._list.controls = [
             self._cards.get(
@@ -163,6 +298,7 @@ class PlayersView:
             )
             for names in FIELD_ROWS
         ]
+        rows.append(self._alerts_row(player, identity))
         return ft.Container(
             content=ft.Column(rows, spacing=12),
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -196,6 +332,8 @@ class PlayersView:
         except InvalidPlayerField as ex:
             return str(ex)
         identity.show(saved)
+        if name == "email" and player.id in self._email_followers:
+            self._email_followers[player.id](saved)
         return None
 
     def _field(self, player: Player, name: str, identity: _Identity) -> ft.TextField:
@@ -215,6 +353,11 @@ class PlayersView:
         elif name == "birth_date":
             self._add_calendar(field)
         return field
+
+    def _alerts_row(self, player: Player, identity: _Identity) -> ft.ResponsiveRow:
+        row = _AlertsRow(self._page, self._s, player, lambda name, text: self._save(player, name, text, identity))
+        self._email_followers[player.id] = row.follow_email
+        return row.control
 
     def _add_phone_country(self, player: Player, phone: ft.TextField, identity: _Identity) -> None:
         """Put the country picker inside the phone field, in front of the dialling code."""
@@ -328,7 +471,8 @@ class PlayersView:
         try:
             self._s.entries.sign_out(player_id)  # its TCG+ session must not outlive it
         except SecretVaultError as ex:
-            tk.show_message(self._page, t("settings.secret.save_failed", error=ex), error=True)
+            logger.error("player %d's TCG+ session not forgotten, player kept: %s", player_id, ex)
+            tk.show_message(self._page, t("settings.secret.save_failed"), error=True)
             return
         self._s.players.delete(player_id)
         self._confirm_delete = None

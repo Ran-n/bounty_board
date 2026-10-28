@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/19 13:31:34.000561
+Revised: 2026/10/27 19:06:22.948949
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -55,6 +55,9 @@ class AlertSettings:
     ended: bool = False
     """Events and tournaments gone because their dates are over: off by default, as they need nothing done."""
     reminders: bool = True
+    reminders_entered_only: bool = False
+    """Reminders only for the tournaments a saved player is going to and the store events a player signed in to
+    TCG+ is entered in."""
     registration_opening: bool = True
     tournament_types: list[str] = field(default_factory=lambda: [REGIONAL])
     """Tournament types that alert (Regional, Treasure Cup, ...); the others only show in the app."""

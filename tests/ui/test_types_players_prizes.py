@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/11 15:48:22.131421
+Revised: 2026/10/27 23:24:07.965552
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -23,7 +23,7 @@ from bounty_board.ui.views import phone_country
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
-from bounty_board.ui.views.players import FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials, picked_day
+from bounty_board.ui.views.players import CHANNEL_COLUMNS, FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials, picked_day
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -312,17 +312,124 @@ def test_header_follows_edits(fake_page, services):
     assert {"A", "Ana", "ana_l · ID 123"} <= set(texts(card.content.controls[0]))
 
 
-def test_fields_sit_in_two_rows_of_four(fake_page, services):
+def test_fields_sit_in_two_rows_of_four_then_the_alerts_row(fake_page, services):
     _, card = _card(services, fake_page)
     rows = [c for c in card.content.controls[1:] if isinstance(c, ft.ResponsiveRow)]
-    labels = [tuple(cell.content.label for cell in row.controls) for row in rows]
+    *fields, alerts = rows
+    labels = [tuple(cell.content.label for cell in row.controls) for row in fields]
     assert labels == [tuple(player_field_label(n) for n in names) for names in FIELD_ROWS]
-    assert all(cell.col == FIELD_COLUMNS and cell.content.width is None for row in rows for cell in row.controls)
+    *halves, footer = alerts.controls
+    channels = [[c.label if isinstance(c, ft.Switch) else c.content.label for c in h.content.controls] for h in halves]
+    assert channels == [["Email alerts", "Alert email"], ["Telegram alerts", "Telegram chat ID"]]
+    assert all(cell.col == FIELD_COLUMNS for row in fields for cell in row.controls)
+    assert all(h.col == CHANNEL_COLUMNS for h in halves) and footer.col == 12
+    assert all(f.width is None for f in all_of(card, ft.TextField))
 
 
-def test_copy_button_is_inside_each_field(fake_page, services):
+def _cell(card, label) -> ft.Container:
+    """The grid cell holding the field labelled ``label``."""
+    return next(
+        c for c in all_of(card, ft.Container) if isinstance(c.content, ft.TextField) and c.content.label == label
+    )
+
+
+def _flip(card, label, monkeypatch) -> None:
+    monkeypatch.setattr(ft.Container, "update", lambda self: None)
+    switch = first(card, ft.Switch, label=label)
+    switch.value = not switch.value
+    switch.on_change(SimpleNamespace(control=switch))
+
+
+def test_alert_fields_show_only_while_their_switch_is_on(fake_page, services, monkeypatch):
     _, card = _card(services, fake_page)
-    for field in all_of(card, ft.TextField):
+    email, chat = _cell(card, "Alert email"), _cell(card, "Telegram chat ID")
+    assert not email.visible and not chat.visible
+    _flip(card, "Telegram alerts", monkeypatch)
+    assert chat.visible and not email.visible and services.players.all()[0].telegram_alerts
+    _flip(card, "Email alerts", monkeypatch)
+    _flip(card, "Telegram alerts", monkeypatch)
+    assert email.visible and not chat.visible
+
+
+def test_alert_email_starts_as_the_players_email_and_follows_it(fake_page, services, monkeypatch):
+    _, card = _card(services, fake_page, email="ana@x.test")
+    _flip(card, "Email alerts", monkeypatch)
+    address = first(card, ft.TextField, label="Alert email")
+    assert address.value == "ana@x.test"
+    own = first(card, ft.TextField, label="Email")
+    own.update = address.update = lambda: None
+    own.value = "ana@y.test"
+    own.on_blur(None)
+    assert address.value == "ana@y.test" and services.players.all()[0].contacts == {"email": "ana@y.test"}
+    address.value = "parent@x.test"
+    address.on_blur(None)
+    own.value = "ana@z.test"
+    own.on_blur(None)
+    assert address.value == "parent@x.test"  # another address stays put
+    assert services.players.all()[0].contacts == {"email": "parent@x.test"}
+    address.value = "ANA@Z.test"
+    address.on_blur(None)
+    assert services.players.all()[0].alert_email == ""  # their Email again: follows it from now on
+
+
+def _footer_texts(card) -> list[str]:
+    """What the alerts row's Send test line shows, empty while it's hidden."""
+    footer = [c for c in card.content.controls if isinstance(c, ft.ResponsiveRow)][-1].controls[-1]
+    if not footer.visible:
+        return []
+    return [c.value for c in all_of(footer, ft.Text) if c.visible and c.value]
+
+
+def test_send_test_shows_while_a_channel_is_on_and_names_what_is_missing(fake_page, services, monkeypatch):
+    _, card = _card(services, fake_page)
+    assert _footer_texts(card) == []
+    _flip(card, "Email alerts", monkeypatch)
+    _flip(card, "Telegram alerts", monkeypatch)
+    assert _footer_texts(card) == [
+        "Email is on but has no address: nothing is sent · Telegram is on but has no chat ID: nothing is sent"
+    ]
+    chat = first(card, ft.TextField, label="Telegram chat ID")
+    chat.update = lambda: None
+    chat.value = "77"
+    chat.on_blur(None)
+    assert _footer_texts(card) == ["Email is on but has no address: nothing is sent"]
+    own = first(card, ft.TextField, label="Email")
+    own.update = first(card, ft.TextField, label="Alert email").update = lambda: None
+    own.value = "ana@x.test"
+    own.on_blur(None)
+    assert _footer_texts(card) == []  # Send test alone: everything is set
+
+
+def test_send_test_reports_how_it_went(fake_page, services, wired, monkeypatch):
+    _, card = _card(services, fake_page, email="ana@x.test")
+    test = first(card, ft.TextButton, content="Send test")
+    test.update = lambda: None
+    test.on_click(None)
+    assert "Nothing to send to" in fake_page.show_dialog.call_args.args[0].content.value
+    _flip(card, "Email alerts", monkeypatch)
+    test.on_click(None)
+    assert fake_page.show_dialog.call_args.args[0].content.value.startswith("Test sent on: email → ")
+    assert not test.disabled
+
+
+def test_telegram_chat_id_is_checked_and_detected_from_the_last_message(fake_page, services, monkeypatch):
+    _, card = _card(services, fake_page)
+    _flip(card, "Telegram alerts", monkeypatch)
+    chat = first(card, ft.TextField, label="Telegram chat ID")
+    chat.update = lambda: None
+    chat.value = "@ana"
+    chat.on_blur(None)
+    assert chat.error == "A chat ID is digits only (a group's starts with -)"
+    chat.suffix_icon.on_click(None)  # the fake bot's last message came from chat 5
+    assert chat.value == "5" and chat.error is None
+    assert services.players.all()[0].contacts == {"telegram": "5"}
+    assert services.settings.current.telegram.chat_id == ""  # yours stays as it was
+
+
+def test_copy_button_is_inside_each_detail_field(fake_page, services):
+    _, card = _card(services, fake_page)
+    details = {player_field_label(n) for names in FIELD_ROWS for n in names}
+    for field in (f for f in all_of(card, ft.TextField) if f.label in details):
         suffix = field.suffix_icon
         if field.label == "Date of birth":
             assert [b.icon for b in suffix.controls] == [ft.Icons.CALENDAR_MONTH, ft.Icons.CONTENT_COPY]

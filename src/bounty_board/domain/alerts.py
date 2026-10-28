@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/11 17:34:24.995720
+Revised: 2026/10/27 23:07:13.099768
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -69,6 +69,9 @@ class Alert:
     page_url: str | None = None
     store_event_id: int | None = None
     product_id: int | None = None
+    image: str = ""
+    """URL of a picture of what the alert is about (a product's; a tournament page's prize, filled in by
+    ``AlertPictures``); empty when there is none."""
 
 
 def new_event(page: EventPage, locations: Sequence[str] | None) -> Alert:
@@ -191,7 +194,7 @@ def new_product(p: Product) -> Alert:
 
 def product_changed(p: Product, changes: tuple[FieldChange, ...]) -> Alert:
     alert = _product_alert(AlertKind.PRODUCT_CHANGED, t("alert.label.product_changed"), p)
-    return Alert(alert.kind, alert.headline, alert.detail + "\n" + _changes_text(changes), alert.link)
+    return replace(alert, detail=alert.detail + "\n" + _changes_text(changes))
 
 
 def product_release_soon(product_id: int, p: Product, days_left: int) -> Alert:
@@ -280,7 +283,7 @@ def _product_alert(kind: AlertKind, heading: str, p: Product, product_id: int | 
         lines.append("  " + t("alert.line.sold_at", value=", ".join(p.tags)))
     lines.append(f"  {p.link}")
     headline = t("alert.with_place", text=f"{heading}: {p.title}", place=release)
-    return Alert(kind, headline, "\n".join(lines), p.link, product_id=product_id)
+    return Alert(kind, headline, "\n".join(lines), p.link, product_id=product_id, image=p.image)
 
 
 def _when(days_left: int) -> str:

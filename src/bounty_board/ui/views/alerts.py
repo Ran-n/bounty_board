@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/19 17:03:29.685668
+Revised: 2026/10/27 23:10:35.778080
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -16,6 +16,7 @@ from bounty_board.domain.alerts import AlertKind
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp, relative_time
+from bounty_board.ui.views.test_result import show_test_result
 
 ICONS = {
     AlertKind.NEW_EVENT: (ft.Icons.FIBER_NEW_OUTLINED, "new"),
@@ -115,13 +116,7 @@ class AlertsView:
             result = self._s.notification_setup.send_test()
         finally:
             self._test.disabled = False
-        if not result.deliveries:
-            tk.show_message(self._page, t("alerts.no_channel"), error=True)
-        elif result.failures:
-            failed = "; ".join(f"{d.channel}: {d.error}" for d in result.failures)
-            tk.show_message(self._page, t("alerts.some_failed", failures=failed), error=True)
-        else:
-            tk.show_message(self._page, t("alerts.test_sent", channels=", ".join(d.channel for d in result.deliveries)))
+        show_test_result(self._page, result, t("alerts.no_channel"))
         self.refresh()
         if self._on_read:
             self._on_read()

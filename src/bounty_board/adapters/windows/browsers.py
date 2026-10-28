@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 00:26:30.821508
-Revised: 2026/10/10 00:27:07.534663
+Revised: 2026/10/28 10:35:13.526635
 
 ``BrowserCatalog`` from the registry: the browsers Windows lists under
 ``SOFTWARE\\Clients\\StartMenuInternet`` (where its own "Default apps" page finds
@@ -54,7 +54,7 @@ class RegistryBrowsers:
             # A list, never a shell string: the URL can't become part of a command.
             self._popen([str(browser.executable), url], close_fds=True, creationflags=DETACHED)
         except OSError as ex:
-            raise BrowserLaunchError(f"{browser.name}: {ex}") from ex
+            raise BrowserLaunchError(browser.name, str(ex)) from ex
 
     def _hive(self, hive, label: str) -> list[InstalledBrowser]:
         try:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.334711
-Revised: 2026/10/10 00:12:52.819890
+Revised: 2026/10/28 09:30:07.533687
 
 The product list use case: quiet first read, alerts for new and changed
 products, the NEW flag, and its place in the site check.
@@ -84,7 +84,11 @@ def test_alert_switches_are_followed(wired, settings):
 def test_unreadable_list_is_a_problem_not_a_crash(wired):
     wired.product_source.result = SourceError("products down")
     update = wired.products.update()
-    assert update.alerts == [] and update.problem == "products: products down"
+    assert (
+        update.alerts == []
+        and update.problem
+        == "Product list: Couldn't reach the One Piece site. Check the internet connection and try again in a while."
+    )
     assert wired.products.listing() == []
 
 
@@ -137,7 +141,11 @@ def test_unreadable_products_are_reported_in_the_check(wired, clock):
     clock.advance(hours=7)
     wired.product_source.result = SourceError("products down")
     report = wired.check.run()
-    assert report.outcome.ok and "products: products down" in report.outcome.error
+    assert (
+        report.outcome.ok
+        and "Product list: Couldn't reach the One Piece site. Check the internet connection and try again in a while."
+        in report.outcome.error
+    )
 
 
 def test_an_old_product_turning_up_late_is_stored_quietly(wired, clock):

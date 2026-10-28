@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.636289
-Revised: 2026/10/07 08:42:53.164403
+Revised: 2026/10/28 09:30:05.550889
 
 Port: where event data comes from.
 """
@@ -20,6 +20,17 @@ class SourceError(Exception):
 
 class SiteLayoutError(SourceError):
     """The source was read but yielded nothing: its layout probably changed."""
+
+
+class MissingError(SourceError):
+    """The source no longer has what was asked for (HTTP 404): removed, or moved."""
+
+
+class RefusedError(SourceError):
+    """The source answered and turned the request down; ``reason()`` says why, in words for the user."""
+
+    def reason(self) -> str:
+        return str(self)
 
 
 @dataclass(frozen=True, slots=True)

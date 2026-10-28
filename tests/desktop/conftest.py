@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.562348
-Revised: 2026/10/10 14:08:43.381123
+Revised: 2026/10/28 16:55:43.013052
 
 Desktop tests open the real app window (``tests.desktop.harness``) on a
 throwaway data folder and drive it like a person would, but through
@@ -43,8 +43,10 @@ ROOT = Path(__file__).parents[2]
 class Harness:
     """The harness process and its window, on one data folder that outlives restarts."""
 
-    def __init__(self, home: Path) -> None:
+    def __init__(self, home: Path, env: dict[str, str] | None = None) -> None:
         self.home = home
+        self.env = env or {}
+        """Extra environment for the harness process (e.g. ``world.QUESTIONNAIRE_ENV``)."""
         self.data = AppData(home)
         self.process: subprocess.Popen | None = None
         self.window: Window | None = None
@@ -52,10 +54,16 @@ class Harness:
     def launch(self) -> Window:
         if Window.find(TITLE) is not None:
             raise RuntimeError(f"a window titled {TITLE!r} is already open: close it first")
-        env = {**os.environ, paths.HOME_ENV: str(self.home)}
+        env = {**os.environ, paths.HOME_ENV: str(self.home), **self.env}
         self.process = subprocess.Popen([sys.executable, "-m", "tests.desktop.harness"], cwd=ROOT, env=env)
-        self.window = Window.wait_for(TITLE)
-        self.window.shot(settle=2.0)  # first frame, flag pictures loaded
+        try:
+            self.window = Window.wait_for(TITLE)
+            self.window.shot(settle=2.0)  # first frame, flag pictures loaded
+        except BaseException:
+            # the fixture's own clean-up never runs when launching fails: a window showing up late would stay
+            # open and turn every later test into "already open"
+            self.stop()
+            raise
         return self.window
 
     @property

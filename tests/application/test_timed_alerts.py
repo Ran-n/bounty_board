@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.995622
-Revised: 2026/10/04 16:56:05.528873
+Revised: 2026/10/27 19:06:24.867638
 """
 
 import datetime as dt
 
+from bounty_board.application.players import Players
 from bounty_board.domain.diff import diff_regionals
 from tests.fakes import REG_URL, page, regional
 
@@ -71,6 +72,22 @@ def test_registration_opening_too_late_is_skipped(wired, clock):
     seed(wired, regional(note="Registration begins 5th October 9AM(CEST)"))
     clock.now = dt.datetime(2026, 10, 6, 8, tzinfo=dt.UTC)  # > 12 h after opening
     assert wired.timed.due() == []
+
+
+def test_entered_only_reminds_just_the_tournaments_a_player_is_going_to(wired, settings, uow, clock):
+    seed(wired)
+    settings.update(lambda s: setattr(s.alerts, "reminders_entered_only", True))
+    wired.source.regionals[REG_URL] = [
+        regional(date_text="October 10-11, 2026"),
+        regional(organizer="B", date_text="October 9, 2026"),
+    ]
+    wired.check.run()
+    assert wired.timed.due() == []  # nobody going: no reminders sent or due
+    going = next(v.id for v in wired.board.regionals() if v.regional.organizer == "B")
+    players = Players(uow, clock)
+    players.set_going(going, players.add().id, True)
+    [alert] = wired.timed.due()
+    assert alert.kind.value == "reminder" and alert.regional_id == going
 
 
 def test_disabled_toggles(wired, settings):

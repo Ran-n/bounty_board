@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/10/27 14:59:13.976165
+Revised: 2026/10/28 10:35:14.400158
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -22,6 +22,7 @@ from collections.abc import Callable
 
 import flet as ft
 
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store_entries import Area, SignedOutError, SignInWindowError
@@ -108,16 +109,18 @@ class AccountRows:
         try:
             account = self._s.entries.sign_in_with_window(player.id, over)
         except SignInWindowError as ex:
-            problem = t("players.tcg_plus.window_failed", error=ex)
+            logger.warning("TCG+ sign-in window for player %d not shown: %s", player.id, ex)
+            problem = t("players.tcg_plus.window_failed")
         except SignedOutError:
             problem = t("players.tcg_plus.token_refused")
         except AccountTakenError as ex:
             problem = self._taken_text(player, ex)
         except (SourceError, SecretVaultError) as ex:
-            problem = t("players.tcg_plus.failed", error=ex)
+            logger.warning("TCG+ sign-in of player %d failed: %s", player.id, ex)
+            problem = t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
         except Exception as ex:  # a bug: logged in full, and Sign in works again instead of staying greyed out
             logger.exception("TCG+ sign-in of player %d failed", player.id)
-            problem = t("players.tcg_plus.failed", error=f"{type(ex).__name__}: {ex}")
+            problem = t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
 
         async def show() -> None:
             self._waiting = None
@@ -146,7 +149,8 @@ class AccountRows:
             except AccountTakenError as ex:
                 return self._taken_text(player, ex)
             except (SourceError, SecretVaultError) as ex:
-                return t("players.tcg_plus.failed", error=ex)
+                logger.warning("TCG+ sign-in of player %d with a token failed: %s", player.id, ex)
+                return t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
             self._token_open.discard(player.id)
             tk.show_message(self._page, _done_text(player, account))
             self._rerender()
@@ -164,7 +168,8 @@ class AccountRows:
         try:
             self._s.entries.sign_out(player.id)
         except SecretVaultError as ex:
-            tk.show_message(self._page, t("settings.secret.save_failed", error=ex), error=True)
+            logger.error("signing player %d out of TCG+ failed: %s", player.id, ex)
+            tk.show_message(self._page, t("settings.secret.save_failed"), error=True)
         self._rerender()
 
     def _taken_text(self, player: Player, ex: AccountTakenError) -> str:

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/27 17:01:13.725887 )
+[//]: # (+ Revised: 	2026/10/28 16:30:03.785931 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,32 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added answering TCG+ entry questionnaires in the app: clicking a player's chip shows the questions in place (text, number, one choice, several choices; required ones marked \*), **Register** stays dimmed until they're answered and sends the answers with the entry, and answers TCG+ turns down stay on screen to fix
+- Added *Enter a number* under a questionnaire's number question while it holds something else
+- Added alerts for each player: **Email alerts** (to their Email or another **Alert email**) and **Telegram alerts** (a chat ID, found with the search button) on their card, sending the alerts about the tournaments they're going to and the store events they're entered in, with **Send test**
+- Added **Remind only for events I'm going to or entered in** to Settings → Alerts
+- Added pictures to Telegram alerts: one message per alert, a product's picture or a tournament page's top prize as a photo with the alert as its caption
+- Added waiting and retrying when Telegram's rate limit is hit
+- Added a *time clash* message naming the other event when TCG+ refuses an entry because the player is already in one starting within 2 hours
+- Added a *not entered* message when cancelling an entry TCG+ no longer has
+- Added TCG+'s refusal codes in words, in every language: the app's own text for the ones players meet, TCG+'s own catalog (English, French, Japanese) for the rest
+- Added `scripts/tcg_plus_messages.py` to refresh TCG+'s message catalogs from its website
+- Added migrations 0011 and 0012 for the players' alert contacts and Telegram switch
+
+### Changed
+
+- Changed error messages to say what kind of problem it was and what to do, in the language in use, instead of the raw error: no connection, site changed, page gone, sign-in expired, a wrong email address or password, a wrong bot token, an unknown or blocked chat, a file Windows refused
+- Changed the App password and Bot token fields to show the saved secret, hidden until the eye button reveals it
+- Changed the Telegram chat ID search to fill the field and save through it, so a wrong ID is caught like a typed one
+- Changed the background lookups to read the players' TCG+ entries first, so a restart doesn't hide them behind slow page reads
+- Changed tab switching to leave hidden tabs out of page updates, so clicks and typing stay quick with many tabs opened
+
+### Security
+
+- Updated certifi to 2026.10.23 (PYSEC-2026-4320) and opentelemetry-api to 1.45.1 (CVE-2026-114603)
 
 ## [0.11.0] - 2026-10-27
 

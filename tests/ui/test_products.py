@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/10/19 17:03:32.001060
+Revised: 2026/10/28 09:30:08.249830
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
@@ -97,6 +97,17 @@ def test_coming_soon_first_then_out_now_newest_first(fake_page, services, listed
     assert titles(view) == [OP18.title, EB05.title, SLEEVE.title, ST36.title]
     assert "Out 04 Dec 2026" in shown and "Release date not announced" in shown and "Released 31 Jul 2026" in shown
     assert "USD $11.99" in shown and "Official Shops Exclusive" in shown and "Decks" in shown
+
+
+def test_a_render_keeps_the_grids_and_tiles_so_they_are_not_sent_again(fake_page, services, listed):
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    grids = [c for c in view._list.controls if isinstance(c, ft.ResponsiveRow)]
+    tiles = [tile for grid in grids for tile in grid.controls]
+    view._changed(None)
+    again = [c for c in view._list.controls if isinstance(c, ft.ResponsiveRow)]
+    assert [id(g) for g in again] == [id(g) for g in grids]
+    assert [id(tile) for grid in again for tile in grid.controls] == [id(tile) for tile in tiles]
 
 
 def test_new_and_changed_badges(fake_page, services, listed):
@@ -361,7 +372,10 @@ def test_a_failed_read_says_why(fake_page, services, wired):
     wired.products.update()
     view = ProductsView(fake_page, services)
     view.refresh()
-    assert "Couldn't read the product list: products down" in texts(view.control)
+    assert (
+        "Couldn't read the product list: Couldn't reach the One Piece site. Check the internet connection and try "
+        "again in a while." in texts(view.control)
+    )
 
 
 def test_tiles_show_the_saved_picture_once_there_is_one(fake_page, services, listed):
@@ -414,6 +428,9 @@ def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(fake_pag
         for thread in threading.enumerate():
             if thread.name == "bounty-board-product-page":
                 thread.join(timeout=5)
-    assert view._failed[ST36.link] == "KeyError: 'facts'" and ST36.link not in view._loading
+    assert (
+        view._failed[ST36.link] == "Something went wrong inside the app. The details are in the log."
+        and ST36.link not in view._loading
+    )
     assert "Reading the product page…" not in texts(view.control)
     assert any(r.exc_info for r in caplog.records)

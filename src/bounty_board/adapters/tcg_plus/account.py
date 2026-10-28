@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/10/27 16:38:15.923674
+Revised: 2026/10/28 10:30:18.537394
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -12,9 +12,10 @@ then drives:
 
 - ``GET  /api/user/profile`` → who the token belongs to (``player_name``);
 - ``GET  /api/user/register/refresh_token`` → a fresh ``user_token``;
-- ``GET  /api/user/event/{id}`` and ``.../before_application_questionnaire`` → entry conditions;
-- ``POST /api/user/event/apply/{id}`` → entered (``team_status`` "alternate winning" = waiting list),
-  or ``not_registered_address``;
+- ``GET  /api/user/event/{id}`` and ``.../before_application_questionnaire`` → entry conditions and the
+  questions asked before entering (``items``, each with its ``type`` from master data ``input_type_en``);
+- ``POST /api/user/event/apply/{id}`` with the answers (``questionnaire_items``) → entered (``team_status``
+  "alternate winning" = waiting list), or ``not_registered_address``;
 - ``DELETE /api/user/{id}/register`` → entry withdrawn;
 - ``GET  /api/user/my/event?selected_tab=1`` → the events entered.
 
@@ -29,26 +30,44 @@ The token travels in the ``X-Authentication`` header. It is a JWT whose
 payload names the Bandai Namco ID (``bnid.userID``), read without checking
 the signature only to tell accounts apart. A refusal comes as
 ``{"error": {"code": 400, "validations": {...}}}``, each validation being
-``"messageKey|{json}"``; the keys are turned into words for the user.
-Tokens are never logged.
+``"messageCode|{json}"``; ``refusals`` turns the codes into an outcome of
+their own (new terms, already entered, an entry in another event within two
+hours) or into words, never showing a bare code.
+Each answer goes as ``{"id": "<question id>", "answer": ..., "title": <question title>}``, sorted by id:
+the option's text for a choice, the ticked options joined with "," for several, the typed text otherwise
+(read from the site's ``sendAnswer``; TCG+ accepted it live on 2026-10-28). A question type the app doesn't
+know, or follow-up questions (``sub_questions``, which depend on earlier answers), leave the whole
+questionnaire to the TCG+ site.
+Tokens are never logged; answers are counted, never logged.
 """
 
 import base64
 import binascii
 import json
 import logging
-from collections.abc import Iterator
+import re
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import httpx
 
 from bounty_board.adapters.http_errors import one_line
 from bounty_board.adapters.official_site.client import USER_AGENT
-from bounty_board.adapters.tcg_plus.parser import clean_text, key_words, moment, whole_number
+from bounty_board.adapters.tcg_plus import refusals
+from bounty_board.adapters.tcg_plus.parser import clean_text, moment, whole_number
 from bounty_board.adapters.tcg_plus.source import ONE_PIECE_EN
-from bounty_board.application.ports.site import SiteLayoutError, SourceError
+from bounty_board.application.ports.site import RefusedError, SiteLayoutError, SourceError
 from bounty_board.application.ports.store_entries import SignedOutError
-from bounty_board.domain.store_entries import EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
+from bounty_board.domain.store_entries import (
+    Answer,
+    EntryConditions,
+    EntryOutcome,
+    EntryResult,
+    Question,
+    QuestionKind,
+    Questionnaire,
+    TcgPlusAccount,
+)
 
 logger = logging.getLogger("bounty_board.adapters.tcg_plus.account")
 
@@ -62,9 +81,21 @@ WAITING_LIST = "alternate winning"
 ENTRIES_PAGE = 100
 MAX_ENTRY_PAGES = 5
 TERMS = {"term_of_use", "privacy_policy"}
+CODE = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+"""What a TCG+ message code looks like (``EVEventAppliedUser002``, ``penaltyUserMessage``); anything else is a
+sentence."""
+INPUT_TYPES = {
+    2: QuestionKind.MULTIPLE,
+    3: QuestionKind.TEXT,
+    4: QuestionKind.SINGLE,
+    5: QuestionKind.NUMBER,
+    6: QuestionKind.SINGLE,
+}
+"""Question ``type`` (master data ``input_type_en``: checkbox, textarea, radio, number, pulldown) to its kind;
+a pulldown is shown as a single choice too."""
 
 
-class _Refused(SourceError):
+class _Refused(RefusedError):
     """TCG+ answered with an error body."""
 
     def __init__(self, status: int, error: dict[str, Any]) -> None:
@@ -79,16 +110,17 @@ class _Refused(SourceError):
         return {str(name) for name in raw} if isinstance(raw, dict) else set()
 
     @property
-    def messages(self) -> list[str]:
-        """TCG+'s message keys: its alert, each validation's (``"key|{json}"``), and exception messages."""
+    def codes(self) -> list[tuple[str, dict[str, Any]]]:
+        """TCG+'s message codes, each with the values sent beside it: its alert, each validation's
+        (``"code|{json}"``), and exception messages."""
         found = [str(self.error["alert"])] if self.error.get("alert") else []
         raw = self.error.get("validations")
         for messages in raw.values() if isinstance(raw, dict) else ():
-            found += [str(m).split("|", 1)[0] for m in (messages if isinstance(messages, list) else [messages])]
+            found += [str(m) for m in (messages if isinstance(messages, list) else [messages])]
         found += [
             str(e["message"]) for e in self.error.get("exception") or [] if isinstance(e, dict) and e.get("message")
         ]
-        return found
+        return [_code(m) for m in found]
 
     @property
     def no_route(self) -> bool:
@@ -96,11 +128,17 @@ class _Refused(SourceError):
         return self.status == 404 and not self.fields
 
     def reason(self) -> str:
-        """The refusal in words: TCG+'s message keys, else the faulty fields, its message or the status."""
-        keys = self.messages or sorted(self.fields)
-        if keys:
-            return "; ".join(dict.fromkeys(key_words(k) for k in keys))
-        return str(self.error.get("message") or f"HTTP {self.status}")
+        """The refusal in words (``refusals``): TCG+'s message codes, else the faulty fields, else its status.
+        Never a bare code, and never TCG+'s own sentences (server internals, in English): those are logged."""
+        found = [*self.codes, *([(str(self.error["message"]), {})] if self.error.get("message") else [])]
+        codes = [(c, v) for c, v in found if CODE.fullmatch(c)]
+        sentences = [c for c, _ in found if not CODE.fullmatch(c)]
+        if sentences:
+            logger.warning("TCG+ answered HTTP %d with %s", self.status, sentences)
+        codes = codes or [(f, {}) for f in sorted(self.fields)]
+        if not codes:
+            return refusals.status(self.status)
+        return " ".join(dict.fromkeys(refusals.describe(code, values) for code, values in codes))
 
 
 class TcgPlusAccounts:
@@ -130,13 +168,17 @@ class TcgPlusAccounts:
             identity_check=any(
                 bool(event.get(k)) for k in ("is_mynumber_auth_entry", "event_application_face_recognition_setting")
             ),
-            questionnaire=self._has_questionnaire(token, event_id),
+            questionnaire=self._questionnaire(token, event_id),
             appliable=bool(event.get("is_appliable_by_user", True)),
             opens_at=opens_at,
         )
 
-    def register(self, token: str, event_id: int) -> EntryResult:
-        payload = {"questionnaire_items": [], "pref_code_for_add_points": None, "app_version": self._version()}
+    def register(self, token: str, event_id: int, answers: Sequence[Answer] = ()) -> EntryResult:
+        payload = {
+            "questionnaire_items": answer_items(answers),
+            "pref_code_for_add_points": None,
+            "app_version": self._version(),
+        }
         try:
             body = self._request("POST", f"/user/event/apply/{event_id}", token=token, json=payload)
         except _Refused as ex:
@@ -201,19 +243,28 @@ class TcgPlusAccounts:
                 return
         logger.warning("TCG+: more than %d entries; read only those", MAX_ENTRY_PAGES * ENTRIES_PAGE)
 
-    def _has_questionnaire(self, token: str, event_id: int) -> bool:
+    def _questionnaire(self, token: str, event_id: int) -> Questionnaire:
         try:
             body = self._request("GET", f"/user/event/{event_id}/before_application_questionnaire", token=token)
         except _Refused as ex:
             if ex.status == 404:
                 logger.debug("TCG+ event %d has no questionnaire", event_id)
-                return False
-            raise SourceError(f"TCG+ questionnaire of event {event_id}: {ex.reason()}") from ex
+                return Questionnaire()
+            logger.warning("TCG+ questionnaire of event %d refused: %s", event_id, ex.reason())
+            raise
         items = body.get("items")
         if not isinstance(items, list) or not items:
-            return False
+            return Questionnaire()
         logger.info("TCG+ event %d has a questionnaire (%d questions)", event_id, len(items))
-        return True
+        questions, unsupported = [], False
+        for item in sorted(items, key=lambda i: whole_number(i.get("order")) if isinstance(i, dict) else 0):
+            question = _question(event_id, item)
+            if question is None:
+                unsupported = True
+            else:
+                questions.append(question)
+        intro = str(body.get("questionnaire_summary") or "").strip()  # line breaks kept: it can run to paragraphs
+        return Questionnaire(tuple(questions), intro, unsupported)
 
     def _version(self) -> str:
         """The TCG+ app version its site sends with every entry (from its master data, read once)."""
@@ -268,10 +319,60 @@ def account_id(token: str) -> str:
         return ""
 
 
+def answer_items(answers: Sequence[Answer]) -> list[dict[str, str]]:
+    """The answers as the TCG+ site sends them (``questionnaire_items``), sorted by question id."""
+    return [
+        {"id": str(a.question.id), "answer": ",".join(a.values), "title": a.question.title}
+        for a in sorted(answers, key=lambda a: a.question.id)
+    ]
+
+
+def _question(event_id: int, item: Any) -> Question | None:
+    """One questionnaire item; ``None`` when the app can't show it (logged). Raises ``SiteLayoutError``."""
+    if not isinstance(item, dict) or any(item.get(k) in (None, "") for k in ("id", "type", "title")):
+        raise SiteLayoutError(f"TCG+ questionnaire of event {event_id}: a question without id, type or title")
+    try:
+        question_id = int(item["id"])
+    except (TypeError, ValueError) as ex:
+        raise SiteLayoutError(f"TCG+ questionnaire of event {event_id}: question id {item['id']!r}") from ex
+    kind = INPUT_TYPES.get(whole_number(item["type"]))
+    if kind is None:
+        logger.warning(
+            "TCG+ event %d: question %d has an unknown type %r; entry left to the site",
+            event_id,
+            question_id,
+            item["type"],
+        )
+        return None
+    if item.get("sub_questions"):
+        logger.warning(
+            "TCG+ event %d: question %d has follow-up questions; entry left to the site", event_id, question_id
+        )
+        return None
+    options = item.get("answer_list") or []
+    if not isinstance(options, list) or (kind in (QuestionKind.SINGLE, QuestionKind.MULTIPLE) and not options):
+        raise SiteLayoutError(f"TCG+ questionnaire of event {event_id}: question {question_id} has no choices")
+    return Question(question_id, kind, str(item["title"]), bool(item.get("required")), tuple(str(o) for o in options))
+
+
 def _refusal(ex: _Refused) -> EntryResult:
     if TERMS & ex.fields:
         return EntryResult(EntryOutcome.NEEDS_SITE)
+    known = refusals.outcome([code for code, _ in ex.codes])
+    if known is not None:
+        return EntryResult(known)
     return EntryResult(EntryOutcome.REFUSED, ex.reason())
+
+
+def _code(message: str) -> tuple[str, dict[str, Any]]:
+    """A TCG+ message (``"code"`` or ``"code|{json}"``) as its code and the values sent with it."""
+    code, _, raw = message.partition("|")
+    try:
+        values = json.loads(raw) if raw else {}
+    except ValueError:
+        logger.warning("TCG+ message %r: values unreadable", code)
+        values = {}
+    return code.strip(), values if isinstance(values, dict) else {}
 
 
 def _field(body: dict[str, Any], name: str) -> str:

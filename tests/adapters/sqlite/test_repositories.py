@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/10 15:35:15.595683
+Revised: 2026/10/27 22:34:13.101982
 
 SQLite repositories against a real migrated database.
 """
@@ -330,6 +330,10 @@ def test_player_round_trips_every_field(uow):
         phone="600 000 000",
         country="Spain",
         birth_date="2001-04-23",
+        email_alerts=True,
+        alert_email="ana@c.example",
+        telegram_chat_id="77",
+        telegram_alerts=True,
     )
     with uow() as u:
         saved = u.players.save(player)
@@ -700,6 +704,47 @@ def test_migration_0010_lets_notifications_point_at_products_and_keeps_them(tmp_
 def test_migration_0010_downgrades_cleanly(tmp_path):
     engine = _downgraded_to("0009", tmp_path)
     assert "product_id" not in {c["name"] for c in inspect(engine).get_columns("notification")}
+    engine.dispose()
+
+
+def test_migration_0011_keeps_players_with_no_alert_contacts(tmp_path):
+    engine = _migrated_from(
+        "0010",
+        tmp_path,
+        "INSERT INTO player (id, first_name, last_name, bandai_id, username, email, phone_country, phone, country,"
+        " birth_date) VALUES (1, 'Ana', '', '', '', 'a@b.example', '', '', '', '')",
+    )
+    with engine.connect() as c:
+        row = c.execute(text("SELECT email, email_alerts, alert_email, telegram_chat_id FROM player")).one()
+        assert tuple(row) == ("a@b.example", 0, "", "")
+    engine.dispose()
+
+
+def test_migration_0011_downgrades_cleanly(tmp_path):
+    engine = _downgraded_to("0010", tmp_path)
+    columns = {c["name"] for c in inspect(engine).get_columns("player")}
+    assert not {"email_alerts", "alert_email", "telegram_chat_id"} & columns and "email" in columns
+    engine.dispose()
+
+
+def test_migration_0012_switches_telegram_on_for_players_with_a_chat(tmp_path):
+    columns = "id, first_name, last_name, bandai_id, username, email, phone_country, phone, country, birth_date"
+    engine = _migrated_from(
+        "0011",
+        tmp_path,
+        f"INSERT INTO player ({columns}, telegram_chat_id) VALUES (1, 'Ana', '', '', '', '', '', '', '', '', '77')",
+        f"INSERT INTO player ({columns}, telegram_chat_id) VALUES (2, 'Bo', '', '', '', '', '', '', '', '', '')",
+    )
+    with engine.connect() as c:
+        rows = c.execute(text("SELECT first_name, telegram_chat_id, telegram_alerts FROM player ORDER BY id")).all()
+        assert [tuple(r) for r in rows] == [("Ana", "77", 1), ("Bo", "", 0)]
+    engine.dispose()
+
+
+def test_migration_0012_downgrades_cleanly(tmp_path):
+    engine = _downgraded_to("0011", tmp_path)
+    columns = {c["name"] for c in inspect(engine).get_columns("player")}
+    assert "telegram_alerts" not in columns and "telegram_chat_id" in columns
     engine.dispose()
 
 

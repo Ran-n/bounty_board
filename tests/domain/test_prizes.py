@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.697532
-Revised: 2026/10/05 12:50:20.236124
+Revised: 2026/10/27 23:07:13.273775
 
 Prize table helpers.
 """
@@ -12,6 +12,7 @@ from bounty_board.domain.prizes import (
     PRIZES_FIELD,
     PrizePicture,
     PrizeTier,
+    cover,
     describe,
     headline,
     pictures_for,
@@ -40,6 +41,19 @@ def test_pictures_match_items_despite_counts_spacing_and_notes():
     assert pictures_for("Event Pack Vol. 9 x1", gallery) == ("pack.webp", "card.webp")
     assert pictures_for("CS26-27 Top 16 OP15-109 Nico Robinx1", gallery) == ("robin.webp",)
     assert pictures_for("OPCG Booster Pack x6 *Which booster pack may vary", gallery) == ()
+
+
+def test_cover_is_the_highest_placing_prize_with_a_picture():
+    gallery = (PrizePicture("Event Pack", ("pack.webp",)), PrizePicture("Playmat", ("mat.webp", "mat2.webp")))
+    table = (PrizeTier("Top 8", ("Event Pack x1",)), PrizeTier("Champion", ("Trophy", "Playmat x1")))
+    assert cover(table, gallery) == "mat.webp"
+    assert cover((PrizeTier("Top 8", ("Event Pack",)), PrizeTier("Champion", ("Trophy",))), gallery) == "pack.webp"
+
+
+def test_cover_falls_back_to_the_first_picture_or_none():
+    gallery = (PrizePicture("Featured cards", ()), PrizePicture("Featured cards", ("b.webp",)))
+    assert cover((PrizeTier("Champion", ("Trophy",)),), gallery) == "b.webp"
+    assert cover((), ()) == ""
 
 
 def test_unmatched_pictures_are_the_ones_no_item_claims():

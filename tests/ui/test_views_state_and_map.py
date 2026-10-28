@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/10 15:35:16.333261
+Revised: 2026/10/27 19:06:26.258826
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -14,7 +14,11 @@ from unittest.mock import AsyncMock
 
 import flet as ft
 import flet_map as fm
+import msgpack
 import pytest
+from flet.controls.base_control import BaseControl
+from flet.controls.object_patch import ObjectPatch
+from flet.messaging.protocol import configure_encode_object_for_msgpack
 
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.pricing import Money, TicketPrice
@@ -532,6 +536,29 @@ def test_shell_restores_the_last_tab_and_saves_every_filter(fake_page, services,
     services.settings.update(shell.save_into)
     assert services.settings.current.view.events.query == "typed, never left the field"
     assert services.settings.current.view.stores.query == "dragon"
+
+
+def _send(root, before=None) -> str:
+    """What Flet sends the window for ``root`` (all of it the first time, ``before`` None), as Flet works it out."""
+    patch, _, _ = ObjectPatch.from_diff(before, root, control_cls=BaseControl)
+    message = patch.to_message()
+    msgpack.packb(message, default=configure_encode_object_for_msgpack(BaseControl))  # takes Flet's snapshots
+    return str(message)
+
+
+def test_page_updates_skip_hidden_tabs_and_send_their_changes_once_shown(fake_page, services, seeded):
+    shell = Shell(fake_page, services)
+    shell.start()
+    events_tab = TAB_IDS.index("events")
+    shell._show_tab(events_tab)
+    _send(shell.control)
+    shell._show_tab(0)
+    _send(shell.control, shell.control)
+    hidden = shell._tabs[events_tab][2]
+    hidden._search.value = "typed while hidden"
+    assert "typed while hidden" not in _send(shell.control, shell.control)  # a hidden tab isn't diffed
+    shell._show_tab(events_tab)
+    assert "typed while hidden" in _send(shell.control, shell.control)
 
 
 def test_shell_ignores_an_unknown_saved_tab(fake_page, services):

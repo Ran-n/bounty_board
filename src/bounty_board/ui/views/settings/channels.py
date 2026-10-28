@@ -2,24 +2,33 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:13.371864
-Revised: 2026/10/07 10:04:00.907711
+Revised: 2026/10/28 10:35:14.089803
 
 Settings: notification channels (Windows toast, email, Telegram).
 
 Passwords and tokens go to the OS credential store, never to settings.json;
-the fields stay empty and say whether a secret is already saved.
+the fields show the saved one masked, with an eye button to reveal it.
 """
 
+import logging
 from collections.abc import Callable
 
 import flet as ft
 
-from bounty_board.application.ports.notify import NotifyError
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.services import AppServices
 from bounty_board.i18n import t
-from bounty_board.ui import toolkit as tk
-from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting, text_setting
+from bounty_board.ui.views.settings.fields import (
+    Saver,
+    int_setting,
+    saver,
+    section,
+    switch_setting,
+    text_setting,
+)
+from bounty_board.ui.views.telegram_chat import detect_into
+
+logger = logging.getLogger("bounty_board.ui.views.settings.channels")
 
 
 def channels_section(page: ft.Page, services: AppServices) -> ft.Container:
@@ -58,34 +67,23 @@ def channels_section(page: ft.Page, services: AppServices) -> ft.Container:
                 ],
                 wrap=True,
             ),
-            _secret_field(t("settings.channels.app_password"), setup.has_smtp_password, setup.save_smtp_password),
+            _secret_field(t("settings.channels.app_password"), setup.smtp_password, setup.save_smtp_password),
         ],
         spacing=8,
     )
-    chat_id = text_setting(
-        t("settings.channels.chat_id"), current.telegram.chat_id, _ok(saver(settings, "telegram.chat_id")), width=220
-    )
-
-    def detect(_) -> None:
-        try:
-            found = setup.detect_telegram_chat()
-        except NotifyError as ex:
-            tk.show_message(page, t("settings.channels.telegram_unreachable", error=ex), error=True)
-            return
-        if not found:
-            tk.show_message(page, t("settings.channels.no_messages"), error=True)
-            return
-        chat_id.value, chat_id.error = found, None
-        tk.show_message(page, t("settings.channels.chat_found"))
-        page.update()
-
     telegram = ft.Column(
         [
             switch_setting(
                 t("settings.channels.telegram"), current.telegram.enabled, saver(settings, "telegram.enabled")
             ),
-            _secret_field(t("settings.channels.bot_token"), setup.has_telegram_token, setup.save_telegram_token),
-            ft.Row([chat_id, ft.TextButton(t("settings.channels.detect"), icon=ft.Icons.SEARCH, on_click=detect)]),
+            _secret_field(t("settings.channels.bot_token"), setup.telegram_token, setup.save_telegram_token),
+            _chat_row(
+                page,
+                t("settings.channels.chat_id"),
+                current.telegram.chat_id,
+                _ok(saver(settings, "telegram.chat_id")),
+                setup.find_telegram_chat,
+            ),
         ],
         spacing=8,
     )
@@ -100,7 +98,7 @@ def channels_section(page: ft.Page, services: AppServices) -> ft.Container:
     )
 
 
-def _ok(save: Callable[[object], None]) -> Callable[[str], None]:
+def _ok(save: Callable[[object], None]) -> Saver:
     """Adapt a plain setter to a text field saver that never rejects."""
 
     def wrapped(text: str) -> None:
@@ -109,18 +107,32 @@ def _ok(save: Callable[[object], None]) -> Callable[[str], None]:
     return wrapped
 
 
-def _secret_field(label: str, is_saved: Callable[[], bool], store: Callable[[str], None]) -> ft.TextField:
+def _chat_row(page: ft.Page, label: str, value: str, save: Saver, find: Callable[[], str]) -> ft.Row:
+    """A chat ID field and a Detect button that fills it with the chat of the last message to the bot (and saves)."""
+    field = text_setting(label, value, save, width=260)
+    detect = ft.TextButton(t("settings.channels.detect"), icon=ft.Icons.SEARCH, on_click=detect_into(page, field, find))
+    return ft.Row([field, detect])
+
+
+def _secret_field(label: str, read: Callable[[], str], store: Callable[[str], None]) -> ft.TextField:
+    """The saved secret, masked until the eye button shows it; editing it saves the new one."""
+    saved, helper = "", None
     try:
-        hint = t("settings.secret.saved") if is_saved() else t("settings.secret.not_saved")
+        saved = read()
+        hint = t("settings.secret.not_saved")
+        helper = t("settings.secret.saved") if saved else None
     except SecretVaultError as ex:
-        hint = t("settings.secret.unavailable", error=ex)
+        logger.error("reading a saved secret failed: %s", ex)
+        hint = t("settings.secret.unavailable")
 
     def save(text: str) -> str | None:
         try:
             store(text.strip())
         except SecretVaultError as ex:
-            return t("settings.secret.save_failed", error=ex)
+            logger.error("saving a secret failed: %s", ex)
+            return t("settings.secret.save_failed")
         return None
 
-    field = text_setting(label, "", save, hint=hint, password=True)
+    field = text_setting(label, saved, save, hint=hint, password=True)
+    field.helper = helper
     return field

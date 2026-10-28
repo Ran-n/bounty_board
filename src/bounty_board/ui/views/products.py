@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/10/19 17:03:29.298322
+Revised: 2026/10/28 09:30:06.824671
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -31,6 +31,7 @@ import threading
 import flet as ft
 
 from bounty_board.application.clock import local_date
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.products import ProductView
 from bounty_board.application.services import AppServices
@@ -60,6 +61,8 @@ class ProductsView:
         self._s = services
         self._products: list[ProductView] = []
         self._cards = CardCache()
+        self._grids: dict[str, ft.ResponsiveRow] = {}
+        """One grid per group, kept between renders: under a new grid every tile would be sent to the window again."""
         saved = services.settings.current.view.products
         self._open: int | None = saved.open_product
         self._picked = ""
@@ -205,7 +208,8 @@ class ProductsView:
         controls: list[ft.Control] = []
         for title, group in groups:
             if group:
-                grid = ft.ResponsiveRow([self._cached(v, now, today) for v in group], spacing=10, run_spacing=10)
+                grid = self._grids.setdefault(title, ft.ResponsiveRow(spacing=10, run_spacing=10))
+                grid.controls = [self._cached(v, now, today) for v in group]
                 controls += [tk.section_title(f"{title} · {len(group)}"), grid]
         self._list.controls = controls
         self._cards.done()
@@ -242,10 +246,11 @@ class ProductsView:
         try:
             pictures = self._s.products.details(link).pictures
         except SourceError as ex:
-            problem = str(ex) or type(ex).__name__
+            logger.info("product page %s not read: %s", link, ex)
+            problem = failure_text(ex, Source.OFFICIAL_SITE)
         except Exception as ex:  # a bug: logged in full, and the page says so instead of reading forever
             logger.exception("product page %s failed", link)
-            problem = f"{type(ex).__name__}: {ex}"
+            problem = failure_text(ex, Source.OFFICIAL_SITE)
 
         async def show() -> None:
             self._loading.discard(link)

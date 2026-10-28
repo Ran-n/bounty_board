@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/10/07 10:04:01.487340
+Revised: 2026/10/28 09:30:07.391050
 """
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
@@ -83,11 +83,11 @@ def test_missed_venues_warn_once_per_page_and_fail_every_run(wired, caplog):
     first_run(wired)
     wired.source.missed[REG_URL] = 2
     report = wired.check.run()
-    assert "2 venue(s) not read on " + REG_URL in report.outcome.error
+    assert "2 venues on “Regionals A” couldn't be read." in report.outcome.error
     [n] = [n for n in wired.board.notifications() if n.kind == "site_warning"]
     assert n.link == REG_URL
     report = wired.check.run()
-    assert "not read" in report.outcome.error  # still reported, and logged, every run...
+    assert "couldn't be read" in report.outcome.error  # still reported, and logged, every run...
     assert caplog.text.count("could not be parsed") == 2
     assert [n.kind for n in wired.board.notifications()].count("site_warning") == 1  # ...but alerted once
 
@@ -101,7 +101,7 @@ def test_missed_venues_are_alerted_on_the_first_run_too(wired):
 def test_page_listing_nothing_with_venues_named_is_a_problem(wired):
     first_run(wired, [])
     wired.source.missed[REG_URL] = 1
-    assert "not read" in wired.check.run().outcome.error
+    assert "1 venue on “Regionals A” couldn't be read." in wired.check.run().outcome.error
 
 
 def test_changes_and_removals(wired, clock):
@@ -132,22 +132,30 @@ def test_alert_toggles_are_respected(wired, settings):
 def test_site_layout_change_alerts_and_fails_run(wired):
     wired.source.pages = SiteLayoutError("no cards")
     report = wired.check.run()
-    assert not report.outcome.ok and report.outcome.error == "no cards"
-    assert kinds(wired.board) == ["site_warning"]
+    layout = "The One Piece site sent an answer the app doesn't understand; the site may have changed."
+    assert not report.outcome.ok and report.outcome.error.startswith(layout)
+    assert kinds(wired.board) == ["site_warning"] and wired.board.notifications()[0].body.startswith(layout)
 
 
 def test_network_failure_fails_quietly(wired):
     wired.source.pages = SourceError("offline")
     report = wired.check.run()
     assert not report.outcome.ok and wired.board.notifications() == []
-    assert wired.board.last_run().outcome.error == "offline"
+    assert (
+        wired.board.last_run().outcome.error
+        == "Couldn't reach the One Piece site. Check the internet connection and try again in a while."
+    )
 
 
 def test_failed_regionals_page_is_reported_but_others_continue(wired):
     first_run(wired)
     wired.source.regionals[REG_URL] = SourceError("timeout")
     report = wired.check.run()
-    assert report.outcome.ok and "timeout" in report.outcome.error
+    assert (
+        report.outcome.ok
+        and report.outcome.error
+        == "Regionals A: Couldn't reach the One Piece site. Check the internet connection and try again in a while."
+    )
     assert wired.board.regionals()[0].removed_at is None
 
 
@@ -155,7 +163,7 @@ def test_empty_regionals_page_never_wipes_known_events(wired):
     first_run(wired)
     wired.source.regionals[REG_URL] = []
     report = wired.check.run()
-    assert "no regionals parsed" in report.outcome.error
+    assert "No tournaments could be read on “Regionals A”, which listed some before" in report.outcome.error
     assert wired.board.regionals()[0].removed_at is None
 
 

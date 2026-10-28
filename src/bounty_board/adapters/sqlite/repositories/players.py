@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.747944
-Revised: 2026/10/05 14:30:45.795488
+Revised: 2026/10/27 22:34:12.706858
 
 Saved players.
 """
@@ -53,4 +53,8 @@ def _player(row: PlayerRow) -> Player:
         phone=row.phone,
         country=row.country,
         birth_date=row.birth_date,
+        email_alerts=row.email_alerts,
+        alert_email=row.alert_email,
+        telegram_chat_id=row.telegram_chat_id,
+        telegram_alerts=row.telegram_alerts,
     )
