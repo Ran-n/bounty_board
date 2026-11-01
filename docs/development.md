@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/10/27 16:38:16.242761 )
+[//]: # (+ Revised: 	2026/11/01 17:05:12.615115 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -23,7 +23,7 @@ Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your rea
 
 ```powershell
 uv run pytest            # everything
-uv run pytest --cov      # with coverage; fails under 98% (fail_under in pyproject.toml: raise it as coverage grows)
+uv run pytest --cov      # with coverage; fails under 99% (fail_under in pyproject.toml: raise it as coverage grows)
 uv run pytest -m regression  # the pinned bug fixes (each fails on the code before its fix)
 uv run pytest -m ui      # only the Flet widget-tree tests
 uv run pytest -m live    # contract test against the real official site, events and product list (needs the network; not in "everything")
@@ -83,10 +83,10 @@ uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw
 
 ## Packaging
 
-`flet build` reads `[tool.flet]` in `pyproject.toml` and runs `src/main.py`, which starts the same app as `bounty-board`:
+`flet build` reads `[tool.flet]` in `pyproject.toml` and runs `src/main.py`, which starts the same app as `bounty-board`. The Flet command line lives in the `build` dependency group, which `uv sync` leaves out: installed, its click/rich/pygments made httpx load its own command line on every start, seconds of a cold start from a spinning disk.
 
 ```powershell
-uv run flet build windows
+uv run --group build flet build windows
 ```
 
 The TCG+ sign-in window is pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board` from source, the built executable itself when packaged). That copy takes no instance lock and shows only the window. The same window, started with a `visit` (token and page) in its settings, shows an event's TCG+ page signed in as a player, to cancel an entry TCG+ won't take from the app. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
@@ -95,7 +95,7 @@ Ticket pages behind a bot wall are read the same way, in a hidden window started
 
 ## Database migrations
 
-The app upgrades its database on start-up. To add a migration after changing `adapters/sqlite/tables.py`:
+The app upgrades its database on start-up. A database already at the newest revision is recognised by comparing its `alembic_version` with the `revision`/`down_revision` lines of the migration files, without loading Alembic; keep those two lines as plain string literals (`revision: str = "0013"`), or every start falls back to Alembic and logs a warning. To add a migration after changing `adapters/sqlite/tables.py`:
 
 ```powershell
 uv run alembic -x db=path\to\bounty_board.db revision --autogenerate -m "describe change"

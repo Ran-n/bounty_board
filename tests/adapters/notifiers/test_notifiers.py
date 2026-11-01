@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.188001
-Revised: 2026/10/28 10:35:15.434195
+Revised: 2026/11/01 17:05:18.729884
 """
 
 import json
@@ -239,12 +239,36 @@ def test_telegram_without_token():
 @respx.mock
 def test_find_chat_id_uses_latest_message(telegram):
     updates = [
-        {"update_id": 1, "message": {"chat": {"id": 11}}},
+        {"update_id": 1, "message": {"chat": {"id": 11, "type": "private"}}},
         {"update_id": 2, "edited_message": {}},
-        {"update_id": 3, "message": {"chat": {"id": 33}}},
+        {"update_id": 3, "message": {"chat": {"id": 33, "type": "private"}}},
     ]
     respx.post(API.format(token=TOKEN, method="getUpdates")).respond(200, json={"ok": True, "result": updates})
     assert telegram.find_chat_id() == "33"
+
+
+@pytest.mark.regression
+@respx.mock
+def test_find_chat_id_prefers_a_private_chat_to_newer_groups(telegram):
+    """The newest chat of any kind was taken, so a group's ID could be saved over the user's own chat."""
+    updates = [
+        {"update_id": 1, "message": {"chat": {"id": 11, "type": "private"}}},
+        {"update_id": 2, "message": {"chat": {"id": -100, "type": "supergroup"}}},
+        {"update_id": 3, "message": {"chat": {"id": -200, "type": "group"}}},
+    ]
+    respx.post(API.format(token=TOKEN, method="getUpdates")).respond(200, json={"ok": True, "result": updates})
+    assert telegram.find_chat_id() == "11"
+
+
+@respx.mock
+def test_find_chat_id_takes_the_newest_group_when_no_private_chat_wrote(telegram):
+    """Players sharing one chat (a family's group) get their alerts there: a group alone is still found."""
+    updates = [
+        {"update_id": 1, "message": {"chat": {"id": -100, "type": "supergroup"}}},
+        {"update_id": 2, "message": {"chat": {"id": -200, "type": "group"}}},
+    ]
+    respx.post(API.format(token=TOKEN, method="getUpdates")).respond(200, json={"ok": True, "result": updates})
+    assert telegram.find_chat_id() == "-200"
 
 
 @respx.mock
@@ -381,3 +405,54 @@ def test_telegram_wont_wait_minutes_for_its_rate_limit():
     with httpx.Client() as client, pytest.raises(NotifyError):
         _telegram(sleeps, client).send(MSG, telegram_settings())
     assert sleeps == [] and route.call_count == 1
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    "error",
+    [smtplib.SMTPRecipientsRefused({"ana@x.test": (550, b"no")}), smtplib.SMTPSenderRefused(550, b"no", "ana@x.test")],
+)
+def test_email_refusal_log_keeps_the_addresses_out(error, caplog):
+    """The log used to carry the SMTP exception in full, which quotes the players' addresses."""
+    vault = FakeVault()
+    vault.set(SMTP_PASSWORD, "x")
+    smtp = MagicMock()
+    smtp.return_value.__enter__.return_value.send_message.side_effect = error
+    with pytest.raises(NotifyError):
+        EmailNotifier(vault, smtp).send(MSG, email_settings())
+    assert type(error).__name__ in caplog.text and "ana@x.test" not in caplog.text
+
+
+@pytest.mark.regression
+def test_a_line_break_in_the_subject_collapses_to_a_space():
+    """A line break in the headline (scraped text) used to make EmailMessage raise a bare ValueError."""
+    vault = FakeVault()
+    vault.set(SMTP_PASSWORD, "x")
+    smtp = MagicMock()
+    EmailNotifier(vault, smtp).send(Message("Bounty\r\nBoard:  2\nupdates", (), "body", ""), email_settings())
+    sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+    assert sent["Subject"] == "Bounty Board: 2 updates"
+
+
+@pytest.mark.regression
+def test_a_line_break_in_the_recipient_is_a_notify_error(caplog):
+    """A line break in an address used to escape as a ValueError instead of a NotifyError."""
+    vault = FakeVault()
+    vault.set(SMTP_PASSWORD, "x")
+    smtp = MagicMock()
+    with pytest.raises(NotifyError, match="message couldn't be built"):
+        EmailNotifier(vault, smtp).send_to("ana@x.test\r\nBcc: z@x.test", MSG, email_settings())
+    smtp.assert_not_called()
+    assert "ana@x.test" not in caplog.text
+
+
+def test_telegram_vault_failure_is_notify_error(caplog):
+    vault = MagicMock()
+    vault.get.side_effect = SecretVaultError("locked")
+    with (
+        httpx.Client() as client,
+        caplog.at_level(logging.ERROR, "bounty_board.adapters.notifiers.telegram"),
+        pytest.raises(NotifyError, match="couldn't be read from Windows Credential Manager"),
+    ):
+        TelegramNotifier(vault, client).send(MSG, telegram_settings())
+    assert "locked" in caplog.text

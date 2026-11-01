@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.542042
-Revised: 2026/10/27 12:15:26.043976
+Revised: 2026/11/01 17:05:24.369784
 
 Stores tab and the Store events settings section, built on real data.
 """
 
 import datetime as dt
+from dataclasses import replace
 from types import SimpleNamespace
 
 import flet as ft
@@ -19,7 +20,7 @@ from bounty_board.domain.pricing import Money
 from bounty_board.ui.views.alerts import ICONS
 from bounty_board.ui.views.radius_filter import LABEL_WIDTH, RADIUS_STEPS_KM
 from bounty_board.ui.views.settings import SettingsView
-from bounty_board.ui.views.stores import StoresView
+from bounty_board.ui.views.stores import StoresView, _day_title
 from tests.fakes import FAR, HOME, MADRID, TOWN, store_event
 from tests.ui.conftest import catalog, needs_windows_fonts, text_width, texts, walk
 
@@ -545,3 +546,42 @@ def test_the_radius_label_fits_on_one_line_in_every_language(language):
     """ "A menos de 500 km" (es, gl) used to be wider than its 100 px label and wrap under the slider."""
     text = catalog(language)["stores"]["radius"]
     assert max(text_width(language, text.format(km=km), 13) for km in RADIUS_STEPS_KM) <= LABEL_WIDTH
+
+
+@pytest.fixture
+def quiet(wired, settings):
+    """A store event with no website and no known position, seen long before (so neither new nor changed)."""
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(replace(store_event(1, where=None), store_link=""))
+    wired.stores.update()
+    return wired
+
+
+def _website_buttons(view):
+    return [c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == "Website"]
+
+
+def test_a_store_without_a_website_or_position_has_neither_on_its_card_or_page(fake_page, services, quiet):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    assert not _website_buttons(view)
+    _open_store(view, "Dragon Cards")
+    assert not _website_buttons(view)
+    assert not [c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Distance from home"]
+
+
+def test_the_new_badge_goes_after_a_week(fake_page, services, stocked, clock):
+    view = StoresView(fake_page, services)
+    view.refresh()
+    _open_store(view, "Dragon Cards")
+    assert "NEW" in texts(view.control)
+    clock.advance(days=8)  # the event is over by now, and its store page still lists it
+    view.refresh()
+    assert "Past events" in [t.capitalize() for t in texts(view.control)] and "NEW" not in texts(view.control)
+
+
+def test_days_are_named_today_and_tomorrow_then_by_weekday():
+    today = dt.date(2026, 10, 4)
+    assert _day_title(today, today) == "Today · Sun 04 Oct"
+    assert _day_title(today + dt.timedelta(days=1), today) == "Tomorrow · Mon 05 Oct"
+    assert _day_title(today + dt.timedelta(days=2), today) == "Tuesday 06 October"

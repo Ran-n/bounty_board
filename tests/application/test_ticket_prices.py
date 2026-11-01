@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.573449
-Revised: 2026/10/05 14:34:23.852629
+Revised: 2026/11/01 17:05:21.809488
 
 Entry prices: automatic lookups after a check.
 """
@@ -76,3 +76,20 @@ def test_refresh_updates_a_known_price(wired):
     wired.ticket_pages.pages = {"https://t.test/a": "Price €42"}
     wired.prices.refresh(threading.Event())
     assert prices(wired)["https://t.test/a"].money == Money(4200, "EUR")
+
+
+def test_ticket_pages_are_read_side_by_side(wired, monkeypatch):
+    seed(wired, regional(link="https://t.test/a"), regional(organizer="B", link="https://t.test/b"))
+    wired.ticket_pages.pages = {"https://t.test/a": "Ticket €38", "https://t.test/b": "Ticket €40"}
+    barrier, read = threading.Barrier(2), wired.ticket_pages.read
+
+    def waiting(url):
+        barrier.wait(timeout=5)  # one page after the other would break the barrier
+        return read(url)
+
+    monkeypatch.setattr(wired.ticket_pages, "read", waiting)
+    assert wired.prices.refresh(threading.Event()) == 2
+    assert {link: p.money.label() for link, p in prices(wired).items()} == {
+        "https://t.test/a": "€38",
+        "https://t.test/b": "€40",
+    }

@@ -2,8 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.774799
-Revised: 2026/10/27 22:36:18.990105
+Revised: 2026/11/01 17:05:20.985948
 """
+
+import threading
+
+import pytest
 
 from bounty_board.application.dispatch import Dispatcher, compose
 from bounty_board.application.ports.notify import NotifyError
@@ -88,3 +92,49 @@ def test_a_failed_alert_message_is_recorded_on_that_alert_only(uow, settings, cl
     by_title = {n.title: n.deliveries for n in wired.board.notifications()}
     assert [d.ok for d in by_title[batch[0].headline]] == [False]
     assert [d.ok for d in by_title[batch[1].headline]] == [True]
+
+
+def _meeting(barrier, notifier, method="send"):
+    """``notifier``'s ``method`` waits for the other channels: one channel after another breaks the barrier."""
+    original = getattr(notifier, method)
+
+    def waiting(*args, **kwargs):
+        barrier.wait(timeout=5)
+        return original(*args, **kwargs)
+
+    setattr(notifier, method, waiting)
+
+
+def test_channels_are_sent_to_side_by_side_and_reported_in_their_order(uow, settings, clock, wired):
+    toast, email, chat = FakeNotifier("toast"), FakeNotifier("email"), FakeNotifier("telegram")
+    barrier = threading.Barrier(3)
+    for notifier in (toast, email, chat):
+        _meeting(barrier, notifier)
+    result = Dispatcher(uow, [toast, email, chat], settings, clock, EVENTS_URL).dispatch([alerts.test()])
+    assert [(d.channel, d.ok) for d in result.deliveries] == [("toast", True), ("email", True), ("telegram", True)]
+
+
+def test_a_per_alert_channel_keeps_its_messages_in_order_while_others_send(uow, settings, clock, wired):
+    chat, email = FakeNotifier("telegram", per_alert=True), FakeNotifier("email")
+    first, second = alerts.new_product(product()), alerts.test()
+    Dispatcher(uow, [chat, email], settings, clock, EVENTS_URL).dispatch([first, second])
+    assert [m.headlines for m in chat.sent] == [(first.headline,), (second.headline,)]
+
+
+class _Broken(FakeNotifier):
+    """A notifier with a bug: it raises something other than ``NotifyError``."""
+
+    def send(self, message, settings):
+        raise RuntimeError("notifier bug")
+
+
+@pytest.mark.regression
+def test_a_notifier_bug_is_recorded_and_the_other_channels_deliveries_kept(uow, settings, clock, wired, caplog):
+    """Sent side by side, a channel's bug raised out of the dispatch: the other channels' messages went out but
+    were never recorded on their alerts."""
+    good = FakeNotifier("toast")
+    result = Dispatcher(uow, [_Broken("email"), good], settings, clock, EVENTS_URL).dispatch([alerts.test()])
+    assert [(d.channel, d.ok) for d in result.deliveries] == [("email", False), ("toast", True)]
+    assert result.failures[0].error == "Something went wrong inside the app. The details are in the log."
+    assert len(good.sent) == 1 and len(wired.board.notifications()[0].deliveries) == 2
+    assert "email delivery failed" in caplog.text and "RuntimeError: notifier bug" in caplog.text

@@ -2,14 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/10/27 12:16:33.916712
+Revised: 2026/11/01 17:05:20.520096
 """
 
+import importlib.util
 import logging
 import socket
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -384,7 +386,19 @@ def test_tray_thread_that_will_not_stop_is_logged(monkeypatch, caplog):
     tray._icon._stopped.set()
 
 
-def test_tray_tooltip_is_cut_to_what_windows_shows(monkeypatch):
-    tray = _tray(monkeypatch)
-    tray.set_tooltip("x" * 300)
-    assert tray._icon.title == "x" * 120
+def test_releasing_an_instance_that_never_acquired_is_harmless(tmp_path):
+    SingleInstance(tmp_path / "z.lock").release()
+
+
+def test_off_windows_the_lock_is_a_non_blocking_flock(monkeypatch, tmp_path):
+    calls = []
+    fake = SimpleNamespace(LOCK_EX=2, LOCK_NB=4, LOCK_UN=8, flock=lambda fd, how: calls.append((fd, how)))
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setitem(sys.modules, "fcntl", fake)
+    spec = importlib.util.spec_from_file_location("single_instance_posix", single_instance.__file__)
+    posix = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(posix)
+    with open(tmp_path / "p.lock", "a+b") as handle:
+        posix._lock(handle)
+        posix._unlock(handle)
+    assert [how for _, how in calls] == [2 | 4, 8]

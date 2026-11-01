@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.862795
-Revised: 2026/10/07 16:17:24.054817
+Revised: 2026/11/01 17:05:12.967520
 
 Venue geocoding through OpenStreetMap Nominatim.
 
@@ -23,13 +23,13 @@ import time
 
 import httpx
 
+from bounty_board.adapters.http_identity import GEOCODER_USER_AGENT
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.domain.geo import Coordinates, Place
 
 logger = logging.getLogger("bounty_board.adapters.nominatim.geocoder")
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "bounty_board/0.1 (event watcher; ran.hash@proton.me)"
 MIN_INTERVAL_S = 1.1
 
 
@@ -59,7 +59,7 @@ class NominatimGeocoder:
                 response = self._client.get(
                     NOMINATIM_URL,
                     params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 1},
-                    headers={"User-Agent": USER_AGENT},
+                    headers={"User-Agent": GEOCODER_USER_AGENT},
                     timeout=20,
                 )
                 response.raise_for_status()
@@ -71,9 +71,13 @@ class NominatimGeocoder:
                 self._last_request = time.monotonic()
         if not results:
             return None
-        best = results[0]
-        country = str((best.get("address") or {}).get("country_code", "")).upper()
-        return Place(Coordinates(float(best["lat"]), float(best["lon"])), country)
+        try:
+            best = results[0]  # an error object instead of a list has no 0
+            country = str((best.get("address") or {}).get("country_code", "")).upper()
+            return Place(Coordinates(float(best["lat"]), float(best["lon"])), country)
+        except (KeyError, IndexError, TypeError, AttributeError, ValueError) as ex:
+            logger.warning("geocoding %r gave an unreadable answer: %s: %s", query, type(ex).__name__, ex)
+            raise GeocodeError(f"unreadable answer from Nominatim ({type(ex).__name__}: {ex})") from ex
 
 
 def candidate_queries(venue: str) -> list[str]:

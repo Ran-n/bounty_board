@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/10/27 22:34:13.101982
+Revised: 2026/11/01 17:05:19.330280
 
 SQLite repositories against a real migrated database.
 """
@@ -761,3 +761,31 @@ def test_stats_count_rows_without_loading_them(uow):
         counts = u.stats.counts()
     assert (counts.tournaments, counts.store_events, counts.products, counts.players) == (2, 0, 0, 1)
     assert counts.unread_alerts == 1  # the two read ones don't count
+
+
+def test_a_finished_run_without_a_verdict_has_no_outcome(uow, engine):
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO check_run (started_at, finished_at, pages_found, regionals_found, alerts, error,"
+                " store_events_found) VALUES (:at, :at, 0, 0, 0, '', 0)"
+            ),
+            {"at": "2026-01-01 00:00:00.000000"},
+        )
+    with uow() as u:
+        run = u.runs.last()
+    assert run is not None and run.outcome is None and run.finished_at is not None
+
+
+def test_a_store_event_in_a_fixed_offset_is_stored_as_utc_and_comes_back_at_the_same_moment(uow):
+    e = store_event(starts_at=dt.datetime(2026, 10, 10, 17, 0, tzinfo=dt.UTC))
+    _store_diff(uow, e)
+    with uow() as u:
+        assert u.store_events.stored()[e.id].event.starts_at == e.starts_at
+
+
+def test_leaving_a_unit_of_work_twice_is_harmless(uow):
+    work = uow()
+    with work:
+        pass
+    work.__exit__(None, None, None)

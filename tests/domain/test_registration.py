@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.195463
-Revised: 2026/10/04 16:56:06.129922
+Revised: 2026/11/01 17:05:22.630784
 """
 
 import datetime as dt
@@ -11,7 +11,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from bounty_board.domain.registration import find_registration_note, parse_registration_opening
+from bounty_board.domain.registration import (
+    OPENING_GRACE,
+    find_registration_note,
+    opening_due,
+    parse_registration_opening,
+)
 
 TODAY = dt.date(2026, 7, 1)
 EVENT = dt.date(2026, 9, 5)
@@ -68,3 +73,47 @@ def test_find_note_none():
 def test_never_raises(note):
     result = parse_registration_opening("Registration begins " + note, EVENT, TODAY)
     assert result is None or result.tzinfo is dt.UTC
+
+
+@pytest.mark.regression
+def test_a_coming_opening_without_a_year_or_event_date_is_this_year():
+    """Read in November with no event date, "1 December" was taken as last December, so it never alerted."""
+    assert parse_registration_opening("Registration begins 1 December", None, dt.date(2026, 11, 2)) == utc(2026, 12, 1)
+
+
+def test_an_opening_without_a_year_or_event_date_is_the_one_nearest_today():
+    assert parse_registration_opening("Registration begins 3 January", None, dt.date(2026, 12, 20)) == utc(2027, 1, 3)
+    assert parse_registration_opening("Registration begins 20 December", None, dt.date(2027, 1, 3)) == utc(2026, 12, 20)
+
+
+def test_a_29_february_without_a_year_or_event_date_lands_on_a_leap_year():
+    assert parse_registration_opening("Registration begins 29 February", None, dt.date(2027, 11, 2)) == utc(2028, 2, 29)
+
+
+OPENS = dt.datetime(2026, 8, 1, 10, tzinfo=dt.UTC)
+
+
+@pytest.mark.parametrize(
+    ("now", "due"),
+    [
+        (OPENS - dt.timedelta(minutes=31), False),
+        (OPENS - dt.timedelta(minutes=30), True),
+        (OPENS, True),
+        (OPENS + OPENING_GRACE, True),
+        (OPENS + OPENING_GRACE + dt.timedelta(seconds=1), False),
+    ],
+)
+def test_an_opening_is_due_from_the_lead_until_the_grace_runs_out(now, due):
+    assert opening_due(OPENS, dt.timedelta(minutes=30), now) is due
+
+
+@pytest.mark.parametrize(
+    ("note", "expected"),
+    [
+        ("Registration begins 5 players, 10 August", utc(2026, 8, 10)),  # "5 players" is not a date
+        ("Registration begins 2 August for 16 players at 9AM", utc(2026, 8, 2, 9)),  # a bare number is not a time
+        ("Registration begins 2 August 25:61 or 10:30", utc(2026, 8, 2, 10, 30)),  # an impossible time is skipped
+    ],
+)
+def test_words_and_numbers_that_look_like_dates_and_times_are_skipped(note, expected):
+    assert parse_registration_opening(note, EVENT, TODAY) == expected

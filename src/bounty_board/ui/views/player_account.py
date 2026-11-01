@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/10/28 10:35:14.400158
+Revised: 2026/11/01 17:05:17.182744
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -33,10 +33,11 @@ from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.views.settings.fields import text_setting
+from bounty_board.ui.background import run_off_ui
 
 logger = logging.getLogger("bounty_board.ui.views.player_account")
 WINDOW_THREAD = "bounty-board-sign-in-window"
+TOKEN_THREAD = "bounty-board-sign-in-token"
 
 
 class AccountRows:
@@ -139,26 +140,58 @@ class AccountRows:
         self._s.entries.close_sign_in_window()  # the worker then clears the waiting state
 
     def _token_field(self, player: Player) -> ft.TextField:
-        def paste(text: str) -> str | None:
-            if not text.strip():
-                return None
-            try:
-                account = self._s.entries.sign_in_with_token(player.id, text)
-            except SignedOutError:
-                return t("players.tcg_plus.token_refused")
-            except AccountTakenError as ex:
-                return self._taken_text(player, ex)
-            except (SourceError, SecretVaultError) as ex:
-                logger.warning("TCG+ sign-in of player %d with a token failed: %s", player.id, ex)
-                return t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
+        """The token field: the token is checked with TCG+ when Enter is pressed or focus leaves, on a thread of
+        its own, the field dimmed meanwhile. Enter fires both events, and a token TCG+ turned down stays turned
+        down until it is edited, so each token is sent once; one that failed for another reason (no connection)
+        is sent again on the next Enter or blur."""
+        field = ft.TextField(
+            label=t("players.tcg_plus.token"),
+            hint_text=t("players.tcg_plus.token_hint"),
+            password=True,
+            can_reveal_password=True,
+            dense=True,
+        )
+        asked = {"token": "", "busy": False}
+
+        def done(account: TcgPlusAccount | None, error: Exception | None) -> None:
+            asked["busy"] = False
+            field.disabled = False
+            if error is not None:
+                if not isinstance(error, (SignedOutError, AccountTakenError)):
+                    asked["token"] = ""  # not turned down (offline, the vault): the same token can be tried again
+                field.error = self._token_problem(player, error)
+                field.update()
+                return
             self._token_open.discard(player.id)
             tk.show_message(self._page, _done_text(player, account))
             self._rerender()
-            return None
 
-        return text_setting(
-            t("players.tcg_plus.token"), "", paste, hint=t("players.tcg_plus.token_hint"), password=True, width=None
-        )
+        def commit(_) -> None:
+            token = field.value or ""
+            if not token.strip() or asked["busy"] or token == asked["token"]:
+                return
+            asked["token"], asked["busy"] = token, True
+            field.error, field.disabled = None, True
+            field.update()
+            run_off_ui(
+                self._page,
+                TOKEN_THREAD,
+                lambda: self._s.entries.sign_in_with_token(player.id, token),
+                done,
+                expected=(SignedOutError, AccountTakenError, SourceError, SecretVaultError),
+            )
+
+        field.on_blur = commit
+        field.on_submit = commit
+        return field
+
+    def _token_problem(self, player: Player, error: Exception) -> str:
+        """Under the token field: why the token wasn't taken."""
+        if isinstance(error, SignedOutError):
+            return t("players.tcg_plus.token_refused")
+        if isinstance(error, AccountTakenError):
+            return self._taken_text(player, error)
+        return t("players.tcg_plus.failed", error=failure_text(error, Source.TCG_PLUS))
 
     def _toggle_token(self, player: Player) -> None:
         self._token_open ^= {player.id}

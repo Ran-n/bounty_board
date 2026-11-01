@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:47:18.977185
-Revised: 2026/10/27 11:34:35.873307
+Revised: 2026/11/01 17:05:23.535739
 
 All events tab: both orders (soon to happen in dated groups, recently published), the level chips, and
 the order and levels remembered between runs.
@@ -115,3 +115,27 @@ def test_no_level_picked_says_nothing_matches(fake_page, services, listed):
     view.refresh()
     view._levels.toggle(ALL)
     assert "No events match." in texts(view.control)
+
+
+def _badge_texts(view, today, title) -> list[str]:
+    tracked = next(p for _, group in view.visible(today) for p in group if p.page.title == title)
+    return texts(view._card(tracked, view._s.board.now()))
+
+
+def test_a_card_shows_new_and_changed_only_while_they_are_recent(fake_page, services, listed, clock):
+    view = EventsView(fake_page, services)
+    view.refresh()
+    assert "NEW" in _badge_texts(view, clock().date(), STORE.title)
+    clock.advance(days=30)  # long past the "recent" window: neither badge any more
+    badges = _badge_texts(view, clock().date(), STORE.title)
+    assert "NEW" not in badges and "CHANGED" not in badges
+
+
+def test_a_card_shows_changed_after_a_page_changed(fake_page, services, listed, clock):
+    clock.advance(days=1)
+    moved = page(STORE.url, STORE.title, "Tournament", "October 1 – 15, 2026")
+    listed.source.pages = [moved, SHOP, CUP, FINALS, OLD, TBA]
+    listed.check.run()
+    view = EventsView(fake_page, services)
+    view.refresh()
+    assert "CHANGED" in _badge_texts(view, clock().date(), STORE.title)

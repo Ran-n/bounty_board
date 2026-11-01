@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/10/27 23:07:13.099768
+Revised: 2026/11/01 17:05:16.018484
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from bounty_board.domain import products, store_events
-from bounty_board.domain.dates import parse_date_range
+from bounty_board.domain.dates import parse_period
 from bounty_board.domain.events import REGIONAL, EventPage, FieldChange, Regional, city_of
 from bounty_board.domain.products import Product, category_label
 from bounty_board.domain.store_events import StoreEvent, fee_text
@@ -146,8 +146,7 @@ def regional_removed(regional_id: int, r: Regional, today: dt.date, tournament: 
 
 
 def reminder(regional_id: int, r: Regional, days_left: int, tournament: str = REGIONAL) -> Alert:
-    when = t("alert.today") if days_left == 0 else t("alert.in_days", days=days_left)
-    return _regional_alert(AlertKind.REMINDER, t("alert.label.soon", when=when), regional_id, r, tournament)
+    return _regional_alert(AlertKind.REMINDER, t("alert.label.soon", when=_when(days_left)), regional_id, r, tournament)
 
 
 def registration_opening(regional_id: int, r: Regional, opens_at: dt.datetime, tournament: str = REGIONAL) -> Alert:
@@ -308,9 +307,12 @@ def _page_detail(heading: str, page: EventPage, extra: Sequence[str] = ()) -> st
 
 
 def ended_on(dates: str, today: dt.date) -> dt.date | None:
-    """Last day of ``dates`` when that is ``today`` or earlier; ``None`` if still running or unreadable."""
-    span = parse_date_range(dates)
-    return span.end if span and span.end <= today else None
+    """Last day of ``dates`` when that is ``today`` or earlier; ``None`` if still running, open-ended or unreadable.
+
+    To the month when the text names no days ("Sep – Oct, 2026", as event pages often say): those pages used to
+    be reported as removed, behind the removals switch, when they had simply ended."""
+    period = parse_period(dates)
+    return period.end if period and period.end is not None and period.end <= today else None
 
 
 def _explained(alert: Alert, why: str) -> Alert:

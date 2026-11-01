@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/10/28 16:10:22.127401 )
+[//]: # (+ Revised: 	2026/11/01 17:05:12.732582 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -14,7 +14,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 ```
 
 - **Closing the window** quits Bounty Board. To keep it running in the tray instead (so alerts keep coming), turn on **Settings → System → Keep running in the tray when I close the window**. Or press the ↘ button at the top right to hide the window to the tray right away, whatever this setting says. Right-click the tray icon for **Open**, **Check now** and **Quit**.
-- **It remembers where you left off:** the open tab, every tab's filters and search, the Map's regions, and the window's size and position.
+- **It remembers where you left off:** the open tab, every tab's filters and search, the panels you left open (histories, prizes, players, store event details, the Alerts tab's entries, the picture shown big on a product's page), the Map's regions, where you left the map and its open panel, and the window's size and position.
 - **Starting it again** while it's already running just brings the window back.
 
 ## Tabs

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.397952
-Revised: 2026/10/27 14:02:37.397952
+Revised: 2026/11/01 17:05:20.046267
 
 The hidden page window: the app's side of it (starting the window's process,
 what comes back on the socket, the time limit, closing) with a fake process;
@@ -246,3 +246,9 @@ def test_an_engine_failure_is_sent_back_to_the_app(monkeypatch, caplog):
     code, sent = _run_reader(monkeypatch, _FakeEngine(error=RuntimeError("no WebView2")))
     assert code == 1 and sent == [{"error": "RuntimeError: no WebView2"}]
     assert "page window failed" in caplog.text
+
+
+def test_a_page_that_loads_but_cannot_be_read_keeps_waiting_then_errors(quick):
+    view, sent = FakePage([True], html=None), []
+    page_window._read(view, sent.append)
+    assert sent == [{"error": "not loaded after 0.2 s"}] and view.destroyed

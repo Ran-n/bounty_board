@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/10/27 23:24:07.965552
+Revised: 2026/11/01 17:05:24.484119
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -18,9 +18,11 @@ import pytest
 
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player, player_field_label
+from bounty_board.domain.prizes import PrizePicture, PrizeTier
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views import phone_country
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
+from bounty_board.ui.views.event_bits import prize_table
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
 from bounty_board.ui.views.players import CHANNEL_COLUMNS, FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials, picked_day
@@ -408,7 +410,7 @@ def test_send_test_reports_how_it_went(fake_page, services, wired, monkeypatch):
     assert "Nothing to send to" in fake_page.show_dialog.call_args.args[0].content.value
     _flip(card, "Email alerts", monkeypatch)
     test.on_click(None)
-    assert fake_page.show_dialog.call_args.args[0].content.value.startswith("Test sent on: email → ")
+    assert fake_page.show_dialog.call_args.args[0].content.value.startswith("Test sent on: Email → ")
     assert not test.disabled
 
 
@@ -748,3 +750,57 @@ def test_confirming_a_delete_hides_the_tcg_plus_controls(fake_page, services):
     header = view._list.controls[0].content.controls[0]
     assert not all_of(header, ft.FilledTonalButton, content="Sign in to TCG+")
     assert all_of(header, ft.FilledTonalButton, content="Delete")
+
+
+def test_a_prize_panel_with_every_picture_claimed_has_no_more_pictures_section():
+    table = (PrizeTier("Champion", ("Promotion Playmat x1",)),)
+    gallery = (PrizePicture("Promotion Playmat", ("https://img.test/playmat.webp",)),)
+    panel = prize_table(table, gallery, lambda url, caption: None, lambda url: url)
+    assert "More pictures" not in texts(panel) and "Champion" in texts(panel)
+
+
+@pytest.mark.parametrize("typed", ["1800-01-01", "2999-01-01"])
+def test_birth_date_calendar_opens_empty_on_a_day_outside_the_allowed_range(fake_page, services, typed):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field, button = _birth_date(view)
+    field.value = typed
+    button.on_click(None)
+    assert fake_page.show_dialog.call_args.args[0].value is None
+
+
+def test_a_phone_country_the_player_cannot_have_shows_the_refusal_and_keeps_the_old_code(
+    fake_page, services, monkeypatch
+):
+    from bounty_board.application.players import InvalidPlayerField
+
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    phone, button = _phone_picker(view)
+    search, rows = first(button, ft.TextField), first(button, ft.ListView)
+    _no_updates(phone, button, search, rows)
+    search.value = "canad"
+    search.on_change(SimpleNamespace(control=search))
+
+    def refuse(player_id, name, text):
+        raise InvalidPlayerField("not a country we know")
+
+    monkeypatch.setattr(services.players, "set_field", refuse)
+    before = phone.prefix
+    rows.controls[0].on_click(None)
+    assert phone.error == "not a country we know" and phone.prefix == before
+
+
+def test_a_detected_chat_id_the_player_card_refuses_is_not_announced_as_found(fake_page, services, monkeypatch):
+    monkeypatch.setattr(services.notification_setup, "find_telegram_chat", lambda: "@ana")
+    _, card = _card(services, fake_page)
+    _flip(card, "Telegram alerts", monkeypatch)
+    chat = first(card, ft.TextField, label="Telegram chat ID")
+    chat.update = lambda: None
+    fake_page.show_dialog.reset_mock()
+    chat.suffix_icon.on_click(None)
+    assert chat.error == "A chat ID is digits only (a group's starts with -)"
+    assert "Chat found" not in str(fake_page.show_dialog.call_args)
+    assert services.players.all()[0].contacts == {}

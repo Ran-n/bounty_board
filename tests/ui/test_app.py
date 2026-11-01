@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/10/19 13:05:16.586026
+Revised: 2026/11/01 17:05:23.361585
 
 The window: close behaviour (quit or hide to the tray), the Hide to tray
 button, and window placement
@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock
 import flet as ft
 import pytest
 
+from bounty_board.ui import themes
 from bounty_board.ui.app import MIN_HEIGHT, MIN_WIDTH, DesktopApp
 from bounty_board.ui.shell import Shell
 from tests.ui.conftest import walk
@@ -247,3 +248,86 @@ def test_main_without_on_loop_still_runs(services, fake_page, window):
     desktop = DesktopApp(services, start_hidden=False)
     asyncio.run(desktop.main(_main_page(fake_page)))
     assert desktop.ready.is_set()
+
+
+def _themed_app(services, fake_page, window, theme: str):
+    fake_page.window = window
+    fake_page.controls = []
+    fake_page.platform_brightness = ft.Brightness.DARK
+    services.settings.update(lambda s: setattr(s, "theme", theme))
+    desktop = DesktopApp(services, start_hidden=False)
+    desktop._page, desktop._theme_id, desktop._language = fake_page, theme, "en"
+    desktop._shell = Shell(fake_page, services)
+    desktop._shell.start()
+    return desktop
+
+
+@pytest.fixture
+def default_theme(fake_page):
+    yield
+    themes.apply(fake_page, themes.DEFAULT_THEME)
+
+
+def test_a_theme_change_repaints_the_page_and_rebuilds_the_tab(services, fake_page, window, caplog, default_theme):
+    desktop = _themed_app(services, fake_page, window, "gruvbox")
+    services.settings.update(lambda s: setattr(s, "theme", "nord"))
+    shell, rebuilt = desktop._shell, []
+    shell.rerender = lambda: rebuilt.append(True)
+    with caplog.at_level("INFO", logger="bounty_board.ui.app"):
+        desktop._on_settings_change(services.settings.current)
+    assert desktop._theme_id == "nord" and rebuilt == [True] and themes.active() is themes.NORD
+    assert fake_page.bgcolor == themes.NORD.bg and "theme applied: nord" in caplog.text
+
+
+@pytest.mark.parametrize(("theme", "retheme"), [("gruvbox", True), ("nord", False)])
+def test_only_a_theme_following_the_system_repaints_when_the_system_brightness_changes(
+    services, fake_page, window, default_theme, theme, retheme
+):
+    desktop = _themed_app(services, fake_page, window, theme)
+    rebuilt = []
+    desktop._shell.rerender = lambda: rebuilt.append(True)
+    fake_page.platform_brightness = ft.Brightness.LIGHT
+    desktop._on_brightness_change(None)
+    assert bool(rebuilt) is retheme
+    if retheme:
+        assert themes.active() is themes.GRUVBOX_LIGHT
+
+
+def test_the_window_gets_the_app_icon_when_there_is_one(services, fake_page, window, tmp_path):
+    fake_page.window = window
+    icon = tmp_path / "app.ico"
+    asyncio.run(DesktopApp(services, start_hidden=False, icon=icon).main(_main_page(fake_page)))
+    assert window.icon == str(icon)
+
+
+def test_a_refresh_redraws_the_shell_and_the_page(app, fake_page):
+    refreshed = []
+    app._shell.refresh = lambda: refreshed.append(True)
+    asyncio.run(app._refresh())
+    assert refreshed == [True] and fake_page.update.called
+
+
+def test_a_refresh_before_the_window_exists_does_nothing(services):
+    asyncio.run(DesktopApp(services, start_hidden=False)._refresh())
+
+
+def test_window_events_other_than_moves_and_close_are_ignored(app, window):
+    asyncio.run(app._on_window_event(event(ft.WindowEventType.FOCUS)))
+    window.destroy.assert_not_awaited()
+    assert window.visible is True
+
+
+def test_a_window_without_a_size_keeps_the_remembered_one_but_tracks_its_position(app, window):
+    kept = (app._placement.width, app._placement.height)
+    window.width = window.height = None
+    window.left, window.top = 30.0, 40.0
+    asyncio.run(app._on_window_event(event(ft.WindowEventType.MOVED)))
+    assert (app._placement.width, app._placement.height) == kept
+    assert (app._placement.left, app._placement.top) == (30.0, 40.0)
+
+
+def test_the_window_state_is_saved_without_a_shell(services):
+    desktop = DesktopApp(services, start_hidden=False)
+    desktop._placement.width = 1500.0
+    desktop._persist()
+    assert services.settings.current.view.window.width == 1500.0

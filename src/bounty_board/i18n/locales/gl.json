@@ -20,6 +20,11 @@
     "hours": "h",
     "min": "min"
   },
+  "channel": {
+    "toast": "Escritorio",
+    "email": "Correo",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "luns,martes,mércores,xoves,venres,sábado,domingo",
     "weekdays_short": "lun,mar,mér,xov,ven,sáb,dom",
@@ -175,6 +180,7 @@
       "address": "O servidor de correo rexeitou un enderezo: revisa De e Para en Axustes → Correo.",
       "unreachable": "Non se puido conectar co servidor de correo: revisa o servidor e o porto SMTP en Axustes → Correo, e a conexión.",
       "refused": "O servidor de correo rexeitou a mensaxe. Os detalles están no rexistro.",
+      "bad_message": "Non se puido crear a mensaxe: un enderezo de correo ou o asunto ten caracteres que un correo non admite. Revisa os enderezos en Axustes → Correo.",
       "no_account": "non hai conta de email configurada (Axustes → Email: De e servidor SMTP)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Gardado",
     "whole_number": "Escribe un número enteiro de {low} a {high}",
     "reset": "O ficheiro de axustes non se podía ler e restableceuse (copia: {backup}).",
+    "reset_unmoved": "O ficheiro de axustes non se podía ler e restableceuse; non se puido apartar como copia, así que o próximo gardado substitúeo.",
     "remind_before": "Lembrar antes",
     "appearance": {
       "title": "Aparencia",
@@ -723,6 +730,7 @@
       "other": "Non se puideron ler {count} sedes en «{page}»."
     },
     "store_events": "Eventos de tenda: {error}",
+    "store_events_truncated": "Eventos de tenda: demasiados resultados, omitíronse algúns",
     "products": "Lista de produtos: {error}",
     "os": {
       "denied": "Windows non o permitiu (non hai permiso aí).",

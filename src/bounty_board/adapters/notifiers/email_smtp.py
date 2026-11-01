@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.935600
-Revised: 2026/10/28 10:35:14.712721
+Revised: 2026/11/01 17:05:13.089569
 
 Email notifications over SMTP with implicit TLS (Gmail: port 465 + app password).
 """
@@ -50,14 +50,20 @@ class EmailNotifier:
         if not password:
             raise NotifyError(t("notify.email.no_password"))
         mail = EmailMessage()
-        mail["Subject"], mail["From"], mail["To"] = message.title, e.sender, address
+        try:
+            # the title can carry scraped text: line breaks would be header injection, so they collapse to spaces
+            mail["Subject"], mail["From"], mail["To"] = " ".join(message.title.split()), e.sender, address
+        except ValueError as ex:
+            logger.error("email not built: %s", type(ex).__name__)  # never the address
+            raise NotifyError(t("notify.email.bad_message")) from ex
         mail.set_content(message.body + (f"\n\n{message.link}\n" if message.link else "\n"))
         try:
             with self._smtp(e.smtp_host, e.smtp_port, timeout=30) as smtp:
                 smtp.login(e.sender, password)
                 smtp.send_message(mail)
         except (smtplib.SMTPException, OSError) as ex:
-            logger.error("email delivery failed: %s: %s", type(ex).__name__, ex)  # never the address
+            # never the exception's text: refusals quote the addresses, and logs go into diagnostics
+            logger.error("email delivery failed: %s %s", type(ex).__name__, getattr(ex, "smtp_code", ""))
             raise NotifyError(t(f"notify.email.{_failure(ex)}")) from ex
         logger.info("email sent: %s", message.title)  # never the address: logs go into diagnostics
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.008915
-Revised: 2026/10/28 10:35:15.012605
+Revised: 2026/11/01 17:05:13.324220
 
 Telegram notifications through the Bot API.
 
@@ -96,13 +96,15 @@ class TelegramNotifier:
             self._call("sendPhoto", payload, files={"photo": ("picture.jpg", self._photos.jpeg(image), "image/jpeg")})
 
     def find_chat_id(self) -> str:
-        """Chat ID of the most recent private message to the bot, or ``""`` if none."""
+        """Chat ID of the most recent private message to the bot, else of the most recent group message (players
+        sharing one chat, a family's group); ``""`` if none."""
         result = self._call("getUpdates", {"allowed_updates": ["message"]})
-        for update in reversed(result):
-            chat = (update.get("message") or {}).get("chat") or {}
-            if chat.get("id") is not None:
-                logger.info("found telegram chat id from update %s", update.get("update_id"))
-                return str(chat["id"])
+        chats = [(update.get("message") or {}).get("chat") or {} for update in reversed(result)]
+        chats = [c for c in chats if c.get("id") is not None]
+        chat = next((c for c in chats if c.get("type") == "private"), chats[0] if chats else None)
+        if chat is not None:
+            logger.info("found a telegram %s chat", chat.get("type") or "unknown")
+            return str(chat["id"])
         logger.warning("no messages to the bot found; send it any message first")
         return ""
 
@@ -115,14 +117,14 @@ class TelegramNotifier:
             raise NotifyError(t("notify.telegram.unreadable")) from ex
         if not token:
             raise NotifyError(t("notify.telegram.no_token"))
-        for tries_left in reversed(range(TRIES)):
-            response, data = self._post(token, method, payload, files)
+        response, data = self._post(token, method, payload, files)
+        for _ in range(TRIES - 1):
             wait = (data.get("parameters") or {}).get("retry_after")
-            limited = data.get("error_code") == TOO_MANY_REQUESTS and isinstance(wait, int) and wait <= MAX_WAIT
-            if not (limited and tries_left):
+            if not (data.get("error_code") == TOO_MANY_REQUESTS and isinstance(wait, int) and wait <= MAX_WAIT):
                 break
             logger.warning("telegram rate limit hit on %s; waiting %ds", method, wait)
             self._sleep(wait)
+            response, data = self._post(token, method, payload, files)
         if not data.get("ok"):
             code = data.get("error_code", response.status_code)
             reason = str(data.get("description", ""))

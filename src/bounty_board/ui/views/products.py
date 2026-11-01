@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/10/28 09:30:06.824671
+Revised: 2026/11/01 17:05:17.553694
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -40,13 +40,15 @@ from bounty_board.domain.products import PRODUCT_CATEGORIES, category_label
 from bounty_board.i18n import t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import relative_time
+from bounty_board.ui.formatting import relative_time, shorten
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.product_page import ProductPageContext, product_badges, product_page, release_text
 
 logger = logging.getLogger("bounty_board.ui.views.products")
 
+STATUS_LENGTH = 160
+"""Characters of a failed read's reason the status line shows."""
 PICTURE_HEIGHT = 220
 TITLE_HEIGHT = 40
 """Two lines of title."""
@@ -65,7 +67,7 @@ class ProductsView:
         """One grid per group, kept between renders: under a new grid every tile would be sent to the window again."""
         saved = services.settings.current.view.products
         self._open: int | None = saved.open_product
-        self._picked = ""
+        self._picked = saved.picked_picture
         """The picture shown big on the open product's page."""
         self._loading: set[str] = set()
         self._failed: dict[str, str] = {}
@@ -113,8 +115,8 @@ class ProductsView:
         )
 
     def check_now(self) -> None:
+        self._s.scheduler.checking_products = True  # first: a check that ends at once must have the last word
         self._s.scheduler.trigger_products_check()
-        self._s.scheduler.checking_products = True
         self._show_status()
         self._page.update()
 
@@ -269,6 +271,7 @@ class ProductsView:
 
     def _pick(self, url: str) -> None:
         self._picked = url
+        self._save()
         self._changed(None)
 
     def _show_status(self) -> None:
@@ -282,7 +285,7 @@ class ProductsView:
             return
         last = products.last_read()
         if products.problem:
-            self._status.value = t("products.read_failed", error=products.problem[:160])
+            self._status.value = t("products.read_failed", error=shorten(products.problem, STATUS_LENGTH))
             self._status.color = tk.color("danger")
         elif last is None:
             self._status.value = t("products.never_read")
@@ -330,6 +333,7 @@ class ProductsView:
         s.view.products.categories = self._categories.saved
         s.view.products.order = self._order_by
         s.view.products.open_product = self._open
+        s.view.products.picked_picture = self._picked if self._open is not None else ""
 
     def _save(self) -> None:
         self._s.settings.update(self.save_into)

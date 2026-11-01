@@ -2,16 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/10/28 16:10:22.062127
+Revised: 2026/11/01 17:05:24.601728
 """
 
+import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
 
+from bounty_board.application.ports.store import RunOutcome
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.ui import themes
+from bounty_board.ui import toolkit as tk
 from bounty_board.ui.shell import SETTINGS_TAB, Shell
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
@@ -316,3 +320,65 @@ def test_cancelled_dialog_does_nothing(fake_page, services, monkeypatch, tmp_pat
     _save_diagnostics(fake_page, services, monkeypatch, None)
     fake_page.show_dialog.assert_not_called()
     assert not list(tmp_path.glob("*.zip"))
+
+
+def test_a_refresh_redraws_the_open_tab_unless_it_is_edited_in_place(fake_page, services, monkeypatch):
+    shell = Shell(fake_page, services)
+    shell.start()
+    redrawn = []
+    monkeypatch.setattr(shell._tabs[0][2], "refresh", lambda: redrawn.append("tournaments"))
+    shell.refresh()
+    assert redrawn == ["tournaments"]
+    shell.rerender()  # rebuilds the open tab too, whatever it is
+    assert redrawn == ["tournaments", "tournaments"]
+
+
+def _record_run(uow, clock, **outcome):
+    with uow() as u:
+        run = u.runs.start(clock())
+        u.runs.finish(run, RunOutcome(**outcome), clock())
+
+
+@pytest.mark.parametrize(
+    ("flag", "text"),
+    [("checking_products", "Reading the product list…"), ("checking_stores", "Searching TCG+…")],
+)
+def test_the_header_says_which_background_read_is_running(fake_page, services, flag, text):
+    shell = Shell(fake_page, services)
+    setattr(services.scheduler, flag, True)
+    shell.refresh_status()
+    assert shell._status.value == text and shell._spinner.visible and not shell._check.disabled
+
+
+def test_a_background_error_shows_in_the_header_in_the_warning_colour(fake_page, services):
+    shell = Shell(fake_page, services)
+    services.scheduler.last_error = "Couldn't reach TCG+."
+    shell.refresh_status()
+    assert shell._status.value == "Background error: Couldn't reach TCG+."
+    assert shell._status.color == tk.color("danger")
+
+
+def test_a_failed_last_check_shows_when_and_why(fake_page, services, uow, clock):
+    _record_run(uow, clock, ok=False, error="down")
+    shell = Shell(fake_page, services)
+    shell.refresh_status()
+    assert shell._status.value.startswith("Last check failed") and shell._status.value.endswith(": down")
+    assert shell._status.color == tk.color("danger")
+
+
+def test_the_last_check_counts_store_events_and_notes_pages_that_failed(fake_page, services, uow, clock):
+    _record_run(uow, clock, ok=True, pages_found=2, regionals_found=3, store_events_found=4, error="one page")
+    shell = Shell(fake_page, services)
+    shell.refresh_status()
+    assert shell._status.value.endswith("2 events · 3 tournaments · 4 store events · some pages failed")
+    assert shell._status.color == tk.color("changed")
+
+
+def test_copying_to_the_clipboard_sets_it_and_says_so(fake_page, monkeypatch):
+    clipboard = MagicMock()
+    clipboard.set = AsyncMock()
+    monkeypatch.setattr(tk.ft, "Clipboard", lambda: clipboard)
+    tk.copy_to_clipboard(fake_page, "ana@example.test", "Email")
+    asyncio.run(fake_page.run_task.call_args.args[0]())
+    clipboard.set.assert_awaited_once_with("ana@example.test")
+    assert fake_page.show_dialog.called or fake_page.update.called

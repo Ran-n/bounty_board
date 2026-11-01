@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/10/10 15:35:15.224006
+Revised: 2026/11/01 17:05:17.675623
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, distance, who's going, tournament types, regions, past/removed) and
@@ -24,7 +24,7 @@ from bounty_board.i18n import label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.calendar_export import export_calendar
-from bounty_board.ui.formatting import maps_link
+from bounty_board.ui.formatting import maps_link, remembered
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.event_bits import picture_viewer
@@ -45,10 +45,12 @@ class RegionalsView:
         self._views: list[RegionalView] = []
         self._regions: list[str] = []
         self._selected: set[str] | None = set(saved.regions) if saved.regions is not None else None
-        self._expanded: set[int] = set()
+        self._loaded = False
+        """Whether the tournaments were read: until then the open cards saved last time are kept as they were."""
+        self._expanded = set(saved.expanded)
         self._cards = CardCache()
-        self._prizes_open: set[int] = set()
-        self._players_open: set[int] = set()
+        self._prizes_open = set(saved.prizes_open)
+        self._players_open = set(saved.players_open)
         self._types = ChipFilter(saved.types, self._changed)
         self._search = ft.TextField(
             value=saved.query,
@@ -109,6 +111,7 @@ class RegionalsView:
 
     def refresh(self) -> None:
         self._views = self._s.board.regionals()
+        self._loaded = True
         self._players = self._s.players.all()
         self._regions = self._s.board.regions(self._views)
         if self._selected is None:
@@ -123,12 +126,22 @@ class RegionalsView:
         f.regions = sorted(self._selected) if self._selected is not None else None
         f.show_past = bool(self._past.value)
         f.show_removed = bool(self._removed.value)
-        f.max_distance_km = int(self._distance.value or 0)
+        f.max_distance_km = int(self._distance.value or 0)  # kept while it is greyed out for want of a home
         f.types = self._types.saved
         f.going = self._going.value or ""
+        existing = [v.id for v in self._views] if self._loaded else None
+        f.expanded = remembered(self._expanded, existing)
+        f.prizes_open = remembered(self._prizes_open, existing)
+        f.players_open = remembered(self._players_open, existing)
 
     def _save(self) -> None:
         self._s.settings.update(self.save_into)
+
+    def _max_distance_km(self) -> int:
+        """The distance filter in force: none while there is no home to measure from, whatever is picked."""
+        if not self._s.settings.current.home.is_set:
+            return 0
+        return int(self._distance.value or 0)
 
     def _filtered(self) -> list[RegionalView]:
         f = RegionalFilter(
@@ -137,7 +150,7 @@ class RegionalsView:
             types=self._types.selected,
             show_past=bool(self._past.value),
             show_removed=bool(self._removed.value),
-            max_distance_km=int(self._distance.value or 0),
+            max_distance_km=self._max_distance_km(),
             going=self._going_filter.picked(),
         )
         return filter_regionals(self._views, f, self._s.board.today()) if self._selected else []
@@ -146,8 +159,6 @@ class RegionalsView:
         home_set = self._s.settings.current.home.is_set
         self._distance.disabled = not home_set
         self._distance.tooltip = None if home_set else t("tournaments.distance_needs_home")
-        if not home_set:
-            self._distance.value = "0"
         self._going_filter.set_players(self._players)  # a filter on a deleted player falls back to everything
         self._types.set_options(self._s.board.tournament_types(self._views))
         self._chips.controls = [self._chip(ALL, set(self._regions) == self._selected)] + [
@@ -240,14 +251,14 @@ class RegionalsView:
 
     def _toggle(self, expanded: set[int], regional_id: int) -> None:
         expanded ^= {regional_id}
-        self._render_and_update()
+        self._changed()
 
     def _show_players(self, regional_id: int, show: bool) -> None:
         if show:
             self._players_open.add(regional_id)
         else:
             self._players_open.discard(regional_id)
-        self._render_and_update()
+        self._changed()
 
     def _set_going(self, regional_id: int, player_id: int, going: bool) -> None:
         self._s.players.set_going(regional_id, player_id, going)

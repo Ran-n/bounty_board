@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.687173
-Revised: 2026/10/19 17:03:34.599724
+Revised: 2026/11/01 17:05:23.227141
 
 Alerts tab: an icon for every kind of alert, the link of an opened alert,
 an alert kind this version doesn't know, and the test notification with no
@@ -114,6 +114,6 @@ def test_the_test_button_is_usable_again_after_an_error(fake_page, services, mon
 
     monkeypatch.setattr(services.notification_setup, "send_test", broken)
     view = AlertsView(fake_page, services)
-    with pytest.raises(RuntimeError):
-        view._send_test(None)
+    view._send_test(None)
     assert not view._test.disabled
+    assert _shown(fake_page) == "Something went wrong inside the app. The details are in the log."

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.293342
-Revised: 2026/10/07 16:17:24.904278
+Revised: 2026/11/01 17:05:14.968176
 
 Use case: locate venues (cached, with their country) and the user's home location.
 """
@@ -37,6 +37,7 @@ class GeocodeVenues:
     def fill_missing(self, stop: threading.Event) -> int:
         """Look up every venue in ``missing()``; returns how many were stored. Stops early when ``stop`` is set."""
         stored = 0
+        # one venue after another on purpose: Nominatim allows one request a second (the geocoder waits it out)
         for venue in self.missing():
             if stop.is_set():
                 logger.info("venue geocoding interrupted after %d", stored)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:50:52.799786
-Revised: 2026/10/10 01:51:12.256162
+Revised: 2026/11/01 17:05:20.401840
 
 The proactor transport patch: a peer reset during the socket shutdown still
 detaches the transport from its server, so ``wait_closed()`` returns and the app
@@ -124,3 +124,12 @@ def test_server_wait_closed_returns_after_a_client_reset(patched, monkeypatch):
         await asyncio.wait_for(server.wait_closed(), 5)
 
     asyncio.run(scenario())
+
+
+def test_a_transport_without_a_server_closes_cleanly():
+    sock = MagicMock()
+    sock.fileno.return_value = 5
+    transport = SimpleNamespace(_called_connection_lost=False, _protocol=MagicMock(), _sock=sock, _server=None)
+    socket_close._call_connection_lost(transport, None)
+    sock.close.assert_called_once()
+    assert transport._called_connection_lost is True

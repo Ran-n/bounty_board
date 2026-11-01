@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.159667
-Revised: 2026/10/28 09:30:05.411706
+Revised: 2026/11/01 17:05:13.558881
 
 HTTP access to the official site.
 """
@@ -12,11 +12,10 @@ import logging
 import httpx
 
 from bounty_board.adapters.http_errors import one_line
+from bounty_board.adapters.http_identity import USER_AGENT
 from bounty_board.application.ports.site import MissingError, SourceError
 
 logger = logging.getLogger("bounty_board.adapters.official_site.client")
-
-USER_AGENT = "Mozilla/5.0 (bounty_board; event watcher)"
 
 
 class FetchError(SourceError):

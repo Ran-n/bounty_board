@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/11 17:34:24.916724
-Revised: 2026/10/11 17:34:24.916724
+Revised: 2026/11/01 17:05:20.637045
 
 Which gone events alert: ended ones follow the ended switch, the rest the removals switch.
 """
@@ -12,7 +12,7 @@ import datetime as dt
 import pytest
 
 from bounty_board.application.alert_policy import page_alerts, regional_alerts
-from bounty_board.domain.diff import Diff
+from bounty_board.domain.diff import Diff, StoredPage, StoredRegional, diff_pages, diff_regionals
 from bounty_board.domain.preferences import Settings
 from tests.fakes import page, regional
 
@@ -70,3 +70,23 @@ def test_regional_alerts_under_its_own_switch(removals, ended, today, word):
 @pytest.mark.parametrize(("removals", "ended", "today"), [(True, False, AFTER), (False, True, BEFORE)])
 def test_regional_silent_when_its_switch_is_off(removals, ended, today):
     assert gone_regional(settings(removals, ended), today) == []
+
+
+@pytest.mark.parametrize("changes_on", [True, False])
+def test_page_changes_alert_only_while_that_switch_is_on(changes_on):
+    s = settings()
+    s.alerts.changes = changes_on
+    before, after = page(period="October 2026"), page(period="November 2026")
+    diff = diff_pages({before.url: StoredPage(before)}, {after.url: after})
+    found = page_alerts(diff, {before.url: before}, s, BEFORE)
+    assert bool(found) is changes_on
+
+
+@pytest.mark.parametrize("changes_on", [True, False])
+def test_regional_changes_alert_only_while_that_switch_is_on(changes_on):
+    s = settings()
+    s.alerts.changes = changes_on
+    before, after = regional(), regional(date_text="December 5-6, 2026")
+    diff = diff_regionals([StoredRegional(7, before)], [after])
+    found = regional_alerts(diff, [], {7: before}, s, BEFORE)
+    assert bool(found) is changes_on

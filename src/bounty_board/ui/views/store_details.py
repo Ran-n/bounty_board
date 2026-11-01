@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:45:12.928785
-Revised: 2026/10/28 09:30:06.690721
+Revised: 2026/11/01 17:05:18.146665
 
 A store event's full TCG+ page inside its card, shared by the Stores tab
 and the Map tab's store panel, unfolding in two steps:
@@ -44,8 +44,6 @@ ENTRANTS_WIDTH = 240
 """Width of the players-in count's bar."""
 LABEL_WIDTH = 140
 """Fits the longest fact name, "Téléphone de la boutique" (fr: 135 px), on one line."""
-FACT_NAMES = ("entry_method", "registration", "format", "team", "identity", "phone")
-"""The ``details.*`` keys naming the facts in the label column."""
 MAX_OPEN = 200
 """Open details remembered at most (the latest opened), so the saved list stays small."""
 MAX_READING = 4
@@ -244,7 +242,6 @@ class EventDetails:
 
     def _footer(self, event_id: int, d: StoreEventDetails, loading: bool) -> ft.Column:
         """ "More details" and "Refresh", with when it was read below them."""
-        when = format_date(d.read_at.astimezone(), "day_month_time") if d.read_at else ""
         more = self.shows_more(event_id)
         parts: list[ft.Control] = [
             ft.TextButton(
@@ -266,13 +263,11 @@ class EventDetails:
                 on_click=lambda _: self._refresh(event_id),
             )
         )
-        return ft.Column(
-            [
-                ft.Row(parts, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                ft.Text(t("details.read_at", when=when), size=11, color=tk.MUTED),
-            ],
-            spacing=0,
-        )
+        rows: list[ft.Control] = [ft.Row(parts, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
+        if d.read_at is not None:  # a read without a time has nothing to say under the buttons
+            when = format_date(d.read_at.astimezone(), "day_month_time")
+            rows.append(ft.Text(t("details.read_at", when=when), size=11, color=tk.MUTED))
+        return ft.Column(rows, spacing=0)
 
 
 def _latest(event_ids: list[int]) -> list[int]:

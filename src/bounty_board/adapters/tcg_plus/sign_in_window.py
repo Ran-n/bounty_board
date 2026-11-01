@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.093232
-Revised: 2026/10/27 16:34:14.257933
+Revised: 2026/11/01 17:05:14.271176
 
 ``SignInWindow`` as a window of the app's own: the TCG+ site in a frameless
 pywebview window (the Edge WebView2 engine that comes with Windows) under a
@@ -51,6 +51,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from bounty_board.adapters.windows.window_process import end, evaluate, listen, sender, settings, start
 from bounty_board.application.ports.store_entries import Area, SignInWindowError
@@ -241,7 +242,6 @@ RECORD = """(() => {
   if (!window.bbCalls) {
     window.bbCalls = [];
     const api = "api.bandai-tcg-plus.com";
-    const cut = (text) => (text == null ? null : String(text).slice(0, 500));
     const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function (method, url) {
       this.bbCall = { method: String(method).toUpperCase(), url: String(url) };
@@ -250,10 +250,8 @@ RECORD = """(() => {
     XMLHttpRequest.prototype.send = function (body) {
       const call = this.bbCall;
       if (call && call.method !== "GET" && call.url.includes(api)) {
-        call.body = cut(body);
         this.addEventListener("loadend", () => {
           call.status = this.status;
-          call.answer = cut(this.responseText);
           window.bbCalls.push(call);
         });
       }
@@ -264,20 +262,19 @@ RECORD = """(() => {
       const method = String((init && init.method) || "GET").toUpperCase(), url = String(input.url || input);
       const done = fetched.apply(this, arguments);
       if (method !== "GET" && url.includes(api)) {
-        const call = { method, url, body: cut(init && init.body) };
-        done.then(async (r) => {
+        const call = { method, url };
+        done.then((r) => {
           call.status = r.status;
-          call.answer = cut(await r.clone().text());
           window.bbCalls.push(call);
-        }, (e) => { call.status = 0; call.answer = String(e); window.bbCalls.push(call); });
+        }, () => { call.status = 0; window.bbCalls.push(call); });
       }
       return done;
     };
   }
   return JSON.stringify(window.bbCalls.splice(0));
 })()"""
-"""Watch the site's own API calls that change something (XHR and fetch, headers never kept); each run hands
-over, as JSON, those made since the last."""
+"""Watch the site's own API calls that change something (XHR and fetch); each run hands over, as JSON, those
+made since the last. Only method, URL and status are kept: bodies and headers can carry tokens and personal data."""
 
 SIGNED_IN_AS = """(() => {{
   localStorage.setItem({key}, {token});
@@ -448,12 +445,10 @@ def _log_calls(recorded: Any) -> None:
     for call in calls if isinstance(calls, list) else []:
         if isinstance(call, dict):
             logger.info(
-                "TCG+ site called %s %s with %s: HTTP %s %s",
+                "TCG+ site called %s %s: HTTP %s",
                 call.get("method"),
-                call.get("url"),
-                call.get("body"),
+                urlsplit(str(call.get("url"))).path,  # no query string: it can carry tokens
                 call.get("status"),
-                call.get("answer"),
             )
 
 

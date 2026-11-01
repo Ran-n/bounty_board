@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/10/28 09:30:08.249830
+Revised: 2026/11/01 17:05:23.897543
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
 """
 
+import asyncio
 import datetime as dt
 from dataclasses import replace
 
@@ -434,3 +435,57 @@ def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(fake_pag
     )
     assert "Reading the product page…" not in texts(view.control)
     assert any(r.exc_info for r in caplog.records)
+
+
+NO_PICTURE = replace(product(link="https://example.test/products/plain.html", title="PLAIN BOX"), image="")
+
+
+def _listed_without_a_picture(wired):
+    wired.product_source.result = [NO_PICTURE]
+    wired.products.update()
+
+
+def test_a_product_without_any_picture_shows_a_placeholder_icon_in_the_list_and_on_its_page(fake_page, services, wired):
+    _listed_without_a_picture(wired)
+    wired.products.details(NO_PICTURE.link)
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    assert [c.icon for c in walk(view.control) if isinstance(c, ft.Icon)].count(ft.Icons.INVENTORY_2_OUTLINED) == 1
+    open_tile(view, NO_PICTURE.title)
+    assert any(isinstance(c, ft.Icon) and c.size == 64 for c in walk(view.control))
+    assert not [c for c in walk(view.control) if isinstance(c, ft.Image)]
+
+
+def test_reopening_the_open_product_keeps_the_picked_picture(fake_page, services, listed):
+    listed.products.details(EB05.link)
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    product_id = next(v.id for v in view._products if v.product.link == EB05.link)
+    view.open_product(product_id)
+    view._picked = "https://img.test/cards.webp"
+    view.open_product(product_id)
+    assert view._picked == "https://img.test/cards.webp"
+    view.open_product(None)
+    assert view._picked == ""
+
+
+def test_a_page_read_for_a_product_no_longer_open_is_not_drawn(fake_page, services, listed):
+    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    drawn = []
+    view._render = lambda: drawn.append(True)
+    view._loading.add(ST36.link)
+    view._fetch_details(999, ST36.link)  # the page read for another product than the one open (none)
+    assert drawn == [] and ST36.link not in view._loading
+
+
+def test_a_page_read_after_the_window_closed_is_logged_and_its_pictures_not_saved(fake_page, services, listed, caplog):
+    listed.product_source.details[ST36.link] = ProductDetails(pictures=("https://img.test/box.webp",))
+    fake_page.run_task.side_effect = RuntimeError("destroyed session")
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    with caplog.at_level("INFO", "bounty_board.ui.views.products"):
+        view._fetch_details(1, ST36.link)
+    assert "window already closed" in caplog.text
+    assert services.product_pictures.image("https://img.test/box.webp") == "https://img.test/box.webp"

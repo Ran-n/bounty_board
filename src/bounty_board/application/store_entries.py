@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.309621
-Revised: 2026/10/28 16:10:21.555924
+Revised: 2026/11/01 17:06:06.975184
 
 Use case: enter store events on Bandai TCG+, each saved player with their
 own TCG+ account.
@@ -102,6 +102,8 @@ class StoreEntries:
         self._lock = threading.Lock()
         self._accounts: dict[int, TcgPlusAccount] | None = None
         """Signed-in players; read from the vault on first use."""
+        self._renewing: dict[int, threading.Lock] = {}
+        """Per player, held while their TCG+ session is renewed (``_renewed``)."""
         self._entered: dict[int, frozenset[int]] = {}
         """Per player, the events entered; missing until read from TCG+."""
 
@@ -112,12 +114,15 @@ class StoreEntries:
         if self._accounts is None:
             with self._uow() as uow:
                 ids = [p.id for p in uow.players.all() if p.id is not None]
-            found = {}
-            for player_id in ids:
-                if self._vault.get(tcg_plus_token(player_id)):
-                    found[player_id] = _account(self._vault.get(tcg_plus_account(player_id)))
-            self._accounts = found
-        return dict(self._accounts)
+            with self._lock:  # read under the lock: a sign-in or sign-out on another thread meanwhile can't be lost
+                if self._accounts is None:
+                    found = {}
+                    for player_id in ids:
+                        if self._vault.get(tcg_plus_token(player_id)):
+                            found[player_id] = _account(self._vault.get(tcg_plus_account(player_id)))
+                    self._accounts = found
+        with self._lock:
+            return dict(self._accounts)
 
     def account(self, player_id: int) -> TcgPlusAccount | None:
         return self.accounts().get(player_id)
@@ -178,6 +183,8 @@ class StoreEntries:
             return False
         with self._lock:
             before = dict(self._entered)
+        # one player after another on purpose: TCG+'s firewall answers bursts of calls with a 403 that locks every
+        # player out for a while, and it is one quick call per player (side by side with the other lookups anyway)
         for player_id in players:
             if stop is not None and stop.is_set():
                 break
@@ -324,13 +331,26 @@ class StoreEntries:
         except SignedOutError:
             logger.info("TCG+ turned player %d's session down; renewing it", player_id)
         try:
-            token = self._api.renew(token)
-            self._vault.set(tcg_plus_token(player_id), token)
+            token = self._renewed(player_id, token)
             return request(token)
         except SignedOutError:
             self._forget(player_id)
             logger.warning("player %d's TCG+ session expired; signed out", player_id)
             raise
+
+    def _renewed(self, player_id: int, refused: str) -> str:
+        """A new token for one refused; one renewal per player at a time, so a call that was refused while another
+        was renewing takes the token that one got instead of renewing the old token again."""
+        with self._lock:
+            renewing = self._renewing.setdefault(player_id, threading.Lock())
+        with renewing:
+            current = self._vault.get(tcg_plus_token(player_id))
+            if current and current != refused:
+                logger.debug("player %d's TCG+ session was already renewed", player_id)
+                return current
+            token = self._api.renew(refused)
+            self._vault.set(tcg_plus_token(player_id), token)
+            return token
 
     def _refresh_player(self, player_id: int) -> None:
         try:
@@ -361,9 +381,9 @@ class StoreEntries:
         self._vault.set(tcg_plus_token(player_id), session.token)
         stored = json.dumps({"name": account.player_name, "id": account.account_id})
         self._vault.set(tcg_plus_account(player_id), stored)
-        accounts = self.accounts()
+        self.accounts()  # loaded, so the new account joins the others
         with self._lock:
-            self._accounts = accounts | {player_id: account}
+            self._accounts[player_id] = account  # in place: a sign-out meanwhile on another thread stays done
             self._entered.pop(player_id, None)
         logger.info("player %d signed in to TCG+", player_id)
 

@@ -2,16 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.529346
-Revised: 2026/10/07 10:03:59.691221
+Revised: 2026/11/01 17:05:16.597372
 
 Text formatting for the UI. Pure functions, no Flet.
 """
 
 import datetime as dt
+from collections.abc import Iterable
 from urllib.parse import quote
 
 from bounty_board.domain.pricing import TicketPrice
-from bounty_board.i18n import decimal, format_date, t
+from bounty_board.i18n import decimal, format_date, label, t
+
+DELIVERY_ARROW = " → "
+"""Between a channel and where a player's alert went ("email → ana #3")."""
 
 
 def countdown(days: int | None) -> str | None:
@@ -35,6 +39,30 @@ def relative_time(then: dt.datetime, now: dt.datetime) -> str:
         return t("time.hours_ago", count=seconds // 3600)
     days = seconds // 86400
     return t("time.days_ago", count=days) if days < 30 else format_date(then.astimezone(), "date")
+
+
+def shorten(text: str, limit: int) -> str:
+    """``text`` cut at a word boundary within ``limit`` characters and closed with an ellipsis; whole when short."""
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    # a cut right after a word stays; else back to the last word's end (one long word has none to cut at)
+    words = cut if text[limit - 1].isspace() else cut.rpartition(" ")[0] or cut
+    return words.rstrip(" ,;:.-") + "…"
+
+
+def remembered(ids: Iterable[int], existing: Iterable[int] | None) -> list[int]:
+    """The IDs of open cards worth saving, sorted: those that still exist. While ``existing`` is ``None`` (the
+    tab has not read its data yet) every one is kept, so a tab never opened this run does not lose them."""
+    keep = set(ids) if existing is None else set(ids) & set(existing)
+    return sorted(keep)
+
+
+def channel_label(channel: str) -> str:
+    """A delivery channel in words ("email" -> "Email"); a player's delivery ("email → ana #3") translates its
+    channel and keeps the rest."""
+    head, arrow, rest = channel.partition(DELIVERY_ARROW)
+    return label("channel", head) + arrow + rest
 
 
 def local_stamp(moment: dt.datetime) -> str:

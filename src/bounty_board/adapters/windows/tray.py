@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.185927
-Revised: 2026/10/10 14:08:45.051150
+Revised: 2026/11/01 17:05:14.388946
 
 System tray icon with Open / Check now / Quit, on its own thread. On Windows
 pystray builds the menu once, so ``relabel`` must be called after a language
@@ -40,9 +40,6 @@ class TrayIcon:
     def relabel(self) -> None:
         """Rebuild the menu with the labels of the current language."""
         self._icon.update_menu()
-
-    def set_tooltip(self, text: str) -> None:
-        self._icon.title = text[:120]
 
     def stop(self) -> None:
         self._icon.stop()

@@ -20,6 +20,11 @@
     "hours": "h",
     "min": "min"
   },
+  "channel": {
+    "toast": "Escritorio",
+    "email": "Correo",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "lunes,martes,miércoles,jueves,viernes,sábado,domingo",
     "weekdays_short": "lun,mar,mié,jue,vie,sáb,dom",
@@ -175,6 +180,7 @@
       "address": "El servidor de correo ha rechazado una dirección: revisa De y Para en Ajustes → Correo.",
       "unreachable": "No se pudo conectar con el servidor de correo: revisa el servidor y el puerto SMTP en Ajustes → Correo, y la conexión.",
       "refused": "El servidor de correo ha rechazado el mensaje. Los detalles están en el registro.",
+      "bad_message": "No se pudo crear el mensaje: una dirección de correo o el asunto tiene caracteres que un correo no admite. Revisa las direcciones en Ajustes → Correo.",
       "no_account": "no hay cuenta de email configurada (Ajustes → Email: De y servidor SMTP)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Guardado",
     "whole_number": "Escribe un número entero de {low} a {high}",
     "reset": "El archivo de ajustes no se podía leer y se ha restablecido (copia: {backup}).",
+    "reset_unmoved": "El archivo de ajustes no se podía leer y se ha restablecido; no se pudo apartar como copia, así que el próximo guardado lo sustituye.",
     "remind_before": "Recordar antes",
     "appearance": {
       "title": "Apariencia",
@@ -723,6 +730,7 @@
       "other": "No se pudieron leer {count} sedes en «{page}»."
     },
     "store_events": "Eventos de tienda: {error}",
+    "store_events_truncated": "Eventos de tienda: demasiados resultados, se omitieron algunos",
     "products": "Lista de productos: {error}",
     "os": {
       "denied": "Windows no lo ha permitido (no hay permiso ahí).",

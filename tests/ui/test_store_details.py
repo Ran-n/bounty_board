@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.691679
-Revised: 2026/10/28 09:30:08.110343
+Revised: 2026/11/01 17:05:24.137054
 
 A store event's Details on the Stores tab and the Map tab's store panel:
 the button, reading on open (inline here instead of on a thread), what the
@@ -24,12 +24,15 @@ from bounty_board.application.ports.site import SourceError
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.map import MapView
-from bounty_board.ui.views.store_details import FACT_NAMES, LABEL_WIDTH, MAX_OPEN, MAX_READING, EventDetails
+from bounty_board.ui.views.store_details import LABEL_WIDTH, MAX_OPEN, MAX_READING, EventDetails
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, START, store_event, store_event_details
 from tests.ui.conftest import catalog, needs_windows_fonts, text_width, texts, walk
 
 pytestmark = pytest.mark.ui
+
+FACT_NAMES = ("entry_method", "registration", "format", "team", "identity", "phone")
+"""The ``details.*`` keys naming the facts in the label column."""
 
 
 @pytest.fixture

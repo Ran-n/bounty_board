@@ -20,6 +20,11 @@
     "hours": "h",
     "min": "min"
   },
+  "channel": {
+    "toast": "Desktop",
+    "email": "Email",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
     "weekdays_short": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
@@ -175,6 +180,7 @@
       "address": "The mail server refused an email address: check From and To in Settings → Email.",
       "unreachable": "Couldn't reach the mail server: check the SMTP host and port in Settings → Email, and the connection.",
       "refused": "The mail server refused the message. The details are in the log.",
+      "bad_message": "The message couldn't be built: an email address or the subject has characters an email can't carry. Check the addresses in Settings → Email.",
       "no_account": "no email account set up (Settings → Email: From and SMTP host)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Saved",
     "whole_number": "Enter a whole number from {low} to {high}",
     "reset": "Settings file was unreadable and has been reset (backup: {backup}).",
+    "reset_unmoved": "Settings file was unreadable and has been reset; it couldn't be set aside as a backup, so the next save replaces it.",
     "remind_before": "Remind before",
     "appearance": {
       "title": "Appearance",
@@ -723,6 +730,7 @@
       "other": "{count} venues on “{page}” couldn't be read."
     },
     "store_events": "Store events: {error}",
+    "store_events_truncated": "Store events: too many results, some were left out",
     "products": "Product list: {error}",
     "os": {
       "denied": "Windows didn't allow it (no permission there).",

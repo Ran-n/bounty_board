@@ -2,15 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.778809
-Revised: 2026/10/04 16:56:04.999561
+Revised: 2026/11/01 17:05:19.809005
 """
+
+import sys
 
 import keyring
 import pytest
 from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError, PasswordDeleteError
 
-from bounty_board.adapters.keyring_vault import KeyringVault
+from bounty_board.adapters.keyring_vault import KeyringVault, native_backend
 from bounty_board.application.ports.settings import SecretVaultError
 
 
@@ -67,3 +69,20 @@ def test_backend_errors_surface(backend):
         vault.get("token")
     with pytest.raises(SecretVaultError):
         vault.set("token", "x")
+
+
+def test_a_given_backend_is_used_instead_of_keyrings_choice(backend):
+    given = MemoryKeyring()
+    vault = KeyringVault("test-service", backend=given)
+    vault.set("token", "s3cret")
+    assert vault.get("token") == "s3cret"
+    assert given.store == {("test-service", "token"): "s3cret"} and backend.store == {}
+
+
+def test_the_native_backend_is_the_windows_credential_manager(monkeypatch):
+    from keyring.backends.Windows import WinVaultKeyring
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert isinstance(native_backend(), WinVaultKeyring)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert native_backend() is None

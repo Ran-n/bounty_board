@@ -2,8 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.926829
-Revised: 2026/10/07 16:17:27.067186
+Revised: 2026/11/01 17:05:19.925043
 """
+
+import importlib.metadata
 
 import httpx
 import pytest
@@ -80,3 +82,45 @@ def test_service_errors_raise(geocoder):
     respx.get(NOMINATIM_URL).respond(200, text="not json")
     with pytest.raises(GeocodeError):
         geocoder.locate("Vigo, Spain")
+
+
+@pytest.mark.regression
+@respx.mock
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"error": {"code": 400, "message": "bad"}},
+        [{"lon": "1"}],
+        [{"lat": "north", "lon": "1"}],
+        [{"lat": None, "lon": "1"}],
+        ["not an object"],
+    ],
+)
+def test_an_unreadable_answer_is_a_geocode_error(geocoder, body):
+    """A JSON error object or a result without usable coordinates used to escape as KeyError/TypeError/ValueError."""
+    respx.get(NOMINATIM_URL).respond(200, json=body)
+    with pytest.raises(GeocodeError):
+        geocoder.locate("Vigo, Spain")
+
+
+@pytest.mark.regression
+@respx.mock
+def test_the_user_agent_carries_the_installed_version(geocoder):
+    """The User-Agent used to say bounty_board/0.1 whatever version was running."""
+    route = respx.get(NOMINATIM_URL).respond(200, json=[])
+    geocoder.locate("Vigo, Spain")
+    agent = route.calls[0].request.headers["User-Agent"]
+    assert agent == f"bounty_board/{importlib.metadata.version('bounty-board')} (event watcher; ran.hash@proton.me)"
+    assert "/0.1 " not in agent
+
+
+@respx.mock
+def test_waits_out_the_minimum_interval_between_requests(monkeypatch):
+    slept: list[float] = []
+    monkeypatch.setattr("bounty_board.adapters.nominatim.geocoder.time.sleep", slept.append)
+    respx.get(NOMINATIM_URL).respond(200, json=[])
+    with httpx.Client() as client:
+        slow = NominatimGeocoder(client, min_interval_s=1000)
+        slow.locate("Vigo, Spain")
+        slow.locate("Vigo, Spain")
+    assert slept and all(0 < wait <= 1000 for wait in slept)

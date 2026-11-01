@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 10:03:58.021225
-Revised: 2026/10/07 10:03:58.021225
+Revised: 2026/11/01 17:05:22.865590
 
 The translation kernel: catalogs complete and consistent in every language,
 plural rules, date patterns, language choice and the fallbacks.
@@ -182,3 +182,34 @@ def test_decimals_use_the_language_separator():
     assert i18n.decimal(1.25, 1) == "1.2"
     i18n.choose("es")
     assert i18n.decimal(1.26, 1) == "1,3"
+
+
+def test_a_text_missing_from_the_chosen_language_falls_back_to_english(monkeypatch, caplog):
+    catalogs = {"es": {}, "en": {"only.english": "English text"}}
+    monkeypatch.setattr(i18n, "_catalog", catalogs.__getitem__)
+    monkeypatch.setattr(i18n, "_current", "es")
+    with caplog.at_level(logging.ERROR, logger="bounty_board.i18n"):
+        assert i18n.t("only.english") == "English text"
+    assert caplog.text == ""
+
+
+def test_a_percent_sign_in_a_date_style_is_written_as_itself(monkeypatch):
+    monkeypatch.setattr(i18n, "_catalog", lambda code: {"date.share": "%d%%"})
+    assert i18n.format_date(dt.date(2026, 10, 5), "share") == "05%"
+
+
+def test_a_missing_catalog_file_is_logged_and_empty(monkeypatch, tmp_path, caplog):
+    (tmp_path / "locales").mkdir()
+    monkeypatch.setattr(i18n.resources, "files", lambda package: tmp_path)
+    with caplog.at_level(logging.ERROR, logger="bounty_board.i18n"):
+        assert i18n._catalog.__wrapped__("xx") == {}
+    assert "no translation catalog for 'xx'" in caplog.text
+
+
+def test_a_catalog_that_is_not_json_is_logged_and_empty(monkeypatch, tmp_path, caplog):
+    (tmp_path / "locales").mkdir()
+    (tmp_path / "locales" / "xx.json").write_text("{broken", encoding="utf-8")
+    monkeypatch.setattr(i18n.resources, "files", lambda package: tmp_path)
+    with caplog.at_level(logging.ERROR, logger="bounty_board.i18n"):
+        assert i18n._catalog.__wrapped__("xx") == {}
+    assert "translation catalog 'xx' is not valid JSON" in caplog.text

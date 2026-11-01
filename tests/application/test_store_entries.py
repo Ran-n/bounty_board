@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/10/28 16:10:21.934327
+Revised: 2026/11/01 17:31:26.267969
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -213,6 +213,57 @@ def test_a_turned_down_token_is_renewed_once_and_kept(signed_in, two):
     signed_in.tcg_plus.renewals = {"token-1": "token-1b"}
     assert signed_in.entries.register(two.ran, 5).outcome is EntryOutcome.REGISTERED
     assert signed_in.vault.get(tcg_plus_token(two.ran)) == "token-1b"
+
+
+@pytest.mark.regression
+def test_two_calls_turned_down_together_renew_the_session_once(signed_in, two, monkeypatch):
+    """Each call renewed the old token itself; TCG+ renews a token once, so the second renewal was refused and
+    signed the player out while the first had just succeeded (a lookup and a chip click at the same time)."""
+    api = signed_in.tcg_plus
+    api.valid = {"token-2"}
+    api.renewals = {"token-1": "token-1b"}
+    both_refused = threading.Barrier(2)
+    check = api._check
+
+    def refused_together(token):
+        if token == "token-1":  # each call's first request: both are turned down before either renews
+            both_refused.wait(timeout=5)
+        return check(token)
+
+    monkeypatch.setattr(api, "_check", refused_together)
+    outcomes = []
+    calls = [
+        threading.Thread(target=lambda e=e: outcomes.append(signed_in.entries.register(two.ran, e))) for e in (5, 6)
+    ]
+    for call in calls:
+        call.start()
+    for call in calls:
+        call.join(10)
+    assert [o.outcome for o in outcomes] == [EntryOutcome.REGISTERED] * 2
+    assert signed_in.entries.accounts() == {two.ran: RAN}
+    assert signed_in.vault.get(tcg_plus_token(two.ran)) == "token-1b"
+
+
+@pytest.mark.regression
+def test_a_sign_out_while_the_accounts_are_first_read_stays_done(signed_in, two, monkeypatch):
+    """The accounts were read outside the lock: a sign-out meanwhile found nothing to drop yet, and the player then
+    showed as signed in until the app restarted."""
+    entries = signed_in.entries
+    entries._accounts = None
+    get, signing_out = signed_in.vault.get, []
+
+    def signed_out_meanwhile(name):
+        value = get(name)  # read while still signed in
+        if not signing_out:
+            signing_out.append(threading.Thread(target=entries._forget, args=(two.ran,)))
+            signing_out[0].start()
+            signing_out[0].join(0.2)  # it waits for the read to finish, then drops the player
+        return value
+
+    monkeypatch.setattr(signed_in.vault, "get", signed_out_meanwhile)
+    entries.accounts()
+    signing_out[0].join(5)
+    assert entries.accounts() == {} and signed_in.vault.get(tcg_plus_token(two.ran)) == ""
 
 
 def test_a_session_that_cant_be_renewed_signs_that_player_out(signed_in, two):
@@ -600,20 +651,26 @@ def test_the_scheduler_refreshes_entries_in_its_lookups(signed_in, two):
     assert signed_in.entries.entered(two.ran, 5) is True and seen
 
 
-def test_entries_are_read_before_the_slow_lookups(signed_in, two, monkeypatch):
+def test_entries_are_read_while_the_slow_lookups_still_run(signed_in, two, monkeypatch):
     """Regression: after a restart the entries waited ~70 s behind bot-walled ticket pages, so the Stores
-    tab's registered filter showed nothing meanwhile."""
+    tab's registered filter showed nothing meanwhile. The lookups now run side by side: a lookup that is
+    still busy holds nothing back."""
     signed_in.tcg_plus.entries = {"bnid-1": {5}}
-    known_when_geocoding = []
+    release = threading.Event()
+    known_while_geocoding = []
 
     def geocode(stop):
-        known_when_geocoding.append(signed_in.entries.entered(two.ran, 5))
+        for _ in range(100):
+            if signed_in.entries.entered(two.ran, 5):
+                break
+            release.wait(0.05)
+        known_while_geocoding.append(signed_in.entries.entered(two.ran, 5))
         return False
 
     monkeypatch.setattr(signed_in.geocoding, "fill_missing", geocode)
     signed_in.scheduler._start_lookups()
-    signed_in.scheduler._lookup_thread.join(10)
-    assert known_when_geocoding == [True]
+    assert signed_in.scheduler.wait_for_lookups(10)
+    assert known_while_geocoding == [True]
 
 
 def test_tokens_never_reach_the_log(wired, two, caplog):
@@ -621,3 +678,23 @@ def test_tokens_never_reach_the_log(wired, two, caplog):
     wired.entries.sign_in_with_token(two.ran, "token-1")
     wired.entries.register(two.ran, 5)
     assert "token-1" not in caplog.text
+
+
+def test_the_accounts_are_read_from_storage_once(signed_in, two, monkeypatch):
+    signed_in.entries.accounts()
+    monkeypatch.setattr(signed_in.entries, "_uow", lambda: pytest.fail("players read again"))
+    assert signed_in.entries.accounts() == {two.ran: RAN}
+
+
+def test_accounts_another_thread_loaded_first_are_kept(signed_in, two, monkeypatch):
+    """Between the first look and the lock, another thread may have read them already: that read stands."""
+    entries = signed_in.entries
+    entries._accounts = None
+    uow = entries._uow
+
+    def loaded_meanwhile():
+        entries._accounts = {two.ana: ANA}
+        return uow()
+
+    monkeypatch.setattr(entries, "_uow", loaded_meanwhile)
+    assert entries.accounts() == {two.ana: ANA}

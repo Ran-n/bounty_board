@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/10/07 16:17:27.205286
+Revised: 2026/11/01 17:05:20.752572
 """
 
 import datetime as dt
+from dataclasses import replace
 
 from bounty_board.application.board import RECENT
 from bounty_board.application.board_filters import (
@@ -151,3 +152,11 @@ def test_filter_by_who_is_going(wired, uow, clock):
     assert shown(frozenset({ana.id, bo.id})) == ["Ana's", "Both"]
     assert shown(frozenset({bo.id})) == ["Both"]
     assert shown(frozenset()) == []  # no players to go: nothing is someone's
+
+
+def test_removed_events_are_hidden_unless_asked_for(wired, clock):
+    seed(wired, regional(organizer="Gone", date_text="November 7-8, 2026"))
+    [view] = wired.board.regionals()
+    removed, today = replace(view, removed_at=clock()), wired.board.today()
+    assert filter_regionals([removed], RegionalFilter(), today) == []
+    assert filter_regionals([removed], RegionalFilter(show_removed=True), today) == [removed]

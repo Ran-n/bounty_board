@@ -2,12 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/10/28 09:30:07.391050
+Revised: 2026/11/01 17:05:20.871027
 """
+
+import threading
+import time
+
+import pytest
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
 from bounty_board.domain.alerts import AlertKind
-from tests.fakes import REG_URL, page, regional
+from tests.fakes import HOME, REG_URL, page, product, regional
 
 OTHER = "https://example.test/events/treasure-cup.html"
 
@@ -216,3 +221,90 @@ def test_unchanged_or_missing_prizes_leave_no_history(wired):
     wired.source.prizes[REG_URL] = ()
     wired.check.run()
     assert wired.board.changes(wired.board.regionals()[0].id) == []
+
+
+def _all_at_once(monkeypatch, *methods, parties=None):
+    """Make each call of the ``(object, name)`` methods wait until ``parties`` calls (one per method by default)
+    are in: a check making them one after another fails."""
+    barrier = threading.Barrier(parties or len(methods))
+    for owner, name in methods:
+        original = getattr(owner, name)
+
+        def waiting(*args, _original=original):
+            barrier.wait(timeout=5)
+            return _original(*args)
+
+        monkeypatch.setattr(owner, name, waiting)
+
+
+def test_store_events_products_and_the_event_list_are_read_at_once(wired, settings, monkeypatch):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    _all_at_once(
+        monkeypatch,
+        (wired.store_source, "search"),
+        (wired.product_source, "fetch_products"),
+        (wired.source, "fetch_event_pages"),
+    )
+    report = first_run(wired)
+    assert report.outcome.ok and wired.store_source.searches
+
+
+def test_tournament_pages_are_read_side_by_side(wired, monkeypatch):
+    first_run(wired)
+    wired.source.regionals[OTHER] = [regional(organizer="Treasure", page_url=OTHER, link="https://reg.test/9")]
+    _all_at_once(monkeypatch, (wired.source, "fetch_regionals"), parties=2)
+    assert wired.check.run().outcome.regionals_found == 2
+
+
+def test_unreadable_tournament_pages_are_reported_in_the_sites_order(wired, monkeypatch):
+    first_run(wired)
+    wired.source.regionals = {REG_URL: SourceError("timeout"), OTHER: SourceError("timeout")}
+    original = wired.source.fetch_regionals
+
+    def first_page_slowest(url):
+        time.sleep(0.1 if url == wired.source.tournament_pages(wired.source.pages)[0] else 0)
+        return original(url)
+
+    monkeypatch.setattr(wired.source, "fetch_regionals", first_page_slowest)
+    error = wired.check.run().outcome.error
+    assert error.index("Regionals A") < error.index("Treasure Cup")
+
+
+def test_new_pages_locations_are_read_side_by_side(wired, monkeypatch):
+    first_run(wired)
+    fests = [f"https://example.test/events/fest-{n}.html" for n in (1, 2)]
+    for n, url in enumerate(fests):
+        wired.source.pages.append(page(url, title=f"Fest {n}", kind="Convention Event"))
+        wired.source.locations[url] = [f"Hall {n}, Essen, Germany"]
+    _all_at_once(monkeypatch, (wired.source, "fetch_locations"), parties=2)
+    wired.check.run()
+    assert sorted(wired.source.located) == fests
+
+
+BUG = "Something went wrong inside the app. The details are in the log."
+
+
+@pytest.mark.regression
+def test_a_bug_reading_the_products_still_finishes_the_check(wired, caplog):
+    """Read side by side, one source's bug raised out of the check: the run was never finished (so the scheduler
+    checked again every minute) and the alerts the other sources had already stored were never sent."""
+    wired.product_source.result = RuntimeError("parser bug")
+    report = first_run(wired)
+    assert report.outcome.ok and report.outcome.error == f"Product list: {BUG}"
+    assert wired.board.last_run().finished_at is not None
+    assert "failure.products failed" in caplog.text and "RuntimeError: parser bug" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_bug_reading_the_event_list_still_sends_the_products_alerts(wired, monkeypatch, caplog):
+    first_run(wired)
+    wired.product_source.result = [product()]
+    wired.check.run()
+    sent = len(wired.notifier.sent)
+    wired.product_source.result = [product(), product(link="https://example.test/products/op19.html", title="OP-19")]
+    monkeypatch.setattr(wired.source, "fetch_event_pages", lambda: (_ for _ in ()).throw(RuntimeError("bug")))
+    report = wired.check.run()
+    assert not report.outcome.ok and report.outcome.error == BUG
+    assert wired.board.last_run().finished_at is not None
+    assert len(wired.notifier.sent) == sent + 1 and "OP-19" in "\n".join(wired.notifier.sent[-1].headlines)
+    assert "site check failed" in caplog.text

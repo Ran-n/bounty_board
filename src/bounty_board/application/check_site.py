@@ -2,17 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/10/28 09:30:05.835796
+Revised: 2026/11/01 17:05:14.620491
 
 Use case: check the site, record what changed, and alert about it.
 
 The very first check sends one summary instead of one alert per event (and
 quietly logs the reminders that summary already covers).
 
-Store events (Bandai TCG+) are searched in the same run, before the official
-site, so a site outage doesn't hold their alerts back. The product list is
-read in the same run too, and its alerts go out even when the event list
-can't be read.
+Store events (Bandai TCG+) are searched in the same run, alongside the
+official site, so a site outage doesn't hold their alerts back. The product
+list is read in the same run too, and its alerts go out even when the event
+list can't be read. Those three sources are read at once, and the tournament
+pages side by side (``PAGES_AT_ONCE``), each then recorded in the site's order.
 """
 
 import datetime as dt
@@ -23,11 +24,12 @@ from bounty_board.application.alert_policy import page_alerts, regional_alerts
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.failures import Source, failure_text
+from bounty_board.application.fan_out import Outcome, call, fan_out
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import EventSource, SiteLayoutError, SourceError
 from bounty_board.application.ports.store import RunOutcome, UnitOfWorkFactory
-from bounty_board.application.products import Products
-from bounty_board.application.store_events import StoreEvents
+from bounty_board.application.products import Products, ProductUpdate
+from bounty_board.application.store_events import StoreEvents, StoreUpdate
 from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert, AlertKind
@@ -39,6 +41,9 @@ from bounty_board.domain.prizes import prize_change
 from bounty_board.i18n import t, tn
 
 logger = logging.getLogger("bounty_board.application.check_site")
+
+PAGES_AT_ONCE = 6
+"""Official-site pages read at once: the site's CDN serves this many side by side without refusing any."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,11 +78,18 @@ class CheckSite:
         with self._uow() as uow:
             run_id = uow.runs.start(self._clock())
             first_run = uow.events.is_empty()
-        stores = self._stores.update()
-        products = self._products.update()
+        stores_job, products_job, pages_job = fan_out(
+            (self._stores.update, self._products.update, self._source.fetch_event_pages),
+            call,
+            3,
+            "site-check",
+        )
+        # Each source has already stored what it read: one source's bug must not drop the others' alerts.
+        stores = _or_failed(stores_job, StoreUpdate, "failure.store_events", Source.TCG_PLUS)
+        products = _or_failed(products_job, ProductUpdate, "failure.products", Source.OFFICIAL_SITE)
         early = stores.alerts + products.alerts
         try:
-            pages = self._source.fetch_event_pages()
+            pages = pages_job.result()
         except SiteLayoutError as ex:
             logger.error("site check failed: %s", ex)
             problem = failure_text(ex, Source.OFFICIAL_SITE)
@@ -85,6 +97,10 @@ class CheckSite:
             return self._finish(run_id, _failed(problem, stores.found), first_run)
         except SourceError as ex:
             logger.warning("site check failed: %s", ex)
+            self._dispatcher.dispatch(early)
+            return self._finish(run_id, _failed(failure_text(ex, Source.OFFICIAL_SITE), stores.found), first_run)
+        except Exception as ex:  # a bug: still send what the other sources found and close the run
+            logger.exception("site check failed")
             self._dispatcher.dispatch(early)
             return self._finish(run_id, _failed(failure_text(ex, Source.OFFICIAL_SITE), stores.found), first_run)
 
@@ -119,13 +135,18 @@ class CheckSite:
         found = page_alerts(page_diff, {url: s.page for url, s in stored.items()}, settings, today, locations)
         regional_count, problems, warnings = 0, [], []
         titles = {p.url: p.title for p in pages}
-        for url in self._source.tournament_pages(pages):
-            try:
-                listing = self._source.fetch_regionals(url)
-            except SourceError as ex:
-                logger.warning("tournament page %s unreadable: %s", url, ex)
-                problems.append(t("failure.on_page", page=titles[url], error=failure_text(ex, Source.OFFICIAL_SITE)))
+        listings = fan_out(
+            self._source.tournament_pages(pages), self._source.fetch_regionals, PAGES_AT_ONCE, "tournament-page"
+        )
+        for outcome in listings:
+            url = outcome.item
+            if isinstance(outcome.error, SourceError):
+                logger.warning("tournament page %s unreadable: %s", url, outcome.error)
+                problems.append(
+                    t("failure.on_page", page=titles[url], error=failure_text(outcome.error, Source.OFFICIAL_SITE))
+                )
                 continue
+            listing = outcome.result()
             if listing.missed:
                 warning = self._missed_venues(titles[url], url, listing.missed, problems)
                 if warning is not None:
@@ -173,11 +194,11 @@ class CheckSite:
     def _locations(self, pages: list[EventPage]) -> dict[str, list[str]]:
         """The venues of each new page; a page that can't be read is left out, and its alert says so."""
         found = {}
-        for page in pages:
-            try:
-                found[page.url] = self._source.fetch_locations(page.url)
-            except SourceError as ex:
-                logger.warning("could not read the location of %s: %s", page.url, ex)
+        for outcome in fan_out([p.url for p in pages], self._source.fetch_locations, PAGES_AT_ONCE, "page-location"):
+            if isinstance(outcome.error, SourceError):
+                logger.warning("could not read the location of %s: %s", outcome.item, outcome.error)
+                continue
+            found[outcome.item] = outcome.result()
         return found
 
     def _first_run_summary(self, pages: list[EventPage]) -> None:
@@ -209,6 +230,15 @@ class CheckSite:
             outcome.alerts,
         )
         return CheckReport(outcome, first_run)
+
+
+def _or_failed[U: (StoreUpdate, ProductUpdate)](outcome: Outcome, empty: type[U], key: str, source: Source) -> U:
+    """The source's update; when reading it broke on a bug, an empty one that says so (the error logged)."""
+    try:
+        return outcome.result()
+    except Exception as ex:  # SourceError is handled inside the source; anything reaching here is a bug
+        logger.exception("%s failed", key)
+        return empty(problem=t(key, error=failure_text(ex, source)))
 
 
 def _failed(error: str, store_events: int) -> RunOutcome:

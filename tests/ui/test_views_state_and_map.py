@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/10/27 19:06:26.258826
+Revised: 2026/11/01 17:05:24.715960
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -24,6 +24,7 @@ from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.pricing import Money, TicketPrice
 from bounty_board.ui import flags, themes
 from bounty_board.ui.shell import MAP_TAB, TAB_IDS, Shell
+from bounty_board.ui.views import regionals as regionals_module
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import DETAIL_ZOOM, FOCUS_ZOOM, MIN_ZOOM, PIN_WIDTH, TILES, MapView
 from bounty_board.ui.views.regionals import RegionalsView
@@ -603,3 +604,104 @@ def test_map_camera_move_with_no_map_does_nothing(fake_page, services):
     view = MapView(fake_page, services)
     view._camera(AsyncMock())
     asyncio.run(fake_page.run_task.call_args.args[0]())
+
+
+def _crowd(wired, uow, clock, countries: list[str]):
+    """One regional per country, every venue a few metres apart near Porto."""
+    venues = [f"Venue {i}, {c}" for i, c in enumerate(countries)]
+    wired.source.pages = [page()]
+    wired.source.regionals = {
+        REG_URL: [
+            regional(organizer=f"Org {i}", date_text=f"December {i + 1}, 2026", venue=venue)
+            for i, venue in enumerate(venues)
+        ]
+    }
+    wired.check.run()
+    with uow() as u:
+        for i, (venue, code) in enumerate(zip(venues, countries, strict=True)):
+            u.venues.put(venue, Place(Coordinates(41.15 + i * 0.0003, -8.61), code), clock())
+
+
+def test_a_compact_pin_for_many_venues_lists_the_first_and_counts_the_rest(fake_page, services, wired, uow, clock):
+    _crowd(wired, uow, clock, [f"Land {i}" for i in range(9)])
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 2)
+    (pin,) = view._markers.markers
+    lines = pin.content.content.tooltip.splitlines()
+    assert len(lines) == 9 and lines[-1] == "+1 more"
+
+
+def test_a_merged_pin_shows_three_flags_and_dots_for_more_countries(fake_page, services, wired, uow, clock):
+    _crowd(wired, uow, clock, ["PT", "FR", "ES", "IT"])
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, DETAIL_ZOOM)
+    (merged,) = view._markers.markers
+    assert len([c for c in walk(merged.content) if isinstance(c, ft.Image)]) == 3 and "…" in texts(merged.content)
+
+
+def test_the_map_buttons_do_nothing_before_the_map_is_built(fake_page, services):
+    view = MapView(fake_page, services)
+    view._open_cluster([])
+    view._move_to_focus()
+    view._refresh_and_update = lambda: None
+    view._fit_all()
+    fake_page.run_task.assert_not_called()
+
+
+def test_a_focus_on_nothing_shown_moves_no_camera(fake_page, services, seeded, uow, clock):
+    locate(uow, clock)
+    view = MapView(fake_page, services)
+    view.refresh()
+    fake_page.run_task.reset_mock()
+    view._move_to_focus()  # nothing focused: no target
+    fake_page.run_task.assert_not_called()
+
+
+def test_a_past_tournament_is_a_removed_coloured_pin_with_no_countdown_badge(fake_page, services, wired, uow, clock):
+    wired.source.pages = [page()]
+    wired.source.regionals = {
+        REG_URL: [regional(organizer="Past", date_text="August 15-16, 2026", venue="Porto, Portugal")]
+    }
+    wired.check.run()
+    view = MapView(fake_page, services)
+    [past] = services.board.regionals()
+    assert view._role(past) == "removed"
+    block = view._event_block(past, services.board.today())
+    assert not any(isinstance(c, ft.Row) and c.spacing == 6 and c.wrap for c in block)  # no badges at all
+
+
+def test_closing_the_players_strip_on_the_map_panel_remembers_it_closed(fake_page, services, seeded):
+    view = MapView(fake_page, services)
+    regional_id = organizer(services, "Soon").id
+    view._show_players(regional_id, True)
+    assert regional_id in view._players_open
+    view._show_players(regional_id, False)
+    assert regional_id not in view._players_open
+
+
+def test_the_all_chip_selects_every_region_then_clears_them(fake_page, services, seeded):
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    assert view._selected == {"Europe"}
+    first(view._chips, ft.Chip, label="All").on_select(None)
+    assert view._selected == {"Europe", "Oceania"}
+    first(view._chips, ft.Chip, label="All").on_select(None)
+    assert view._selected == set()
+
+
+def test_the_export_button_saves_the_listed_tournaments_and_a_card_saves_just_its_own(
+    fake_page, services, seeded, monkeypatch
+):
+    saved = []
+    monkeypatch.setattr(
+        regionals_module, "export_calendar", lambda page, board, views, name: saved.append((views, name))
+    )
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Export .ics").on_click(None)
+    (listed, name), *_ = saved
+    assert name == "tournaments.ics" and [v.regional.organizer for v in listed] == ["Soon", "Later"]
+    view._export(listed[:1])
+    assert saved[-1][1] == "tournament.ics"

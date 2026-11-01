@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.266550
-Revised: 2026/10/09 15:48:41.989562
+Revised: 2026/11/01 17:05:19.094121
 
 The official product list: parsing one page, and reading every page.
 """
@@ -223,3 +223,12 @@ def test_an_unreachable_product_page_is_a_source_error(site):
     respx.get(OP18_PAGE).respond(404)
     with pytest.raises(SourceError):
         site.fetch_details(OP18_PAGE)
+
+
+def test_facts_with_an_empty_label_or_value_are_left_out():
+    page = (
+        '<main><section class="detailColStatus">'
+        "<dl><dt> </dt><dd>Orphan value</dd><dt>Empty</dt><dd>・ </dd><dt>MSRP</dt><dd>USD $4.99</dd></dl>"
+        "</section></main>"
+    )
+    assert parse_product_page(page, OP18_PAGE).facts == (("MSRP", "USD $4.99"),)

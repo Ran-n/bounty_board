@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 15:48:40.948220
-Revised: 2026/10/10 00:27:08.442391
+Revised: 2026/11/01 17:05:17.429374
 
 One product's page on the Products tab, opened by clicking its tile: a big
 picture with a thumbnail per picture on the product's own page (click one to
@@ -27,9 +27,11 @@ from bounty_board.domain.events import FieldChange
 from bounty_board.domain.products import ProductDetails, category_label
 from bounty_board.i18n import format_date, t
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, local_stamp
+from bounty_board.ui.formatting import countdown, local_stamp, shorten
 from bounty_board.ui.views.event_bits import history_panel
 
+PROBLEM_LENGTH = 200
+"""Characters of a failed page read's reason shown under the product."""
 BIG_PICTURE_HEIGHT = 420
 THUMB = 64
 
@@ -163,7 +165,13 @@ def _info(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
         ft.Text(p.price or t("products.no_price"), size=16, weight=ft.FontWeight.W_600),
     ]
     if details is None and ctx.problem:
-        parts.append(ft.Text(t("products.details_failed", error=ctx.problem[:200]), color=tk.color("danger"), size=13))
+        parts.append(
+            ft.Text(
+                t("products.details_failed", error=shorten(ctx.problem, PROBLEM_LENGTH)),
+                color=tk.color("danger"),
+                size=13,
+            )
+        )
     elif details is None:
         parts.append(
             ft.Row(

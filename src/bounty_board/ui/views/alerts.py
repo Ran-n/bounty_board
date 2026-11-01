@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/10/27 23:10:35.778080
+Revised: 2026/11/01 17:05:16.946017
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -10,12 +10,15 @@ entry expands in place to show the full text.
 
 import flet as ft
 
+from bounty_board.application.dispatch import DispatchResult
 from bounty_board.application.ports.store import NotificationRecord
 from bounty_board.application.services import AppServices
 from bounty_board.domain.alerts import AlertKind
+from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import local_stamp, relative_time
+from bounty_board.ui.background import run_off_ui, unexpected_text
+from bounty_board.ui.formatting import channel_label, local_stamp, relative_time, remembered
 from bounty_board.ui.views.test_result import show_test_result
 
 ICONS = {
@@ -41,6 +44,7 @@ ICONS = {
 }
 """Icon and colour of each kind; the summary, the test and kinds from a newer version get ``DEFAULT_ICON``."""
 DEFAULT_ICON = (ft.Icons.NOTIFICATIONS_OUTLINED, None)
+TEST_THREAD = "bounty-board-alerts-test"
 
 
 class AlertsView:
@@ -49,7 +53,9 @@ class AlertsView:
         self._s = services
         self._on_read = on_read
         self._records: list[NotificationRecord] = []
-        self._open: set[int] = set()
+        self._open = set(services.settings.current.view.alerts.open)
+        self._loaded = False
+        """Whether the log was read: until then the expanded entries saved last time are kept as they were."""
         self._list = ft.ListView(expand=True, spacing=8, padding=ft.Padding.only(right=12, bottom=20))
         self._mark_read = ft.TextButton(t("alerts.mark_all_read"), icon=ft.Icons.DONE_ALL, on_click=self._mark_all_read)
         self._test = ft.TextButton(t("alerts.send_test"), icon=ft.Icons.SEND, on_click=self._send_test)
@@ -57,12 +63,17 @@ class AlertsView:
 
     def refresh(self) -> None:
         self._records = self._s.board.notifications()
+        self._loaded = True
         self._mark_read.disabled = all(r.read for r in self._records)
         if not self._records:
             self._list.controls = [tk.empty_state(t("alerts.empty"), ft.Icons.NOTIFICATIONS_NONE)]
             return
         now = self._s.board.now()
         self._list.controls = [self._entry(r, now) for r in self._records]
+
+    def save_into(self, s: Settings) -> None:
+        """Copy the expanded entries into ``s`` (they are restored on the next start)."""
+        s.view.alerts.open = remembered(self._open, [r.id for r in self._records] if self._loaded else None)
 
     def _entry(self, r: NotificationRecord, now) -> ft.Container:
         icon, role = ICONS.get(_kind(r.kind), DEFAULT_ICON)
@@ -98,6 +109,7 @@ class AlertsView:
 
     def _toggle(self, notification_id: int) -> None:
         self._open ^= {notification_id}
+        self._s.settings.update(self.save_into)
         self.refresh()
         self._page.update()
 
@@ -110,17 +122,22 @@ class AlertsView:
         self._page.update()
 
     def _send_test(self, _) -> None:
+        """Send the test away from the UI (SMTP and Telegram can take a while); the button is dimmed meanwhile."""
         self._test.disabled = True
         self._page.update()
-        try:
-            result = self._s.notification_setup.send_test()
-        finally:
+
+        def done(result: DispatchResult | None, error: Exception | None) -> None:
             self._test.disabled = False
-        show_test_result(self._page, result, t("alerts.no_channel"))
-        self.refresh()
-        if self._on_read:
-            self._on_read()
-        self._page.update()
+            if result is None:
+                tk.show_message(self._page, unexpected_text(error), error=True)
+            else:
+                show_test_result(self._page, result, t("alerts.no_channel"))
+                self.refresh()
+                if self._on_read:
+                    self._on_read()
+            self._page.update()
+
+        run_off_ui(self._page, TEST_THREAD, self._s.notification_setup.send_test, done)
 
 
 def _kind(value: str) -> AlertKind | None:
@@ -132,7 +149,7 @@ def _kind(value: str) -> AlertKind | None:
 
 def _delivery_chip(channel: str, ok: bool, error: str) -> ft.Container:
     return tk.badge(
-        f"{channel} {'✓' if ok else '✗'}",
+        f"{channel_label(channel)} {'✓' if ok else '✗'}",
         None if ok else "danger",
         tooltip=t("alerts.delivered") if ok else error,
     )

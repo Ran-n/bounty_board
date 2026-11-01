@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.464191
-Revised: 2026/10/27 12:49:51.445501
+Revised: 2026/11/01 17:05:16.480315
 
 Registration-opening notes on Regionals pages.
 
@@ -64,6 +64,16 @@ def find_registration_note(lines: list[str]) -> str:
     return ""
 
 
+OPENING_GRACE = dt.timedelta(hours=12)
+"""A registration-opening alert is still sent this late (the PC was off at the time)."""
+
+
+def opening_due(opens: dt.datetime, lead: dt.timedelta, now: dt.datetime) -> bool:
+    """Whether a registration opening at ``opens`` is to be announced ``now``: from ``lead`` before it until
+    ``OPENING_GRACE`` after it."""
+    return opens - lead <= now <= opens + OPENING_GRACE
+
+
 def parse_registration_opening(note: str, event_start: dt.date | None, today: dt.date) -> dt.datetime | None:
     """Opening moment as an aware UTC datetime, or ``None`` when the note can't be read.
 
@@ -79,16 +89,31 @@ def parse_registration_opening(note: str, event_start: dt.date | None, today: dt
     month, day, year, date_end = found
     time_of_day = _find_time(rest[date_end:])
     offset = _find_offset(rest[date_end:])
-    reference = event_start or today
     try:
         if year is None:
-            year = reference.year
-            if dt.date(year, month, day) > reference:
-                year -= 1
+            year = _likely_year(month, day, event_start, today)
         local = dt.datetime.combine(dt.date(year, month, day), time_of_day)
         return (local - dt.timedelta(hours=offset)).replace(tzinfo=dt.UTC)
     except ValueError, OverflowError:
         return None
+
+
+def _likely_year(month: int, day: int, event_start: dt.date | None, today: dt.date) -> int:
+    """The year of a date given without one: the latest that keeps it on or before the event; with no event date,
+    the one nearest ``today`` (a note read in November about "1 December" means this December, not last)."""
+    if event_start is not None:
+        year = event_start.year
+        return year - 1 if dt.date(year, month, day) > event_start else year
+    years = [y for y in (today.year - 1, today.year, today.year + 1) if _valid(y, month, day)]
+    return min(years, key=lambda y: abs(dt.date(y, month, day) - today), default=today.year)
+
+
+def _valid(year: int, month: int, day: int) -> bool:
+    try:
+        dt.date(year, month, day)
+    except ValueError:
+        return False
+    return True
 
 
 def _find_date(text: str) -> tuple[int, int, int | None, int] | None:

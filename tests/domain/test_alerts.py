@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/10/27 22:36:18.892272
+Revised: 2026/11/01 17:05:22.394511
 """
 
 import datetime as dt
@@ -35,6 +35,12 @@ def test_restored_alert_is_labelled():
 def test_reminder_today_and_later():
     assert "TODAY" in alerts.reminder(1, regional(), 0).headline
     assert "in 5d" in alerts.reminder(1, regional(), 5).headline
+
+
+@pytest.mark.regression
+def test_a_tournament_the_next_day_is_said_tomorrow_as_store_events_are():
+    """Tournament reminders said "in 1d" where store event and product reminders said "TOMORROW"."""
+    assert "TOMORROW" in alerts.reminder(1, regional(), 1).headline
 
 
 def test_registration_opening_mentions_local_time():
@@ -154,6 +160,19 @@ def test_event_gone_before_its_end_or_without_one_is_said_removed_with_why(perio
     assert a.headline == "REMOVED: Treasure Cup"
     lines = a.detail.splitlines()
     assert lines[0] == "EVENT REMOVED: Treasure Cup" and lines[1].startswith("  Why: ") and "cancelled" in lines[1]
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("period", ["Sep - Oct, 2026", "September 2026"])
+def test_event_gone_after_a_period_given_to_the_month_is_said_ended(period):
+    """Pages naming only months were never seen as ended: reported as removed, behind the removals switch."""
+    a = alerts.event_removed(page(title="Treasure Cup", period=period), dt.date(2026, 11, 2))
+    assert a.headline == "ENDED: Treasure Cup"
+
+
+def test_event_gone_within_the_last_month_of_its_period_is_said_removed():
+    a = alerts.event_removed(page(title="Treasure Cup", period="Sep - Oct, 2026"), dt.date(2026, 10, 30))
+    assert a.headline == "REMOVED: Treasure Cup"
 
 
 def test_tournament_gone_after_its_dates_is_said_ended():

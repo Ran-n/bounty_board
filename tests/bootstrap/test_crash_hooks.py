@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.464068
-Revised: 2026/10/10 15:35:13.464068
+Revised: 2026/11/01 17:05:22.042270
 
 Crash hooks: exceptions escaping threads, the main program, finalisers and
 the window's event loop are logged with their traceback, then passed on.
@@ -96,5 +96,11 @@ def test_uninstall_restores_the_originals():
     before = threading.excepthook, sys.excepthook, sys.unraisablehook
     crash_hooks.install()
     assert threading.excepthook is not before[0]
+    crash_hooks.uninstall()
+    assert (threading.excepthook, sys.excepthook, sys.unraisablehook) == before
+
+
+def test_uninstalling_without_installing_changes_nothing():
+    before = (threading.excepthook, sys.excepthook, sys.unraisablehook)
     crash_hooks.uninstall()
     assert (threading.excepthook, sys.excepthook, sys.unraisablehook) == before

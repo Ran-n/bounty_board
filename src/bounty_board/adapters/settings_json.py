@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.333532
-Revised: 2026/10/11 15:48:21.123825
+Revised: 2026/11/01 17:05:13.807897
 
 ``SettingsRepository`` persisted as JSON in the app data folder.
 
@@ -38,6 +38,8 @@ class JsonSettingsRepository:
         self._listeners: list[Callable[[Settings], None]] = []
         self._backup = ""
         """Name the unreadable file was moved to; empty when it loaded fine."""
+        self._unmoved = False
+        """The file was unreadable and couldn't be moved aside either."""
         self._settings = self._load()
 
     @property
@@ -46,6 +48,8 @@ class JsonSettingsRepository:
 
     @property
     def load_error(self) -> str:
+        if self._unmoved:
+            return t("settings.reset_unmoved")
         return t("settings.reset", backup=self._backup) if self._backup else ""
 
     def subscribe(self, listener: Callable[[Settings], None]) -> None:
@@ -73,14 +77,23 @@ class JsonSettingsRepository:
         except (OSError, ValueError, TypeError) as ex:
             backup = self._path.with_suffix(".json.bad")
             logger.error("settings file %s is unreadable (%s); moved to %s, using defaults", self._path, ex, backup)
-            self._path.replace(backup)
+            try:
+                self._path.replace(backup)
+            except OSError as move_error:  # locked or read-only: start on defaults rather than not at all
+                logger.error(
+                    "settings file %s could not be moved to %s (%s); using defaults", self._path, backup, move_error
+                )
+                self._unmoved = True
+                return Settings()
             self._backup = backup.name
             return Settings()
 
     def _write(self, settings: Settings) -> None:
         tmp = self._path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(to_dict(settings), indent=2), encoding="utf-8")
-        for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        attempt = 0
+        while True:  # ends by returning or by raising on the last attempt
+            attempt += 1
             try:
                 tmp.replace(self._path)
                 return

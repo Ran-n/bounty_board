@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.246602
-Revised: 2026/10/27 16:34:14.328391
+Revised: 2026/11/01 17:05:19.568768
 
 The TCG+ window: the app's side of it (starting the window's process, the
 one-time secret, what comes back on the socket, closing; signing in and
@@ -352,24 +352,39 @@ def test_a_visit_logs_the_sites_own_calls_that_change_something(quick, caplog):
     call = {
         "method": "DELETE",
         "url": "https://api.bandai-tcg-plus.com/api/user/x",
-        "body": '{"cancel_reason":4}',
         "status": 200,
-        "answer": '{"success":{}}',
     }
     view = FakeWebView([], on_read=lambda: view.recorded or asked.set())
     view.recorded = [json.dumps([call]), "not json", None]
     with caplog.at_level(logging.INFO, logger="bounty_board.adapters.tcg_plus.sign_in_window"):
         sign_in_window._visit(view, threading.Event(), asked, {"token": "tok"}, "dress", "tok", "https://x")
-    assert (
-        'TCG+ site called DELETE https://api.bandai-tcg-plus.com/api/user/x with {"cancel_reason":4}: HTTP 200 '
-        '{"success":{}}' in caplog.text
-    )
+    assert "TCG+ site called DELETE /api/user/x: HTTP 200" in caplog.text
     assert "unreadable record of the TCG+ site's calls: not json" in caplog.text
 
 
-def test_the_call_record_keeps_no_headers_and_skips_reads():
+@pytest.mark.regression
+def test_the_call_log_leaves_out_bodies_answers_and_query_strings(quick, caplog):
+    """The log used to carry the URL with its query, the request body and 500 characters of the answer."""
+    asked = threading.Event()
+    call = {
+        "method": "POST",
+        "url": "https://api.bandai-tcg-plus.com/api/q?token=SECRET",
+        "body": "ANSWER-TO-QUESTIONNAIRE",
+        "status": 201,
+        "answer": "PERSONAL-DATA",
+    }
+    view = FakeWebView([], on_read=lambda: view.recorded or asked.set())
+    view.recorded = [json.dumps([call])]
+    with caplog.at_level(logging.DEBUG, logger="bounty_board.adapters.tcg_plus.sign_in_window"):
+        sign_in_window._visit(view, threading.Event(), asked, {"token": "tok"}, "dress", "tok", "https://x")
+    assert "TCG+ site called POST /api/q: HTTP 201" in caplog.text
+    assert "SECRET" not in caplog.text and "PERSONAL-DATA" not in caplog.text and "ANSWER-TO" not in caplog.text
+
+
+def test_the_call_record_keeps_no_headers_bodies_or_answers_and_skips_reads():
     script = sign_in_window.RECORD
     assert "setRequestHeader" not in script and "headers" not in script
+    assert "responseText" not in script and ".text()" not in script and "body" not in script.replace("(body)", "")
     assert 'call.method !== "GET"' in script and 'method !== "GET"' in script and "api.bandai-tcg-plus.com" in script
 
 
@@ -540,3 +555,21 @@ def test_the_window_process_for_a_visit_sends_back_the_token_once_closed(monkeyp
 def test_a_visit_without_its_page_is_refused(monkeypatch):
     code, sent = _run_window(monkeypatch, _FakeEngine(), visit={"token": "tok"})
     assert code == 2 and sent == []
+
+
+def test_the_title_bars_close_button_does_nothing_before_the_window_is_attached():
+    sign_in_window._Api().close()
+
+
+def test_the_window_ends_its_watch_when_closed_while_reading(quick):
+    closed, sent = threading.Event(), []
+    view = FakeWebView([None, None], on_read=closed.set)
+    sign_in_window._watch(view, closed, sent.append, "dress")
+    assert view.calls.count("read") == 1 and sent == [] and "destroy" not in view.calls
+
+
+@pytest.mark.parametrize("recorded", [json.dumps(["odd", 5, None]), json.dumps({"method": "GET"}), "[]"])
+def test_a_record_of_calls_that_are_not_calls_logs_nothing(recorded, caplog):
+    with caplog.at_level(logging.DEBUG, logger="bounty_board.adapters.tcg_plus.sign_in_window"):
+        sign_in_window._log_calls(recorded)
+    assert "TCG+ site called" not in caplog.text and "unreadable" not in caplog.text

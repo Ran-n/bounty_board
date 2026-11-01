@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/10/28 10:35:13.949030
+Revised: 2026/11/01 17:05:17.912202
 
 Settings: home location (for distances and the map; typed, or picked on the
 Map tab) and system integration: tray, start at logon, browser, the data
@@ -23,10 +23,12 @@ from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.services import AppServices
 from bounty_board.i18n import decimal, t
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.background import run_off_ui, unexpected_text
 from bounty_board.ui.views.settings.fields import saver, section, switch_setting
 
 logger = logging.getLogger("bounty_board.ui.views.settings.place_system")
 
+GEOCODE_THREAD = "bounty-board-geocode-home"
 DEFAULT_KEY = "default"
 """The browser list's option for the Windows default browser (saved as an empty string)."""
 
@@ -47,20 +49,22 @@ def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[],
             field.error = t("settings.home.type_first")
             page.update()
             return
-        set_button.disabled = True
+        set_button.disabled = True  # dimmed while the geocoder answers, on a thread of its own
         page.update()
-        try:
-            found = services.geocoding.set_home(place)
-        except GeocodeError as ex:
-            logger.warning("setting home to the typed place failed: %s", ex)
-            field.error = t("settings.home.unavailable")
-        else:
-            field.error = None if found else t("settings.home.not_found")
-        finally:
+
+        def done(found: object, error: Exception | None) -> None:
             set_button.disabled = False
-        where.value = _where(services)
-        clear_button.disabled = not services.settings.current.home.is_set
-        page.update()
+            if isinstance(error, GeocodeError):
+                field.error = t("settings.home.unavailable")
+            elif error is not None:
+                field.error = unexpected_text(error)
+            else:
+                field.error = None if found else t("settings.home.not_found")
+            where.value = _where(services)
+            clear_button.disabled = not services.settings.current.home.is_set
+            page.update()
+
+        run_off_ui(page, GEOCODE_THREAD, lambda: services.geocoding.set_home(place), done, expected=(GeocodeError,))
 
     def clear(_) -> None:
         services.geocoding.clear_home()

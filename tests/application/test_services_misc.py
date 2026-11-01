@@ -2,15 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/10/28 09:30:07.680570
+Revised: 2026/11/01 17:05:21.448556
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
 
+import datetime as dt
+import logging
 import threading
+import time
 
 import pytest
 
+from bounty_board.application.clock import utc_now
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.ports.geocoding import GeocodeError
@@ -128,6 +132,18 @@ def test_start_at_logon_set_and_sync(settings):
     startup.set(False)
     startup.sync()
     assert not auto.enabled and auto.calls == ["enable", "enable", "disable"]
+
+
+def test_sync_removes_a_stale_entry_while_the_setting_is_off(settings):
+    auto = FakeAutostart()
+    auto.enabled = True
+    StartAtLogon(auto, settings).sync()
+    assert not auto.enabled and auto.calls == ["disable"]
+
+
+def test_utc_now_is_the_current_moment_in_utc():
+    before = dt.datetime.now(dt.UTC)
+    assert before <= utc_now() <= dt.datetime.now(dt.UTC) and utc_now().utcoffset() == dt.timedelta(0)
 
 
 # ---------------------------------------------------------------- scheduler
@@ -363,3 +379,108 @@ def test_a_due_full_check_also_covers_a_requested_products_check(wired):
     assert wired.product_source.reads == 1
     wired.scheduler.run_once()
     assert wired.product_source.reads == 1  # the request was served by the full check
+
+
+def test_background_lookups_run_side_by_side(wired, monkeypatch):
+    """A slow lookup (bot-walled ticket pages) holds back no other: here each waits for the other."""
+    barrier = threading.Barrier(2)
+
+    def waiting(stop):
+        barrier.wait(timeout=5)
+        return False
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", waiting)
+    monkeypatch.setattr(wired.prices, "refresh", waiting)
+    wired.scheduler._start_lookups()
+    assert wired.scheduler.wait_for_lookups(10)
+    assert not barrier.broken
+
+
+@pytest.mark.regression
+def test_listeners_are_called_one_at_a_time_while_lookups_finish_together(wired):
+    """Lookups now finish side by side, each refreshing the window: listeners were called from several threads
+    at once, and a subscription could change the list while it was being walked."""
+    lock, inside, most = threading.Lock(), [0], [0]
+
+    def listener():
+        with lock:
+            inside[0] += 1
+            most[0] = max(most[0], inside[0])
+        time.sleep(0.02)
+        with lock:
+            inside[0] -= 1
+
+    wired.scheduler.subscribe(listener)
+    threads = [threading.Thread(target=wired.scheduler._notify) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert most[0] == 1
+
+
+def test_timed_alerts_due_between_checks_are_sent_without_a_check(wired, clock, settings):
+    seed(wired, regional(date_text="November 28-29, 2026", note="Registration begins 5th October 9AM(CEST)"))
+    clock.now = dt.datetime(2026, 10, 5, 6, 40, tzinfo=dt.UTC)  # the check ran at the seed's time: not due again
+    seen = []
+    wired.scheduler.subscribe(lambda: seen.append("changed"))
+    assert not wired.scheduler.check_due()
+    wired.scheduler.run_once()
+    assert "registration_opening" in [n.kind for n in wired.board.notifications()] and seen == ["changed"]
+
+
+def test_a_products_check_with_nothing_new_sends_nothing(wired, clock):
+    seed(wired, regional())
+    clock.advance(minutes=5)
+    sent = len(wired.board.notifications())
+    wired.scheduler.trigger_products_check()
+    wired.scheduler.run_once()
+    assert len(wired.board.notifications()) == sent and not wired.scheduler.checking_products
+
+
+def test_a_thread_that_will_not_stop_is_logged(wired, caplog):
+    release = threading.Event()
+    hung = threading.Thread(target=release.wait, args=(5,), name="hung-worker", daemon=True)
+    hung.start()
+    wired.scheduler._thread = hung
+    try:
+        with caplog.at_level(logging.ERROR, "bounty_board.application.scheduler"):
+            wired.scheduler.stop(timeout=0.05)
+    finally:
+        release.set()
+        hung.join(5)
+    assert "thread hung-worker did not stop" in caplog.text
+
+
+def test_lookups_already_running_are_not_started_twice(wired, monkeypatch):
+    release, entered, runs = threading.Event(), threading.Event(), []
+
+    def hung(stop):
+        runs.append(1)
+        entered.set()
+        release.wait(5)
+        return False
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", hung)
+    wired.scheduler._start_lookups()
+    try:
+        assert entered.wait(5)
+        running = wired.scheduler._lookup_thread
+        wired.scheduler._start_lookups()
+        assert wired.scheduler._lookup_thread is running and runs == [1]
+    finally:
+        release.set()
+    assert wired.scheduler.wait_for_lookups(5)
+
+
+def test_a_listener_that_fails_does_not_stop_the_others(wired, caplog):
+    heard = []
+
+    def broken():
+        raise RuntimeError("window gone")
+
+    wired.scheduler.subscribe(broken)
+    wired.scheduler.subscribe(lambda: heard.append(1))
+    with caplog.at_level(logging.ERROR, "bounty_board.application.scheduler"):
+        wired.scheduler._notify()
+    assert heard == [1] and "scheduler listener failed" in caplog.text

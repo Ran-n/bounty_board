@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.697532
-Revised: 2026/10/27 23:07:13.273775
+Revised: 2026/11/01 17:05:22.514507
 
 Prize table helpers.
 """
+
+import pytest
 
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.prizes import (
@@ -73,3 +75,11 @@ def test_prize_change_only_when_the_table_differs():
     new = (PrizeTier("Champion", ("Playmat", "Trophy")),)
     assert prize_change(old, old) is None
     assert prize_change(old, new) == FieldChange(PRIZES_FIELD, "Champion: Playmat", "Champion: Playmat, Trophy")
+
+
+@pytest.mark.regression
+def test_a_picture_whose_caption_has_no_letters_is_shown_after_the_table():
+    """An empty comparison key prefixes every item: such pictures counted as claimed and were never shown."""
+    table = (PrizeTier("Champion", ("Playmat x1",)),)
+    gallery = (PrizePicture("*see note", ("a",)), PrizePicture("優勝", ("b",)))
+    assert unmatched(table, gallery) == gallery

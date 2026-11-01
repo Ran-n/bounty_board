@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:06:20.397866
-Revised: 2026/10/27 23:10:35.901914
+Revised: 2026/11/01 17:05:15.086216
 
 Use case: send each player the alerts about their own events, at their own
 address (``Player.contacts``), through the email account and Telegram bot set
@@ -26,6 +26,7 @@ from functools import partial
 from typing import Protocol
 
 from bounty_board.application.batches import BatchDelivery, Compose, deliver
+from bounty_board.application.fan_out import fan_out
 from bounty_board.application.ports.notify import PersonalNotifier
 from bounty_board.application.ports.store import UnitOfWorkFactory
 from bounty_board.domain.alerts import Alert
@@ -33,6 +34,10 @@ from bounty_board.domain.players import Player
 from bounty_board.domain.preferences import Settings
 
 logger = logging.getLogger("bounty_board.application.player_alerts")
+
+RECIPIENTS_AT_ONCE = 4
+"""Players' addresses sent to at once: they share the one mail account and Telegram bot, whose limits (Telegram:
+about 30 messages a second across chats) a few at a time stays well under; Telegram's adapter waits out a 429."""
 
 
 class EntryLookup(Protocol):
@@ -71,7 +76,10 @@ class PlayerAlerts:
                 recipient = recipients.setdefault((channel, _same_key(address)), _Recipient(notifier, address))
                 recipient.players.append(player)
                 recipient.indexes |= indexes
-        return [d for r in recipients.values() for d in r.send(alerts, compose, settings)]
+        sends = fan_out(
+            recipients.values(), lambda r: r.send(alerts, compose, settings), RECIPIENTS_AT_ONCE, "player-alert"
+        )
+        return [d for outcome in sends for d in outcome.result()]
 
     def send_test(
         self, player_id: int, alerts: Sequence[Alert], compose: Compose, settings: Settings

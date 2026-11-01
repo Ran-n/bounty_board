@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/10/28 09:30:05.972298
+Revised: 2026/11/01 17:05:15.556190
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -42,6 +42,7 @@ from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.geo import Coordinates, distance_km
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.registration import opening_due
 from bounty_board.domain.store_events import StoreEvent, diff_store_events
 from bounty_board.i18n import t
 
@@ -50,8 +51,6 @@ logger = logging.getLogger("bounty_board.application.store_events")
 SEARCH_DAYS = 60
 LISTED_SLACK = dt.timedelta(hours=1)
 """Clock skew allowed between TCG+'s "listed at" and our last search."""
-GRACE = dt.timedelta(hours=12)
-"""A registration-opening alert is still sent this late (the PC was off at the time)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,7 +157,7 @@ class StoreEvents:
                 found.append(alerts.store_event_changed(m.value, m.changes, m.restored))
         if settings.alerts.removals:
             found += [alerts.store_event_removed(stored[i].event) for i in diff.removed if wanted(stored[i].event)]
-        problem = "" if listing.complete else "store events: too many results, some were left out"
+        problem = "" if listing.complete else t("failure.store_events_truncated")
         return StoreUpdate(found, len(fetched), problem)
 
     def toggle_favourite(self, store_id: int) -> bool:
@@ -201,7 +200,7 @@ class StoreEvents:
                 if (
                     settings.alerts.registration_opening
                     and opens is not None
-                    and opens - lead <= now <= opens + GRACE
+                    and opening_due(opens, lead, now)
                     and not _sent(uow, AlertKind.STORE_REGISTRATION_OPENING, e.id, "registration_opens_at")
                 ):
                     due.append(alerts.store_registration_opening(e))

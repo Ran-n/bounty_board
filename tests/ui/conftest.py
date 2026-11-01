@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/10/27 19:28:48.704915
+Revised: 2026/11/01 17:05:23.106614
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -23,6 +23,7 @@ from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
+from bounty_board.ui import background
 from tests.fakes import REG_URL, FakeAutostart, FakeBrowserCatalog, FakeChatFinder, FakeVault, page, regional
 
 
@@ -37,6 +38,13 @@ def fake_page():
         platform_brightness=ft.Brightness.DARK,
         window=SimpleNamespace(left=100.0, top=50.0, width=1200.0, height=900.0),
     )
+
+
+@pytest.fixture(autouse=True)
+def inline_workers(monkeypatch):
+    """Work handed off the UI thread runs where it is asked, and its outcome is shown at once."""
+    monkeypatch.setattr(background, "_start", lambda name, target: target())
+    monkeypatch.setattr(background, "_deliver", lambda page, name, show: show())
 
 
 @pytest.fixture
@@ -110,9 +118,10 @@ def texts(control) -> list[str]:
     return [c.value for c in walk(control) if isinstance(c, ft.Text) and c.value]
 
 
-def zoom_map(view, zoom: float) -> None:
-    """Report a camera zoom to the Map tab, as the window does while the user zooms."""
-    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom)))
+def zoom_map(view, zoom: float, latitude: float = 40.0, longitude: float = -3.0) -> None:
+    """Report a camera zoom (and where it is centred) to the Map tab, as the window does while the user zooms."""
+    centre = SimpleNamespace(latitude=latitude, longitude=longitude)
+    view._on_move(SimpleNamespace(camera=SimpleNamespace(zoom=zoom, center=centre)))
 
 
 LOCALES = Path(i18n.__file__).parent / "locales"

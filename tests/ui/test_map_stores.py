@@ -2,22 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/10/10 00:18:37.702680
+Revised: 2026/11/01 17:05:23.777267
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
 """
 
 import datetime as dt
+from dataclasses import replace
+from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
 
+from bounty_board.application.board import StoreEventView
 from bounty_board.ui.shell import MAP_TAB, Shell
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.map import FOCUS_ZOOM, MapView
-from bounty_board.ui.views.map_stores import store_places
+from bounty_board.ui.views.map_stores import store_panel, store_places
 from bounty_board.ui.views.regionals import RegionalsView
+from bounty_board.ui.views.store_bits import store_badges
+from bounty_board.ui.views.store_details import EventDetails
+from bounty_board.ui.views.store_entry import EntryActions
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, MADRID, NEAR, TOWN, store_event
 from tests.ui.conftest import texts, walk, zoom_map
@@ -193,3 +199,45 @@ def test_unchanged_refresh_reuses_pins_and_cards(fake_page, services, stocked, s
     cards = list(tournaments._list.controls)
     tournaments.refresh()
     assert all(a is b for a, b in zip(cards, tournaments._list.controls, strict=True))
+
+
+def _panel(view, today=dt.date(2026, 10, 4)):
+    entry, details = MagicMock(spec=EntryActions), MagicMock(spec=EventDetails)
+    entry.row.return_value, details.button.return_value, details.panel.return_value = [], ft.Text("details"), []
+    now = dt.datetime(2026, 10, 4, tzinfo=dt.UTC)
+    return store_panel([view], now, today, entry, details, lambda url: None, lambda store_id: None, lambda: None)
+
+
+def _view(**changes):
+    event = changes.pop("event", replace(store_event(1), store_link=""))
+    return StoreEventView(
+        event, changes.pop("distance_km", None), False, dt.datetime(2026, 10, 1, tzinfo=dt.UTC), None, None
+    )
+
+
+def _link_buttons(body):
+    return [c for c in walk(ft.Column(body)) if isinstance(c, ft.TextButton)]
+
+
+def test_a_store_panel_without_distance_or_website_has_no_links_row():
+    body = _panel(_view())
+    assert not _link_buttons(body) and "Website" not in texts(ft.Column(body))
+
+
+def test_a_store_panel_with_a_distance_but_no_website_shows_only_the_distance():
+    body = _panel(_view(distance_km=12.0))
+    assert "12 km" in texts(ft.Column(body)) and not _link_buttons(body)
+
+
+def test_a_store_panel_with_a_website_links_to_it():
+    body = _panel(_view(event=replace(store_event(1), store_link="https://dragon.test")))
+    assert [b.content for b in _link_buttons(body)] == ["Website"]
+
+
+def test_an_event_without_a_countdown_fee_or_places_has_no_badges_row():
+    quiet = replace(
+        store_event(1, fee=None, capacity=None), store_link="", starts_at=dt.datetime(2026, 9, 1, tzinfo=MADRID)
+    )
+    body = _panel(_view(event=quiet))
+    assert not any(isinstance(c, ft.Row) and c.spacing == 6 for c in walk(ft.Column(body)))  # the badges row
+    assert store_badges(quiet) == []

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.313701
-Revised: 2026/10/27 23:07:13.186210
+Revised: 2026/11/01 17:05:16.363892
 
 Prize support listed on a tournament page. Every event on that page shares it.
 
@@ -58,7 +58,13 @@ def pictures_for(item: str, gallery: PrizeGallery) -> tuple[str, ...]:
 def unmatched(table: PrizeTable, gallery: PrizeGallery) -> PrizeGallery:
     """Pictures no prize item claims (e.g. a pack's contents), to show after the table."""
     items = [_key(item) for tier in table for item in tier.items]
-    return tuple(p for p in gallery if not any(i == _key(p.caption) or i.startswith(_key(p.caption)) for i in items))
+
+    def claimed(picture: PrizePicture) -> bool:
+        # an empty key ("*note" alone, a caption in another script) would prefix every item, as in pictures_for
+        caption = _key(picture.caption)
+        return bool(caption) and any(i == caption or i.startswith(caption) for i in items)
+
+    return tuple(p for p in gallery if not claimed(p))
 
 
 def _key(text: str) -> str:

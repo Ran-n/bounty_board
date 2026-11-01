@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 10:03:58.089341
-Revised: 2026/10/07 10:03:58.089341
+Revised: 2026/11/01 17:05:22.984480
 
 The app in another language: alerts, store event history, labels built by
 the application, and the saved choice (the window itself: tests/ui/test_language.py).
@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import locale
 import sys
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -192,6 +193,36 @@ def test_unknown_system_locale_is_logged(monkeypatch, caplog):
         monkeypatch.delenv(name, raising=False)
     assert system_locale.system_locale_tag() == ""
     assert "system language unknown" in caplog.text
+
+
+def _windows_language(monkeypatch, read):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(locale, "getlocale", lambda: (None, None))
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(system_locale, "ctypes", SimpleNamespace(windll=SimpleNamespace(kernel32=read)))
+
+
+def test_system_locale_from_the_windows_display_language(monkeypatch):
+    kernel = SimpleNamespace(GetUserDefaultUILanguage=lambda: 0x0C0A)  # Spanish (Spain)
+    _windows_language(monkeypatch, kernel)
+    assert system_locale.system_locale_tag() == "es_ES"
+
+
+def test_an_unreadable_windows_display_language_falls_back_to_the_environment(monkeypatch, caplog):
+    def broken():
+        raise OSError("no kernel")
+
+    _windows_language(monkeypatch, SimpleNamespace(GetUserDefaultUILanguage=broken))
+    monkeypatch.setenv("LANG", "gl_ES")
+    assert system_locale.system_locale_tag() == "gl_ES"
+    assert "could not read the Windows display language" in caplog.text
+
+
+def test_an_unknown_windows_language_id_is_logged_and_falls_back(monkeypatch, caplog):
+    _windows_language(monkeypatch, SimpleNamespace(GetUserDefaultUILanguage=lambda: 0xFFFF))
+    assert system_locale.system_locale_tag() == ""
+    assert "unknown Windows display language id 0xffff" in caplog.text
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows display language")

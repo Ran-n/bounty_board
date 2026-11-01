@@ -20,6 +20,11 @@
     "hours": "h",
     "min": "min"
   },
+  "channel": {
+    "toast": "Desktop",
+    "email": "Email",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "lunedì,martedì,mercoledì,giovedì,venerdì,sabato,domenica",
     "weekdays_short": "lun,mar,mer,gio,ven,sab,dom",
@@ -175,6 +180,7 @@
       "address": "Il server di posta ha rifiutato un indirizzo: controlla Da e A in Impostazioni → Email.",
       "unreachable": "Impossibile raggiungere il server di posta: controlla server e porta SMTP in Impostazioni → Email, e la connessione.",
       "refused": "Il server di posta ha rifiutato il messaggio. I dettagli sono nel registro.",
+      "bad_message": "Impossibile creare il messaggio: un indirizzo email o l'oggetto contiene caratteri che un'email non può portare. Controlla gli indirizzi in Impostazioni → Email.",
       "no_account": "nessun account email configurato (Impostazioni → Email: Da e server SMTP)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Salvato",
     "whole_number": "Inserisci un numero intero da {low} a {high}",
     "reset": "Il file delle impostazioni era illeggibile ed è stato reimpostato (copia: {backup}).",
+    "reset_unmoved": "Il file delle impostazioni era illeggibile ed è stato reimpostato; non è stato possibile metterlo da parte come copia, quindi il prossimo salvataggio lo sostituirà.",
     "remind_before": "Ricorda prima",
     "appearance": {
       "title": "Aspetto",
@@ -723,6 +730,7 @@
       "other": "{count} sedi su «{page}» non sono state lette."
     },
     "store_events": "Eventi nei negozi: {error}",
+    "store_events_truncated": "Eventi nei negozi: troppi risultati, alcuni sono stati omessi",
     "products": "Elenco prodotti: {error}",
     "os": {
       "denied": "Windows non l'ha consentito (nessun permesso lì).",

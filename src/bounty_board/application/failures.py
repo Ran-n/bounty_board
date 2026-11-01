@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.189785
-Revised: 2026/10/28 10:35:13.249587
+Revised: 2026/11/01 17:05:14.852855
 
 What to tell the user when reading a source failed, in the language in use.
 An exception's own text is for the log (URLs, HTTP internals, Python type
@@ -69,6 +69,9 @@ def _text(error: BaseException, name: str) -> str:
         return t("failure.layout", source=name)
     if isinstance(error, SourceError):
         return t("failure.unreachable", source=name)
-    if isinstance(error, SecretVaultError):
-        return t("failure.vault")
-    return t("failure.bug")
+    return unexpected_failure_text(error)
+
+
+def unexpected_failure_text(error: BaseException) -> str:
+    """A failure no source explains, in words: the credential store failing, else a bug (details in the log)."""
+    return t("failure.vault") if isinstance(error, SecretVaultError) else t("failure.bug")

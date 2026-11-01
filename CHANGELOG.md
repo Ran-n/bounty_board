@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/10/28 17:04:20.018740 )
+[//]: # (+ Revised: 	2026/11/01 17:06:07.564371 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,53 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added remembering the panels left open between runs: tournament histories, prizes and players, store event histories, the Alerts tab's opened entries, the picture shown big on a product's page, and where the map was left with its open panel
+- Added migration 0013, an index on the notification log's event page
+
+### Changed
+
+- Changed the check to read the store events, the product list and the event list at once, and the tournament pages and new pages' locations 6 at a time (one after another took about 13 s for 21 pages)
+- Changed the background lookups to run side by side: TCG+ entries, venue geocoding, ticket prices (4 pages at a time) and prize and product pictures (8 at a time; 209 pictures took 5 min one by one), each refreshing the window as soon as it is done
+- Changed alerts to go out on every channel at once (a slow mail server no longer holds back Telegram), and to several players' own addresses at a time; each channel's messages keep their order
+- Changed start-up to load far less: a database already up to date is checked without loading Alembic, Windows Credential Manager is opened directly instead of keyring searching every installed package for a store, and the Flet command line and Flet's web server (about 30 packages; httpx loaded click, rich and pygments from them on every start) moved to a `build` dependency group; a cold start loads about 200 fewer modules, and reading the TCG+ sessions for the first tab dropped from 0.3 s to 0.02 s
+- Changed Send test, Detect, Locate and a pasted TCG+ token to run in the background, the button greyed out meanwhile, instead of freezing the window until the server answered; a pasted token is sent once per Enter (it was sent twice), and again unchanged only when the last try failed for lack of connection
+- Changed tournament reminders the day before to say *TOMORROW*, as store event and product reminders do, instead of *in 1d*
+- Changed long messages to be cut at a word with "…" instead of mid-word
+- Changed the delivery chips and test results to name the channel in the language in use (*Desktop*, *Email*, *Telegram*) instead of `toast`, `email`, `telegram`
+- Changed the TCG+ sign-in window's log to name only each call's method, path and answer status, never what was sent or received (questionnaire answers)
+- Changed the email delivery log to name the kind of refusal only, never the addresses refused
+- Updated hypothesis to 6.170.14
+
+### Fixed
+
+- Fixed upgrades deleting data: migrations ran with SQLite's foreign keys on, so re-creating a table to alter it emptied the tables pointing at it; upgrading from 0.5.0 or older emptied the alert delivery log, and upgrading to 0.12.0 emptied the list of who's going to which tournament (data already lost can't be recovered)
+- Fixed a bug in reading one source (store events, products or the event list) dropping the alerts the others had already stored and leaving the check unfinished, so it ran again every minute; it is now reported as that source's problem
+- Fixed a notifier's unexpected error losing the record of what the other channels had sent
+- Fixed event pages whose period names only months ("Sep – Oct, 2026") being alerted as *removed* (behind the removals switch) instead of *ended* once over
+- Fixed the year of a registration opening given without one when the tournament's dates can't be read: "1 December" read in November is this December, not last
+- Fixed prize pictures whose caption has no letters or digits (a note alone, a caption in another script) never being shown
+- Fixed two TCG+ calls for one player refused at the same moment (a lookup and a chip click) signing the player out: the session is renewed once and both use the new token
+- Fixed the "too many results" store search problem showing in English in every language
+- Fixed the **Cancel entry** button looking the same while busy as when it can be clicked
+- Fixed *Check now* and *Check products* staying busy for good when the check ended before the button had switched to busy
+- Fixed the Tournaments tab's distance filter being saved as "any" while no home location was set, losing the distance chosen
+- Fixed a field's error staying on screen after typing the saved value back
+- Fixed a Credential Manager read failure on the Stores and Map tabs showing only *sign in first*, and the Players tab repeating its message on every refresh
+- Fixed a store event's details footer reading "Read at" with no time
+- Fixed an email alert whose title holds a line break failing with an unexplained error
+- Fixed a picture download that returned a web page (a bot check) or a cut-off file being saved and never fetched again, and an oversized picture stopping a Telegram photo with an unexplained error
+- Fixed a geocoder answer of an unexpected shape stopping the lookup with an unexplained error
+- Fixed the Telegram chat search taking the newest chat of any kind: it now takes the newest private chat, and a group only when no private chat wrote to the bot
+- Fixed start-up failing when an unreadable `settings.json` couldn't be moved aside; the app now starts on defaults and says the next save replaces the file
+- Fixed closing the app leaving the database and connections open when closing a window failed
+- Fixed a test sent to a player deleted meanwhile leaving an undelivered test in the alert log
+
+### Security
+
+- Fixed a toast title or line with a typographic quote (’) breaking out of the PowerShell script that shows it: the toast failed, and text from the sites could run as PowerShell; the toast's XML now goes in an environment variable
 
 ## [0.12.0] - 2026-10-28
 

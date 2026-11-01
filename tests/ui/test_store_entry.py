@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/10/28 16:10:21.996206
+Revised: 2026/11/01 17:05:24.251809
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -31,9 +31,12 @@ from bounty_board.domain.store_entries import (
     Question,
     QuestionKind,
     Questionnaire,
+    TcgPlusAccount,
 )
+from bounty_board.ui import themes
 from bounty_board.ui.views import store_entry
 from bounty_board.ui.views.map import MapView
+from bounty_board.ui.views.player_account import _signed_in_text, sign_in_window_look
 from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, MADRID, store_event
@@ -991,5 +994,18 @@ def test_store_cards_with_the_vault_locked_show_the_sign_in_button(fake_page, se
 def test_players_tab_with_the_vault_locked_says_so(fake_page, services, both, monkeypatch, caplog):
     _vault_locked(services, monkeypatch, caplog)
     _players(fake_page, services)
-    assert _message(fake_page) == "Windows Credential Manager can't be read right now. The details are in the log."
+    assert _message(fake_page) == "Windows Credential Manager couldn't be read or written. The details are in the log."
     assert any("TCG+ sessions unreadable" in r.getMessage() for r in caplog.records)
+
+
+def test_the_sign_in_window_is_dressed_in_the_current_themes_colours_and_words():
+    palette = themes.active()
+    look = sign_in_window_look()
+    assert look["bg"] == palette.surface and look["fg"] == palette.fg
+    assert look["dim"] == palette.fg_dim and look["line"] == palette.outline
+    assert look["close"] == "Close" and look["title"] and look["visit_title"] and look["loading"]
+
+
+def test_a_signed_in_account_is_named_when_tcg_plus_gives_a_name_and_not_otherwise():
+    assert _signed_in_text(TcgPlusAccount("Ana Pérez")) == "Signed in as Ana Pérez"
+    assert _signed_in_text(TcgPlusAccount("")) == "Signed in"

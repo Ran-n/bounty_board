@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.398978
-Revised: 2026/10/19 13:05:15.251962
+Revised: 2026/11/01 17:05:19.689351
 
 Bandai TCG+ adapter: reading the event list JSON, and the paged, radius-limited
 search against the API (mocked with respx).
@@ -93,7 +93,14 @@ def test_unusable_coordinates_are_left_out(geo):
 
 @pytest.mark.parametrize(
     ("amount", "currency", "fee"),
-    [("0.000", "EUR", Money(0, "EUR")), ("5", "gbp", Money(500, "GBP")), ("", "EUR", None), ("5", "", None)],
+    [
+        ("0.000", "EUR", Money(0, "EUR")),
+        ("5", "gbp", Money(500, "GBP")),
+        ("", "EUR", None),
+        ("5", "", None),
+        ("free", "EUR", None),
+        ("-5", "EUR", None),
+    ],
 )
 def test_entry_fee(amount, currency, fee):
     assert parse_event(_raw(entryFee=amount, entry_fee_currency_code=currency)).entry_fee == fee

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/10/28 10:35:14.249904
+Revised: 2026/11/01 17:05:17.303527
 
 Players tab: the people you register for tournaments. Each card opens with a
 header (initials, name, and a muted line with username and player ID; then
@@ -24,6 +24,8 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from bounty_board.application.dispatch import DispatchResult
+from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.players import InvalidPlayerField
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.services import AppServices
@@ -33,6 +35,7 @@ from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.background import run_off_ui, unexpected_text
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
 from bounty_board.ui.views.player_account import AccountRows
@@ -55,6 +58,7 @@ neither moves when the other's field shows or hides; one under the other on a na
 HEADER_COLUMNS = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
 """Grid width of the header's identity and its controls: side by side on a normal window; on a narrow one the
 controls drop under the name instead of squeezing it."""
+TEST_THREAD = "bounty-board-player-test"
 AVATAR_RADIUS = 18
 OLDEST_BIRTH_DATE = dt.date(1900, 1, 1)
 
@@ -238,14 +242,25 @@ class _AlertsRow:
         self._player = next((p for p in self._s.players.all() if p.id == self._player.id), self._player)
 
     def _send_test(self, _) -> None:
+        """Send the test away from the UI (SMTP and Telegram can take a while); Send test is dimmed meanwhile."""
         self._test.disabled = True
         self._test.update()
-        try:
-            result = self._s.notification_setup.send_player_test(self._player.id)
-        finally:
+        player_id = self._player.id
+
+        def done(result: DispatchResult | None, error: Exception | None) -> None:
             self._test.disabled = False
-        show_test_result(self._page, result, t("players.test_nowhere"))
-        self._page.update()
+            if result is None:
+                tk.show_message(self._page, unexpected_text(error), error=True)
+            else:
+                show_test_result(self._page, result, t("players.test_nowhere"))
+            self._page.update()
+
+        run_off_ui(
+            self._page,
+            TEST_THREAD,
+            lambda: self._s.notification_setup.send_player_test(player_id),
+            done,
+        )
 
 
 class PlayersView:
@@ -255,6 +270,7 @@ class PlayersView:
         self._confirm_delete: int | None = None
         self._cards = CardCache()
         self._accounts = AccountRows(page, services, self._rerender)
+        self._vault_notice = tk.FailureNotice(page)
         self._email_followers: dict[int, Callable[[Player], None]] = {}
         """Per player, what their card's Alert email does when their Email is saved."""
         self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
@@ -273,8 +289,10 @@ class PlayersView:
             accounts = self._s.entries.accounts()
         except SecretVaultError as ex:
             logger.error("TCG+ sessions unreadable: %s", ex)
-            tk.show_message(self._page, t("settings.secret.unavailable"), error=True)
+            self._vault_notice.failed(failure_text(ex, Source.TCG_PLUS))
             accounts = {}
+        else:
+            self._vault_notice.succeeded()
         self._list.controls = [
             self._cards.get(
                 (p, self._confirm_delete == p.id, theme, self._accounts.key(p, accounts.get(p.id))),

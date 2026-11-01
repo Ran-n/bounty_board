@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/10/27 23:07:13.009017
+Revised: 2026/11/01 17:05:15.902805
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -16,7 +16,7 @@ import httpx
 from sqlalchemy import Engine
 
 from bounty_board import i18n
-from bounty_board.adapters.keyring_vault import KeyringVault
+from bounty_board.adapters.keyring_vault import KeyringVault, native_backend
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
 from bounty_board.adapters.notifiers.email_smtp import EmailNotifier
 from bounty_board.adapters.notifiers.photos import SavedPhotos
@@ -75,13 +75,27 @@ class Container:
     page_window: PageWindow
 
     def close(self) -> None:
-        """Stop background work and release resources. Safe to call more than once."""
-        self.services.entries.close_sign_in_window()
-        self.page_window.close()  # before the scheduler, so a lookup waiting on it returns
-        self.services.scheduler.stop()
-        self.http.close()
-        self.engine.dispose()
-        logger.info("resources released")
+        """Stop background work and release resources. Safe to call more than once.
+
+        Each step runs even when one before it fails (logged): a window that won't close still lets the
+        database and connections go."""
+        failed = 0
+        for name, step in (
+            ("sign-in window", self.services.entries.close_sign_in_window),
+            ("page window", self.page_window.close),  # before the scheduler, so a lookup waiting on it returns
+            ("scheduler", self.services.scheduler.stop),
+            ("http client", self.http.close),
+            ("database", self.engine.dispose),
+        ):
+            try:
+                step()
+            except Exception:
+                failed += 1
+                logger.exception("closing the %s failed", name)
+        if failed:
+            logger.error("resources released, %d step(s) failed", failed)
+        else:
+            logger.info("resources released")
 
 
 def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
@@ -92,7 +106,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     settings = JsonSettingsRepository(settings_file)
     _follow_language(settings)
     follow_debug_log(settings)
-    vault = KeyringVault()
+    vault = KeyringVault(backend=native_backend())
     site_client = SiteClient(http)
     source = OfficialSite(site_client)
     window = AppSignInWindow(

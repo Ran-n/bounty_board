@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.249938
-Revised: 2026/10/19 13:05:14.829476
+Revised: 2026/11/01 17:05:18.028727
 
 Settings: store events from Bandai TCG+ (search radius, alert radius,
 favourite stores). Which store event types alert is under Alerts. A new
@@ -55,6 +55,7 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
 
         settings.update(change)
 
+    km = t("unit.km", value="").strip()  # the unit alone, as the number fields' suffix
     render_favourites()
     numbers = ft.Row(
         [
@@ -64,7 +65,7 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
                 1,
                 MAX_STORE_RADIUS_KM,
                 save_radius,
-                "km",
+                km,
             ),
             int_setting(
                 t("settings.stores.alert_within"),
@@ -72,7 +73,7 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
                 0,
                 MAX_STORE_RADIUS_KM,
                 saver(settings, "stores.alert_radius_km"),
-                "km",
+                km,
             ),
             int_setting(
                 t("settings.remind_before"),

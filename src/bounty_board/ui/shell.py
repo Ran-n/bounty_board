@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/10/27 19:06:23.124555
+Revised: 2026/11/01 17:05:16.713373
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -25,7 +25,7 @@ from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import maps_link, relative_time
+from bounty_board.ui.formatting import maps_link, relative_time, shorten
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import MapView
@@ -44,6 +44,8 @@ SETTINGS_TAB = TAB_IDS.index("settings")
 MAP_TAB = TAB_IDS.index("map")
 HIDE_BUTTON_SIZE = 32
 """The Hide to tray button's side, the height of the Check now button beside it."""
+STATUS_LENGTH = 120
+"""Characters of a failed check's error the header shows."""
 EDITED_IN_PLACE = {TAB_IDS.index("players"), SETTINGS_TAB}
 """Tabs left alone by background refreshes, so a field being typed in is never replaced."""
 
@@ -162,8 +164,8 @@ class Shell:
 
     def check_now(self) -> None:
         logger.info("check requested from the UI")
+        self._s.scheduler.checking = True  # first: a check that ends at once must have the last word
         self._s.scheduler.trigger_check()
-        self._s.scheduler.checking = True
         self.refresh_status()
         self._page.update()
 
@@ -204,7 +206,7 @@ class Shell:
             return t("shell.not_checked"), tk.MUTED
         ago = relative_time(run.started_at, self._s.board.now())
         if not run.outcome.ok:
-            return t("shell.check_failed", ago=ago, error=run.outcome.error[:120]), tk.color("danger")
+            return t("shell.check_failed", ago=ago, error=shorten(run.outcome.error, STATUS_LENGTH)), tk.color("danger")
         parts = [
             t("shell.checked", ago=ago),
             tn("count.events", run.outcome.pages_found),

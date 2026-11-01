@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:06:20.527448
-Revised: 2026/10/28 16:10:21.871513
+Revised: 2026/11/01 17:05:21.217394
 
 PlayerAlerts through the Dispatcher: each player gets, at their own address,
 the alerts about the tournaments they're going to and the store events they're
@@ -11,6 +11,7 @@ database, fake channels and TCG+.
 """
 
 import logging
+import threading
 
 import pytest
 
@@ -192,6 +193,14 @@ def test_a_test_to_a_player_with_nowhere_to_send_sends_nothing(wired, players):
         wired.dispatcher.test_player(9999)
 
 
+@pytest.mark.regression
+def test_a_test_to_an_unknown_player_leaves_nothing_in_the_log(wired, players):
+    """The test alert was logged before the player was looked up: a deleted player left an undelivered test."""
+    with pytest.raises(KeyError):
+        wired.dispatcher.test_player(9999)
+    assert wired.board.notifications() == []
+
+
 def test_a_test_skips_a_contact_without_its_channel_and_logs_it(uow, players, wired, settings, caplog):
     ana = _player(players, email="ana@x.test", alerts_on=True, chat="77")
     email_only = PlayerAlerts(uow, [wired.player_email], wired.entries)
@@ -200,3 +209,19 @@ def test_a_test_skips_a_contact_without_its_channel_and_logs_it(uow, players, wi
     assert [d.delivery.channel for d in sent] == [f"email → Unnamed player #{ana.id}"]
     assert [a for a, _ in wired.player_email.sent_to] == ["ana@x.test"]
     assert any("no telegram channel" in r.getMessage() for r in caplog.records)
+
+
+def test_players_addresses_are_sent_to_side_by_side(wired, players, tournament, monkeypatch):
+    ana, bo = _player(players, email="ana@x.test", alerts_on=True), _player(players, email="bo@x.test", alerts_on=True)
+    for p in (ana, bo):
+        players.set_going(tournament, p.id, True)
+    barrier, send_to = threading.Barrier(2), wired.player_email.send_to
+
+    def waiting(*args, **kwargs):
+        barrier.wait(timeout=5)  # one address after the other would break the barrier
+        send_to(*args, **kwargs)
+
+    monkeypatch.setattr(wired.player_email, "send_to", waiting)
+    result = wired.dispatcher.dispatch([_about_regional(tournament)])
+    assert sorted(a for a, _ in wired.player_email.sent_to) == ["ana@x.test", "bo@x.test"]
+    assert all(d.ok for d in result.deliveries)

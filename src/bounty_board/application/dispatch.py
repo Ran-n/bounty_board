@@ -2,14 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/10/27 23:10:36.030382
+Revised: 2026/11/01 17:05:14.736250
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
 fire a dozen toasts; a ``per_alert`` channel (Telegram) gets one message per
 alert instead, alerts about a tournament page carrying its prize picture
 (``AlertPictures``). Players with their own contacts also get the alerts about
-their events (``PlayerAlerts``).
+their events (``PlayerAlerts``). The channels and the players' contacts are
+sent to side by side, each channel's own messages still in order, so a slow
+mail server holds back no Telegram message.
 """
 
 import logging
@@ -19,6 +21,7 @@ from functools import partial
 from bounty_board.application.alert_pictures import AlertPictures
 from bounty_board.application.batches import BatchDelivery, deliver
 from bounty_board.application.clock import Clock
+from bounty_board.application.fan_out import call, fan_out
 from bounty_board.application.player_alerts import PlayerAlerts
 from bounty_board.application.ports.notify import Message, Notifier
 from bounty_board.application.ports.settings import SettingsRepository
@@ -68,27 +71,31 @@ class Dispatcher:
         if self._pictures is not None:
             alerts = self._pictures.add(alerts)
         settings = self._settings.current
-        sent = []
-        for n in self._notifiers:
-            if n.is_enabled(settings):
-                send = partial(n.send, settings=settings)
-                sent += deliver(send, n.per_alert, alerts, range(len(alerts)), self._compose, n.channel)
-        if not sent:
+        channels = [n for n in self._notifiers if n.is_enabled(settings)]
+        if not channels:
             logger.warning("%d alert(s) logged but no notification channel is enabled", len(alerts))
+
+        def to_channel(n: Notifier) -> list[BatchDelivery]:
+            return deliver(
+                partial(n.send, settings=settings), n.per_alert, alerts, range(len(alerts)), self._compose, n.channel
+            )
+
+        jobs = [partial(to_channel, n) for n in channels]
         if self._players is not None:
-            sent += self._players.send(alerts, self._compose, settings)
+            jobs.append(partial(self._players.send, alerts, self._compose, settings))
+        sent = [d for outcome in fan_out(jobs, call, len(jobs), "alert-channel") for d in outcome.result()]
         return self._keep(ids, sent)
 
     def test_player(self, player_id: int) -> DispatchResult:
         """Log a test alert and send it to one player's own contacts only."""
         test = [alerts_domain.test()]
-        ids = self.record(test)
+        # sent before it is logged: an unknown player raises before a test with no delivery is left in the log
         sent = (
             []
             if self._players is None
             else self._players.send_test(player_id, test, self._compose, self._settings.current)
         )
-        return self._keep(ids, sent)
+        return self._keep(self.record(test), sent)
 
     def _keep(self, ids: tuple[int, ...], sent: list[BatchDelivery]) -> DispatchResult:
         """Record each delivery on the alerts it carried."""

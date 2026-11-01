@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/10/11 17:24:37.743220
+Revised: 2026/11/01 17:05:22.747542
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -226,3 +226,9 @@ def test_store_filters_round_trip_types_and_open_store():
     data = to_dict(from_dict({"view": {"stores": {"types": ["Pirates Party"], "open_store": 30}}}))
     assert data["view"]["stores"]["types"] == ["Pirates Party"] and data["view"]["stores"]["open_store"] == 30
     assert to_dict(from_dict({}))["view"]["stores"]["open_store"] is None
+
+
+def test_a_registration_opening_without_a_known_moment_says_it_is_open():
+    opening = alerts.store_registration_opening(store_event(opens_at=None))
+    assert opening.kind is AlertKind.STORE_REGISTRATION_OPENING and "REGISTRATION OPEN" in opening.headline
+    assert "REGISTRATION OPENS" not in opening.headline

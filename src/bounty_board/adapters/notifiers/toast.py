@@ -2,17 +2,23 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.083079
-Revised: 2026/10/28 10:35:14.864002
+Revised: 2026/11/01 17:05:13.440958
 
 Windows toast notifications through the WinRT API, driven by PowerShell.
 
 PowerShell's AppUserModelID is used as the sender because a toast needs a
 registered app identity and an unpackaged Python app has none. Clicking the
 toast opens ``Message.link`` in the browser.
+
+The toast's XML (titles and lines from scraped pages) reaches PowerShell in an
+environment variable, never inside the script: PowerShell also takes the
+typographic quotes (‘ ’ ‚ ‛) as string delimiters, so a product named
+"Luffy’s Deck" broke out of a quoted string, and could run code.
 """
 
 import html
 import logging
+import os
 import subprocess  # nosec B404 -- fixed argument list, no shell
 import sys
 
@@ -26,12 +32,13 @@ POWERSHELL_APP_ID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\
 MAX_LINES = 4
 MAX_BODY = 250
 
+XML_VARIABLE = "BOUNTY_BOARD_TOAST_XML"
 _SCRIPT = """
 $ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
 $x = New-Object Windows.Data.Xml.Dom.XmlDocument
-$x.LoadXml('{xml}')
+$x.LoadXml($env:{variable})
 $n = [Windows.UI.Notifications.ToastNotification]::new($x)
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{app}').Show($n)
 """
@@ -48,10 +55,12 @@ class ToastNotifier:
         return settings.toast_enabled and sys.platform == "win32"
 
     def send(self, message: Message, settings: Settings) -> None:
-        script = _SCRIPT.format(xml=_ps_quote(toast_xml(message)), app=_ps_quote(POWERSHELL_APP_ID))
+        # the script is a constant: the message only travels in the environment
+        script = _SCRIPT.format(variable=XML_VARIABLE, app=POWERSHELL_APP_ID)
         try:
             result = self._run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                env={**os.environ, XML_VARIABLE: toast_xml(message)},
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -80,8 +89,3 @@ def toast_xml(message: Message) -> str:
         f"<text>{html.escape(message.title)}</text><text>{html.escape(body)}</text>"
         "</binding></visual></toast>"
     )
-
-
-def _ps_quote(text: str) -> str:
-    """Escape for a single-quoted PowerShell string."""
-    return text.replace("'", "''")

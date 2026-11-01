@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 22:58:55.482775
-Revised: 2026/10/27 23:07:12.913178
+Revised: 2026/11/01 17:05:18.862528
 
 SavedPhotos with the real picture files adapter: the app's saved WebP copy
 (product or prize), or the picture fetched when there is none yet, made into
@@ -81,4 +81,27 @@ def test_transparency_turns_white_and_big_pictures_shrink(tmp_path):
 def test_a_picture_that_cant_be_had_or_read_is_a_notify_error(tmp_path, respond):
     client = _client(respond)
     with pytest.raises(NotifyError, match="picture https://x.test/products/op18"):
+        SavedPhotos(_folders(tmp_path, client), client).jpeg(URL)
+
+
+@pytest.mark.regression
+def test_a_decompression_bomb_is_a_notify_error_not_a_crash(tmp_path, monkeypatch):
+    """PIL's DecompressionBombError is not an OSError and used to escape from jpeg()."""
+    path = tmp_path / "saved.webp"
+    path.write_bytes(_webp((40, 30), (1, 2, 3, 255)))
+
+    class Saved:
+        def local_path(self, url: str) -> str:
+            return str(path)
+
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 2)
+    with pytest.raises(NotifyError, match="picture https://x.test/products/op18"):
+        SavedPhotos([Saved()], _client(_red)).jpeg(URL)
+
+
+@pytest.mark.regression
+def test_a_fetched_challenge_page_is_a_notify_error(tmp_path):
+    """The fetch used to hand any 2xx body on; it is now checked to be a picture and capped in size."""
+    client = _client(lambda r: httpx.Response(200, content=b"<html>Just a moment</html>"))
+    with pytest.raises(NotifyError, match="not a readable picture"):
         SavedPhotos(_folders(tmp_path, client), client).jpeg(URL)

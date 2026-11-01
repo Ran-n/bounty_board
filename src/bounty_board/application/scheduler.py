@@ -2,20 +2,22 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/10/28 09:30:06.254946
+Revised: 2026/11/01 17:05:15.325294
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
 sends timed alerts every minute, and after each check looks things up in the
-background: first any lookups passed as ``first`` (the user's TCG+ entries, one
-quick call per player, so a restart doesn't hide them behind slow page reads),
-then new venues on the map, ticket prices, local copies of prize pictures, then
-any lookups passed as ``also`` (product pictures). The
-product list can also be read on its own, when asked (``trigger_products_check``), and so can the
-store events near home (``trigger_stores_check``: the Stores tab's radius was widened).
+background, all lookups side by side so a slow one (ticket pages) holds back
+no other: any passed as ``first`` (the user's TCG+ entries, one quick call per
+player), new venues on the map, ticket prices, local copies of prize pictures,
+and any passed as ``also`` (product pictures). Each refreshes the window as
+soon as it is done. The product list can also be read on its own, when asked
+(``trigger_products_check``), and so can the store events near home
+(``trigger_stores_check``: the Stores tab's radius was widened).
 
 Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
-Listeners are called on the worker thread whenever data may have changed.
+Listeners are called whenever data may have changed, from the worker thread or
+a lookup's, one call at a time.
 """
 
 import datetime as dt
@@ -27,6 +29,7 @@ from bounty_board.application.check_site import CheckSite
 from bounty_board.application.clock import Clock
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.failures import Source, failure_text
+from bounty_board.application.fan_out import fan_out
 from bounty_board.application.geocode_venues import GeocodeVenues
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store import UnitOfWorkFactory
@@ -85,6 +88,8 @@ class Scheduler:
         self._thread: threading.Thread | None = None
         self._lookup_thread: threading.Thread | None = None
         self._listeners: list[Callable[[], None]] = []
+        self._listeners_lock = threading.Lock()
+        """Lookups finish side by side: listeners are called one at a time, and never while one is added."""
         self.checking = False
         self.checking_products = False
         """Reading the product list on its own (a full check reads it too, under ``checking``)."""
@@ -93,7 +98,8 @@ class Scheduler:
         self.last_error = ""
 
     def subscribe(self, listener: Callable[[], None]) -> None:
-        self._listeners.append(listener)
+        with self._listeners_lock:
+            self._listeners.append(listener)
 
     def start(self) -> None:
         if self._missing_prizes():
@@ -231,28 +237,34 @@ class Scheduler:
         if self._lookup_thread is not None and self._lookup_thread.is_alive():
             return
 
+        lookups = (
+            *self._first,
+            ("venue geocoding", self._geocode.fill_missing),
+            ("ticket prices", self._prices.refresh),
+            ("prize pictures", self._pictures.fill_missing),
+            *self._also,
+        )
+
+        def one(named: Lookup) -> None:
+            """A lookup's failure is logged and leaves the others running; each refreshes the window when done."""
+            name, lookup = named
+            try:
+                if lookup(self._stop):
+                    self._notify()
+            except Exception:
+                logger.exception("%s failed", name)
+
         def work() -> None:
-            for name, lookup in (
-                *self._first,
-                ("venue geocoding", self._geocode.fill_missing),
-                ("ticket prices", self._prices.refresh),
-                ("prize pictures", self._pictures.fill_missing),
-                *self._also,
-            ):
-                if self._stop.is_set():
-                    return
-                try:
-                    if lookup(self._stop):
-                        self._notify()
-                except Exception:
-                    logger.exception("%s failed", name)
+            for _ in fan_out(lookups, one, len(lookups), "bounty-board-lookup", self._stop):
+                pass
 
         self._lookup_thread = threading.Thread(target=work, name="bounty-board-lookups", daemon=True)
         self._lookup_thread.start()
 
     def _notify(self) -> None:
-        for listener in self._listeners:
-            try:
-                listener()
-            except Exception:
-                logger.exception("scheduler listener failed")
+        with self._listeners_lock:
+            for listener in self._listeners:
+                try:
+                    listener()
+                except Exception:
+                    logger.exception("scheduler listener failed")

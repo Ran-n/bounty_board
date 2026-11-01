@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/10/27 19:06:22.948949
+Revised: 2026/11/01 17:05:16.132693
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -113,6 +113,12 @@ class RegionalFilters:
     """Tournament types picked; ``None`` = every type."""
     going: str = ""
     """Who's going filter: empty = everything, ``GOING_ANYONE`` = any saved player, else one player's ID."""
+    expanded: list[int] = field(default_factory=list)
+    """IDs of the tournaments whose change history is open."""
+    prizes_open: list[int] = field(default_factory=list)
+    """IDs of the tournaments whose prizes are open."""
+    players_open: list[int] = field(default_factory=list)
+    """IDs of the tournaments whose saved players are open."""
 
 
 GOING_ANYONE = "*"
@@ -150,6 +156,8 @@ class StoreFilters:
     """Those of ``open_details`` whose second step ("More details") is open too."""
     radius_km: int | None = None
     """Radius picked on the Stores tab; ``None`` = the one in settings (``StoreEventSettings.radius_km``)."""
+    history_open: list[int] = field(default_factory=list)
+    """TCG+ IDs of the store events whose change history is open on the Stores tab."""
 
 
 PRODUCT_ORDERS = ("coming_soon", "announced")
@@ -166,6 +174,8 @@ class ProductFilters:
     """``PRODUCT_ORDERS``: "coming_soon" (not out yet first, by release date) or "announced" (newest first)."""
     open_product: int | None = None
     """ID of the product whose page is open on the Products tab; ``None`` = the list."""
+    picked_picture: str = ""
+    """Link of the picture shown big on the open product's page; empty = the first one."""
 
 
 @dataclass(slots=True)
@@ -176,6 +186,24 @@ class MapFilters:
     """Tournament types picked on the Map tab; ``None`` = every type."""
     stores: bool = False
     """Store events shown on the Map tab."""
+    center_latitude: float | None = None
+    center_longitude: float | None = None
+    zoom: float | None = None
+    """Where the camera was left; ``None`` until the map has been moved (then every pin is framed)."""
+    selected: int | None = None
+    """ID of the first tournament at the pin whose panel is open; ``None`` = no tournament panel."""
+    selected_store: int | None = None
+    """TCG+ ID of the store whose panel is open; ``None`` = no store panel."""
+    prizes_open: list[int] = field(default_factory=list)
+    """IDs of the tournaments whose prizes are open in the panel."""
+    players_open: list[int] = field(default_factory=list)
+    """IDs of the tournaments whose saved players are open in the panel."""
+
+
+@dataclass(slots=True)
+class AlertsState:
+    open: list[int] = field(default_factory=list)
+    """IDs of the notifications expanded on the Alerts tab."""
 
 
 @dataclass(slots=True)
@@ -196,6 +224,7 @@ class ViewState:
     stores: StoreFilters = field(default_factory=StoreFilters)
     products: ProductFilters = field(default_factory=ProductFilters)
     map: MapFilters = field(default_factory=MapFilters)
+    alerts: AlertsState = field(default_factory=AlertsState)
     window: WindowPlacement = field(default_factory=WindowPlacement)
 
 

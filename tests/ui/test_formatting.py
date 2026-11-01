@@ -2,14 +2,22 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.417807
-Revised: 2026/10/04 16:56:06.276641
+Revised: 2026/11/01 17:05:23.658481
 """
 
 import datetime as dt
 
 import pytest
 
-from bounty_board.ui.formatting import countdown, distance_label, parse_bounded_int, parse_keywords, relative_time
+from bounty_board.domain.pricing import Money, TicketPrice
+from bounty_board.ui.formatting import (
+    countdown,
+    distance_label,
+    parse_bounded_int,
+    parse_keywords,
+    price_note,
+    relative_time,
+)
 
 NOW = dt.datetime(2026, 10, 4, 12, tzinfo=dt.UTC)
 
@@ -50,3 +58,10 @@ def test_parse_keywords_trims_and_dedupes():
 @pytest.mark.parametrize(("text", "value"), [("14", 14), (" 0 ", 0), ("91", None), ("-1", None), ("x", None)])
 def test_parse_bounded_int(text, value):
     assert parse_bounded_int(text, 0, 90) == value
+
+
+def test_price_note_says_where_a_price_came_from():
+    checked = dt.datetime(2026, 10, 5, 12, 0, tzinfo=dt.UTC)
+    assert price_note(None) == "Ticket page not read yet"
+    assert price_note(TicketPrice(None, checked)).startswith("No price shown on the ticket page (checked ")
+    assert price_note(TicketPrice(Money(3800, "EUR"), checked)).startswith("From the ticket page, checked ")

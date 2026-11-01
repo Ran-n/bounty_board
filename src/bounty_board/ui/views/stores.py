@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/10/27 12:13:24.740849
+Revised: 2026/11/01 17:05:18.378814
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
@@ -37,7 +37,7 @@ from bounty_board.domain.store_events import store_event_kinds
 from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, distance_label, local_stamp, maps_link
+from bounty_board.ui.formatting import countdown, distance_label, local_stamp, maps_link, remembered
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.check_menu import CheckMenu
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
@@ -60,7 +60,9 @@ class StoresView:
         self._details = EventDetails(page, services, self._render_and_update)
         saved = services.settings.current.view.stores
         self._views: list[StoreEventView] = []
-        self._expanded: set[int] = set()
+        self._loaded = False
+        """Whether the events were read: until then the open histories saved last time are kept as they were."""
+        self._expanded = set(saved.history_open)
         self._store: int | None = saved.open_store
         """TCG+ ID of the store whose page is shown instead of the list."""
         self._search = ft.TextField(
@@ -121,6 +123,7 @@ class StoresView:
     def refresh(self) -> None:
         self._radius.sync()
         self._views = self._s.board.store_events(self._radius.km)
+        self._loaded = True
         self._entry.refresh()
         self._render()
 
@@ -132,6 +135,7 @@ class StoresView:
         f.types = self._types.saved
         f.open_store = self._store
         f.registered = self._registered_filter.value
+        f.history_open = remembered(self._expanded, [v.event.id for v in self._views] if self._loaded else None)
 
     def visible(self) -> list[StoreEventView]:
         kinds = self._types.selected
@@ -411,7 +415,7 @@ class StoresView:
 
     def _toggle_history(self, event_id: int) -> None:
         self._expanded ^= {event_id}
-        self._render_and_update()
+        self._changed()
 
     def _save(self) -> None:
         self._s.settings.update(self.save_into)

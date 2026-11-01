@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.502576
-Revised: 2026/10/28 10:35:15.872957
+Revised: 2026/11/01 17:05:24.020312
 
 Settings sections' handlers: home by place name (typed, found, not found,
 service down, cleared), start at logon refused by Windows, Telegram chat
@@ -20,7 +20,10 @@ from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.ports.notify import NotifyError
 from bounty_board.application.ports.settings import SecretVaultError
+from bounty_board.domain.preferences import ALL_REGIONS
 from bounty_board.ui.views.settings.channels import channels_section
+from bounty_board.ui.views.settings.fields import section
+from bounty_board.ui.views.settings.following import following_section
 from bounty_board.ui.views.settings.place_system import home_section, system_section
 from tests.fakes import FakeChatFinder, FakeVault
 from tests.ui.conftest import walk
@@ -205,3 +208,39 @@ def test_secret_fields_when_credential_manager_fails(fake_page, services, wired)
     token.value = "123:abc"
     token.on_submit(None)
     assert token.error == "Couldn't save it in Windows Credential Manager. The details are in the log."
+
+
+# ------------------------------------------------------------- following and sections
+
+
+def _chip(section, label) -> ft.Chip:
+    return next(c for c in walk(section) if isinstance(c, ft.Chip) and c.label == label)
+
+
+def test_following_a_region_adds_it_and_unfollowing_removes_it(fake_page, services):
+    section = following_section(fake_page, services)
+    _chip(section, "Oceania").on_select(None)
+    assert services.settings.current.regions == ["Europe", "Oceania"]
+    _chip(section, "Europe").on_select(None)
+    assert services.settings.current.regions == ["Oceania"]
+
+
+def test_unfollowing_the_last_region_falls_back_to_europe(fake_page, services):
+    section = following_section(fake_page, services)
+    _chip(section, "Europe").on_select(None)
+    assert services.settings.current.regions == ["Europe"]
+
+
+def test_the_all_regions_chip_follows_everything_and_a_second_click_goes_back_to_europe(fake_page, services):
+    section = following_section(fake_page, services)
+    _chip(section, "All regions").on_select(None)
+    assert services.settings.current.regions == [ALL_REGIONS]
+    assert _chip(section, "Europe").disabled
+    _chip(section, "All regions").on_select(None)
+    assert services.settings.current.regions == ["Europe"]
+
+
+def test_a_section_shows_a_note_only_when_given_one():
+    plain = [c.value for c in walk(section("Title", ft.Text("body"))) if isinstance(c, ft.Text)]
+    noted = [c.value for c in walk(section("Title", ft.Text("body"), note="Careful")) if isinstance(c, ft.Text)]
+    assert "Careful" not in plain and "Careful" in noted

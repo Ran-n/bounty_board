@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.448878
-Revised: 2026/10/04 16:55:59.197515
+Revised: 2026/11/01 17:05:14.039588
 
 Alembic environment.
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from alembic import context
 
-from bounty_board.adapters.sqlite.db import make_engine
+from bounty_board.adapters.sqlite.db import make_engine, migration_connection
 from bounty_board.adapters.sqlite.tables import Base
 
 config = context.config
@@ -32,7 +32,7 @@ def run_migrations_online() -> None:
         raise SystemExit("pass the database file: alembic -x db=path/to/bounty_board.db ...")
     engine = make_engine(Path(db_file))
     try:
-        with engine.begin() as own_connection:
+        with migration_connection(engine) as own_connection:
             _run(own_connection)
     finally:
         engine.dispose()

@@ -20,6 +20,11 @@
     "hours": "Std.",
     "min": "Min."
   },
+  "channel": {
+    "toast": "Desktop",
+    "email": "E-Mail",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "Montag,Dienstag,Mittwoch,Donnerstag,Freitag,Samstag,Sonntag",
     "weekdays_short": "Mo.,Di.,Mi.,Do.,Fr.,Sa.,So.",
@@ -175,6 +180,7 @@
       "address": "Der Mailserver hat eine Adresse abgelehnt: Prüfe Von und An unter Einstellungen → E-Mail.",
       "unreachable": "Der Mailserver war nicht erreichbar: Prüfe SMTP-Server und Port unter Einstellungen → E-Mail sowie die Verbindung.",
       "refused": "Der Mailserver hat die Nachricht abgelehnt. Details stehen im Protokoll.",
+      "bad_message": "Die Nachricht konnte nicht erstellt werden: Eine E-Mail-Adresse oder der Betreff enthält Zeichen, die eine E-Mail nicht tragen kann. Prüfe die Adressen in Einstellungen → E-Mail.",
       "no_account": "kein E-Mail-Konto eingerichtet (Einstellungen → E-Mail: Von und SMTP-Server)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Gespeichert",
     "whole_number": "Gib eine ganze Zahl von {low} bis {high} ein",
     "reset": "Die Einstellungsdatei war unlesbar und wurde zurückgesetzt (Sicherung: {backup}).",
+    "reset_unmoved": "Die Einstellungsdatei war unlesbar und wurde zurückgesetzt; sie ließ sich nicht als Sicherung beiseitelegen und wird beim nächsten Speichern überschrieben.",
     "remind_before": "Erinnern vorher",
     "appearance": {
       "title": "Darstellung",
@@ -723,6 +730,7 @@
       "other": "{count} Austragungsorte auf „{page}“ konnten nicht gelesen werden."
     },
     "store_events": "Laden-Events: {error}",
+    "store_events_truncated": "Laden-Events: zu viele Ergebnisse, einige wurden ausgelassen",
     "products": "Produktliste: {error}",
     "os": {
       "denied": "Windows hat es nicht erlaubt (keine Berechtigung dort).",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.249822
-Revised: 2026/10/05 14:34:23.231806
+Revised: 2026/11/01 17:05:16.250093
 
 Ticket prices: money values, and picking the Regional entry price out of a
 ticket page's text.
@@ -116,9 +116,7 @@ def _score(before: str, after: str) -> int:
 
 
 def _money(m: re.Match[str], currency_hint: str) -> Money | None:
-    number = m.group("a") or m.group("b") or m.group("c")
-    if number is None:
-        return None
+    number = m.group("a") or m.group("b") or m.group("c")  # every alternative of the pattern has one
     marker = (m.group("post_code") or m.group("pre") or m.group("post") or "").upper()
     currency = SYMBOLS.get(marker) or (marker if marker in CODES else "")
     if marker == "KR":

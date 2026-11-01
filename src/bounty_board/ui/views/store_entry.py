@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/10/28 16:10:21.746747
+Revised: 2026/11/01 17:05:18.263063
 
 Entering store events from the app, shared by the Stores tab and the Map
 tab's store panel: a "Register on TCG+:" label, then one chip per player
@@ -133,6 +133,7 @@ class EntryActions:
         self._answering: dict[Slot, _Form] = {}
         """Entries waiting for the event's questionnaire to be answered; at most one per event."""
         self._busy: set[Slot] = set()
+        self._vault_notice = tk.FailureNotice(page)
 
     def refresh(self) -> None:
         """Re-read who is signed in; call before building cards."""
@@ -140,7 +141,10 @@ class EntryActions:
             accounts = self._s.entries.accounts()
         except SecretVaultError as ex:
             logger.error("TCG+ sessions unreadable: %s", ex)
+            self._vault_notice.failed(failure_text(ex, Source.TCG_PLUS))
             accounts = {}
+        else:
+            self._vault_notice.succeeded()
         self._players = [p for p in self._s.players.all() if p.id in accounts]
 
     @property
@@ -225,8 +229,7 @@ class EntryActions:
                     t("entry.cancel"),
                     icon=ft.Icons.EVENT_BUSY,
                     disabled=busy,
-                    bgcolor=danger,
-                    color=palette.on(danger),
+                    style=tk.coloured_button(danger, palette.on(danger)),
                     on_click=lambda _: self._withdraw(v, player),
                 ),
                 ft.TextButton(t("entry.keep"), disabled=busy, on_click=lambda _: self._keep(slot)),

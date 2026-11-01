@@ -13,3 +13,14 @@ htmlcov/
 old/config.json
 old/state.json
 old/watch.log
+
+# runtime data and secrets that must never be committed
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+.env
+.env.*
+*.pem
+.coverage.*

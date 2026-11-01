@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/10/28 10:35:13.668690
+Revised: 2026/11/01 17:05:16.828199
 
 Small shared widgets and helpers used across views.
 """
@@ -25,6 +25,24 @@ MUTED = ft.Colors.ON_SURFACE_VARIANT
 def color(role: str) -> str:
     """Status colour from the active theme: new, changed, soon, info, removed, danger, accent."""
     return themes.active().role(role)
+
+
+def coloured_button(background: str, foreground: str) -> ft.ButtonStyle:
+    """A button in its own colours that still dims when disabled (Material's own disabled look).
+
+    ``bgcolor``/``color`` set straight on a button are one fixed colour for every state in Flet 0.85, so a
+    disabled button would look enabled.
+    """
+    return ft.ButtonStyle(
+        bgcolor={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
+            ft.ControlState.DEFAULT: background,
+        },
+        color={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE),
+            ft.ControlState.DEFAULT: foreground,
+        },
+    )
 
 
 def badge(text: str, role: str | None = None, tooltip: str | None = None) -> ft.Container:
@@ -80,6 +98,23 @@ def show_message(page: ft.Page, text: str, error: bool = False) -> None:
             duration=6000 if error else 3500,
         )
     )
+
+
+class FailureNotice:
+    """Tells the user about a failure that repeats on every redraw once, not on each one: it speaks again only
+    after a success in between."""
+
+    def __init__(self, page: ft.Page) -> None:
+        self._page = page
+        self._shown = False
+
+    def failed(self, text: str) -> None:
+        if not self._shown:
+            self._shown = True
+            show_message(self._page, text, error=True)
+
+    def succeeded(self) -> None:
+        self._shown = False
 
 
 def app_area(page: ft.Page) -> Area | None:

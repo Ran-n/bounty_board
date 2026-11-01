@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/10/09 23:59:46.240596
+Revised: 2026/11/01 17:05:17.794478
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value
@@ -65,6 +65,9 @@ def text_setting(
     def commit(_) -> None:
         current = field.value or ""
         if current == state["saved"]:
+            if field.error is not None:  # a rejected edit put back to the saved value: nothing is wrong any more
+                field.error = None
+                field.update()
             return
         error = save(current)
         field.error = error

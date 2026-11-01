@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/10/28 10:30:18.589051
+Revised: 2026/11/01 17:05:19.446978
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -24,6 +24,7 @@ from bounty_board.adapters.tcg_plus.account import (
     AUTH_HEADER,
     CANCEL_REASON,
     ENTRIES_PAGE,
+    MAX_ENTRY_PAGES,
     TcgPlusAccounts,
     account_id,
 )
@@ -637,3 +638,23 @@ def test_tokens_never_reach_the_log(api, caplog):
     with pytest.raises(SourceError):
         api.renew(TOKEN)
     assert TOKEN not in caplog.text
+
+
+@respx.mock
+def test_entered_stops_after_the_page_limit_and_says_so(api, caplog):
+    def page(request):
+        offset = int(request.url.params["offset"])
+        return ok({"events": [{"id": offset + i} for i in range(ENTRIES_PAGE)], "total": 100_000})
+
+    route = respx.get(f"{API_URL}/user/my/event").mock(side_effect=page)
+    with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.account"):
+        entered = api.entered(TOKEN)
+    assert route.call_count == MAX_ENTRY_PAGES and len(entered) == MAX_ENTRY_PAGES * ENTRIES_PAGE
+    assert "more than" in caplog.text
+
+
+@respx.mock
+def test_a_renewal_without_a_token_is_a_layout_error(api):
+    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=ok({}))
+    with pytest.raises(SiteLayoutError, match="no user_token"):
+        api.renew(TOKEN)

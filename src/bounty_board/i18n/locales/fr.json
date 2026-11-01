@@ -20,6 +20,11 @@
     "hours": "h",
     "min": "min"
   },
+  "channel": {
+    "toast": "Bureau",
+    "email": "E-mail",
+    "telegram": "Telegram"
+  },
   "date": {
     "weekdays": "lundi,mardi,mercredi,jeudi,vendredi,samedi,dimanche",
     "weekdays_short": "lun.,mar.,mer.,jeu.,ven.,sam.,dim.",
@@ -175,6 +180,7 @@
       "address": "Le serveur de messagerie a refusé une adresse : vérifiez De et À dans Paramètres → E-mail.",
       "unreachable": "Impossible de joindre le serveur de messagerie : vérifiez l'hôte et le port SMTP dans Paramètres → E-mail, et la connexion.",
       "refused": "Le serveur de messagerie a refusé le message. Les détails sont dans le journal.",
+      "bad_message": "Le message n'a pas pu être construit : une adresse e-mail ou l'objet contient des caractères qu'un e-mail ne peut pas porter. Vérifiez les adresses dans Paramètres → E-mail.",
       "no_account": "aucun compte email configuré (Paramètres → Email : De et serveur SMTP)"
     },
     "telegram": {
@@ -548,6 +554,7 @@
     "saved": "Enregistré",
     "whole_number": "Saisissez un nombre entier de {low} à {high}",
     "reset": "Le fichier de paramètres était illisible et a été réinitialisé (copie : {backup}).",
+    "reset_unmoved": "Le fichier de paramètres était illisible et a été réinitialisé ; il n'a pas pu être mis de côté en copie, le prochain enregistrement le remplacera.",
     "remind_before": "Rappel avant",
     "appearance": {
       "title": "Apparence",
@@ -723,6 +730,7 @@
       "other": "{count} lieux sur « {page} » n'ont pas pu être lus."
     },
     "store_events": "Événements en boutique : {error}",
+    "store_events_truncated": "Événements en boutique : trop de résultats, certains ont été omis",
     "products": "Liste des produits : {error}",
     "os": {
       "denied": "Windows ne l'a pas permis (pas d'autorisation à cet endroit).",

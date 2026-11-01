@@ -2,22 +2,35 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.960517
-Revised: 2026/10/09 18:29:37.616251
+Revised: 2026/11/01 17:05:20.166578
 
 ``HttpPictureFiles`` against mocked HTTP and a temporary folder.
 """
 
+import io
 import logging
 
 import httpx
 import pytest
 import respx
 from blake3 import blake3
+from PIL import Image
 
-from bounty_board.adapters.picture_files import USER_AGENT, HttpPictureFiles
+from bounty_board.adapters import picture_files
+from bounty_board.adapters.http_identity import USER_AGENT
+from bounty_board.adapters.picture_files import HttpPictureFiles
 from bounty_board.application.ports.pictures import PictureError
 
 URL = "https://img.test/prizes/Playmat.WEBP?v=2"
+
+
+def _png(size: tuple[int, int] = (4, 3)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, "red").save(out, format="PNG")
+    return out.getvalue()
+
+
+PNG = _png()
 
 
 @pytest.fixture
@@ -28,11 +41,11 @@ def files(tmp_path):
 
 @respx.mock
 def test_download_saves_under_the_urls_blake3_name(files, tmp_path):
-    route = respx.get(URL).respond(200, content=b"\x89img")
+    route = respx.get(URL).respond(200, content=PNG)
     assert not files.has(URL) and files.local_path(URL) is None
     files.download(URL)
     path = tmp_path / "pictures" / (blake3(URL.encode()).hexdigest() + ".webp")
-    assert files.path_for(URL) == path and path.read_bytes() == b"\x89img"
+    assert files.path_for(URL) == path and path.read_bytes() == PNG
     assert files.has(URL) and files.local_path(URL) == str(path.resolve())
     assert route.calls.last.request.headers["User-Agent"] == USER_AGENT
     assert not list(path.parent.glob("*.part"))
@@ -70,7 +83,7 @@ def test_network_error_raises(files):
 
 @respx.mock
 def test_unwritable_folder_raises(tmp_path):
-    respx.get(URL).respond(200, content=b"img")
+    respx.get(URL).respond(200, content=PNG)
     blocker = tmp_path / "pictures"
     blocker.write_text("a file where the folder should be")
     with httpx.Client() as client, pytest.raises(PictureError):
@@ -92,3 +105,37 @@ def test_the_kind_of_picture_is_named_in_the_log(tmp_path, caplog):
         with pytest.raises(PictureError):
             files.download(URL)
     assert caplog.records[-1].getMessage() == f"product picture {URL} unavailable: HTTP 404 Not Found"
+
+
+@pytest.mark.regression
+@respx.mock
+@pytest.mark.parametrize("body", [b"<html>Just a moment...</html>", PNG[:20], b""])
+def test_a_2xx_answer_that_is_not_a_picture_is_refused_and_not_saved(files, body, caplog):
+    """An HTML challenge page or a cut-off body used to be saved as the picture and never fetched again."""
+    respx.get(URL).respond(200, content=body)
+    with pytest.raises(PictureError, match="not a readable picture"):
+        files.download(URL)
+    assert not files.has(URL) and not list(files.path_for(URL).parent.glob("*"))
+    assert "prize picture" in caplog.text and "unavailable" in caplog.text
+
+
+@pytest.mark.regression
+@respx.mock
+def test_a_picture_over_the_size_cap_is_refused_while_downloading(files, monkeypatch):
+    """A download used to be held whole in memory and saved whatever its size."""
+    monkeypatch.setattr(picture_files, "MAX_PICTURE_BYTES", len(PNG) - 1)
+    respx.get(URL).respond(200, content=PNG)
+    with pytest.raises(PictureError, match="bigger than"):
+        files.download(URL)
+    assert not files.has(URL)
+
+
+@pytest.mark.regression
+@respx.mock
+def test_a_decompression_bomb_is_a_picture_error(files, monkeypatch):
+    """PIL's DecompressionBombError is not an OSError and used to escape."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 2)
+    respx.get(URL).respond(200, content=PNG)
+    with pytest.raises(PictureError, match="DecompressionBombError"):
+        files.download(URL)
+    assert not files.has(URL)

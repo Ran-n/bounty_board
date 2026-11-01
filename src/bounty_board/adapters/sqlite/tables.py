@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/10/27 22:34:12.573290
+Revised: 2026/11/01 17:05:14.154866
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -132,7 +132,7 @@ class NotificationRow(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     link: Mapped[str] = mapped_column(String, nullable=False, default="")
     regional_id: Mapped[int | None] = mapped_column(ForeignKey("regional.id", ondelete="SET NULL"), index=True)
-    page_url: Mapped[str | None] = mapped_column(ForeignKey("event_page.url", ondelete="SET NULL"))
+    page_url: Mapped[str | None] = mapped_column(ForeignKey("event_page.url", ondelete="SET NULL"), index=True)
     store_event_id: Mapped[int | None] = mapped_column(ForeignKey("store_event.id", ondelete="SET NULL"), index=True)
     product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id", ondelete="SET NULL"), index=True)
     read_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)

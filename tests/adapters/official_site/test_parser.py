@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.895018
-Revised: 2026/10/27 12:45:05.003243
+Revised: 2026/11/01 17:05:18.979785
 
 Parser tests against saved copies of the real pages (tests/fixtures, 2026-10-04).
 """
@@ -267,3 +267,12 @@ def test_archived_tournaments_keep_their_region_and_unlabelled_venue():
         ("Europe", "CS-International", "Jaarbeurs Utrecht, Jaarbeursplein 6, 3521 AL Utrecht, Netherlands"),
         ("Oceania", "Tak Games", ""),  # a link line after the date is no venue
     ]
+
+
+def test_prize_tiers_without_a_heading_or_without_readable_items_are_left_out():
+    page = (
+        "<h3>Prize</h3><h4> </h4><ul><li>Orphan</li></ul>"
+        "<h4>Participation</h4><ul><li> </li></ul>"
+        "<h4>Champion</h4><ul><li>Playmat</li></ul>"
+    )
+    assert parse_prizes(page) == (PrizeTier("Champion", ("Playmat",)),)

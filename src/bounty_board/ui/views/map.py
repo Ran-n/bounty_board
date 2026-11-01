@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/10/19 12:45:13.265537
+Revised: 2026/11/01 17:05:17.062984
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -47,7 +47,7 @@ from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, distance_label, maps_link, price_label
+from bounty_board.ui.formatting import countdown, distance_label, maps_link, price_label, remembered
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.event_bits import (
@@ -145,8 +145,10 @@ class MapView:
         self._regions = ChipFilter(saved.regions, self._filters_changed, lambda r: label("region", r))
         self._places: list[list[RegionalView]] = []
         self._focus_id: int | None = None
-        self._selected: int | None = None
+        self._selected: int | None = saved.selected
         """ID of the first Regional at the pin whose panel is open."""
+        self._loaded = False
+        """Whether the pins were read: until then the open panels saved last time are kept as they were."""
         self._stores_chip = ft.Chip(
             label=t("map.store_events"),
             leading=ft.Icon(ft.Icons.STOREFRONT_OUTLINED),
@@ -155,13 +157,19 @@ class MapView:
         )
         self._store_places: list[StorePlace] = []
         self._focus_store: int | None = None
-        self._selected_store: int | None = None
+        self._selected_store: int | None = saved.selected_store
         """TCG+ ID of the store whose panel is open."""
         self._move_pending = False
         """Move the camera to the focused event on the next refresh (when the map already exists)."""
         self._pin_cache = CardCache()
-        self._prizes_open: set[int] = set()
-        self._players_open: set[int] = set()
+        self._prizes_open = set(saved.prizes_open)
+        self._players_open = set(saved.players_open)
+        self._camera_at: tuple[float, float, float] | None = (
+            (saved.center_latitude, saved.center_longitude, saved.zoom)
+            if None not in (saved.center_latitude, saved.center_longitude, saved.zoom)
+            else None
+        )
+        """(latitude, longitude, zoom) the camera was left at: the next map is built there, not framed on every pin."""
         self._map: fm.Map | None = None
         self._markers = fm.MarkerLayer(markers=[])
         self._home_layer = fm.MarkerLayer(markers=[])
@@ -202,6 +210,7 @@ class MapView:
     def refresh(self) -> None:
         board = self._s.board
         views = board.regionals()
+        self._loaded = True
         self._entry.refresh()
         self._types.set_options(board.tournament_types(views))
         self._regions.set_options(board.regions(views))
@@ -256,6 +265,13 @@ class MapView:
     def save_into(self, s: Settings) -> None:
         s.view.map.regions, s.view.map.types = self._regions.saved, self._types.saved
         s.view.map.stores = bool(self._stores_chip.selected)
+        f = s.view.map
+        if self._camera_at is not None:
+            f.center_latitude, f.center_longitude, f.zoom = self._camera_at
+        f.selected, f.selected_store = self._selected, self._selected_store
+        existing = [v.id for place in self._places for v in place] if self._loaded else None
+        f.prizes_open = remembered(self._prizes_open, existing)
+        f.players_open = remembered(self._players_open, existing)
 
     # --------------------------------------------------------------- map
 
@@ -266,6 +282,8 @@ class MapView:
         fit = None
         if focus is not None:
             center, zoom = focus, FOCUS_ZOOM
+        elif self._camera_at is not None:  # where the user left it, not every pin framed again
+            center, zoom = fm.MapLatitudeLongitude(*self._camera_at[:2]), self._camera_at[2]
         else:
             center, zoom = self._framing()
             points = self._all_points()
@@ -533,6 +551,8 @@ class MapView:
 
     def _on_move(self, e: fm.MapPositionChangeEvent) -> None:
         """Re-cluster as the zoom changes; the window only hears about it when pins merge, split or change level."""
+        centre_now = e.camera.center
+        self._camera_at = (centre_now.latitude, centre_now.longitude, e.camera.zoom)
         if e.camera.zoom == self._zoom:
             return
         self._zoom = e.camera.zoom
@@ -739,6 +759,7 @@ class MapView:
             self._players_open.add(regional_id)
         else:
             self._players_open.discard(regional_id)
+        self._s.settings.update(self.save_into)
         self._render_panel()
         self._page.update()
 
@@ -750,10 +771,12 @@ class MapView:
 
     def _select(self, regional_id: int | None) -> None:
         self._selected, self._selected_store = regional_id, None
+        self._s.settings.update(self.save_into)
         self._refresh_and_update()
 
     def _select_store(self, store_id: int | None) -> None:
         self._selected_store, self._selected = store_id, None
+        self._s.settings.update(self.save_into)
         self._refresh_and_update()
 
     def _toggle_favourite(self, store_id: int) -> None:
@@ -762,6 +785,7 @@ class MapView:
 
     def _toggle_prizes(self, regional_id: int) -> None:
         self._prizes_open ^= {regional_id}
+        self._s.settings.update(self.save_into)
         self._render_panel()
         self._page.update()
 

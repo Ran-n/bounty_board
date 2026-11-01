@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.471343
-Revised: 2026/10/28 09:30:07.823533
+Revised: 2026/11/01 17:05:21.682619
 
 Store events use case: searching around home, storing quietly what merely came
 into range, alerting about what is new, changed, cancelled or gone, and the
@@ -13,6 +13,7 @@ import datetime as dt
 
 import pytest
 
+from bounty_board import i18n
 from bounty_board.application.players import Players
 from bounty_board.application.ports.site import SourceError
 from bounty_board.domain.alerts import AlertKind
@@ -166,6 +167,15 @@ def test_an_incomplete_search_removes_nothing_and_says_so(wired, at_home):
     wired.store_source.returns(store_event(1), complete=False)
     update = wired.stores.update()
     assert update.alerts == [] and "too many results" in update.problem
+
+
+@pytest.mark.regression
+def test_an_incomplete_search_says_so_in_the_language_in_use(wired, at_home):
+    """The problem was a fixed English sentence, shown as is in the header in every language."""
+    first_sync(wired, store_event(1), store_event(2))
+    wired.store_source.returns(store_event(1), complete=False)
+    i18n.choose("es")
+    assert wired.stores.update().problem == "Eventos de tienda: demasiados resultados, se omitieron algunos"
 
 
 def test_events_outside_a_smaller_radius_are_neither_shown_nor_removed(wired, at_home):

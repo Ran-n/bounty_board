@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 22:58:55.401728
-Revised: 2026/10/27 23:07:12.821874
+Revised: 2026/11/01 17:05:13.206209
 
 Pictures as Telegram takes them. The official site serves WebP, which
 Telegram won't reliably fetch and show as a photo by URL, so the app uploads
@@ -16,12 +16,11 @@ import logging
 from collections.abc import Sequence
 
 import httpx
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
-from bounty_board.adapters.http_errors import one_line
-from bounty_board.adapters.picture_files import TIMEOUT_S, USER_AGENT
+from bounty_board.adapters.picture_files import IMAGE_ERRORS, TIMEOUT_S, fetch_picture
 from bounty_board.application.ports.notify import NotifyError
-from bounty_board.application.ports.pictures import PictureFiles
+from bounty_board.application.ports.pictures import PictureError, PictureFiles
 
 logger = logging.getLogger("bounty_board.adapters.notifiers.photos")
 
@@ -44,7 +43,7 @@ class SavedPhotos:
             with Image.open(path or io.BytesIO(self._fetch(url))) as picture:
                 picture.thumbnail((MAX_SIDE, MAX_SIDE))
                 rgb = _on_white(picture)
-        except (OSError, UnidentifiedImageError) as ex:
+        except IMAGE_ERRORS as ex:
             raise NotifyError(f"picture {url}: {ex}") from ex
         out = io.BytesIO()
         rgb.save(out, format="JPEG", quality=QUALITY)
@@ -53,13 +52,9 @@ class SavedPhotos:
 
     def _fetch(self, url: str) -> bytes:
         try:
-            response = self._client.get(
-                url, headers={"User-Agent": USER_AGENT}, timeout=self._timeout, follow_redirects=True
-            )
-            response.raise_for_status()
-        except httpx.HTTPError as ex:
-            raise NotifyError(f"picture {url}: {one_line(ex)}") from ex
-        return response.content
+            return fetch_picture(self._client, url, self._timeout)
+        except PictureError as ex:
+            raise NotifyError(f"picture {url}: {ex}") from ex
 
 
 def _on_white(picture: Image.Image) -> Image.Image:

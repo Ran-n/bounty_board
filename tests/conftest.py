@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/10/27 23:07:13.535991
+Revised: 2026/11/01 17:05:22.277650
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
@@ -178,7 +178,7 @@ def wired(uow, settings, clock):
         first=(("TCG+ entries", entries.refresh),),
         also=(("product pictures", product_pictures.fill_missing),),
     )
-    return Wired(
+    yield Wired(
         source=source,
         store_source=store_source,
         stores=stores,
@@ -207,3 +207,6 @@ def wired(uow, settings, clock):
         store_details=store_details,
         store_pages=StoreEventPages(store_details, clock),
     )
+    # as the app's close: background lookups a check started end before the engine is disposed
+    scheduler.stop(timeout=5)
+    assert scheduler.wait_for_lookups(0)

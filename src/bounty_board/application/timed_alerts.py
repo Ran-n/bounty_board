@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/10/27 19:06:22.571148
+Revised: 2026/11/01 17:05:15.788527
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -10,7 +10,7 @@ Use case: alerts that depend on the clock rather than on site changes.
   the date changes afterwards, a new reminder is due for the new date. With
   "entered only" on, just for the tournaments a saved player is going to.
 - Registration opening, a configurable lead time before the moment parsed
-  from the page's note. Sent once per note; still sent up to ``GRACE`` late
+  from the page's note. Sent once per note; still sent up to ``OPENING_GRACE`` late
   when the PC was off at the time.
 
 Other clock-driven alerts (store events, product releases) plug in through ``also``.
@@ -29,12 +29,10 @@ from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.dates import parse_date_range
 from bounty_board.domain.events import tournament_type
 from bounty_board.domain.preferences import Settings
-from bounty_board.domain.registration import parse_registration_opening
+from bounty_board.domain.registration import opening_due, parse_registration_opening
 from bounty_board.domain.tracking import TrackedRegional
 
 logger = logging.getLogger("bounty_board.application.timed_alerts")
-
-GRACE = dt.timedelta(hours=12)
 
 
 class DueAlerts(Protocol):
@@ -84,7 +82,7 @@ class TimedAlerts:
             lead = dt.timedelta(minutes=settings.registration_lead_minutes)
             if (
                 opens is not None
-                and opens - lead <= now <= opens + GRACE
+                and opening_due(opens, lead, now)
                 and not self._sent(uow, AlertKind.REGISTRATION_OPENING, tracked.id, "registration_note")
             ):
                 found.append(alerts.registration_opening(tracked.id, regional, opens, kind))

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.071185
-Revised: 2026/10/11 15:48:21.200826
+Revised: 2026/11/01 17:05:20.286417
 """
 
 import json
@@ -12,6 +12,7 @@ import pytest
 
 from bounty_board.adapters import settings_json
 from bounty_board.adapters.settings_json import REPLACE_ATTEMPTS, JsonSettingsRepository
+from bounty_board.i18n import t
 
 
 def test_defaults_when_file_missing(tmp_path):
@@ -54,6 +55,23 @@ def test_corrupt_file_is_moved_aside_and_reported(tmp_path):
     assert repo.current.regions == ["Europe"]
     assert "reset" in repo.load_error
     assert (tmp_path / "settings.json.bad").read_text(encoding="utf-8") == "{not json"
+
+
+@pytest.mark.regression
+def test_a_corrupt_file_that_cannot_be_moved_still_starts_on_defaults(tmp_path, monkeypatch, caplog):
+    """The move to .json.bad was unguarded: an OSError there (file locked) killed startup."""
+    path = tmp_path / "settings.json"
+    path.write_text("{not json", encoding="utf-8")
+
+    def locked(self, target):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "replace", locked)
+    repo = JsonSettingsRepository(path)
+    assert repo.current.regions == ["Europe"]
+    assert "could not be moved" in caplog.text and "in use" in caplog.text
+    assert path.read_text(encoding="utf-8") == "{not json"
+    assert repo.load_error == t("settings.reset_unmoved")  # told, as the next save replaces the file
 
 
 def test_wrong_shape_is_reported(tmp_path):
