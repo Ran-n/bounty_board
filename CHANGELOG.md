@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-02
+
 ### Changed
 
 - Changed the map pins to one look at every zoom: a dot on the venue with a one-line label beside it (city or store and first day, "+N" for more events there), the type, price and every venue in its tooltip; no more three-line pills, flags or merged "N places" pins
