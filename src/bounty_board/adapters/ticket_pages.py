@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/10/27 14:02:37.533232
+Revised: 2026/11/02 08:40:59.666119
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -27,17 +27,16 @@ from typing import Protocol
 
 import httpx
 
+from bounty_board.adapters import http_retry
 from bounty_board.adapters.html_text import visible_text
-from bounty_board.adapters.http_errors import one_line
+from bounty_board.adapters.http_errors import one_line, safe_url
+from bounty_board.adapters.http_identity import BROWSER_USER_AGENT
 from bounty_board.adapters.page_window import PageWindowError
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
 from bounty_board.domain.pricing import page_currency
 
 logger = logging.getLogger("bounty_board.adapters.ticket_pages")
 
-BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
-)
 TIMEOUT_S = 10.0
 MAX_FOLLOWED = 2
 _LINKED_TICKETS = re.compile(r"https?://(?:www\.)?eventbrite\.[a-z.]+/e/[\w-]+")
@@ -72,23 +71,26 @@ class HttpTicketPages:
         return TicketPage(text="\n".join([*offers, visible_text(page)]), currency=currency)
 
     def _get(self, url: str) -> str:
+        shown = safe_url(url)
         try:
-            response = self._client.get(
+            response = http_retry.send(
+                self._client,
+                "GET",
                 url,
-                headers={"User-Agent": BROWSER_UA, "Accept-Language": "en"},
+                headers={"User-Agent": BROWSER_USER_AGENT, "Accept-Language": "en"},
                 timeout=self._timeout,
                 follow_redirects=True,
             )
             response.raise_for_status()
-        except httpx.HTTPError as ex:
+        except (httpx.HTTPError, httpx.InvalidURL) as ex:  # InvalidURL: a scraped link httpx cannot parse
             reason = one_line(ex)
             wall = _bot_wall(ex)
             if not wall:
-                logger.warning("ticket page %s unavailable: %s", url, reason)
-                raise TicketPageError(f"{url}: {reason}") from ex
-            logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", url, wall, reason)
+                logger.warning("ticket page %s unavailable: %s", shown, reason)
+                raise TicketPageError(f"{shown}: {reason}") from ex
+            logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", shown, wall, reason)
             if self._browser is None:
-                raise TicketPageError(f"{url}: {reason}") from ex
+                raise TicketPageError(f"{shown}: {reason}") from ex
             return self._in_browser(url)
         return response.text
 
@@ -112,11 +114,11 @@ def offer_lines(page: str) -> list[str]:
     lines = []
     for block in _STRUCTURED.findall(page):
         try:
-            data = json.loads(block)
-        except ValueError:
+            found = list(_offers(json.loads(block), ""))
+        except ValueError, RecursionError:  # the latter: JSON nested deeper than Python can follow
             logger.debug("unreadable structured data block skipped")
             continue
-        for name, offer in _offers(data, ""):
+        for name, offer in found:
             amount = offer.get("price", offer.get("lowPrice"))
             currency = offer.get("priceCurrency", "")
             if amount not in (None, "") and currency:

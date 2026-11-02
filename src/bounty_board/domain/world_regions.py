@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:33:20.285037
-Revised: 2026/10/07 08:42:53.322766
+Revised: 2026/11/02 08:41:02.738688
 
 World region of a venue address, for pages that list one venue without a region header.
 
@@ -16,7 +16,7 @@ and UK ("London E16 1XL") ones, recognised by their state or postal codes.
 
 import re
 
-from bounty_board.domain.phone_countries import country_named
+from bounty_board.domain.phone_countries import country_called, phone_country
 
 OTHER_REGION = "Other"
 
@@ -32,7 +32,6 @@ _REGION_COUNTRIES = {
 }
 """ISO 3166-1 alpha-2 codes of each region's countries, space-separated."""
 _BY_CODE = {code: region for region, codes in _REGION_COUNTRIES.items() for code in codes.split()}
-_ALIASES = {"usa": "US", "u.s.a": "US", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "uae": "AE"}
 _US_STATE_ZIP = re.compile(r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?$")
 _US_STATE_CODES = (
     "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK "
@@ -40,21 +39,23 @@ _US_STATE_CODES = (
 )
 _US_STATES = frozenset(_US_STATE_CODES.split())
 """Postal abbreviations ("Official Shop Plano TX"); matched case-sensitively, as the last word only."""
+_ISO_CODE = re.compile(r"[A-Z]{2}")
 _UK_POSTCODE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}$")
 
 
 def region_of(address: str) -> str:
     """World region of ``address`` from its last part ("..., Dubai, United Arab Emirates" → "Middle East")."""
-    parts = [p.strip().rstrip(".") for p in address.split(",") if p.strip()]
+    parts = [p for p in (q.strip().rstrip(".").strip() for q in address.split(",")) if p]
     if not parts:
         return OTHER_REGION
     last = parts[-1]
     if _US_STATE_ZIP.search(last) or last.rsplit(maxsplit=1)[-1] in _US_STATES:
+        # The site writes US venues "Buford, GA" and spells other countries out, so a code that is both a state and
+        # a country (GA Gabon, IN India, CA Canada, DE Germany) is the state.
         return "North America"
+    if _ISO_CODE.fullmatch(last) and (country := phone_country(last)):
+        return _BY_CODE.get(country.code, OTHER_REGION)
     if _UK_POSTCODE.search(last):
         return "Europe"
-    code = _ALIASES.get(last.casefold())
-    if code is None:
-        country = country_named(last)
-        code = country.code if country else None
-    return _BY_CODE.get(code or "", OTHER_REGION)
+    country = country_called(last)
+    return _BY_CODE.get(country.code if country else "", OTHER_REGION)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.681665
-Revised: 2026/10/28 16:10:21.618836
+Revised: 2026/11/02 08:41:00.659926
 
 Use case: the players whose details are copied into registration forms,
 and which tournaments each of them is going to (got a ticket for).
@@ -13,7 +13,7 @@ from dataclasses import replace
 
 from bounty_board.application.clock import Clock, local_date
 from bounty_board.application.ports.store import UnitOfWorkFactory
-from bounty_board.domain.players import ALERT_SWITCHES, Player, field_error
+from bounty_board.domain.players import ALERT_SWITCHES, EDITABLE_FIELDS, Player, field_error
 
 logger = logging.getLogger("bounty_board.application.players")
 
@@ -39,7 +39,11 @@ class Players:
         return player
 
     def set_field(self, player_id: int, name: str, value: str) -> Player:
-        """Save one field. Raises ``InvalidPlayerField`` (nothing saved) when the value doesn't fit."""
+        """Save one text field (``EDITABLE_FIELDS``). Raises ``InvalidPlayerField`` (nothing saved) when the value
+        doesn't fit, ``ValueError`` for a name that isn't an editable text field."""
+        if name not in EDITABLE_FIELDS:
+            logger.warning("player %d: %s is not an editable text field", player_id, name)
+            raise ValueError(f"{name} is not an editable text player field")
         error = field_error(name, value, local_date(self._clock()))
         if error is not None:
             raise InvalidPlayerField(error)
@@ -50,6 +54,7 @@ class Players:
     def set_switch(self, player_id: int, name: str, on: bool) -> Player:
         """Save one on/off field (``ALERT_SWITCHES``); raises ``ValueError`` for any other field."""
         if name not in ALERT_SWITCHES:
+            logger.warning("player %d: %s is not an on/off field", player_id, name)
             raise ValueError(f"{name} is not an on/off player field")
         saved = self._change(player_id, name, on)
         logger.info("player %d: %s %s", player_id, name, "on" if on else "off")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.089701
-Revised: 2026/10/28 16:10:21.809560
+Revised: 2026/11/02 08:41:08.110678
 
 Saved players: add, edit field by field (validated), delete.
 """
@@ -112,3 +112,24 @@ def test_switch_refuses_a_field_that_is_not_on_off(players, name):
     with pytest.raises(ValueError, match="on/off"):
         players.set_switch(ana.id, name, True)
     assert players.all()[0].first_name == "Ana"
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("name", ["phone_country_code", "id", "email_alerts", "telegram_alerts", "nope"])
+def test_set_field_rejects_names_that_are_not_editable_text_fields(players, name, caplog):
+    """ "phone_country_code" (a property) raised a TypeError and "id"/"email_alerts" were saved as strings."""
+    ana = players.add()
+    with (
+        caplog.at_level(logging.WARNING, logger="bounty_board.application.players"),
+        pytest.raises(ValueError, match="not an editable text player field"),
+    ):
+        players.set_field(ana.id, name, "x")
+    assert players.all()[0] == ana
+    assert any(name in r.getMessage() for r in caplog.records)
+
+
+def test_set_switch_rejection_is_logged(players, caplog):
+    ana = players.add()
+    with caplog.at_level(logging.WARNING, logger="bounty_board.application.players"), pytest.raises(ValueError):
+        players.set_switch(ana.id, "email", True)
+    assert any("email" in r.getMessage() for r in caplog.records)

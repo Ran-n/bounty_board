@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/11/01 17:05:20.520096
+Revised: 2026/11/02 08:41:07.455282
 """
 
 import importlib.util
@@ -300,6 +300,35 @@ def test_browser_launch_passes_the_url_as_its_own_argument():
     [(args, kwargs)] = calls
     assert args == ([r"C:\x\firefox.exe", url],)
     assert kwargs["creationflags"] == DETACHED and kwargs["close_fds"] is True and "shell" not in kwargs
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    "url",
+    [
+        "--new-window",
+        "-flag",
+        "file:///C:/Windows/win.ini",
+        "ms-msdt:/id",
+        "javascript:alert(1)",
+        "https://",
+        "",
+        " https://x.test",
+    ],
+)
+def test_browser_launch_refuses_what_is_not_a_web_link(url, caplog):
+    """A link starting with "-" was read by the browser as a command-line flag, and any scheme was handed on."""
+    calls = []
+    browsers = RegistryBrowsers(FakeBrowserRegistry({}), popen=lambda *a, **kw: calls.append(a))
+    with (
+        caplog.at_level(logging.WARNING, logger="bounty_board.adapters.windows.browsers"),
+        pytest.raises(BrowserLaunchError, match="^Firefox: "),
+    ):
+        browsers.launch(InstalledBrowser("FF", "Firefox", Path(r"C:\x\firefox.exe")), url)
+    assert calls == []
+    assert [(r.name, r.levelno) for r in caplog.records] == [
+        ("bounty_board.adapters.windows.browsers", logging.WARNING)
+    ]
 
 
 def test_browser_launch_failure_names_the_browser():

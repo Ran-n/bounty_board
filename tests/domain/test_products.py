@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.198131
-Revised: 2026/10/09 14:57:43.524933
+Revised: 2026/11/02 08:41:09.745121
 
 Products: identity by link and title, renames, repeats, change records and
 their display.
@@ -15,11 +15,13 @@ from bounty_board import i18n
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.products import (
     PRODUCT_CATEGORIES,
+    RELEASE_GRACE_DAYS,
     StoredProduct,
     category_label,
     diff_products,
     is_announcement,
     product_changes,
+    release_alert_due,
     shown_value,
 )
 from tests.fakes import product
@@ -138,3 +140,17 @@ def test_without_a_listing_day_only_products_not_out_yet_are_news():
 
 def test_the_listing_day_is_not_part_of_a_product_s_identity():
     assert product(listed_on=TODAY) == product()
+
+
+RELEASE = dt.date(2026, 10, 10)
+
+
+def test_the_release_day_alert_is_due_on_the_day_and_for_a_few_days_after():
+    assert release_alert_due(RELEASE, RELEASE, RELEASE - dt.timedelta(days=5))
+    assert release_alert_due(RELEASE, RELEASE + dt.timedelta(days=RELEASE_GRACE_DAYS), RELEASE)
+    assert not release_alert_due(RELEASE, RELEASE + dt.timedelta(days=RELEASE_GRACE_DAYS + 1), RELEASE)
+    assert not release_alert_due(RELEASE, RELEASE - dt.timedelta(days=1), RELEASE - dt.timedelta(days=5))
+
+
+def test_a_product_first_listed_after_its_release_gets_no_catch_up():
+    assert not release_alert_due(RELEASE, RELEASE + dt.timedelta(days=1), RELEASE + dt.timedelta(days=1))

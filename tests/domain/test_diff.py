@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.605160
-Revised: 2026/10/04 16:56:05.836206
+Revised: 2026/11/02 08:41:09.413972
 """
 
 import pytest
@@ -124,3 +124,58 @@ def test_every_item_is_accounted_for_exactly_once(stored_items, scraped):
 def test_diff_against_itself_is_empty(items):
     d = diff_regionals([StoredRegional(i, r) for i, r in enumerate(items)], list(items))
     assert not d.added and not d.removed and not d.changed
+
+
+LAST_YEAR = "November 28-29, 2025"
+
+
+@pytest.mark.regression
+def test_removed_event_of_a_past_edition_is_not_paired_with_the_new_one_at_the_same_venue():
+    """Last year's event (marked removed) at the same organizer + venue was paired by tier 2: the new edition came
+    out as a "back" alert with a date change instead of a new tournament."""
+    old = StoredRegional(1, regional(date_text=LAST_YEAR), removed=True)
+    d = diff_regionals([old], [regional()])
+    assert d.matched == [] and d.restored == [] and d.removed == []
+    assert d.added == [regional()]
+
+
+def test_removed_event_with_a_later_or_overlapping_date_still_comes_back_with_a_date_change():
+    old = StoredRegional(1, regional(date_text="November 28-29, 2026"), removed=True)
+    d = diff_regionals([old], [regional(date_text="November 29 - December 1, 2026")])
+    assert [m.key for m in d.restored] == [1] and d.added == []
+    later = StoredRegional(2, regional(date_text="December 5-6, 2026"), removed=True)
+    assert [m.key for m in diff_regionals([later], [regional()]).restored] == [2]
+
+
+def test_removed_event_with_unreadable_dates_is_still_paired_by_tier_2():
+    old = StoredRegional(1, regional(date_text="TBA"), removed=True)
+    assert [m.key for m in diff_regionals([old], [regional()]).restored] == [1]
+
+
+def test_live_event_of_a_past_date_still_pairs_as_a_date_move():
+    old = StoredRegional(1, regional(date_text=LAST_YEAR))
+    d = diff_regionals([old], [regional()])
+    assert [m.key for m in d.changed] == [1] and d.added == []
+
+
+def test_past_edition_is_skipped_but_a_live_candidate_in_the_same_bucket_is_used():
+    gone = StoredRegional(1, regional(date_text=LAST_YEAR), removed=True)
+    live = StoredRegional(2, regional(date_text="October 3-4, 2026"))
+    d = diff_regionals([gone, live], [regional()])
+    assert [m.key for m in d.matched] == [2] and d.added == [] and d.removed == []
+
+
+def test_removed_event_with_the_same_date_and_a_new_venue_is_still_restored_by_tier_3():
+    old = StoredRegional(1, regional(venue="Old Hall, Elx"), removed=True)
+    d = diff_regionals([old], [regional()])
+    assert [m.key for m in d.restored] == [1]
+
+
+@pytest.mark.property
+@given(st.lists(st.sampled_from(["November 28-29, 2025", "November 28-29, 2026", "TBA"]), max_size=4), st.booleans())
+def test_every_scraped_event_is_matched_or_added_exactly_once(dates, removed):
+    stored = [StoredRegional(i, regional(date_text=d), removed) for i, d in enumerate(dates)]
+    scraped = [regional()]
+    d = diff_regionals(stored, scraped)
+    assert len(d.matched) + len(d.added) == 1
+    assert len({m.key for m in d.matched}) == len(d.matched)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.321466
-Revised: 2026/10/27 12:11:17.874076
+Revised: 2026/11/02 08:41:06.679312
 
 Bandai TCG+ event page adapter: reading one event's page and the format
 names from the master data (both mocked with respx), and the parser on a
@@ -12,6 +12,7 @@ real answer.
 import datetime as dt
 import json
 import logging
+import threading
 
 import httpx
 import pytest
@@ -20,6 +21,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from bounty_board.adapters.official_site.client import FetchError, SiteClient
+from bounty_board.adapters.tcg_plus import details
 from bounty_board.adapters.tcg_plus.details import (
     EVENT_URL,
     MASTER_URL,
@@ -261,11 +263,131 @@ def test_formats_without_a_name_stay_known_when_another_turns_up(tcg, event_page
     assert data.call_count == 2
 
 
+@pytest.mark.regression
 @respx.mock
-def test_master_data_is_read_again_after_it_failed(tcg, event_page, master):
+def test_failed_master_data_is_not_asked_again_at_once(tcg, event_page, caplog, monkeypatch):
+    """A failed read left nothing remembered, so every detail page asked /masterdata again, holding the lock for up
+    to 30 s each time."""
+    clock = [1000.0]
+    monkeypatch.setattr(details.time, "monotonic", lambda: clock[0])
+    respx.get(EVENT_URL.format(101)).mock(return_value=httpx.Response(200, json=event_page))
+    data = respx.get(MASTER_URL).mock(return_value=httpx.Response(500))
+    with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.details"):
+        for _ in range(3):
+            assert tcg.details(101).formats == ()
+            clock[0] += 10
+    assert data.call_count == 1
+    assert sum("format names unreadable" in r.message for r in caplog.records) == 1
+
+
+MASTER_TEXT = json.dumps({"success": {"game_format": {"226": {"id": 226, "format_name": "Standard"}}}})
+
+
+class _GatedMaster:
+    """A ``SiteClient`` stand-in whose master data read waits for ``release`` (``started`` says it began)."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.error = error
+        self.reads = 0
+
+    def fetch(self, url: str) -> str:
+        self.reads += 1
+        self.started.set()
+        assert self.release.wait(5), "the test never released the read"
+        if self.error is not None:
+            raise self.error
+        return MASTER_TEXT
+
+
+def _in_thread(call, results: list) -> threading.Thread:
+    thread = threading.Thread(target=lambda: results.append(call()), daemon=True)
+    thread.start()
+    return thread
+
+
+@pytest.mark.regression
+def test_a_slow_master_read_does_not_hold_up_a_page_whose_formats_are_known():
+    """The master data was read while holding the lock, so every other details() call queued behind a read that
+    is retried and can take ~3 x the timeout."""
+    client = _GatedMaster()
+    tcg = TcgPlusEventDetails(client)
+    tcg._formats = {10: "Known"}
+    first: list = []
+    reader = _in_thread(lambda: tcg._format_names([226]), first)
+    assert client.started.wait(5)
+    assert tcg._format_names([10]) == ("Known",)  # returns while the read is still waiting
+    assert not first
+    client.release.set()
+    reader.join(5)
+    assert first == [("Standard",)]
+
+
+@pytest.mark.regression
+def test_callers_needing_the_master_data_share_one_read():
+    client = _GatedMaster()
+    tcg = TcgPlusEventDetails(client)
+    results: list = []
+    threads = [_in_thread(lambda: tcg._format_names([226]), results)]
+    assert client.started.wait(5)
+    threads += [_in_thread(lambda: tcg._format_names([226]), results) for _ in range(4)]
+    client.release.set()
+    for thread in threads:
+        thread.join(5)
+    assert results == [("Standard",)] * 5
+    assert client.reads == 1
+
+
+def test_a_waiting_caller_does_not_read_again_after_the_read_failed(caplog):
+    client = _GatedMaster(FetchError("down"))
+    tcg = TcgPlusEventDetails(client)
+    results: list = []
+    threads = [_in_thread(lambda: tcg._format_names([226]), results)]
+    assert client.started.wait(5)
+    threads.append(_in_thread(lambda: tcg._format_names([226]), results))
+    with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.details"):
+        client.release.set()
+        for thread in threads:
+            thread.join(5)
+    assert results == [(), ()]
+    assert client.reads == 1  # the back-off applies to the waiter too
+    assert sum("format names unreadable" in r.message for r in caplog.records) == 1
+
+
+def test_a_waiting_caller_reads_for_its_own_unknown_format():
+    client = _GatedMaster()
+    tcg = TcgPlusEventDetails(client)
+    results: list = []
+    threads = [_in_thread(lambda: tcg._format_names([226]), results)]
+    assert client.started.wait(5)
+    threads.append(_in_thread(lambda: tcg._format_names([999]), results))
+    client.release.set()
+    for thread in threads:
+        thread.join(5)
+    assert sorted(results) == [(), ("Standard",)]
+    assert client.reads == 2  # 999 was not among what the first read asked about
+
+
+def test_a_read_that_breaks_on_a_bug_lets_the_waiting_ones_go():
+    client = _GatedMaster(RuntimeError("bug"))
+    tcg = TcgPlusEventDetails(client)
+    client.release.set()
+    with pytest.raises(RuntimeError):
+        tcg._format_names([226])
+    assert tcg._reading is None
+    client.error = None
+    assert tcg._format_names([226]) == ("Standard",)
+
+
+@respx.mock
+def test_master_data_is_read_again_after_the_back_off(tcg, event_page, master, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(details.time, "monotonic", lambda: clock[0])
     respx.get(EVENT_URL.format(101)).mock(return_value=httpx.Response(200, json=event_page))
     data = respx.get(MASTER_URL).mock(side_effect=[httpx.Response(500), httpx.Response(200, json=master)])
     assert tcg.details(101).formats == ()
+    clock[0] += details.MASTER_RETRY_S + 1
     assert tcg.details(101).formats == ("Constructed : Standard Regulation",)
     assert data.call_count == 2
 

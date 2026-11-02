@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/11/01 17:05:16.132693
+Revised: 2026/11/02 08:41:02.294365
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -198,6 +198,9 @@ class MapFilters:
     """IDs of the tournaments whose prizes are open in the panel."""
     players_open: list[int] = field(default_factory=list)
     """IDs of the tournaments whose saved players are open in the panel."""
+    shared_events: list[int] = field(default_factory=list)
+    shared_stores: list[int] = field(default_factory=list)
+    """Tournament and store IDs listed in the panel for a shared pin zooming can't split; both empty = no list."""
 
 
 @dataclass(slots=True)

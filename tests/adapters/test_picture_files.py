@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.960517
-Revised: 2026/11/01 17:05:20.166578
+Revised: 2026/11/02 08:41:07.006305
 
 ``HttpPictureFiles`` against mocked HTTP and a temporary folder.
 """
@@ -139,3 +139,12 @@ def test_a_decompression_bomb_is_a_picture_error(files, monkeypatch):
     with pytest.raises(PictureError, match="DecompressionBombError"):
         files.download(URL)
     assert not files.has(URL)
+
+
+@pytest.mark.regression
+def test_an_address_httpx_cannot_parse_is_a_picture_error(files):
+    """httpx raises InvalidURL, which isn't an HTTPError, for a scraped address with a control character: it
+    escaped the download as a raw error."""
+    with pytest.raises(PictureError):
+        files.download("https://img.test/a\x00b.png")
+    assert not files.has("https://img.test/a\x00b.png")

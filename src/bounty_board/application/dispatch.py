@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/11/01 17:05:14.736250
+Revised: 2026/11/02 08:41:00.447021
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
@@ -83,7 +83,12 @@ class Dispatcher:
         jobs = [partial(to_channel, n) for n in channels]
         if self._players is not None:
             jobs.append(partial(self._players.send, alerts, self._compose, settings))
-        sent = [d for outcome in fan_out(jobs, call, len(jobs), "alert-channel") for d in outcome.result()]
+        sent: list[BatchDelivery] = []
+        for outcome in fan_out(jobs, call, len(jobs), "alert-channel"):
+            if outcome.error is not None:  # the others' messages are out already: they still get their delivery rows
+                logger.error("sending alerts on one channel failed", exc_info=outcome.error)
+                continue
+            sent += outcome.value
         return self._keep(ids, sent)
 
     def test_player(self, player_id: int) -> DispatchResult:

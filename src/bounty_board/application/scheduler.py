@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/11/01 17:05:15.325294
+Revised: 2026/11/02 08:41:00.892417
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
@@ -43,6 +43,9 @@ logger = logging.getLogger("bounty_board.application.scheduler")
 
 RETRY_AFTER_FAILURE = dt.timedelta(minutes=15)
 TICK_SECONDS = 60.0
+
+ITERATION, CHECK, STORES, PRODUCTS = "iteration", "check", "stores", "products"
+"""The things whose failure the header shows (``Scheduler.last_error``), each until it works again."""
 
 type Lookup = tuple[str, Callable[[threading.Event], bool]]
 """A named background lookup: called with the stop flag, returns whether data changed."""
@@ -96,6 +99,13 @@ class Scheduler:
         self.checking_stores = False
         """Searching the store events on their own (a full check searches them too, under ``checking``)."""
         self.last_error = ""
+        """What is wrong now, for the header: each problem stays until the thing that failed works again."""
+        self._errors: dict[str, str] = {}
+        self._failed_check_at: dt.datetime | None = None
+        """When a check last crashed outright: the retry back-off counts from it. The crashed check closes its own
+        run as failed (``CheckSite._abort``), which backs off too; this only matters when closing it failed."""
+        self._lookups_lock = threading.Lock()
+        """Lookups are started from the main thread and the worker's: one at most (Nominatim allows 1 request/s)."""
 
     def subscribe(self, listener: Callable[[], None]) -> None:
         with self._listeners_lock:
@@ -148,6 +158,8 @@ class Scheduler:
         return thread is None or not thread.is_alive()
 
     def check_due(self) -> bool:
+        if self._failed_check_at is not None and self._clock() - self._failed_check_at < RETRY_AFTER_FAILURE:
+            return False  # only when the crashed check could not even close its run as failed
         with self._uow() as uow:
             last = uow.runs.last()
         if last is None or last.outcome is None:
@@ -190,11 +202,12 @@ class Scheduler:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
-                self.last_error = ""
                 self.run_once()
+                changed = self._set_error(ITERATION, "")
             except Exception as ex:  # keep the worker alive; the error is logged and shown in the UI
                 logger.exception("scheduler iteration failed")
-                self.last_error = failure_text(ex, Source.OFFICIAL_SITE)
+                changed = self._set_error(ITERATION, failure_text(ex, Source.OFFICIAL_SITE))
+            if changed:
                 self._notify()
             self._wake.wait(self._tick)
             self._wake.clear()
@@ -203,7 +216,18 @@ class Scheduler:
         self.checking = True
         self._notify()
         try:
-            self._check.run()
+            try:
+                report = self._check.run()
+            except Exception as ex:  # its run is closed as failed unless that failed too: the back-off is kept here
+                logger.exception("scheduled check crashed")
+                self._failed_check_at = self._clock()
+                self._set_error(CHECK, failure_text(ex, Source.OFFICIAL_SITE))
+                return
+            self._failed_check_at = None
+            # A full check reads every source: each one's header error is set from this check, or cleared by it.
+            self._set_error(CHECK, "" if report.outcome.ok else report.outcome.error)
+            self._set_error(STORES, report.stores_problem)
+            self._set_error(PRODUCTS, report.products_problem)
         finally:
             self.checking = self.checking_products = self.checking_stores = False  # requested ones served too
             self._notify()
@@ -216,6 +240,7 @@ class Scheduler:
             update = self._products.update()
             if update.alerts:
                 self._dispatcher.dispatch(update.alerts)
+            self._set_error(PRODUCTS, update.problem)
         finally:
             self.checking_products = False
             self._notify()
@@ -227,16 +252,30 @@ class Scheduler:
             update = self._stores.update()
             if update.alerts:
                 self._dispatcher.dispatch(update.alerts)
-            if update.problem:
-                self.last_error = update.problem  # shown in the header, like a failed iteration
+            self._set_error(STORES, update.problem)  # shown in the header, like a failed iteration
         finally:
             self.checking_stores = False
             self._notify()
 
-    def _start_lookups(self) -> None:
-        if self._lookup_thread is not None and self._lookup_thread.is_alive():
-            return
+    def _set_error(self, source: str, text: str) -> bool:
+        """Set (or, with no text, clear) what ``source`` has wrong; ``True`` when the header's text changed."""
+        if text:
+            self._errors[source] = text
+        else:
+            self._errors.pop(source, None)
+        shown = " ".join(self._errors.values())
+        changed = shown != self.last_error
+        self.last_error = shown
+        return changed
 
+    def _start_lookups(self) -> None:
+        with self._lookups_lock:  # check and start as one step: two lookup threads would break Nominatim's 1 req/s
+            if self._lookup_thread is not None and self._lookup_thread.is_alive():
+                return
+            self._lookup_thread = self._new_lookup_thread()
+            self._lookup_thread.start()
+
+    def _new_lookup_thread(self) -> threading.Thread:
         lookups = (
             *self._first,
             ("venue geocoding", self._geocode.fill_missing),
@@ -258,8 +297,7 @@ class Scheduler:
             for _ in fan_out(lookups, one, len(lookups), "bounty-board-lookup", self._stop):
                 pass
 
-        self._lookup_thread = threading.Thread(target=work, name="bounty-board-lookups", daemon=True)
-        self._lookup_thread.start()
+        return threading.Thread(target=work, name="bounty-board-lookups", daemon=True)
 
     def _notify(self) -> None:
         with self._listeners_lock:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/11/01 17:05:23.897543
+Revised: 2026/11/02 08:41:10.718127
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
@@ -10,6 +10,7 @@ and CHANGED, and a product's own page with its details, pictures and history.
 
 import asyncio
 import datetime as dt
+import threading
 from dataclasses import replace
 
 import flet as ft
@@ -293,7 +294,7 @@ def test_the_open_product_is_remembered_and_the_arrow_comes_back(fake_page, serv
     assert len(tiles(again)) == 4
 
 
-def test_a_product_page_is_read_in_the_background(fake_page, services, listed):
+def test_a_product_page_is_read_in_the_background(fake_page, services, listed, real_threads):
     import asyncio
     import threading
 
@@ -304,13 +305,13 @@ def test_a_product_page_is_read_in_the_background(fake_page, services, listed):
     open_tile(view, ST36.title)
     assert "Reading the product page…" in texts(view.control)
     for thread in threading.enumerate():
-        if thread.name == "bounty-board-product-page":
+        if thread.name.startswith("bounty-board-product-"):
             thread.join(timeout=5)
     assert "Leader Card x 1" in texts(view.control)
     assert listed.product_source.pages_read == [ST36.link]
 
 
-def test_an_unreadable_product_page_says_why_and_is_tried_again(fake_page, services, listed):
+def test_an_unreadable_product_page_says_why_and_is_tried_again(fake_page, services, listed, held_work):
     from bounty_board.application.ports.site import SourceError
 
     listed.product_source.details[SLEEVE.link] = SourceError("page down")
@@ -389,7 +390,7 @@ def test_tiles_show_the_saved_picture_once_there_is_one(fake_page, services, lis
     assert listed.product_picture_files.local_path(OP18.image) in sources and OP18.image not in sources
 
 
-def test_an_opened_page_s_pictures_are_saved(fake_page, services, listed):
+def test_an_opened_page_s_pictures_are_saved(fake_page, services, listed, real_threads):
     import asyncio
     import threading
 
@@ -400,7 +401,7 @@ def test_an_opened_page_s_pictures_are_saved(fake_page, services, listed):
     view.refresh()
     open_tile(view, ST36.title)
     for thread in threading.enumerate():
-        if thread.name == "bounty-board-product-page":
+        if thread.name.startswith("bounty-board-product-"):
             thread.join(timeout=5)
     assert set(pictures) <= set(listed.product_picture_files.saved)
 
@@ -414,7 +415,9 @@ def test_the_order_button_switches_back(fake_page, services, listed, settings):
 
 
 @pytest.mark.regression
-def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(fake_page, services, listed, caplog):
+def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(
+    fake_page, services, listed, caplog, real_threads
+):
     """Only ``SourceError`` was caught: any other error ended the thread with "Reading the product page…" for
     good."""
     import asyncio
@@ -427,7 +430,7 @@ def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(fake_pag
     with caplog.at_level("ERROR", "bounty_board.ui.views.products"):
         open_tile(view, ST36.title)
         for thread in threading.enumerate():
-            if thread.name == "bounty-board-product-page":
+            if thread.name.startswith("bounty-board-product-"):
                 thread.join(timeout=5)
     assert (
         view._failed[ST36.link] == "Something went wrong inside the app. The details are in the log."
@@ -476,16 +479,21 @@ def test_a_page_read_for_a_product_no_longer_open_is_not_drawn(fake_page, servic
     drawn = []
     view._render = lambda: drawn.append(True)
     view._loading.add(ST36.link)
-    view._fetch_details(999, ST36.link)  # the page read for another product than the one open (none)
+    view._details_read(999, ST36.link, (), None)  # the page read for another product than the one open (none)
     assert drawn == [] and ST36.link not in view._loading
 
 
-def test_a_page_read_after_the_window_closed_is_logged_and_its_pictures_not_saved(fake_page, services, listed, caplog):
+def test_a_page_read_after_the_window_closed_is_logged_and_its_pictures_not_saved(
+    fake_page, services, listed, caplog, real_threads
+):
     listed.product_source.details[ST36.link] = ProductDetails(pictures=("https://img.test/box.webp",))
     fake_page.run_task.side_effect = RuntimeError("destroyed session")
     view = ProductsView(fake_page, services)
     view.refresh()
-    with caplog.at_level("INFO", "bounty_board.ui.views.products"):
-        view._fetch_details(1, ST36.link)
+    with caplog.at_level("INFO", "bounty_board.ui.background"):
+        view._read_details(1, ST36.link)
+        for thread in threading.enumerate():
+            if thread.name.startswith("bounty-board-product-"):
+                thread.join(timeout=5)
     assert "window already closed" in caplog.text
     assert services.product_pictures.image("https://img.test/box.webp") == "https://img.test/box.webp"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.144597
-Revised: 2026/10/07 16:17:25.615940
+Revised: 2026/11/02 08:41:02.077385
 
 Countries a phone number can belong to, with their dialling codes.
 
@@ -296,15 +296,54 @@ def _plain(text: str) -> str:
 _BY_NAME = {_plain(c.name): c for c in PHONE_COUNTRIES}
 
 
-COUNTRY_ALIASES = {"usa": "US", "us": "US", "uk": "GB", "uae": "AE", "czech republic": "CZ", "holland": "NL"}
-"""Country spellings venue addresses use that aren't the listed names."""
+COUNTRY_ALIASES = {
+    "usa": "US",
+    "u.s.a": "US",
+    "us": "US",
+    "u.s": "US",
+    "united states of america": "US",
+    "uk": "GB",
+    "u.k": "GB",
+    "great britain": "GB",
+    "england": "GB",
+    "scotland": "GB",
+    "wales": "GB",
+    "northern ireland": "GB",
+    "uae": "AE",
+    "czech republic": "CZ",
+    "holland": "NL",
+    "the netherlands": "NL",
+    "korea": "KR",
+    "republic of korea": "KR",
+    "ivory coast": "CI",
+    "cote d'ivoire": "CI",
+    "turkiye": "TR",
+    "russian federation": "RU",
+    "viet nam": "VN",
+    "swaziland": "SZ",
+    "eswatini": "SZ",
+    "macedonia": "MK",
+    "burma": "MM",
+    "cabo verde": "CV",
+    "east timor": "TL",
+    "vatican city": "VA",
+    "vatican": "VA",
+    "democratic republic of the congo": "CD",
+}
+"""Country spellings venue addresses use that aren't the listed names; keys are in ``_plain`` form. The one table
+every address reader shares (``country_in_address``, ``world_regions.region_of``)."""
+
+
+def country_called(name: str) -> PhoneCountry | None:
+    """The country a venue address calls ``name``: a listed name or an alias ("Czech Republic", "Holland", "UK")."""
+    plain = _plain(name.strip().rstrip("."))
+    alias = COUNTRY_ALIASES.get(plain)
+    return phone_country(alias) if alias else _BY_NAME.get(plain)
 
 
 def country_in_address(address: str) -> PhoneCountry | None:
     """The country an address ends with ("..., Elx, Spain" → Spain); ``None`` when it ends with something else."""
-    last = _plain(address.rsplit(",", 1)[-1].strip().rstrip("."))
-    alias = COUNTRY_ALIASES.get(last)
-    return phone_country(alias) if alias else _BY_NAME.get(last)
+    return country_called(address.rsplit(",", 1)[-1])
 
 
 def search_phone_countries(query: str) -> tuple[PhoneCountry, ...]:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.502576
-Revised: 2026/11/01 17:05:24.020312
+Revised: 2026/11/02 08:41:10.935659
 
 Settings sections' handlers: home by place name (typed, found, not found,
 service down, cleared), start at logon refused by Windows, Telegram chat
@@ -11,12 +11,14 @@ detection and the secret fields when Credential Manager fails.
 
 import dataclasses
 import logging
+from pathlib import Path
 from types import SimpleNamespace
 
 import flet as ft
 import pytest
 
 from bounty_board.application.notification_setup import NotificationSetup
+from bounty_board.application.ports.browsers import InstalledBrowser
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.application.ports.notify import NotifyError
 from bounty_board.application.ports.settings import SecretVaultError
@@ -24,7 +26,7 @@ from bounty_board.domain.preferences import ALL_REGIONS
 from bounty_board.ui.views.settings.channels import channels_section
 from bounty_board.ui.views.settings.fields import section
 from bounty_board.ui.views.settings.following import following_section
-from bounty_board.ui.views.settings.place_system import home_section, system_section
+from bounty_board.ui.views.settings.place_system import home_section, save_diagnostics, system_section
 from tests.fakes import FakeChatFinder, FakeVault
 from tests.ui.conftest import walk
 
@@ -244,3 +246,103 @@ def test_a_section_shows_a_note_only_when_given_one():
     plain = [c.value for c in walk(section("Title", ft.Text("body"))) if isinstance(c, ft.Text)]
     noted = [c.value for c in walk(section("Title", ft.Text("body"), note="Careful")) if isinstance(c, ft.Text)]
     assert "Careful" not in plain and "Careful" in noted
+
+
+# ------------------------------------------------------------- failures in home, diagnostics and the browser pick
+
+PLACE_SYSTEM = "bounty_board.ui.views.settings.place_system"
+
+
+def test_clearing_home_that_cannot_be_saved_says_so_and_leaves_the_field(
+    fake_page, services, wired, monkeypatch, caplog
+):
+    wired.geocoder.places["Vigo, Spain"] = (42.24, -8.72)
+    services.geocoding.set_home("Vigo, Spain")
+    section, field = _home(fake_page, services)
+
+    def refuse():
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(services.geocoding, "clear_home", refuse)
+    with caplog.at_level(logging.ERROR, PLACE_SYSTEM):
+        _button(section, "Clear").on_click(None)
+    assert field.value == "Vigo, Spain" and not _button(section, "Clear").disabled
+    assert _shown(fake_page).startswith("Could not save the setting:")
+    assert any(r.name == PLACE_SYSTEM and r.levelno == logging.ERROR for r in caplog.records)
+
+
+def test_diagnostics_without_a_button_are_saved_and_announced(fake_page, services, tmp_path):
+    target = tmp_path / "d.zip"
+    save_diagnostics(fake_page, services, target)
+    assert target.exists()
+    assert _shown(fake_page) == f"Diagnostics saved to {target}"
+
+
+def test_diagnostics_that_cannot_be_written_without_a_button_are_logged_and_announced(
+    fake_page, services, monkeypatch, tmp_path, caplog
+):
+    def refuse(target):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(services.diagnostics, "build", refuse)
+    with caplog.at_level(logging.ERROR, PLACE_SYSTEM):
+        save_diagnostics(fake_page, services, tmp_path / "d.zip")
+    assert _shown(fake_page).startswith("Could not save the diagnostics:")
+    [record] = [r for r in caplog.records if r.name == PLACE_SYSTEM]
+    assert record.levelno == logging.ERROR and record.exc_info and "d.zip" in record.getMessage()
+
+
+def test_a_diagnostics_bug_without_a_button_is_said_in_words(fake_page, services, monkeypatch, tmp_path):
+    def broken(target):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(services.diagnostics, "build", broken)
+    save_diagnostics(fake_page, services, tmp_path / "d.zip")
+    assert _shown(fake_page) == "Something went wrong inside the app. The details are in the log."
+
+
+FIREFOX = InstalledBrowser("FIREFOX.EXE", "Firefox", Path("C:/ff/firefox.exe"))
+BRAVE = InstalledBrowser("Brave", "Brave", Path("C:/b/brave.exe"))
+
+
+def _browser_dropdown(fake_page, services) -> ft.Dropdown:
+    return next(
+        c
+        for c in walk(system_section(fake_page, services))
+        if isinstance(c, ft.Dropdown) and c.label == "Open links in"
+    )
+
+
+def _refusing_choose(monkeypatch, services):
+    def refuse(key):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(services.browsers, "choose", refuse)
+
+
+def test_a_browser_pick_that_cannot_be_saved_goes_back_to_the_saved_browser(
+    fake_page, services, browser_catalog, monkeypatch, caplog
+):
+    browser_catalog.browsers = [FIREFOX, BRAVE]
+    services.settings.update(lambda s: setattr(s, "browser", "FIREFOX.EXE"))
+    dropdown = _browser_dropdown(fake_page, services)
+    _refusing_choose(monkeypatch, services)
+    dropdown.value = "Brave"
+    with caplog.at_level(logging.ERROR, PLACE_SYSTEM):
+        dropdown.on_select(SimpleNamespace(control=dropdown))
+    assert dropdown.value == "FIREFOX.EXE" and services.settings.current.browser == "FIREFOX.EXE"
+    assert _shown(fake_page).startswith("Could not save the setting:")
+    assert any(r.name == PLACE_SYSTEM and r.levelno == logging.ERROR for r in caplog.records)
+
+
+def test_a_browser_pick_that_cannot_be_saved_falls_back_to_the_default_when_the_saved_one_is_gone(
+    fake_page, services, browser_catalog, monkeypatch
+):
+    browser_catalog.browsers = [FIREFOX, BRAVE]
+    services.settings.update(lambda s: setattr(s, "browser", "Opera"))  # no longer installed
+    dropdown = _browser_dropdown(fake_page, services)
+    assert dropdown.value == "default"
+    _refusing_choose(monkeypatch, services)
+    dropdown.value = "Brave"
+    dropdown.on_select(SimpleNamespace(control=dropdown))
+    assert dropdown.value == "default"

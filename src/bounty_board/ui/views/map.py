@@ -2,21 +2,22 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/11/01 17:05:17.062984
+Revised: 2026/11/02 08:41:03.727766
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
 API key needed), plus home.
 
-Pins have two levels of detail, picked by the camera zoom. Zoomed out
-(below ``DETAIL_ZOOM``), every venue is a small location marker with its tip on
-the venue (map_dots); venues on the same spot share one at the middle of their
-real points, with a count badge, and tapping it zooms in on them. Zoomed in,
-every venue is a pill: the country's flag and the city on top, the tournament
-type under it, then the date and entry price; pills that would overlap merge
-into one cluster pin (flags, how many places), and tapping it zooms in to fit
-them. Events at the same venue share one pin either way. Tapping a venue's pin
-opens a side panel with its events.
+Every venue is the same pin at every zoom (map_dots): a dot on the venue,
+coloured by how soon its events are, with a one-line label beside it ("Porto ·
+10 OCT", "+N" when it stands for more events); the tooltip has the type, price
+and every venue it stands for. A label goes left of its dot where the right
+would cover another dot or label, and is left off where neither side is free,
+the selected pin's and the soonest ones placed first (map_clusters), so no
+venue is ever hidden behind a cluster. Venues whose dots would sit on each
+other share one at the middle of their real points, and tapping it zooms in on
+them. Events at the same venue share one pin. Tapping a venue's pin opens a
+side panel with its events.
 Type and region chips (remembered between runs) pick what is shown; the
 Tournaments list's "Map" button focuses one event here, whatever the chips
 say. Tile credits sit behind the ⓘ button in the corner, as the tile
@@ -26,7 +27,8 @@ store events. The "Store events" chip adds a pin per store near home (map_stores
 tab's "Map" button focuses one here, whatever the chip says.
 
 Chips only swap pins and the camera stays put; focusing and "Show every pin"
-move the existing camera. The map is only rebuilt for a theme change, since a
+move the existing camera. The map is only rebuilt when the palette changes (its background and credits colours come
+from it), since a
 rebuild reloads every tile (and the window keeps the old camera anyway, so a
 rebuilt map's initial camera is no way to move it).
 """
@@ -39,8 +41,9 @@ from dataclasses import dataclass
 import flet as ft
 import flet_map as fm
 
-from bounty_board.application.board import RegionalView
+from bounty_board.application.board import RegionalView, StoreEventView
 from bounty_board.application.board_filters import RegionalFilter, filter_regionals, group_by_place
+from bounty_board.application.failures import os_failure_text
 from bounty_board.application.services import AppServices
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.preferences import Settings
@@ -58,18 +61,18 @@ from bounty_board.ui.views.event_bits import (
     price_badge,
     prize_table,
 )
-from bounty_board.ui.views.map_clusters import Spot, centre, centroid, cluster, fit_zoom, stack, text_width
-from bounty_board.ui.views.map_dots import HEAD, compact_pin
-from bounty_board.ui.views.map_stores import (
-    STORE_PIN_BODY_HEIGHT,
-    STORE_PIN_HEIGHT,
-    StorePlace,
-    store_panel,
-    store_pin,
-    store_pin_width,
-    store_places,
+from bounty_board.ui.views.map_clusters import (
+    Side,
+    Spot,
+    centre,
+    centroid,
+    fit_zoom,
+    place_labels,
+    stack,
+    view_box,
 )
-from bounty_board.ui.views.phone_country import flag_picture
+from bounty_board.ui.views.map_dots import DOT, LABEL_GAP, LABEL_HEIGHT, dot_size, label_width, venue_pin
+from bounty_board.ui.views.map_stores import StorePlace, store_label, store_panel, store_places, store_summary
 from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
 
@@ -88,21 +91,12 @@ OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright"
 USER_AGENT = "bounty_board"
 EUROPE = fm.MapLatitudeLongitude(48.5, 9.0)
 FOCUS_ZOOM = 11
-DETAIL_ZOOM = 5
-"""From this zoom up venues are labelled pills; below it they are compact location markers."""
-DOT_TOOLTIP_LINES = 8
-"""Most venues listed in a shared compact pin's tooltip; the rest are counted."""
-PIN_WIDTH, PIN_HEIGHT = 150, 56
-"""Marker box: as tall as the pill and its pointer, so the tip sits on the venue."""
-PIN_BODY_HEIGHT = 46
-"""How tall a tournament pin looks (pill and pointer): its footprint when pins are checked for overlap."""
-PIN_FLAG_WIDTH = 12
-CLUSTER_FLAGS = 3
-"""Most country flags on a cluster pin."""
-CLUSTER_WIDTH = 80
-"""Room a two-line cluster pin needs; every pin counts as at least this wide, so a cluster in its lead's place fits."""
-PILL_INSET = 13
-"""Pill padding and border across both sides."""
+TOOLTIP_LINES = 8
+"""Most venues listed in a shared pin's tooltip; the rest are counted."""
+HOME_SIZE = 30
+"""The home pin's diameter."""
+HOME_ICON = 18
+"""The middle of the home pin, its house icon: labels may cross the ring around it but keep clear of this."""
 FIT_PADDING, FIT_MAX_ZOOM = 64, 9
 GUESS_VIEW = (1000, 560)
 """Map size assumed until the window reports the real one."""
@@ -110,18 +104,20 @@ MIN_ZOOM, MAX_ZOOM = 2, TILE_MAX_ZOOM + 2
 PIN_TYPE_NAMES = {"Extra Grand Battle": "EGB"}
 """Shorter tournament type names where pin space is tight."""
 PANEL_WIDTH = 360
-_SHADOW = ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK), offset=ft.Offset(0, 2))
 
 
 @dataclass(frozen=True, slots=True)
 class _Entry:
-    """One venue as both levels see it: its cache key, where it points, its pill, and what shared pins show of it."""
+    """One venue: its cache key, where it is, its label and tooltip line, and how its pin looks and acts."""
 
-    key: Hashable
-    spot: Spot
-    build: Callable[[], fm.Marker]
-    name: str
-    country: str
+    key: int
+    """Short stand-in for everything the pin shows (the same number for the same content), cheap to hash."""
+    ident: tuple[str, int]
+    """Which venue: ("event", first Regional's ID) or ("store", TCG+ store ID); stable across selections."""
+    latitude: float
+    longitude: float
+    label: str
+    """The pin's one line: the place and its next day."""
     day: dt.date | None
     events: int
     store: bool
@@ -129,7 +125,7 @@ class _Entry:
     role: str
     """Palette role of the pin's fill when not selected."""
     summary: str
-    """One tooltip line for a compact pin: the place, what's on, the date."""
+    """One tooltip line: the place, what's on, the date."""
     tap: Callable[[], None]
     """Select the venue and open its panel."""
 
@@ -143,7 +139,20 @@ class MapView:
         saved = services.settings.current.view.map
         self._types = ChipFilter(saved.types, self._filters_changed)
         self._regions = ChipFilter(saved.regions, self._filters_changed, lambda r: label("region", r))
+        self._views: list[RegionalView] = []
+        """Every tracked Regional as last read, whatever the chips say."""
+        self._store_views: list[StoreEventView] | None = None
+        """Store events as last read; ``None`` while no read was needed (store events hidden, none focused)."""
         self._places: list[list[RegionalView]] = []
+        self._entries_cache: list[_Entry] | None = None
+        self._entry_tokens: dict[Hashable, int] = {}
+        self._token_count = 0
+        self._entries_theme: themes.Palette | None = None
+        shared = [("event", i) for i in saved.shared_events] + [("store", i) for i in saved.shared_stores]
+        self._chooser: list[tuple[str, int]] | None = shared or None
+        """Venues of a shared pin that zooming cannot split, listed in the panel to pick one."""
+        self._tiles_down = False
+        """The basemap failed to load (offline?): said once, until the map is rebuilt."""
         self._focus_id: int | None = None
         self._selected: int | None = saved.selected
         """ID of the first Regional at the pin whose panel is open."""
@@ -178,12 +187,13 @@ class MapView:
         self._cancel_pick = ft.TextButton(
             t("common.cancel"), icon=ft.Icons.CLOSE, visible=False, on_click=lambda _: self._stop_picking()
         )
-        self._map_dark: bool | None = None
+        self._map_palette: themes.Palette | None = None
         self._zoom: float = FOCUS_ZOOM
         """Camera zoom the pins are clustered for."""
         self._view_size: tuple[float, float] = GUESS_VIEW
         """The map's size on screen, for framing pins."""
         self._status = ft.Text(size=12, color=tk.MUTED)
+        self._tiles_note = ft.Text(t("map.tiles_unavailable"), size=12, color=tk.MUTED, visible=False)
         self._holder = ft.Container(expand=True, border_radius=12, clip_behavior=ft.ClipBehavior.ANTI_ALIAS)
         self._panel = ft.Container(visible=False, width=PANEL_WIDTH)
         self._holder.left = self._holder.top = self._holder.right = self._holder.bottom = 0
@@ -198,7 +208,7 @@ class MapView:
                 ft.Row([self._stores_chip], spacing=6),
                 self._types.control,
                 self._regions.control,
-                ft.Row([self._status, self._cancel_pick], spacing=8),
+                ft.Row([self._status, self._tiles_note, self._cancel_pick], spacing=8),
                 ft.Row([stage, self._panel], expand=True, spacing=12),
             ],
             expand=True,
@@ -208,12 +218,19 @@ class MapView:
     # ------------------------------------------------------------ public
 
     def refresh(self) -> None:
+        """Read the tournaments and store events again, then lay the map out."""
         board = self._s.board
-        views = board.regionals()
+        views = self._views = board.regionals()
         self._loaded = True
+        self._store_views = None
         self._entry.refresh()
         self._types.set_options(board.tournament_types(views))
         self._regions.set_options(board.regions(views))
+        self._render()
+
+    def _render(self) -> None:
+        """Lay the map and panel out from the data last read: a selection, chip or cancel needs no new read."""
+        board, views = self._s.board, self._views
         types, regions = self._types.selected, self._regions.selected
         wanted = RegionalFilter(regions=regions, types=types)
         upcoming = filter_regionals(views, wanted, board.today()) if regions and types else []
@@ -222,7 +239,10 @@ class MapView:
             upcoming.append(focused)
         self._places = group_by_place(upcoming)
         stores_on = bool(self._stores_chip.selected)
-        store_views = board.store_events() if stores_on or self._focus_store is not None else []
+        if self._store_views is None and (stores_on or self._focus_store is not None):
+            self._store_views = board.store_events()
+        store_views = self._store_views or []
+        self._entries_cache = None
         self._store_places = [
             p
             for p in store_places(store_views, board.now(), self._focus_store)
@@ -241,7 +261,7 @@ class MapView:
         if self._picking_home:
             self._status.value, self._status.color = t("map.picking"), tk.color("info")
         self._cancel_pick.visible = self._picking_home
-        if self._map is None or self._map_dark != themes.active().dark:
+        if self._map is None or self._map_palette != themes.active():
             self._holder.content = self._build_map()
             self._move_pending = False
         elif self._move_pending:
@@ -269,7 +289,10 @@ class MapView:
         if self._camera_at is not None:
             f.center_latitude, f.center_longitude, f.zoom = self._camera_at
         f.selected, f.selected_store = self._selected, self._selected_store
-        existing = [v.id for place in self._places for v in place] if self._loaded else None
+        chooser = self._chooser or []
+        f.shared_events = [i for kind, i in chooser if kind == "event"]
+        f.shared_stores = [i for kind, i in chooser if kind == "store"]
+        existing = [v.id for v in self._views] if self._loaded else None
         f.prizes_open = remembered(self._prizes_open, existing)
         f.players_open = remembered(self._players_open, existing)
 
@@ -277,11 +300,12 @@ class MapView:
 
     def _build_map(self) -> fm.Map:
         palette = themes.active()
-        self._map_dark = palette.dark
+        self._map_palette = palette
         focus = self._focus_point()
         fit = None
         if focus is not None:
             center, zoom = focus, FOCUS_ZOOM
+            self._note_camera(focus.latitude, focus.longitude, zoom)
         elif self._camera_at is not None:  # where the user left it, not every pin framed again
             center, zoom = fm.MapLatitudeLongitude(*self._camera_at[:2]), self._camera_at[2]
         else:
@@ -291,6 +315,7 @@ class MapView:
                 # The window fits the camera exactly; the zoom above is a guess to cluster for until it reports.
                 fit = fm.CameraFit(coordinates=points, padding=ft.Padding.all(FIT_PADDING), max_zoom=FIT_MAX_ZOOM)
         self._zoom = zoom
+        self._tiles_down, self._tiles_note.visible = False, False
         base, labels = TILES[palette.dark]
         self._map = fm.Map(
             expand=True,
@@ -303,14 +328,31 @@ class MapView:
             on_tap=self._on_tap,
             on_position_change=self._on_move,
             layers=[
-                fm.TileLayer(url_template=base, user_agent_package_name=USER_AGENT, max_native_zoom=TILE_MAX_ZOOM),
-                fm.TileLayer(url_template=labels, user_agent_package_name=USER_AGENT, max_native_zoom=TILE_MAX_ZOOM),
+                self._tile_layer(base),
+                self._tile_layer(labels),
                 self._home_layer,
                 self._markers,
                 self._attribution(palette),
             ],
         )
         return self._map
+
+    def _tile_layer(self, url: str) -> fm.TileLayer:
+        return fm.TileLayer(
+            url_template=url,
+            user_agent_package_name=USER_AGENT,
+            max_native_zoom=TILE_MAX_ZOOM,
+            on_image_error=lambda _=None: self._on_tile_error(),
+        )
+
+    def _on_tile_error(self) -> None:
+        """A tile failed to load: say so once (every tile of an offline map fails), not per tile."""
+        if self._tiles_down:
+            return
+        self._tiles_down = True
+        logger.warning("map tiles failed to load; the basemap stays blank (offline?)")
+        self._tiles_note.visible = True
+        self._page.update()
 
     def _all_points(self) -> list[fm.MapLatitudeLongitude]:
         """Every pin on the map, home included."""
@@ -327,7 +369,7 @@ class MapView:
             return (points[0] if points else EUROPE), 4.5
         corners = [(p.latitude, p.longitude) for p in points]
         zoom = max(MIN_ZOOM, fit_zoom(corners, *self._view_size, FIT_PADDING, FIT_MAX_ZOOM))
-        middle = centre([Spot(lat, lon, 0, 0) for lat, lon in corners], zoom)
+        middle = centre([Spot(lat, lon, 0, 0) for lat, lon in corners])
         return fm.MapLatitudeLongitude(*middle), zoom
 
     def _attribution(self, palette: themes.Palette) -> fm.RichAttribution:
@@ -386,15 +428,38 @@ class MapView:
         )
 
     def _layers(self) -> tuple[list[fm.Marker], list[fm.Marker]]:
-        """(venue pins, home layer) for the current zoom; zoomed out, home rides on top of the compact pins."""
+        """(venue pins, home layer) for the current zoom: venues on one spot share a pin, labels only where they fit.
+
+        Pins are drawn least important first, so the selected one and then the soonest sit on top.
+        """
         entries = self._entries()
-        home = self._home_pin()
-        if self._zoom < DETAIL_ZOOM:
-            pins, under = self._dots(entries) + home, []
-        else:
-            pins, under = self._pills(entries), home
+        spots = [Spot(e.latitude, e.longitude, 0, 0) for e in entries]
+        groups = [_soonest_first([entries[i] for i in g]) for g in stack(spots, self._zoom, DOT)]
+        groups.sort(key=lambda g: (not any(m.selected for m in g), _ordinal(g)))
+        labels = [_group_label(g) for g in groups]
+        centres = [centroid([Spot(m.latitude, m.longitude, 0, 0) for m in g]) for g in groups]
+        home = self._s.settings.current.home
+        blocks = [(home.latitude, home.longitude, HOME_ICON)] if home.is_set else []
+        view = view_box(*self._camera_at[:2], self._zoom, *self._view_size) if self._camera_at else None
+        sides = place_labels(
+            [Spot(*c, label_width(text), LABEL_HEIGHT) for c, text in zip(centres, labels, strict=True)],
+            self._zoom,
+            DOT,
+            LABEL_GAP,
+            blocks,
+            view,
+            [dot_size(any(m.selected for m in g)) for g in groups],
+        )
+        pins = [
+            self._pin_cache.get(
+                ("pin", tuple(m.key for m in g), text, side),
+                lambda g=g, at=at, text=text, side=side: self._pin(g, at, text if side else None, side or "right"),
+            )
+            for g, at, text, side in zip(groups, centres, labels, sides, strict=True)
+        ]
+        home_pin = self._home_pin()
         self._pin_cache.done()
-        return pins, under
+        return pins[::-1], home_pin
 
     def _home_pin(self) -> list[fm.Marker]:
         home = self._s.settings.current.home
@@ -411,64 +476,55 @@ class MapView:
                 content=ft.Icon(ft.Icons.HOME_ROUNDED, color=palette.on(palette.role("info")), size=16),
                 bgcolor=palette.role("info"),
                 border=ft.Border.all(2, palette.bg),
-                border_radius=15,
+                border_radius=HOME_SIZE / 2,
                 alignment=ft.Alignment.CENTER,
                 tooltip=t("map.home", place=home.label),
                 shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK)),
             ),
             coordinates=fm.MapLatitudeLongitude(home.latitude, home.longitude),
-            width=30,
-            height=30,
+            width=HOME_SIZE,
+            height=HOME_SIZE,
         )
 
-    def _pills(self, entries: list[_Entry]) -> list[fm.Marker]:
-        """Labelled pins, overlapping ones merged; pins that look the same are reused, so a refresh sends less."""
-        pins = []
-        for group in cluster([e.spot for e in entries], self._zoom):
-            members = [entries[i] for i in group]
-            if len(members) == 1:
-                pins.append(self._pin_cache.get(members[0].key, members[0].build))
-            else:
-                key = ("cluster", tuple(m.key for m in members))
-                pins.append(self._pin_cache.get(key, lambda members=members: self._cluster_pin(members)))
-        return pins
-
-    def _dots(self, entries: list[_Entry]) -> list[fm.Marker]:
-        """Compact pins, one per spot: later events first so the soonest sit on top, the selected one last."""
-        groups = [[entries[i] for i in g] for g in stack([e.spot for e in entries], self._zoom, HEAD / 2)]
-        groups.sort(key=lambda g: (any(m.selected for m in g), -_ordinal(g)))
-        return [self._pin_cache.get(("dot", tuple(m.key for m in g)), lambda g=g: self._dot(g)) for g in groups]
-
-    def _dot(self, members: list[_Entry]) -> fm.Marker:
-        """One compact pin at the centroid of its venues; a tap opens a lone venue, or zooms in on shared ones."""
+    def _pin(self, members: list[_Entry], at: tuple[float, float], label: str | None, side: Side) -> fm.Marker:
+        """The pin of a venue, or of venues sharing a spot: a tap opens a lone venue, or zooms in on shared ones."""
         palette, lead = themes.active(), members[0]
         selected = any(m.selected for m in members)
-        lines = [m.summary for m in members[:DOT_TOOLTIP_LINES]]
-        if len(members) > DOT_TOOLTIP_LINES:
-            lines.append(tn("map.more", len(members) - DOT_TOOLTIP_LINES))
-        spots = [m.spot for m in members]
-        return compact_pin(
-            coordinates=centroid(spots),
+        lines = [m.summary for m in members[:TOOLTIP_LINES]]
+        if len(members) > TOOLTIP_LINES:
+            lines.append(tn("map.more", len(members) - TOOLTIP_LINES))
+        spots = [Spot(m.latitude, m.longitude, 0, 0) for m in members]
+        return venue_pin(
+            coordinates=at,
             fill=palette.fg if selected else palette.role(lead.role),
             glyph=ft.Icons.STOREFRONT if all(m.store for m in members) else ft.Icons.EMOJI_EVENTS,
-            count=len(members),
             selected=selected,
+            label=label,
+            label_side=side,
             tooltip="\n".join(lines),
-            on_tap=lead.tap if len(members) == 1 else lambda: self._open_cluster(spots, DETAIL_ZOOM),
+            on_tap=lead.tap if len(members) == 1 else lambda: self._open_cluster(spots, members),
         )
 
     def _entries(self) -> list[_Entry]:
-        """Tournament pins (soonest first) then store pins: the order clusters pick their lead in."""
+        """Every venue on the map: tournament places, then stores."""
         theme = themes.active()
+        if self._entries_cache is not None and self._entries_theme == theme:
+            return self._entries_cache
+        old, self._entry_tokens = self._entry_tokens, {}
+
+        def token(key: Hashable) -> int:
+            """The same number for the same content, a new one for new content (so pin cache keys stay cheap)."""
+            if key not in self._entry_tokens:
+                self._entry_tokens[key] = old[key] if key in old else self._next_token()
+            return self._entry_tokens[key]
+
         entries = [
             _Entry(
-                key=("event", tuple(place), self._is_selected(place), self._role(place[0]), theme),
-                spot=Spot(
-                    place[0].coordinates.latitude, place[0].coordinates.longitude, _pin_width(place), PIN_BODY_HEIGHT
-                ),
-                build=lambda place=place: self._pin(place),
-                name=place[0].city.split(",")[0],
-                country=place[0].country,
+                key=token(("event", tuple(place), self._is_selected(place), self._role(place[0]), theme)),
+                ident=("event", place[0].id),
+                latitude=place[0].coordinates.latitude,
+                longitude=place[0].coordinates.longitude,
+                label=f"{_town(place[0])} · {_day(place[0])}",
                 day=place[0].span.start if place[0].span else None,
                 events=len(place),
                 store=False,
@@ -481,68 +537,45 @@ class MapView:
         ]
         for place in self._store_places:
             first, selected = place[0].event, place[0].event.store_id == self._selected_store
-            where = first.coordinates
             entries.append(
                 _Entry(
-                    key=("store", place, selected, theme),
-                    spot=Spot(where.latitude, where.longitude, _fit(store_pin_width(place)), STORE_PIN_BODY_HEIGHT),
-                    build=lambda place=place, selected=selected: store_pin(place, selected, self._select_store),
-                    name=first.store_name,
-                    country="",
+                    key=token(("store", place, selected, theme)),
+                    ident=("store", first.store_id),
+                    latitude=first.coordinates.latitude,
+                    longitude=first.coordinates.longitude,
+                    label=store_label(place),
                     day=first.starts_at.date(),
                     events=len(place),
                     store=True,
                     selected=selected,
                     role="info",
-                    summary=f"{first.store_name} · {format_date(first.starts_at, 'day_month').upper()}",
+                    summary=store_summary(place),
                     tap=lambda store_id=first.store_id: self._select_store(store_id),
                 )
             )
+        self._entries_cache, self._entries_theme = entries, theme
         return entries
 
-    def _cluster_pin(self, members: list[_Entry]) -> fm.Marker:
-        """Pins that overlap at this zoom: their flags and how many places (the date in the tooltip); a tap zooms in."""
-        palette, lead = themes.active(), members[0]
-        if any(m.selected for m in members):
-            fill = palette.fg
-        else:
-            fill = palette.role("info" if all(m.store for m in members) else "accent")
-        ink = palette.on(fill)
-        countries = list(dict.fromkeys(m.country for m in members if m.country))
-        marks: list[ft.Control] = [f for c in countries[:CLUSTER_FLAGS] if (f := flag_picture(c, PIN_FLAG_WIDTH))]
-        if len(countries) > CLUSTER_FLAGS:
-            marks.append(ft.Text("…", size=10, weight=ft.FontWeight.BOLD, color=ink))
-        if any(m.store for m in members):
-            marks.append(ft.Icon(ft.Icons.STOREFRONT, size=11, color=ink))
-        days = [m.day for m in members if m.day is not None]
-        day = format_date(min(days), "day_month").upper() if days else t("map.tba")
-        events = tn("count.events", sum(m.events for m in members))
-        lines: list[ft.Control] = [ft.Row(marks, spacing=3, tight=True)] if marks else []
-        lines.append(
-            ft.Text(tn("count.places", len(members)), size=10, weight=ft.FontWeight.BOLD, color=ink, no_wrap=True)
-        )
-        content = _pointer(_pill(lines, fill), fill)
-        names = list(dict.fromkeys(m.name for m in members))
-        content.tooltip = "\n".join([*names, t("map.from_day", day=day, events=events)])
-        spots = [m.spot for m in members]
-        return fm.Marker(
-            content=ft.GestureDetector(
-                content=content, on_tap=lambda _: self._open_cluster(spots), mouse_cursor=ft.MouseCursor.CLICK
-            ),
-            coordinates=fm.MapLatitudeLongitude(lead.spot.latitude, lead.spot.longitude),
-            width=lead.spot.width,
-            height=STORE_PIN_HEIGHT if lead.store else PIN_HEIGHT,
-            alignment=ft.Alignment.TOP_CENTER,
-        )
+    def _next_token(self) -> int:
+        self._token_count += 1
+        return self._token_count
 
-    def _open_cluster(self, spots: list[Spot], floor: float = MIN_ZOOM) -> None:
-        """Zoom in until the cluster's places fill the map (by a level at least, and to ``floor``), as map apps do."""
+    def _open_cluster(self, spots: list[Spot], members: list[_Entry]) -> None:
+        """Zoom in until a shared pin's venues fill the map (by a level at least), as map apps do; where zooming
+        cannot pull them apart (one spot, or the closest zoom already), list them in the side panel instead."""
         built = self._map
         if built is None:
             return
+        if self._zoom >= MAX_ZOOM or len(stack(spots, MAX_ZOOM, DOT)) < 2:
+            self._chooser = [m.ident for m in members]
+            self._render_panel()
+            self._page.update()
+            return
         fitted = fit_zoom([(s.latitude, s.longitude) for s in spots], *self._view_size, FIT_PADDING, MAX_ZOOM)
-        zoom = min(MAX_ZOOM, max(self._zoom + 1, fitted, floor))
-        target = fm.MapLatitudeLongitude(*centre(spots, zoom))
+        zoom = min(MAX_ZOOM, max(self._zoom + 1, fitted))
+        target = fm.MapLatitudeLongitude(*centre(spots))
+        self._note_camera(target.latitude, target.longitude, zoom)
+        self._relay()
         self._camera(lambda m: m.move_to(target, zoom), built)
 
     def _on_resize(self, e: ft.LayoutSizeChangeEvent) -> None:
@@ -550,12 +583,19 @@ class MapView:
             self._view_size = (e.width, e.height)
 
     def _on_move(self, e: fm.MapPositionChangeEvent) -> None:
-        """Re-cluster as the zoom changes; the window only hears about it when pins merge, split or change level."""
+        """Re-lay the pins as the camera moves; the window only hears about it when pins merge or split, or labels
+        come, go or change sides (near the map's edges they turn inwards)."""
         centre_now = e.camera.center
-        self._camera_at = (centre_now.latitude, centre_now.longitude, e.camera.zoom)
-        if e.camera.zoom == self._zoom:
-            return
-        self._zoom = e.camera.zoom
+        self._note_camera(centre_now.latitude, centre_now.longitude, e.camera.zoom)
+        self._relay()
+
+    def _note_camera(self, latitude: float, longitude: float, zoom: float) -> None:
+        """Remember where the camera is (or is being sent): labels are clipped to what it shows, and it is saved."""
+        self._camera_at = (latitude, longitude, zoom)
+        self._zoom = zoom
+
+    def _relay(self) -> None:
+        """Lay the pins out again for the camera; the window only hears of it if something changed."""
         pins, home = self._layers()
         if _same(pins, self._markers.markers) and _same(home, self._home_layer.markers):
             return
@@ -574,37 +614,8 @@ class MapView:
         target, built = self._focus_point(), self._map
         if target is None or built is None:
             return
+        self._note_camera(target.latitude, target.longitude, FOCUS_ZOOM)
         self._camera(lambda m: m.move_to(target, FOCUS_ZOOM), built)
-
-    def _pin(self, place: list[RegionalView]) -> fm.Marker:
-        palette = themes.active()
-        first = place[0]
-        fill = palette.fg if self._is_selected(place) else palette.role(self._role(first))
-        tooltip = "\n".join(f"{v.tournament} · {v.city} · {v.regional.date_text}" for v in place)
-        content = self._label(place, fill)
-        content.tooltip = tooltip
-        return fm.Marker(
-            content=ft.GestureDetector(
-                content=content, on_tap=lambda _: self._select(first.id), mouse_cursor=ft.MouseCursor.CLICK
-            ),
-            coordinates=_coordinates(first),
-            width=PIN_WIDTH,
-            height=PIN_HEIGHT,
-            alignment=ft.Alignment.TOP_CENTER,
-        )
-
-    def _label(self, place: list[RegionalView], fill: str) -> ft.Column:
-        """A pill pointing at the venue: flag and city, then the type(s), then date and price (or the event count)."""
-        ink = themes.active().on(fill)
-        town, kinds, when = _pin_lines(place)
-        flag = flag_picture(place[0].country, PIN_FLAG_WIDTH)
-        city = ft.Text(town, size=10, weight=ft.FontWeight.BOLD, color=ink, no_wrap=True)
-        lines: list[ft.Control] = [
-            ft.Row([flag, city] if flag else [city], spacing=4, tight=True),
-            ft.Text(kinds, size=8.5, weight=ft.FontWeight.W_600, color=ink, no_wrap=True),
-            ft.Text(when, size=8.5, color=ink, no_wrap=True),
-        ]
-        return _pointer(_pill(lines, fill), fill)
 
     def _role(self, v: RegionalView) -> str:
         today, remind = self._s.board.today(), self._s.settings.current.remind_days_before
@@ -626,20 +637,58 @@ class MapView:
     def _stop_picking(self) -> None:
         self._picking_home = False
         logger.info("home pick on the map ended")
-        self._refresh_and_update()
+        self._render_and_update()
 
     def _on_tap(self, e: fm.MapTapEvent) -> None:
         if not self._picking_home:
             return
         point = Coordinates(e.coordinates.latitude, e.coordinates.longitude)
-        self._s.geocoding.set_home_at(point)
-        self._stop_picking()
-        self._s.scheduler.trigger_check()  # search store events around the new home now
+        try:
+            self._s.geocoding.set_home_at(point)
+        except OSError as ex:
+            logger.error("setting home from the map failed: %s", ex)
+            tk.show_message(self._page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+            return
+        finally:
+            self._stop_picking()
+        if self._s.settings.current.stores.enabled:
+            self._s.scheduler.trigger_stores_check()  # search store events around the new home now
         tk.show_message(self._page, t("map.home_set"))
 
     # ------------------------------------------------------------- panel
 
+    def _render_chooser(self) -> bool:
+        """Show the venues of a shared pin that can't be split by zooming, each opening its own panel; whether
+        there are still two or more of them to choose from."""
+        wanted = set(self._chooser or ())
+        venues = [e for e in self._entries() if e.ident in wanted]
+        if len(venues) < 2:
+            if self._loaded:  # a list saved last time waits for the pins to be read
+                self._chooser = None
+            return False
+        header = ft.Row([
+            ft.Text(tn("map.shared_title", len(venues)), size=17, weight=ft.FontWeight.W_600, expand=True),
+            ft.IconButton(ft.Icons.CLOSE, tooltip=t("common.close"), on_click=lambda _: self._close_chooser()),
+        ])
+        rows: list[ft.Control] = [
+            ft.ListTile(
+                leading=ft.Icon(ft.Icons.STOREFRONT if e.store else ft.Icons.EMOJI_EVENTS_OUTLINED),
+                title=ft.Text(e.summary, size=13),
+                dense=True,
+                on_click=lambda _, tap=e.tap: tap(),
+            )
+            for e in _soonest_first(venues)
+        ]
+        self._show_panel([header, ft.Divider(height=1), *rows])
+        return True
+
+    def _close_chooser(self) -> None:
+        self._chooser = None
+        self._render_and_update()
+
     def _render_panel(self) -> None:
+        if self._chooser and self._render_chooser():
+            return
         store = next((p for p in self._store_places if p[0].event.store_id == self._selected_store), None)
         if store is not None:
             self._details.load_open(v.event.id for v in store)
@@ -759,33 +808,38 @@ class MapView:
             self._players_open.add(regional_id)
         else:
             self._players_open.discard(regional_id)
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
         self._render_panel()
         self._page.update()
 
     def _filters_changed(self) -> None:
         """Chips only change the pins; the camera stays where it is (rebuilding the map reloads every tile)."""
         self._focus_id = self._focus_store = None
-        self._s.settings.update(self.save_into)
-        self._refresh_and_update()
+        tk.save_settings(self._page, self._s.settings, self.save_into)
+        self._render_and_update()
 
     def _select(self, regional_id: int | None) -> None:
-        self._selected, self._selected_store = regional_id, None
-        self._s.settings.update(self.save_into)
-        self._refresh_and_update()
+        self._selected, self._selected_store, self._chooser = regional_id, None, None
+        tk.save_settings(self._page, self._s.settings, self.save_into)
+        self._render_and_update()
 
     def _select_store(self, store_id: int | None) -> None:
-        self._selected_store, self._selected = store_id, None
-        self._s.settings.update(self.save_into)
-        self._refresh_and_update()
+        self._selected_store, self._selected, self._chooser = store_id, None, None
+        tk.save_settings(self._page, self._s.settings, self.save_into)
+        self._render_and_update()
 
     def _toggle_favourite(self, store_id: int) -> None:
-        self._s.stores.toggle_favourite(store_id)
+        try:
+            self._s.stores.toggle_favourite(store_id)
+        except OSError as ex:
+            logger.error("toggling favourite store %d failed: %s", store_id, ex)
+            tk.show_message(self._page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+            return
         self._refresh_and_update()
 
     def _toggle_prizes(self, regional_id: int) -> None:
         self._prizes_open ^= {regional_id}
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
         self._render_panel()
         self._page.update()
 
@@ -793,11 +847,15 @@ class MapView:
         """Move the camera to frame every pin; the window ignores a rebuilt map's initial camera, so it has to move."""
         self._focus_id = self._focus_store = None
         self._move_pending = False
-        self._refresh_and_update()
+        self._render()
         built = self._map
         if built is None:
+            self._page.update()
             return
         target, zoom = self._framing()
+        self._note_camera(target.latitude, target.longitude, zoom)
+        self._markers.markers, self._home_layer.markers = self._layers()
+        self._page.update()
         self._camera(lambda m: m.move_to(target, zoom), built)
 
     def _open(self, url: str) -> None:
@@ -805,6 +863,10 @@ class MapView:
 
     def _refresh_and_update(self) -> None:
         self.refresh()
+        self._page.update()
+
+    def _render_and_update(self) -> None:
+        self._render()
         self._page.update()
 
 
@@ -817,25 +879,31 @@ def _store_coordinates(place: StorePlace) -> fm.MapLatitudeLongitude:
     return fm.MapLatitudeLongitude(where.latitude, where.longitude)
 
 
-def _pin_lines(place: list[RegionalView]) -> tuple[str, str, str]:
-    """A tournament pin's text: the city, the type(s), then date and price (or the event count)."""
-    first = place[0]
-    day = format_date(first.span.start, "day_month").upper() if first.span else t("map.tba")
-    kinds = " + ".join(dict.fromkeys(PIN_TYPE_NAMES.get(v.tournament, v.tournament) for v in place))
-    if len(place) > 1:
-        when = t("map.from_day", day=day, events=tn("count.events", len(place)))
-    else:
-        price = price_label(first.price)
-        when = f"{day} · {price}" if price else day
-    return first.city.split(",")[0], kinds, when
+def _town(v: RegionalView) -> str:
+    return v.city.split(",")[0]
+
+
+def _day(v: RegionalView) -> str:
+    """The first day, as pins show it."""
+    return format_date(v.span.start, "day_month").upper() if v.span else t("map.tba")
 
 
 def _summary(place: list[RegionalView]) -> str:
-    """A compact pin's tooltip line for a tournament venue: city, type(s), date."""
-    town, kinds, _ = _pin_lines(place)
+    """A tournament venue's tooltip line: city, type(s), first day, then the entry price or how many events."""
     first = place[0]
-    day = format_date(first.span.start, "day_month").upper() if first.span else t("map.tba")
-    return f"{town} · {kinds} · {day}"
+    kinds = " + ".join(dict.fromkeys(PIN_TYPE_NAMES.get(v.tournament, v.tournament) for v in place))
+    parts = [_town(first), kinds, _day(first)]
+    if len(place) > 1:
+        parts.append(tn("count.events", len(place)))
+    elif price := price_label(first.price):
+        parts.append(price)
+    return " · ".join(parts)
+
+
+def _group_label(members: list[_Entry]) -> str:
+    """A pin's label: the soonest venue's, then "+N" for every other event the pin stands for."""
+    extra = sum(m.events for m in members) - 1
+    return f"{members[0].label} +{extra}" if extra else members[0].label
 
 
 def _ordinal(members: list[_Entry]) -> int:
@@ -844,40 +912,10 @@ def _ordinal(members: list[_Entry]) -> int:
     return min(days) if days else dt.date.max.toordinal()
 
 
+def _soonest_first(members: list[_Entry]) -> list[_Entry]:
+    return sorted(members, key=lambda m: _ordinal([m]))
+
+
 def _same(a: list[fm.Marker], b: list[fm.Marker]) -> bool:
     """The same marker objects in the same order: nothing to send to the window."""
     return len(a) == len(b) and all(x is y for x, y in zip(a, b, strict=True))
-
-
-def _pin_width(place: list[RegionalView]) -> float:
-    """How wide a tournament pin is drawn, estimated from its text."""
-    town, kinds, when = _pin_lines(place)
-    flag = PIN_FLAG_WIDTH + 4 if place[0].country else 0
-    return _fit(max(flag + text_width(town, 10, bold=True), text_width(kinds, 8.5, bold=True), text_width(when, 8.5)))
-
-
-def _fit(text: float) -> float:
-    """A pin's footprint for clustering: its text plus the pill inset, never under a cluster pin nor over the marker."""
-    return min(PIN_WIDTH, max(CLUSTER_WIDTH, text + PILL_INSET))
-
-
-def _pill(lines: list[ft.Control], fill: str) -> ft.Container:
-    """A tournament or cluster pin's body: centred lines on the pin colour."""
-    return ft.Container(
-        content=ft.Column(lines, spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-        bgcolor=fill,
-        border=ft.Border.all(1.5, themes.active().bg),
-        border_radius=7,
-        padding=ft.Padding.symmetric(horizontal=5, vertical=1),
-        shadow=_SHADOW,
-    )
-
-
-def _pointer(pill: ft.Container, fill: str) -> ft.Column:
-    """The pill over a small arrow whose tip sits on the venue."""
-    return ft.Column(
-        [pill, ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=fill, size=16, offset=ft.Offset(0, -0.45))],
-        spacing=0,
-        tight=True,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-    )

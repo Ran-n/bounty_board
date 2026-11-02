@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.935600
-Revised: 2026/11/01 17:05:13.089569
+Revised: 2026/11/02 08:40:57.822418
 
 Email notifications over SMTP with implicit TLS (Gmail: port 465 + app password).
 """
 
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from bounty_board.application.ports.notify import Message, NotifyError
@@ -58,7 +59,8 @@ class EmailNotifier:
             raise NotifyError(t("notify.email.bad_message")) from ex
         mail.set_content(message.body + (f"\n\n{message.link}\n" if message.link else "\n"))
         try:
-            with self._smtp(e.smtp_host, e.smtp_port, timeout=30) as smtp:
+            # SMTP_SSL left to itself checks neither the certificate nor the name: a man in the middle read the login
+            with self._smtp(e.smtp_host, e.smtp_port, timeout=30, context=ssl.create_default_context()) as smtp:
                 smtp.login(e.sender, password)
                 smtp.send_message(mail)
         except (smtplib.SMTPException, OSError) as ex:

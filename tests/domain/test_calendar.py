@@ -2,12 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.301642
-Revised: 2026/10/05 11:19:50.551240
+Revised: 2026/11/02 08:41:09.197296
 """
 
 import datetime as dt
 
-from bounty_board.domain.calendar import CalendarEntry, build_calendar, escape, fold
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from bounty_board.domain.calendar import CalendarEntry, build_calendar, escape, fold, uri
 
 STAMP = dt.datetime(2026, 10, 4, 12, 0, tzinfo=dt.UTC)
 
@@ -57,3 +61,39 @@ def test_fold_keeps_lines_within_75_octets_and_utf8_intact():
 
 def test_short_line_unchanged():
     assert fold("VERSION:2.0") == "VERSION:2.0"
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("text", ["a\rb", "a\r\nb", "a\nb"])
+def test_every_line_break_style_is_escaped_to_backslash_n(text):
+    """A lone CR passed through raw and ended the content line in the middle of a value."""
+    assert escape(text) == "a\\nb"
+
+
+@pytest.mark.regression
+def test_uid_is_escaped_and_url_cannot_break_the_line():
+    """UID is a TEXT value (escaped) and URL a URI value, so neither may carry a raw CR or LF into the file."""
+    text = build_calendar([entry(uid="a,b;c\r\nX:evil", url="https://x.test/a b\r\nX:evil")], STAMP)
+    assert "UID:a\\,b\\;c\\nX:evil\r\n" in text
+    assert "URL:https://x.test/a%20b%0D%0AX:evil\r\n" in text
+    assert "\r\nX:evil" not in text
+
+
+def test_uri_keeps_a_normal_url_and_encodes_controls_and_spaces():
+    assert uri("https://x.test/p?q=1&r=é") == "https://x.test/p?q=1&r=é"
+    assert uri("a b\tc\x7f") == "a%20b%09c%7F"
+
+
+@pytest.mark.property
+@given(st.text(max_size=200))
+def test_escape_never_leaves_a_raw_line_break(text):
+    assert not {"\r", "\n"} & set(escape(text))
+
+
+@pytest.mark.property
+@given(st.text(max_size=200))
+def test_a_calendar_of_any_text_has_only_crlf_line_ends_and_no_injected_lines(text):
+    out = build_calendar([entry(summary=text, location=text, description=text, uid=text, url=text)], STAMP)
+    lines = out.replace("\r\n ", "").split("\r\n")
+    assert lines[-1] == "" and all("\r" not in line and "\n" not in line for line in lines)
+    assert [line.split(":")[0].split(";")[0] for line in lines[:-1]].count("BEGIN") == 2

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/11/01 17:05:18.263063
+Revised: 2026/11/02 08:41:05.897959
 
 Entering store events from the app, shared by the Stores tab and the Map
 tab's store panel: a "Register on TCG+:" label, then one chip per player
@@ -32,7 +32,6 @@ froze the whole window until TCG+ answered. The chip shows "name…" meanwhile.
 
 import datetime as dt
 import logging
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -42,7 +41,7 @@ from bounty_board.application.board import StoreEventView
 from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.ports.site import SourceError
-from bounty_board.application.ports.store_entries import Area, SignedOutError, SignInWindowError
+from bounty_board.application.ports.store_entries import SignedOutError, SignInWindowError
 from bounty_board.application.services import AppServices
 from bounty_board.domain.players import Player
 from bounty_board.domain.store_entries import (
@@ -58,6 +57,7 @@ from bounty_board.domain.store_entries import (
 from bounty_board.i18n import format_date, t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.background import run_off_ui
 
 logger = logging.getLogger("bounty_board.ui.views.store_entry")
 
@@ -65,6 +65,8 @@ FINISH_ON_SITE = {EntryOutcome.NEEDS_SITE, EntryOutcome.NEEDS_ADDRESS}
 """Outcomes after which the event's TCG+ page is opened to finish there."""
 WINDOW_THREAD = "bounty-board-cancel-window"
 REQUEST_THREAD = "bounty-board-entry"
+ASKING_FAILURES = (SignedOutError, SourceError, SecretVaultError)
+"""What a TCG+ request fails with in words of its own; anything else is a bug (logged in full)."""
 GOOD = {
     EntryOutcome.REGISTERED,
     EntryOutcome.WAITLISTED,
@@ -88,8 +90,6 @@ NUMBER_WIDTH = 160
 
 type Slot = tuple[int, int]
 """(event ID, player ID)."""
-type Starter = Callable[..., None]
-"""Runs a function with its arguments away from the UI (a thread in the app, inline in tests)."""
 type Action = Callable[[int, int], EntryResult | Questionnaire]
 """A TCG+ request for (player ID, event ID)."""
 
@@ -114,18 +114,11 @@ class _Form:
         return not missing_answers(self.questionnaire.questions, given) and all(answered(a) for a in given)
 
 
-def _on_thread(target: Callable[..., None], *args: object) -> None:
-    threading.Thread(target=target, args=args, name=REQUEST_THREAD, daemon=True).start()
-
-
 class EntryActions:
-    def __init__(
-        self, page: ft.Page, services: AppServices, rerender: Callable[[], None], start: Starter = _on_thread
-    ) -> None:
+    def __init__(self, page: ft.Page, services: AppServices, rerender: Callable[[], None]) -> None:
         self._page = page
         self._s = services
         self._rerender = rerender
-        self._start = start
         self._players: list[Player] = []
         """Saved players signed in to TCG+, in the Players tab's order."""
         self._confirming: set[Slot] = set()
@@ -332,88 +325,75 @@ class EntryActions:
         handed back."""
         self._busy.add((v.event.id, player.id))
         self._rerender()
-        self._start(self._request, v, player, action, then)
+        e = v.event
+        run_off_ui(
+            self._page,
+            REQUEST_THREAD,
+            lambda: action(player.id, e.id),
+            lambda result, error: self._answered(v, player, result, error, then),
+            expected=ASKING_FAILURES,
+            label=f"TCG+ request for player {player.id}, event {e.id}",
+        )
 
-    def _request(
+    def _problem(self, player: Player, error: Exception) -> str:
+        """A failed TCG+ request in words: signed out names the player, anything else is the source's failure."""
+        if isinstance(error, SignedOutError):
+            return t("entry.signed_out", name=player.handle)
+        return failure_text(error, Source.TCG_PLUS)
+
+    def _answered(
         self,
         v: StoreEventView,
         player: Player,
-        action: Action,
+        result: EntryResult | Questionnaire | None,
+        error: Exception | None,
         then: Callable[[EntryResult], None] | None,
     ) -> None:
-        """Away from the UI: asks TCG+, then hands the outcome to the page's event loop."""
-        e = v.event
-        result, problem, signed_out = None, "", False
-        try:
-            result = action(player.id, e.id)
-        except SignedOutError:
-            problem, signed_out = t("entry.signed_out", name=player.handle), True
-        except (SourceError, SecretVaultError) as ex:
-            logger.warning("TCG+ request for player %d, event %d failed: %s", player.id, e.id, ex)
-            problem = failure_text(ex, Source.TCG_PLUS)
-        except Exception as ex:  # a bug: logged in full, and the chip works again instead of spinning
-            logger.exception("TCG+ request for player %d, event %d failed", player.id, e.id)
-            problem = failure_text(ex, Source.TCG_PLUS)
-
-        async def show() -> None:
-            self._busy.discard((e.id, player.id))
-            if result is None:
-                tk.show_message(self._page, problem, error=True)
-                if signed_out:
-                    self.refresh()
-            elif isinstance(result, Questionnaire):
-                self._answer((e.id, player.id), result)
-            else:
-                self._report(v, player, result)
-                if then is not None:
-                    then(result)
-            self._rerender()
-
-        try:
-            self._page.run_task(show)
-        except RuntimeError as ex:  # the window closed meanwhile
-            logger.info("TCG+ answer for player %d not shown: window already closed (%s)", player.id, ex)
+        """On the page's loop: report what TCG+ answered, or why it did not."""
+        self._busy.discard((v.event.id, player.id))
+        if error is not None or result is None:
+            tk.show_message(self._page, self._problem(player, error or RuntimeError("no answer")), error=True)
+            if isinstance(error, SignedOutError):
+                self.refresh()
+        elif isinstance(result, Questionnaire):
+            self._answer((v.event.id, player.id), result)
+        else:
+            self._report(v, player, result)
+            if then is not None:
+                then(result)
+        self._rerender()
 
     def _open_window(self, v: StoreEventView, player: Player) -> None:
         """Cancel on the event's TCG+ page, in the TCG+ window; the chip waits until that window closes."""
         self._busy.add((v.event.id, player.id))
         over = tk.app_area(self._page)
-        threading.Thread(target=self._cancel_on_site, args=(v, player, over), name=WINDOW_THREAD, daemon=True).start()
-
-    def _cancel_on_site(self, v: StoreEventView, player: Player, over: Area | None) -> None:
-        """Worker thread: waits for the TCG+ window to close, then hands the outcome to the page's event loop."""
         e = v.event
-        result, problem, signed_out, in_browser = None, "", False, False
-        try:
-            result = self._s.entries.cancel_on_site(player.id, e.id, e.link, over)
-        except SignInWindowError as ex:
-            logger.warning("TCG+ window for player %d's cancel not shown: %s", player.id, ex)
-            problem, in_browser = t("entry.window_failed"), True
-        except SignedOutError:
-            problem, signed_out = t("entry.signed_out", name=player.handle), True
-        except (SourceError, SecretVaultError) as ex:
-            logger.warning("reading player %d's TCG+ entries after the TCG+ window failed: %s", player.id, ex)
-            problem = failure_text(ex, Source.TCG_PLUS)
-        except Exception as ex:  # a bug: logged in full, and the chip works again instead of spinning
-            logger.exception("cancelling player %d's TCG+ entry %d on the site failed", player.id, e.id)
-            problem = failure_text(ex, Source.TCG_PLUS)
+        run_off_ui(
+            self._page,
+            WINDOW_THREAD,
+            lambda: self._s.entries.cancel_on_site(player.id, e.id, e.link, over),
+            lambda result, error: self._cancelled(v, player, result, error),
+            expected=(SignInWindowError, *ASKING_FAILURES),
+            label=f"TCG+ cancel of player {player.id}, event {e.id} on the site",
+        )
 
-        async def show() -> None:
-            self._busy.discard((e.id, player.id))
-            if result is not None:
-                self._report(v, player, result)
-            else:
-                tk.show_message(self._page, problem, error=True)
-                if in_browser:
-                    tk.open_url(self._page, self._s.browsers, e.link)
-                if signed_out:
-                    self.refresh()
-            self._rerender()
-
-        try:
-            self._page.run_task(show)
-        except RuntimeError as ex:  # the window closed meanwhile
-            logger.info("TCG+ cancel of player %d not shown: window already closed (%s)", player.id, ex)
+    def _cancelled(
+        self, v: StoreEventView, player: Player, result: EntryResult | None, error: Exception | None
+    ) -> None:
+        """On the page's loop: report the cancel done in the TCG+ window, or why it could not be."""
+        e = v.event
+        self._busy.discard((e.id, player.id))
+        if error is None and result is not None:
+            self._report(v, player, result)
+        else:
+            in_browser = isinstance(error, SignInWindowError)
+            problem = t("entry.window_failed") if in_browser else self._problem(player, error or RuntimeError())
+            tk.show_message(self._page, problem, error=True)
+            if in_browser:
+                tk.open_url(self._page, self._s.browsers, e.link)
+            if isinstance(error, SignedOutError):
+                self.refresh()
+        self._rerender()
 
     def _report(self, v: StoreEventView, player: Player, result: EntryResult) -> None:
         e = v.event

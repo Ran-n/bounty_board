@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.232063
-Revised: 2026/10/27 12:45:18.607299
+Revised: 2026/11/02 08:40:58.363786
 
 HTML parsing for the official site (en.onepiece-cardgame.com).
 
@@ -69,7 +69,7 @@ _NEW_BADGE = re.compile(r"\s+NEW!?$")
 _STORE_SEARCH = re.compile(r"\b(?:local|participating) stores?\b|\bTCG\+", re.I)
 """Pages for events held at any store say where to search for one instead of giving a venue."""
 _PRIZE_SECTION = re.compile(r"<h3[^>]*>\s*Prizes?\s*</h3>(.*?)(?=<h3[^>]*>|$)", re.S | re.I)
-_PRIZE_TIER = re.compile(r"<h4[^>]*>(.*?)</h4>\s*(?:<section[^>]*>\s*)?<ul[^>]*>(.*?)</ul>", re.S)
+_PRIZE_TIER = re.compile(r"<h4[^>]*>((?:(?!<h4\b).)*?)</h4>\s*(?:<section[^>]*>\s*)?<ul[^>]*>(.*?)</ul>", re.S)
 _ITEM = re.compile(r"<li[^>]*>(.*?)</li>", re.S)
 _CAPTION_OR_IMAGE = re.compile(r"<h4[^>]*>(.*?)</h4>|<img\b[^>]*?\bsrc=\"([^\"]+)\"", re.S)
 
@@ -148,7 +148,7 @@ def _page_venue_events(page: str, page_url: str) -> list[Regional]:
             organizer=organizer,
             date_text=date,
             venue=venue,
-            link=html.unescape(link.group(1)) if link else page_url,
+            link=urljoin(page_url, html.unescape(link.group(1))) if link else page_url,
         )
         for venue in parse_page_locations(page)
     ]
@@ -179,7 +179,7 @@ def _listed_regionals(page: str, page_url: str) -> list[Regional]:
                 organizer=name,
                 date_text=date,
                 venue=venue.split("Link:")[0].strip().rstrip("."),
-                link=html.unescape(link.group(1)) if link else page_url,
+                link=urljoin(page_url, html.unescape(link.group(1))) if link else page_url,
                 registration_note=find_registration_note(lines),
             )
         )

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.826269
-Revised: 2026/11/01 17:05:13.672977
+Revised: 2026/11/02 08:40:58.582791
 
 ``PictureFiles`` on disk (one folder per kind of picture): one file per picture URL, named by the URL's BLAKE3
 hash plus the URL's extension, written atomically (temp file, then rename).
@@ -11,6 +11,8 @@ hash plus the URL's extension, written atomically (temp file, then rename).
 import io
 import logging
 import re
+import tempfile
+import time
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
@@ -25,6 +27,8 @@ from bounty_board.application.ports.pictures import PictureError
 logger = logging.getLogger("bounty_board.adapters.picture_files")
 
 TIMEOUT_S = 20.0
+DEADLINE_S = 120.0
+"""Longest a whole download may take: ``TIMEOUT_S`` limits each read, so a trickling server could hold it on."""
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
 """A picture bigger than this is refused while downloading, not held in memory first."""
 IMAGE_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
@@ -53,13 +57,20 @@ class HttpPictureFiles:
             logger.warning("%s %s unavailable: %s", self._kind, url, ex)
             raise PictureError(f"{url}: {ex}") from ex
         target = self.path_for(url)
-        partial = target.with_name(target.name + ".part")
+        partial: Path | None = None
         try:
             self._dir.mkdir(parents=True, exist_ok=True)
-            partial.write_bytes(content)
+            # its own temp file: two threads fetching the same URL must not write one shared .part
+            with tempfile.NamedTemporaryFile(
+                dir=self._dir, prefix=target.name + ".", suffix=".part", delete=False
+            ) as f:
+                partial = Path(f.name)
+                f.write(content)
             partial.replace(target)
         except OSError as ex:
             logger.error("saving %s %s to %s failed: %s", self._kind, url, target, ex)
+            if partial is not None:
+                partial.unlink(missing_ok=True)
             raise PictureError(f"{url}: {ex}") from ex
         logger.debug("saved %s %s (%d bytes)", self._kind, url, len(content))
 
@@ -72,22 +83,27 @@ class HttpPictureFiles:
         return self._dir / (blake3(url.encode()).hexdigest() + (suffix if _EXTENSION.match(suffix) else ".img"))
 
 
-def fetch_picture(client: httpx.Client, url: str, timeout_s: float = TIMEOUT_S) -> bytes:
+def fetch_picture(
+    client: httpx.Client, url: str, timeout_s: float = TIMEOUT_S, deadline_s: float = DEADLINE_S
+) -> bytes:
     """The picture at ``url``; raises ``PictureError`` (saying why, without the URL) when it can't be had, is
     over ``MAX_PICTURE_BYTES`` or isn't a picture (an HTML challenge page answers 200 too)."""
     chunks: list[bytes] = []
     size = 0
+    deadline = time.monotonic() + deadline_s
     try:
         with client.stream(
             "GET", url, headers={"User-Agent": USER_AGENT}, timeout=timeout_s, follow_redirects=True
         ) as response:
             response.raise_for_status()
             for chunk in response.iter_bytes():
+                if time.monotonic() > deadline:
+                    raise PictureError(f"took longer than {deadline_s:g} s")
                 size += len(chunk)
                 if size > MAX_PICTURE_BYTES:
                     raise PictureError(f"bigger than {MAX_PICTURE_BYTES // 1024 // 1024} MB")
                 chunks.append(chunk)
-    except httpx.HTTPError as ex:
+    except (httpx.HTTPError, httpx.InvalidURL) as ex:  # a scraped address httpx cannot even parse
         raise PictureError(one_line(ex)) from ex
     content = b"".join(chunks)
     try:

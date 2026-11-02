@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.542260
-Revised: 2026/11/01 17:05:22.158851
+Revised: 2026/11/02 08:41:08.872576
 
 The run header each log starts with.
 """
@@ -13,8 +13,10 @@ import platform
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from bounty_board.bootstrap import run_header
-from bounty_board.bootstrap.run_header import header_lines, log_run_header
+from bounty_board.bootstrap.run_header import header_lines, log_run_header, shown_path
 
 
 def test_header_names_version_python_flet_windows_and_data_folder(tmp_path):
@@ -25,9 +27,22 @@ def test_header_names_version_python_flet_windows_and_data_folder(tmp_path):
     assert lines[2] == "flet " + importlib.metadata.version("flet")
     assert lines[3] == f"windows {platform.version()}"
     assert lines[4] == "run from source"
-    assert lines[5] == f"data folder {tmp_path}"
+    assert lines[5] == f"data folder {shown_path(tmp_path)}"
     assert lines[6].startswith("log level ") and "LOG_LEVEL" not in lines[6]
     assert lines[7].startswith("pid ")
+
+
+@pytest.mark.regression
+def test_a_data_folder_under_home_is_written_from_tilde(tmp_path, monkeypatch):
+    """The header gave the full path (C:/Users/<name>/...), and the diagnostics zip shared it: the user name."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    line = header_lines(tmp_path / "AppData" / "Local" / "bounty_board", None)[5]
+    assert line == f"data folder {Path('~', 'AppData', 'Local', 'bounty_board')}" and str(tmp_path) not in line
+
+
+def test_a_data_folder_elsewhere_is_written_in_full(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    assert header_lines(tmp_path / "data", None)[5] == f"data folder {tmp_path / 'data'}"
 
 
 def test_missing_package_metadata_gives_unknown_and_a_warning(tmp_path, monkeypatch, caplog):
@@ -60,3 +75,11 @@ def test_the_version_the_app_reports_is_pyprojects():
     """The header (and the geocoder's User-Agent) read the installed metadata, stale until ``uv sync`` after a bump."""
     pyproject = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8"))
     assert importlib.metadata.version("bounty-board") == pyproject["project"]["version"]
+
+
+def test_the_readme_version_badge_is_pyprojects():
+    """The README's version badge is written by hand: a bump that misses it shows the old version on the forges."""
+    root = Path(__file__).parents[2]
+    version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert f"![Version {version}](https://img.shields.io/badge/version-{version}-" in readme

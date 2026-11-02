@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 12:00:00.000000
-Revised: 2026/11/01 17:05:26.486000
+Revised: 2026/11/02 08:41:02.963198
 
 Slow work (the network, SMTP) away from the UI. Flet runs a sync event handler on the UI loop, so a handler
 that waits for a server freezes the whole window: it hands the wait to ``run_off_ui``, which runs it on a
@@ -40,25 +40,36 @@ def run_off_ui[T](
     work: Callable[[], T],
     done: Callable[[T | None, Exception | None], None],
     expected: tuple[type[Exception], ...] = (),
+    *,
+    label: str | None = None,
+    gate: threading.Semaphore | None = None,
 ) -> None:
     """Run ``work`` on a thread called ``name``, then ``done(result, error)`` on the page's event loop.
 
     ``error`` is what ``work`` raised, else ``None``. The ``expected`` kinds are logged as warnings (they are
     already in words); any other is a bug, logged in full. Either way ``done`` runs, so the control that
     started the work can always be switched back on.
+
+    ``label`` is what the log calls the work when ``name`` (the thread's) is not enough, e.g. which event;
+    ``gate`` limits how many such jobs read at once (the rest wait their turn on their own threads).
     """
+    what = label or name
 
     def worker() -> None:
         result, error = None, None
         try:
-            result = work()
+            if gate is None:
+                result = work()
+            else:
+                with gate:
+                    result = work()
         except expected as ex:
-            logger.warning("%s failed: %s", name, ex)
+            logger.warning("%s failed: %s", what, ex)
             error = ex
         except Exception as ex:  # a bug: logged in full, and the control works again instead of staying busy
-            logger.exception("%s failed", name)
+            logger.exception("%s failed", what)
             error = ex
-        _deliver(page, name, lambda: done(result, error))
+        _deliver(page, what, lambda: done(result, error))
 
     _start(name, worker)
 

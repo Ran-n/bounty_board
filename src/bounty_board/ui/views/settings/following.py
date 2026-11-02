@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/10/27 19:06:23.724533
+Revised: 2026/11/02 08:41:05.458149
 
 Settings: what to follow (regions, event keywords) and which alerts to get
 (tournament and store event types, switches, timings).
@@ -17,6 +17,7 @@ from bounty_board.domain.events import TOURNAMENT_TYPES
 from bounty_board.domain.preferences import ALL_REGIONS, KNOWN_REGIONS, Settings
 from bounty_board.domain.store_events import ALL_STORE_EVENT_KINDS
 from bounty_board.i18n import label, t
+from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import parse_keywords
 from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_grid, switch_setting, text_setting
 from bounty_board.ui.views.stores import kind_label
@@ -68,7 +69,7 @@ def following_section(page: ft.Page, services: AppServices) -> ft.Container:
             else:
                 s.regions = [*s.regions, region]
 
-        settings.update(change)
+        tk.save_settings(page, settings, change)  # a failed save is shown; the chips redraw as saved
         render()
         page.update()
 
@@ -112,7 +113,7 @@ def type_chips(
             chosen = chosen_list(s)
             save(s, [o for o in chosen if o != option] if option in chosen else [*chosen, option])
 
-        settings.update(change)
+        tk.save_settings(page, settings, change)  # a failed save is shown; the chips redraw as saved
         render()
         page.update()
 

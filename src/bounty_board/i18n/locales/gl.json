@@ -7,6 +7,7 @@
     "delete": "Eliminar",
     "open_in_browser": "Abrir no navegador",
     "browser_failed": "Non se puido abrir {browser}. Abriuse no navegador predeterminado.",
+    "link_refused": "Non se abriu a ligazón: non é un enderezo web.",
     "copied": "{what}: copiado",
     "copy_what": "Copiar {what_lower}",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Escritorio",
     "email": "Correo",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Xogadores"
   },
   "date": {
     "weekdays": "luns,martes,mércores,xoves,venres,sábado,domingo",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} produto", "other": "{count} produtos"},
-    "places": {"one": "{count} lugar", "other": "{count} lugares"},
     "events": {"one": "{count} evento", "other": "{count} eventos"},
     "tournaments": {"one": "{count} torneo", "other": "{count} torneos"},
     "store_events": {"one": "{count} evento de tenda", "other": "{count} eventos de tenda"},
@@ -182,6 +183,10 @@
       "refused": "O servidor de correo rexeitou a mensaxe. Os detalles están no rexistro.",
       "bad_message": "Non se puido crear a mensaxe: un enderezo de correo ou o asunto ten caracteres que un correo non admite. Revisa os enderezos en Axustes → Correo.",
       "no_account": "non hai conta de email configurada (Axustes → Email: De e servidor SMTP)"
+    },
+    "photo": {
+      "unavailable": "Non se puido descargar a imaxe. Os detalles están no rexistro.",
+      "unreadable": "Non se puido ler a imaxe. Os detalles están no rexistro."
     },
     "telegram": {
       "unreadable": "Non se puido ler o token do bot de Telegram do Administrador de credenciais de Windows.",
@@ -462,8 +467,7 @@
     "no_match": "Ningún evento de tenda coincide con estes filtros.",
     "radius": "A menos de {km} km",
     "radius_reset": "Volver a {km} km, o raio de Axustes",
-    "searching": "Buscando en TCG+…",
-    "next": "próximo {when} · {events}"
+    "searching": "Buscando en TCG+…"
   },
   "map": {
     "store_events": "Eventos de tenda",
@@ -477,8 +481,9 @@
     "show_all": "Ver todos os marcadores",
     "home": "Casa: {place}",
     "tba": "POR CONF.",
-    "from_day": "desde {day} · {events}",
     "more": {"one": "+{count} máis", "other": "+{count} máis"},
+    "tiles_unavailable": "Mosaicos do mapa non dispoñibles: revisa a conexión.",
+    "shared_title": {"one": "{count} sede neste punto", "other": "{count} sedes neste punto"},
     "home_set": "Casa fixada aquí. As distancias e os eventos de tenda parten agora deste punto."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Abrir ligazón",
     "marked_read": {"one": "{count} aviso marcado como lido.", "other": "{count} avisos marcados como lidos."},
     "no_channel": "Rexistrado, pero non hai ningunha canle activa. Activa unha en Axustes.",
+    "player_number": "xogador #{id}",
     "some_failed": "Algunhas canles fallaron. {failures}",
     "test_sent": "Proba enviada por: {channels}",
     "delivered": "Entregado"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Gardado",
+    "save_error": "Non se puido gardar o axuste: {error}",
     "whole_number": "Escribe un número enteiro de {low} a {high}",
     "reset": "O ficheiro de axustes non se podía ler e restableceuse (copia: {backup}).",
     "reset_unmoved": "O ficheiro de axustes non se podía ler e restableceuse; non se puido apartar como copia, así que o próximo gardado substitúeo.",
+    "locked": "Outro programa tiña bloqueado o ficheiro de axustes ao arrincar: úsanse os valores por defecto e os cambios non se poden gardar ata reiniciar. O teu ficheiro queda como estaba.",
+    "locked_save": "o ficheiro de axustes estaba bloqueado ao arrincar; reinicia a aplicación para gardar",
     "remind_before": "Lembrar antes",
     "appearance": {
       "title": "Aparencia",

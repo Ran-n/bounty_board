@@ -2,15 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.188001
-Revised: 2026/11/01 17:05:18.729884
+Revised: 2026/11/02 08:41:06.239620
 """
 
 import json
 import logging
 import smtplib
+import ssl
 import subprocess
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import httpx
 import pytest
@@ -47,7 +48,7 @@ def test_toast_runs_powershell_and_reports_failure():
     runner = MagicMock(return_value=SimpleNamespace(returncode=0, stderr=""))
     ToastNotifier(runner).send(MSG, Settings())
     args = runner.call_args.args[0]
-    assert args[0] == "powershell" and "ToastNotificationManager" in args[-1]
+    assert args[0].lower().endswith("powershell.exe") and "ToastNotificationManager" in args[-1]
 
     failing = MagicMock(return_value=SimpleNamespace(returncode=1, stderr="nope"))
     with pytest.raises(NotifyError, match="Windows didn't show the notification") as raised:
@@ -74,7 +75,7 @@ def test_email_sends_with_saved_password():
     vault.set(SMTP_PASSWORD, "app-pass")
     smtp = MagicMock()
     EmailNotifier(vault, smtp).send(MSG, email_settings())
-    smtp.assert_called_once_with("smtp.gmail.com", 465, timeout=30)
+    smtp.assert_called_once_with("smtp.gmail.com", 465, timeout=30, context=ANY)
     session = smtp.return_value.__enter__.return_value
     session.login.assert_called_once_with("me@x.test", "app-pass")
     sent = session.send_message.call_args.args[0]
@@ -456,3 +457,18 @@ def test_telegram_vault_failure_is_notify_error(caplog):
     ):
         TelegramNotifier(vault, client).send(MSG, telegram_settings())
     assert "locked" in caplog.text
+
+
+@pytest.mark.regression
+def test_email_connection_verifies_the_servers_certificate_and_name():
+    """SMTP_SSL without a context checked neither certificate nor host name: a man in the middle read the login."""
+    vault = FakeVault()
+    vault.set(SMTP_PASSWORD, "app-pass")
+    smtp = MagicMock()
+    EmailNotifier(vault, smtp).send(MSG, email_settings())
+    context = smtp.call_args.kwargs["context"]
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname is True
+
+
+def test_email_default_factory_is_smtp_ssl_taking_a_context():
+    assert EmailNotifier(FakeVault())._smtp is smtplib.SMTP_SSL

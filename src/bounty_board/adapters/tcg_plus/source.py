@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.107673
-Revised: 2026/10/19 13:05:14.502208
+Revised: 2026/11/02 08:40:59.559131
 
 ``StoreEventSource`` for Bandai TCG+: its public event search, the one the
 TCG+ website itself uses. No account is needed.
 
 The search is narrowed to the wanted radius around a point (the TCG+
-website only offers 5, 10, 25 and 50 km, but the API takes any). Results come in
+website only offers 5, 10, 25 and 50 km, but the API takes any); that point is the user's home, so the
+request's query string is never logged or put in an error (``SiteClient`` leaves it out). Results come in
 pages of ``PAGE_SIZE``; at most ``MAX_PAGES`` are read per search, and the
 listing is flagged incomplete when that wasn't enough.
 """
@@ -26,7 +27,7 @@ from bounty_board.domain.store_events import StoreEvent, StoreListing
 
 logger = logging.getLogger("bounty_board.adapters.tcg_plus.source")
 
-API_URL = "https://api.bandai-tcg-plus.com/api/user/event/list"
+EVENT_LIST_URL = "https://api.bandai-tcg-plus.com/api/user/event/list"
 ONE_PIECE_EN = 4
 """TCG+ ``game_title_id`` of the ONE PIECE CARD GAME (English)."""
 PAGE_SIZE = 100
@@ -59,7 +60,7 @@ class TcgPlusEvents:
         return StoreListing(list(events.values()), complete=False)
 
     def _page(self, query: dict[str, object]) -> tuple[list[StoreEvent], int]:
-        text = self._client.fetch(f"{API_URL}?{urlencode(query)}")
+        text = self._client.fetch(f"{EVENT_LIST_URL}?{urlencode(query)}")
         try:
             return parse_event_list(json.loads(text))
         except (json.JSONDecodeError, ResponseError) as ex:

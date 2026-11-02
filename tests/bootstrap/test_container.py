@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.228500
-Revised: 2026/11/01 17:05:21.925443
+Revised: 2026/11/02 08:41:08.765196
 
 The composition root: ``build`` wires a working app on a fresh data folder
 (migrated database, settings file, the real adapters) without going online,
@@ -19,10 +19,19 @@ import sys
 import pytest
 from sqlalchemy import inspect
 
+from bounty_board.adapters import http_retry
 from bounty_board.adapters.page_window import READ_PAGE_FLAG, PageWindowError
 from bounty_board.adapters.sqlite.tables import Base
 from bounty_board.bootstrap import container, paths
 from bounty_board.bootstrap.logging_setup import ROOT_LOGGER
+
+
+@pytest.fixture(autouse=True)
+def retries_allowed():
+    """``close`` stops the read retries for the whole process: no test may leave them stopped for the others."""
+    http_retry.resume_retries()
+    yield
+    http_retry.resume_retries()
 
 
 @pytest.fixture
@@ -62,6 +71,22 @@ def test_close_releases_everything_and_can_run_twice(tmp_path, monkeypatch, capl
     assert caplog.text.count("resources released") == 2
     with pytest.raises(PageWindowError, match="closing"):  # a lookup still running gets no new window
         result.page_window.read("https://tickets.test/regional")
+
+
+@pytest.mark.regression
+def test_close_stops_the_read_retries_and_build_allows_them_again(tmp_path, monkeypatch):
+    """Retry waits ignored the shutdown, so lookup threads overran the scheduler's stop timeout."""
+    monkeypatch.setattr(container, "system_locale_tag", lambda: "en_GB")
+    result = container.build(tmp_path, tmp_path / "b.db", tmp_path / "settings.json")
+    assert not http_retry.stopping.is_set()
+    result.close()
+    assert http_retry.stopping.is_set()
+    container.build(tmp_path, tmp_path / "b.db", tmp_path / "settings.json").close()
+    result = container.build(tmp_path, tmp_path / "b.db", tmp_path / "settings.json")
+    try:
+        assert not http_retry.stopping.is_set()
+    finally:
+        result.close()
 
 
 @pytest.mark.regression

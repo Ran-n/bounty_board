@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.607620
-Revised: 2026/10/07 14:42:44.950695
+Revised: 2026/11/02 08:41:05.237419
 
 Settings: language (with flags) and colour theme, picked from swatches. Applies immediately.
 """
@@ -15,7 +15,7 @@ from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui.themes import Palette, Theme
 from bounty_board.ui.views.phone_country import flag_image
-from bounty_board.ui.views.settings.fields import saver, section
+from bounty_board.ui.views.settings.fields import save_from_event, saver, section
 
 SYSTEM_KEY = "system"
 """Dropdown key of the "follow the system" choice (saved as ``i18n.SYSTEM``)."""
@@ -25,7 +25,7 @@ def appearance_section(services: AppServices) -> ft.Container:
     selected = themes.get(services.settings.current.theme).id
     save = saver(services.settings, "theme")
     swatches = [
-        _swatch(theme, theme.id == selected, lambda _, theme_id=theme.id: save(theme_id))
+        _swatch(theme, theme.id == selected, lambda e, theme_id=theme.id: save_from_event(save, theme_id, e))
         for theme in themes.THEMES.values()
     ]
     return section(
@@ -48,6 +48,16 @@ def language_picker(services: AppServices) -> ft.Dropdown:
     current = services.settings.current.language
     value = current if current in i18n.LANGUAGES else SYSTEM_KEY
     save = saver(services.settings, "language")
+
+    def pick(e) -> None:
+        chosen = e.control.value
+
+        def restore() -> None:
+            e.control.value = value
+            e.control.update()
+
+        save_from_event(save, i18n.SYSTEM if chosen == SYSTEM_KEY else chosen, e, restore)
+
     return ft.Dropdown(
         label=t("settings.language.label"),
         value=value,
@@ -55,7 +65,7 @@ def language_picker(services: AppServices) -> ft.Dropdown:
         options=options,
         dense=True,
         width=260,
-        on_select=lambda e: save(i18n.SYSTEM if e.control.value == SYSTEM_KEY else e.control.value),
+        on_select=pick,
     )
 
 

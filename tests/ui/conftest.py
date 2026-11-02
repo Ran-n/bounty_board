@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/11/01 17:05:23.106614
+Revised: 2026/11/02 08:41:10.176821
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -45,6 +45,47 @@ def inline_workers(monkeypatch):
     """Work handed off the UI thread runs where it is asked, and its outcome is shown at once."""
     monkeypatch.setattr(background, "_start", lambda name, target: target())
     monkeypatch.setattr(background, "_deliver", lambda page, name, show: show())
+
+
+REAL_START, REAL_DELIVER = background._start, background._deliver
+"""The helper's own thread start and hand-over, before the autouse fixture swaps in inline ones."""
+
+
+@pytest.fixture
+def real_delivery(monkeypatch):
+    """Outcomes go through the page's ``run_task`` again (work itself still runs inline)."""
+    monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+
+
+@pytest.fixture
+def real_threads(monkeypatch):
+    """Background work on real named threads again (for tests that join them or count them)."""
+    monkeypatch.setattr(background, "_start", REAL_START)
+    monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+
+
+@pytest.fixture
+def window_threads(monkeypatch):
+    """Only the work that waits for a TCG+ window runs on a real thread (the test releases it); the rest runs
+    where it is asked. Outcomes go through the page's ``run_task``."""
+    monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+    monkeypatch.setattr(
+        background, "_start", lambda name, target: REAL_START(name, target) if "window" in name else target()
+    )
+
+
+@pytest.fixture
+def held_work(monkeypatch):
+    """Background work waiting for the test to run it: ``held_work.run()`` finishes everything started."""
+
+    class Held(list):
+        def run(self) -> None:
+            while self:
+                self.pop(0)[1]()
+
+    queue = Held()
+    monkeypatch.setattr(background, "_start", lambda name, target: queue.append((name, target)))
+    return queue
 
 
 @pytest.fixture

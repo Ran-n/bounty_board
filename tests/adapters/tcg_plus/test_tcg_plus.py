@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.398978
-Revised: 2026/11/01 17:05:19.689351
+Revised: 2026/11/02 08:41:06.788172
 
 Bandai TCG+ adapter: reading the event list JSON, and the paged, radius-limited
 search against the API (mocked with respx).
@@ -18,7 +18,7 @@ import respx
 
 from bounty_board.adapters.official_site.client import FetchError, SiteClient
 from bounty_board.adapters.tcg_plus.parser import ResponseError, parse_event, parse_event_list
-from bounty_board.adapters.tcg_plus.source import API_URL, MAX_PAGES, PAGE_SIZE, TcgPlusEvents
+from bounty_board.adapters.tcg_plus.source import EVENT_LIST_URL, MAX_PAGES, PAGE_SIZE, TcgPlusEvents
 from bounty_board.application.ports.site import SiteLayoutError
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.pricing import Money
@@ -118,7 +118,7 @@ def test_unexpected_response_shape_is_an_error(payload):
 
 @respx.mock
 def test_search_sends_the_area_and_dates(tcg, payload):
-    route = respx.get(API_URL).respond(200, json=payload)
+    route = respx.get(EVENT_LIST_URL).respond(200, json=payload)
     listing = tcg.search(CENTRE, 20, FIRST, LAST)
     assert listing.complete and [e.id for e in listing.events] == [7566069, 7803030]
     query = parse_qs(urlsplit(str(route.calls[0].request.url)).query)
@@ -134,14 +134,14 @@ def test_search_reads_every_page(tcg):
         offset = int(parse_qs(urlsplit(str(request.url)).query)["offset"][0])
         return httpx.Response(200, json=_page([_raw(id=offset + 1)], PAGE_SIZE + 1))
 
-    route = respx.get(API_URL).mock(side_effect=page)
+    route = respx.get(EVENT_LIST_URL).mock(side_effect=page)
     listing = tcg.search(CENTRE, 25, FIRST, LAST)
     assert route.call_count == 2 and {e.id for e in listing.events} == {1, PAGE_SIZE + 1} and listing.complete
 
 
 @respx.mock
 def test_search_stops_after_max_pages_and_says_so(tcg, caplog):
-    route = respx.get(API_URL).respond(200, json=_page([_raw()], 10**6))
+    route = respx.get(EVENT_LIST_URL).respond(200, json=_page([_raw()], 10**6))
     listing = tcg.search(CENTRE, 25, FIRST, LAST)
     assert route.call_count == MAX_PAGES and not listing.complete
     assert "more than" in caplog.text
@@ -150,20 +150,20 @@ def test_search_stops_after_max_pages_and_says_so(tcg, caplog):
 @pytest.mark.parametrize("radius", [1, 30, 80, 500])
 @respx.mock
 def test_search_sends_the_radius_asked_for_not_just_the_websites_choices(tcg, radius):
-    route = respx.get(API_URL).respond(200, json=_page([], 0))
+    route = respx.get(EVENT_LIST_URL).respond(200, json=_page([], 0))
     tcg.search(CENTRE, radius, FIRST, LAST)
     assert parse_qs(urlsplit(str(route.calls[0].request.url)).query)["distance"] == [str(radius)]
 
 
 @respx.mock
 def test_not_json_is_a_layout_error(tcg):
-    respx.get(API_URL).respond(200, text="<html>maintenance</html>")
+    respx.get(EVENT_LIST_URL).respond(200, text="<html>maintenance</html>")
     with pytest.raises(SiteLayoutError, match="TCG\\+ event search"):
         tcg.search(CENTRE, 25, FIRST, LAST)
 
 
 @respx.mock
 def test_blocked_request_is_a_fetch_error(tcg):
-    respx.get(API_URL).respond(403, text="Forbidden")
+    respx.get(EVENT_LIST_URL).respond(403, text="Forbidden")
     with pytest.raises(FetchError):
         tcg.search(CENTRE, 25, FIRST, LAST)

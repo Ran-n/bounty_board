@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.316273
-Revised: 2026/10/27 14:02:37.316273
+Revised: 2026/11/02 08:41:07.339769
 
 A window's second process (``window_process``): starting it with its settings,
 reading them back there, the one message it answers with (secret checked,
@@ -29,6 +29,39 @@ def test_start_hands_the_settings_over_and_logs_to_the_window_file(tmp_path):
     process = start(["app.exe", "--flag"], ENV, {"port": 1, "secret": "s"}, log, starter)
     assert process is starter.process and starter.args == ["app.exe", "--flag"]
     assert starter.config == {"port": 1, "secret": "s"} and log.exists()
+
+
+@pytest.mark.regression
+def test_a_full_window_log_is_moved_aside_before_the_next_window(tmp_path, monkeypatch):
+    """The window logs were opened for appending and never trimmed, so they grew without end."""
+    monkeypatch.setattr(window_process, "MAX_LOG_BYTES", 10)
+    log = tmp_path / "w.log"
+    log.write_bytes(b"old run, long enough")
+    (tmp_path / "w.log.1").write_bytes(b"older")
+    start(["app.exe"], ENV, {}, log, FakeStarter(ENV))
+    assert (tmp_path / "w.log.1").read_bytes() == b"old run, long enough" and log.read_bytes() == b""
+
+
+def test_a_window_log_under_the_limit_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(window_process, "MAX_LOG_BYTES", 100)
+    log = tmp_path / "w.log"
+    log.write_bytes(b"short")
+    start(["app.exe"], ENV, {}, log, FakeStarter(ENV))
+    assert log.read_bytes() == b"short" and not (tmp_path / "w.log.1").exists()
+
+
+def test_a_full_window_log_that_cannot_move_is_appended_to_with_a_warning(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(window_process, "MAX_LOG_BYTES", 1)
+    log = tmp_path / "w.log"
+    log.write_bytes(b"held open")
+
+    def refuse(self, target):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(type(log), "replace", refuse)
+    with caplog.at_level("WARNING", logger=window_process.logger.name):
+        start(["app.exe"], ENV, {}, log, FakeStarter(ENV))
+    assert log.read_bytes() == b"held open" and "could not move the full window log w.log aside" in caplog.text
 
 
 def test_the_settings_are_read_once_and_leave_the_environment(monkeypatch):
@@ -60,6 +93,30 @@ def test_a_big_message_comes_through_whole():
         threading.Thread(target=sender(server.getsockname()[1], "s"), args=({"html": page},), daemon=True).start()
         conn, _ = server.accept()
         assert receive(conn, "test window", limit=16_000_000)["html"] == page
+
+
+@pytest.mark.regression
+def test_non_latin_text_goes_out_as_utf8_not_escapes():
+    """Messages went out escaped as ASCII, so a Japanese page took six bytes a character and could pass the size cap."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(5)
+        threading.Thread(target=sender(server.getsockname()[1], "s"), args=({"html": "東京"},), daemon=True).start()
+        conn, _ = server.accept()
+        with conn:
+            conn.settimeout(5)
+            raw = b""
+            while chunk := conn.recv(65536):
+                raw += chunk
+    assert "東京".encode() in raw and json.loads(raw)["html"] == "東京"
+
+
+def test_a_message_over_the_limit_is_ignored_and_named(caplog):
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(5)
+        threading.Thread(target=sender(server.getsockname()[1], "s"), args=({"html": "x" * 1000},), daemon=True).start()
+        conn, _ = server.accept()
+        assert receive(conn, "test window", limit=100) is None
+    assert "ignored a message over 100 bytes on the test window port" in caplog.text
 
 
 def test_an_app_that_is_gone_is_logged(caplog):
@@ -94,6 +151,29 @@ def test_listen_returns_the_message_with_the_secret(caplog):
 def test_listen_returns_the_exit_code_of_a_window_that_ends_first():
     outcome, _ = _listen(lambda s: s.process.end(3))
     assert outcome == Outcome(exit_code=3)
+
+
+@pytest.mark.regression
+def test_an_answer_sent_just_before_the_window_ended_is_not_lost():
+    """``listen`` saw the exit code first and returned it, leaving the answer queued on the socket unread."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(0.02)
+        process = FakeProcess()
+        sender(server.getsockname()[1], "right")({"token": "renewed"})
+        process.end(0)
+        outcome = listen(server, process, "right", lambda: False, "test window")
+        assert outcome == Outcome(message={"secret": "right", "token": "renewed"})
+        assert server.gettimeout() == pytest.approx(0.02)
+
+
+def test_a_window_that_ended_with_only_a_stranger_queued_gives_its_exit_code(caplog):
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(0.02)
+        process = FakeProcess()
+        sender(server.getsockname()[1], "guess")({"token": "planted"})
+        process.end(4)
+        assert listen(server, process, "right", lambda: False, "test window") == Outcome(exit_code=4)
+    assert "without the window's secret" in caplog.text
 
 
 def test_listen_stops_when_told():
@@ -144,3 +224,13 @@ def test_a_script_that_cannot_run_yet_gives_none():
             raise RuntimeError("navigating")
 
     assert window_process.evaluate(Navigating(), "1") is None
+
+
+def test_a_window_that_ended_while_the_caller_gave_up_gives_nothing():
+    """``stop`` turning true after the exit was seen (the caller no longer wants the outcome) wins over the code."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(0.02)
+        process = FakeProcess()
+        process.end(5)
+        answers = iter([False, True])
+        assert listen(server, process, "right", lambda: next(answers), "test window") is None

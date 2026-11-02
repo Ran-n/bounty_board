@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.249938
-Revised: 2026/11/01 17:05:18.028727
+Revised: 2026/11/02 08:41:05.676201
 
 Settings: store events from Bandai TCG+ (search radius, alert radius,
 favourite stores). Which store event types alert is under Alerts. A new
@@ -10,13 +10,18 @@ search radius is the default again on the Stores tab too, which can pick
 another one for a while.
 """
 
+import logging
+
 import flet as ft
 
+from bounty_board.application.failures import os_failure_text
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import MAX_STORE_RADIUS_KM, Settings
 from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting
+
+logger = logging.getLogger("bounty_board.ui.views.settings.stores")
 
 
 def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
@@ -44,7 +49,12 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
         ]
 
     def remove(store_id: int) -> None:
-        services.stores.toggle_favourite(store_id)
+        try:
+            services.stores.toggle_favourite(store_id)
+        except OSError as ex:
+            logger.error("removing favourite store %d failed: %s", store_id, ex)
+            tk.show_message(page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+            return
         render_favourites()
         page.update()
 
@@ -53,7 +63,7 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
             s.stores.radius_km = km
             s.view.stores.radius_km = None  # the Stores tab follows the new default
 
-        settings.update(change)
+        tk.update_settings(settings, change)  # a failed save is shown by the number field
 
     km = t("unit.km", value="").strip()  # the unit alone, as the number fields' suffix
     render_favourites()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.740753
-Revised: 2026/11/01 17:06:07.206819
+Revised: 2026/11/02 08:40:58.802027
 
 SQLite engine creation and schema migration.
 
@@ -12,6 +12,10 @@ apart without Alembic: its version table is compared with the revision ids
 read from the migration files, and Alembic (with Mako and its plugins, a few
 hundred modules) is only imported when there is something to upgrade. That
 import took seconds of a cold start from a spinning disk.
+
+Foreign keys are on for the app (every connection) and off while a migration runs: SQLite can only change a
+table's columns by rebuilding it, which breaks references to it for the moment. ``migration_connection`` turns
+them off, then checks the references the migration left before committing.
 """
 
 import logging
@@ -21,6 +25,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, create_engine, event, inspect, text
+from sqlalchemy.engine import URL
 
 logger = logging.getLogger("bounty_board.adapters.sqlite.db")
 
@@ -29,7 +34,9 @@ _REVISION_LINE = re.compile(r"^(down_revision|revision)\b[^=\n]*=\s*(?:None|[\"'
 
 
 def make_engine(db_file: Path) -> Engine:
-    engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False, "timeout": 30})
+    engine = create_engine(
+        URL.create("sqlite", database=str(db_file)), connect_args={"check_same_thread": False, "timeout": 30}
+    )
 
     @event.listens_for(engine, "connect")
     def _sqlite_pragmas(dbapi_connection, _record):

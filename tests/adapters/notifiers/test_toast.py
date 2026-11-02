@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:26:29.419382
-Revised: 2026/11/01 17:05:26.613254
+Revised: 2026/11/02 08:41:06.458777
 
 ``ToastNotifier``: the message reaches PowerShell outside the script, so no title can break out of it.
 """

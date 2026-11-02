@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/11/01 17:05:17.794478
+Revised: 2026/11/02 08:41:05.348636
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value
@@ -27,7 +27,10 @@ type Saver = Callable[[str], str | None]
 
 
 def saver(settings: SettingsRepository, path: str) -> Callable[[object], None]:
-    """Setter for a dotted settings attribute, e.g. ``saver(repo, "email.smtp_host")``."""
+    """Setter for a dotted settings attribute, e.g. ``saver(repo, "email.smtp_host")``.
+
+    A failed write raises ``tk.SaveFailed`` (logged, with its words); the field or switch that called it shows it.
+    """
     *parents, name = path.split(".")
 
     def save(value: object) -> None:
@@ -37,9 +40,24 @@ def saver(settings: SettingsRepository, path: str) -> Callable[[object], None]:
                 target = getattr(target, parent)
             setattr(target, name, value)
 
-        settings.update(change)
+        tk.update_settings(settings, change)
 
     return save
+
+
+def save_from_event(
+    save: Callable[[object], None], value: object, e, restore: Callable[[], None] | None = None
+) -> None:
+    """Run a ``saver`` from a control's event; when the write fails say so and call ``restore`` (put the
+    control back to the saved value)."""
+    try:
+        save(value)
+    except tk.SaveFailed as ex:
+        if restore is not None:
+            restore()
+        page = e.control.page
+        if page is not None:
+            tk.show_message(page, ex.text, error=True)
 
 
 def text_setting(
@@ -69,7 +87,10 @@ def text_setting(
                 field.error = None
                 field.update()
             return
-        error = save(current)
+        try:
+            error = save(current)
+        except tk.SaveFailed as ex:
+            error = ex.text
         field.error = error
         if error is None:
             state["saved"] = current
@@ -98,7 +119,18 @@ def int_setting(
 
 
 def switch_setting(label: str, value: bool, save: Callable[[bool], None]) -> ft.Switch:
-    return ft.Switch(label=label, value=value, on_change=lambda e: save(bool(e.control.value)))
+    """A switch that saves on toggle; when the save fails it flips back and says why."""
+
+    def toggled(e) -> None:
+        switch = e.control
+
+        def restore() -> None:
+            switch.value = not switch.value
+            switch.update()
+
+        save_from_event(save, bool(switch.value), e, restore)
+
+    return ft.Switch(label=label, value=value, on_change=toggled)
 
 
 SWITCH_COLUMNS = {"xs": 12, "md": 6, "xl": 4}

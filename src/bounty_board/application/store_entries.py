@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.309621
-Revised: 2026/11/01 17:06:06.975184
+Revised: 2026/11/02 08:41:01.001201
 
 Use case: enter store events on Bandai TCG+, each saved player with their
 own TCG+ account.
@@ -163,7 +163,8 @@ class StoreEntries:
 
     def entered(self, player_id: int, event_id: int) -> bool | None:
         """Whether the player has entered the event; ``None`` when not known (signed out, not read yet)."""
-        events = self._entered.get(player_id)
+        with self._lock:
+            events = self._entered.get(player_id)
         return None if events is None else event_id in events
 
     def entered_by_anyone(self, event_id: int) -> bool:
@@ -296,7 +297,8 @@ class StoreEntries:
             entered = frozenset(self._call(player_id, self._api.entered))
         except SourceError as ex:
             logger.warning("player %d's TCG+ entries unreadable to name the clash: %s", player_id, ex)
-            entered = self._entered.get(player_id, frozenset())
+            with self._lock:
+                entered = self._entered.get(player_id, frozenset())
         else:
             with self._lock:
                 self._entered[player_id] = entered
@@ -359,6 +361,9 @@ class StoreEntries:
             return  # already forgotten by _call
         except SourceError as ex:
             logger.warning("reading player %d's TCG+ entries failed: %s", player_id, ex)
+            return
+        except SecretVaultError as ex:  # the credential store, for this player only: the others still refresh
+            logger.error("reading player %d's TCG+ session failed: %s", player_id, ex)
             return
         with self._lock:
             self._entered[player_id] = entered

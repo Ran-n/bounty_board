@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/11/01 17:05:20.871027
+Revised: 2026/11/02 08:41:07.785028
 """
 
+import logging
 import threading
 import time
 
@@ -308,3 +309,157 @@ def test_a_bug_reading_the_event_list_still_sends_the_products_alerts(wired, mon
     assert wired.board.last_run().finished_at is not None
     assert len(wired.notifier.sent) == sent + 1 and "OP-19" in "\n".join(wired.notifier.sent[-1].headlines)
     assert "site check failed" in caplog.text
+
+
+CHECK_LOGGER = "bounty_board.application.check_site"
+
+
+@pytest.mark.regression
+def test_a_crash_while_recording_still_ends_the_run_and_sends_what_was_found(wired, clock, caplog):
+    """An unexpected error after the run began (a database error, a bug) escaped with the run never finished, so
+    the scheduler (which saw no failed run) checked again every minute; and the page alerts whose changes were
+    already stored were lost for good."""
+    first_run(wired)
+    clock.advance(hours=7)
+    wired.source.pages.append(page("https://example.test/events/fest.html", title="Fest"))
+    wired.source.tournament_pages = lambda pages: (_ for _ in ()).throw(RuntimeError("db gone"))
+    with caplog.at_level(logging.ERROR, CHECK_LOGGER), pytest.raises(RuntimeError, match="db gone"):
+        wired.check.run()
+    run = wired.board.last_run()
+    assert run.finished_at is not None and not run.outcome.ok and run.outcome.error == BUG
+    assert "new_event" in kinds(wired.board)
+    assert any(r.name == CHECK_LOGGER and r.levelno == logging.ERROR and r.exc_info for r in caplog.records)
+
+
+def test_a_crash_on_the_first_run_sends_no_per_page_alerts(wired):
+    wired.source.pages = [page()]
+    wired.source.tournament_pages = lambda pages: (_ for _ in ()).throw(RuntimeError("db gone"))
+    with pytest.raises(RuntimeError):
+        wired.check.run()
+    assert wired.board.last_run().finished_at is not None and kinds(wired.board) == []
+
+
+def test_alerts_are_not_sent_twice_when_the_crash_comes_during_dispatch(wired, monkeypatch):
+    first_run(wired)
+    wired.source.pages.append(page("https://example.test/events/fest.html", title="Fest"))
+    calls = []
+
+    def broken(batch):
+        calls.append(batch)
+        raise RuntimeError("channel bug")
+
+    monkeypatch.setattr(wired.dispatcher, "dispatch", broken)
+    with pytest.raises(RuntimeError, match="channel bug"):
+        wired.check.run()
+    assert len(calls) == 1 and wired.board.last_run().finished_at is not None
+
+
+def test_a_failure_while_ending_the_run_is_logged_and_the_first_error_raised(wired, monkeypatch, caplog):
+    wired.source.pages = [page()]
+    wired.source.tournament_pages = lambda pages: (_ for _ in ()).throw(RuntimeError("first"))
+
+    def no_finish(*args):
+        raise OSError("disk")
+
+    monkeypatch.setattr(wired.check, "_finish", no_finish)
+    with caplog.at_level(logging.ERROR, CHECK_LOGGER), pytest.raises(RuntimeError, match="first"):
+        wired.check.run()
+    assert "could not end site check run" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_bug_on_one_tournament_page_is_that_pages_problem_only(wired, caplog):
+    """``outcome.result()`` raised a non-source error out of the whole check; now only that page is reported."""
+    first_run(wired)
+    wired.source.regionals[OTHER] = [regional(organizer="Treasure", page_url=OTHER, link="https://reg.test/9")]
+    wired.source.regionals[REG_URL] = RuntimeError("parser bug")
+    with caplog.at_level(logging.ERROR, CHECK_LOGGER):
+        report = wired.check.run()
+    assert report.outcome.ok and report.outcome.error == f"Regionals A: {BUG}"
+    assert report.outcome.regionals_found == 1  # the other page went on
+    assert any(r.levelno == logging.ERROR and "failed" in r.getMessage() and r.exc_info for r in caplog.records)
+
+
+def layout_runs(wired, clock, *problems):
+    """Run the check once per entry (a layout error, or ``None`` for a healthy site) 20 minutes apart."""
+    for problem in problems:
+        wired.source.pages = SiteLayoutError("no cards") if problem else [page()]
+        wired.check.run()
+        clock.advance(minutes=20)
+
+
+@pytest.mark.regression
+def test_a_broken_layout_warns_once_per_outage(wired, clock):
+    """The site warning was sent again at every retry (every 15 minutes) for as long as the layout stayed broken."""
+    layout_runs(wired, clock, True, True, True)
+    assert kinds(wired.board).count("site_warning") == 1
+
+
+def test_a_broken_layout_warns_again_after_the_site_recovered(wired, clock):
+    layout_runs(wired, clock, True, False, True)
+    assert kinds(wired.board).count("site_warning") == 2
+
+
+def test_a_broken_layout_warns_again_when_the_previous_failure_was_another(wired, clock):
+    wired.source.pages = SourceError("offline")
+    wired.check.run()
+    clock.advance(minutes=20)
+    layout_runs(wired, clock, True)
+    assert kinds(wired.board).count("site_warning") == 1
+
+
+def test_a_repeated_layout_warning_is_logged_not_sent(wired, clock, caplog):
+    layout_runs(wired, clock, True)
+    with caplog.at_level(logging.INFO, CHECK_LOGGER):
+        layout_runs(wired, clock, True)
+    assert "already sent for this outage" in caplog.text
+
+
+@pytest.mark.regression
+def test_locations_are_read_only_for_pages_the_keywords_let_through(wired, settings):
+    """The venues of every new page were fetched, including those of pages whose alert the keywords drop."""
+    first_run(wired)
+    settings.update(lambda s: setattr(s, "event_keywords", ["fest"]))
+    fest = "https://example.test/events/fest.html"
+    wired.source.pages += [page(fest, title="Fest"), page("https://example.test/events/cup.html", title="Some Cup")]
+    wired.source.locations[fest] = ["Hall, Essen, Germany"]
+    wired.check.run()
+    assert wired.source.located == [fest]
+
+
+@pytest.mark.regression
+def test_a_page_that_never_had_prizes_does_not_warn_every_check(wired, caplog):
+    """ "no prize table parsed" was a WARNING at every check, for pages that never have a table."""
+    wired.source.prizes[REG_URL] = ()
+    first_run(wired)
+    with caplog.at_level(logging.DEBUG, CHECK_LOGGER):
+        wired.check.run()
+    assert "no prize table" in caplog.text
+    assert not [r for r in caplog.records if "no prize table" in r.getMessage() and r.levelno >= logging.INFO]
+
+
+def test_a_page_that_lost_its_prize_table_warns(wired, caplog):
+    first_run(wired)
+    wired.source.prizes[REG_URL] = ()
+    with caplog.at_level(logging.WARNING, CHECK_LOGGER):
+        wired.check.run()
+    assert [r for r in caplog.records if "no prize table" in r.getMessage() and r.levelno == logging.WARNING]
+
+
+@pytest.mark.regression
+def test_alerts_that_cannot_be_sent_after_a_crash_are_logged_and_the_run_still_ends(wired, clock, monkeypatch, caplog):
+    first_run(wired)
+    clock.advance(hours=7)
+    wired.source.pages.append(page("https://example.test/events/fest.html", title="Fest"))
+    wired.source.tournament_pages = lambda pages: (_ for _ in ()).throw(RuntimeError("db gone"))
+
+    def broken(batch):
+        raise OSError("channel down")
+
+    monkeypatch.setattr(wired.dispatcher, "dispatch", broken)
+    with caplog.at_level(logging.ERROR, CHECK_LOGGER), pytest.raises(RuntimeError, match="db gone"):
+        wired.check.run()
+    run = wired.board.last_run()
+    assert run.finished_at is not None and not run.outcome.ok and run.outcome.error == BUG
+    [record] = [r for r in caplog.records if "could not send the alerts found before" in r.getMessage()]
+    assert record.name == CHECK_LOGGER and record.levelno == logging.ERROR and record.exc_info

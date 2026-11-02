@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.464191
-Revised: 2026/11/01 17:05:16.480315
+Revised: 2026/11/02 08:41:02.518872
 
 Registration-opening notes on Regionals pages.
 
@@ -14,7 +14,7 @@ opening on or before the event itself.
 import datetime as dt
 import re
 
-from bounty_board.domain.dates import MONTHS
+from bounty_board.domain.dates import DAY_PATTERN, MONTH_PATTERN, MONTHS
 
 NOTE_PATTERN = re.compile(r"registration\s+(?:begins|opens|starts|will\s+(?:open|begin|start))", re.I)
 
@@ -48,8 +48,7 @@ TIMEZONE_OFFSETS = {
     "BRT": -3,
 }
 
-_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
-_MONTH = r"([A-Za-z]{3,9})\.?"
+_DAY, _MONTH = DAY_PATTERN, MONTH_PATTERN
 _DATE_DAY_FIRST = re.compile(rf"{_DAY}\s+(?:of\s+)?{_MONTH}(?:,?\s+(\d{{4}}))?")
 _DATE_MONTH_FIRST = re.compile(rf"{_MONTH}\s+{_DAY}(?:,?\s+(\d{{4}}))?")
 _TIME = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)

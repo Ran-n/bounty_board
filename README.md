@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/10/27 23:05:08.494852 )
+[//]: # (+ Revised: 	2026/11/02 08:40:56.701049 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -12,67 +12,172 @@
 
 ### Never miss a card game Regional again.
 
-![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-3a1e10?style=for-the-badge&logo=python&logoColor=f6e6be)
-![Windows](https://img.shields.io/badge/windows-tray%20app-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
+A Windows tray app for players and the people who register them: it watches the official events, the store events on Bandai TCG+ and the new products, and tells you the moment something matters.
+
+[![Get started on Windows](https://img.shields.io/badge/get_started-on_Windows-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)](#get-started)
+
+[![GitHub](https://img.shields.io/badge/GitHub-source-3a1e10?style=flat-square&logo=github)](https://github.com/Ran-n/bounty_board)
+[![GitLab](https://img.shields.io/badge/GitLab-mirror-3a1e10?style=flat-square&logo=gitlab)](https://gitlab.com/Ran-n/bounty_board)
+[![Codeberg](https://img.shields.io/badge/Codeberg-mirror-3a1e10?style=flat-square&logo=codeberg)](https://codeberg.org/ran-n/bounty_board)
+
+![Version 0.13.0](https://img.shields.io/badge/version-0.13.0-3a1e10?style=for-the-badge&labelColor=d6b67a)
+![Windows](https://img.shields.io/badge/windows-10%20%7C%2011-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
+![7 languages](https://img.shields.io/badge/languages-7-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![License: PBL v2.0](https://img.shields.io/badge/license-PBL_v2.0-d6b67a?style=for-the-badge&labelColor=3a1e10)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/regionals-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/regionals-light.png">
+  <img src="docs/screenshots/regionals-dark.png" alt="The Tournaments tab">
+</picture>
+
+[Why Bounty Board?](#why-bounty-board) · [A closer look](#a-closer-look) · [Get started](#get-started) · [Your data](#your-data-stays-on-your-pc) · [Questions](#questions) · [Run from source](#run-from-source) · [Technical details](#technical-details)
 
 </div>
 
 ---
 
-Bounty Board sits in your system tray and keeps an eye on the official events page. When a new tournament is announced near you, a date or venue changes, or registration is about to open, you get a notification on your desktop, by email or on Telegram.
+## Why Bounty Board?
 
-![Tournaments in Gruvbox Dark](docs/screenshots/regionals-dark.png)
+### Watches for you
 
-## What it does
+- **New events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
+- **Store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick. Star your favourite stores so their events alert you at any distance, and pick which event types alert at all.
+- **New products:** boosters, decks and other goods, with an alert when one is announced, when its release date or price changes, the day before it comes out and on release day.
+- **Changes:** moved dates, new venues, cancellations, events that come back, and why an event left the site.
+- **Reminders:** a few days before each Regional and just before registration opens, for everything you follow or only the events your players are going to.
 
-- **Spots new events:** Regionals, Treasure Cups, festivals, Extra Grand Battles and more, in the regions you follow.
-- **Finds store events near you:** store tournaments and Store Championships from Bandai TCG+, within the distance you pick, with time, address, entry fee and places. **Details** unfolds what the TCG+ app shows, in two steps: first how many players are in (big, with a bar filling towards the places), registration and format; then the store's conditions and notes, phone, description and change history. Register (and cancel) each player with their own TCG+ account in one click. Star your favourite stores so their events alert you at any distance, and pick which event types alert at all.
-- **Shows new products:** boosters, decks and other goods from the official product list, with picture, release date and price; coming soon first. You get an alert when a new one is announced, when a release date or price changes, the day before it comes out and on release day.
-- **Tracks changes:** moved dates, new venues, cancellations, and events that come back.
-- **Reminds you:** a few days before each Regional, and just before registration opens, for everything you follow or only the events you're going to or entered in.
-- **Tells your players too:** each saved player can get the alerts about their own events by email or Telegram, through your account and bot.
-- **Shows it all in one place:** a list grouped by month, a map, the distance from home, the prizes with pictures and the entry price.
-- **Speeds up registering:** saved players' details, one click to copy each into the form.
-- **Keeps track of who's going:** mark which players got a ticket and filter the list down to those tournaments.
-- **Exports to your calendar** with one click.
+### Tells everyone who needs to know
 
-<p>
-  <img src="docs/screenshots/map.png" width="49%" alt="Map of upcoming tournaments">
-  <img src="docs/screenshots/regionals-light.png" width="49%" alt="Tournaments in Gruvbox Light">
-</p>
-<p>
-  <img src="docs/screenshots/players.png" width="49%" alt="Saved players with copy buttons">
-  <img src="docs/screenshots/settings-themes.png" width="49%" alt="Theme picker in Settings">
-</p>
+- **Desktop, email and Telegram,** all at once; Telegram alerts carry the product or top prize picture.
+- **Your players too:** each saved player can get the alerts about their own events, at their own email or Telegram chat.
+- **An Alerts tab** with everything sent and whether each channel delivered it.
+
+### Gets you registered
+
+- **Store events in one click:** register or cancel each player with their own TCG+ account, answering the entry questionnaire in the app when there is one.
+- **Regionals faster:** each saved player's details are a click away from the clipboard, ready for the ticket form.
+- **Who's going:** mark which players got a ticket and filter the lists down to their events.
+
+### Shows it all in one place
+
+- **Tournaments** by month, with distance from home, entry price and prizes with pictures.
+- **Stores** by day, with time, address, entry fee, places and a **Details** panel showing what the TCG+ app shows: players in, format, conditions, store notes and change history.
+- **All events** from the official site, by date or by when they were published.
+- **Products** as picture tiles, coming soon first, each opening its full official page.
+- **A map** of tournaments and stores: every venue a dot labelled with its city and day, details on hover.
+- **Calendar export** of one event or the whole filtered list.
+
+## A closer look
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/map.png" alt="Map of upcoming tournaments"><br><b>Map</b><br>Every venue near you, with its city and day.</td>
+    <td width="50%"><img src="docs/screenshots/regionals-light.png" alt="Tournaments in Gruvbox Light"><br><b>Tournaments</b><br>Grouped by month, with distance, price and prizes.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/players.png" alt="Saved players with copy buttons"><br><b>Players</b><br>Everyone you register for, one click to copy each field.</td>
+    <td width="50%"><img src="docs/screenshots/settings-themes.png" alt="Theme picker in Settings"><br><b>Themes</b><br>Gruvbox by default, light or dark, and more to pick from.</td>
+  </tr>
+</table>
 
 ## Get started
 
-You need Windows 10 or 11 and [uv](https://docs.astral.sh/uv/).
+There is no installer yet: Bounty Board runs from its source with [uv](https://docs.astral.sh/uv/), on Windows 10 or 11 (see [Run from source](#run-from-source)).
+
+1. Start it; the first check runs straight away and sends you one summary of what's coming up.
+2. In **Settings**, pick your regions and the event types that alert you.
+3. Set your home town for distances, or pick it on the map.
+4. Turn on email or Telegram ([setup](docs/user-guide.md#email-gmail)), and add your players on **Players**.
+5. Choose a language (English, Spanish, Galician, French, German, Italian or Japanese; it follows Windows by default) and a theme, and whether it stays in the tray when you close the window or starts with Windows.
+
+After that, Bounty Board checks again every 24 hours while it runs (change it in Settings), and remembers your tab, filters, open panels, window and every setting between runs. The ↘ button at the top right hides the window to the tray at any time; right-click the tray icon for **Open**, **Check now** and **Quit**.
+
+Every tab and setting is explained in the [user guide](docs/user-guide.md).
+
+## Your data stays on your PC
+
+- Everything (events, players, alerts, settings) lives in `%LOCALAPPDATA%\bounty_board\`.
+- Passwords and tokens are kept in Windows Credential Manager, never in a file.
+- Your players' details leave your PC only in the alerts you turn on and the TCG+ registrations you click.
+
+See [Your data](docs/user-guide.md#your-data).
+
+## Questions
+
+<details>
+<summary><b>Is it free?</b></summary>
+
+Yes, for people. It's under the PayBack License: use it, change it and share it freely; if you make money with it or anything built from it, a share of that revenue goes back to the people who built it.
+</details>
+
+<details>
+<summary><b>Which computers does it run on?</b></summary>
+
+Windows 10 and 11. It lives in the system tray, so alerts only arrive while your PC is on and Bounty Board is running; missed reminders catch up at the next start.
+</details>
+
+<details>
+<summary><b>Where does it get the events from?</b></summary>
+
+The official events page and product list, and Bandai TCG+ for store events. None of them has a published API, so pages are read the way a browser would; a change on their side can break a source until the app is updated. The app says which one and keeps what it last saw. See [Where the data comes from](docs/user-guide.md#where-the-data-comes-from).
+</details>
+
+<details>
+<summary><b>Can my players get the alerts themselves?</b></summary>
+
+Yes. Turn on **Email alerts** or **Telegram alerts** on a player's card and they get the alerts about their own events, through your email account and bot. See [Alerts for each player](docs/user-guide.md#alerts-for-each-player).
+</details>
+
+<details>
+<summary><b>Is it made by Bandai?</b></summary>
+
+No. Bounty Board is an independent project, not made or endorsed by Bandai.
+</details>
+
+<details>
+<summary><b>Something's wrong. How do I report it?</b></summary>
+
+**Settings → System → Save diagnostics…** saves a zip to attach to your report, without your players' details or any password. See [Reporting a problem](docs/user-guide.md#reporting-a-problem) and [Contributing](CONTRIBUTING.md).
+</details>
+
+## Run from source
+
+You need Windows 10 or 11, [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it fetches the right Python, 3.14 or newer, for you).
 
 ```powershell
+git clone https://github.com/Ran-n/bounty_board.git
+cd bounty_board
 uv sync
-uv run bounty-board
 ```
 
-The first check runs straight away and sends you one summary of what's coming up. After that, Bounty Board checks again every 24 hours while it runs (change it in Settings). It remembers your tab, filters, window and every setting (language and theme included) between runs.
+**Run it:**
 
-Then open **Settings** to:
-- pick your regions;
-- turn on email or Telegram;
-- set your home town for distances, or click it on the map;
-- choose a language (English, Spanish, Galician, French, German, Italian or Japanese; it follows Windows by default) and a theme (Gruvbox by default);
-- open links in the browser of your choice;
-- keep it running in the tray when you close the window, or make it start with Windows (the ↘ button at the top right hides it to the tray any time);
-- save a diagnostics zip to attach when you report a problem.
+```powershell
+uv run bounty-board              # open the window
+uv run bounty-board --minimized  # start hidden in the tray
+```
 
-## Learn more
+**Build it** into a Windows app:
 
-- [User guide](docs/user-guide.md): every setting, Telegram setup, where your data lives, reporting a problem, known limitations
-- [Development](docs/development.md): tests, linting, migrations
-- [Architecture](docs/architecture.md): how the code is organized and why
-- [Changelog](CHANGELOG.md)
+```powershell
+uv run --group build flet build windows
+```
+
+See [Packaging](docs/development.md#packaging) for what to check in the built app.
+
+## Technical details
+
+| Document | What's in it |
+|---|---|
+| [User guide](docs/user-guide.md) | Every tab and setting, email and Telegram setup, how alerts work, where the data comes from, known limitations |
+| [Development](docs/development.md) | Setup, tests, linting, CI, translations, packaging, migrations |
+| [Architecture](docs/architecture.md) | How the code is organized and why |
+| [Contributing](CONTRIBUTING.md) | How to report problems and send changes |
+| [Changelog](CHANGELOG.md) | What changed in each version |
+
+**Built with** Python, [Flet](https://flet.dev/), SQLAlchemy and Alembic on SQLite, httpx, and pywebview for the TCG+ sign-in.
 
 ## License
 
-[PayBack License (PBL) v2.0](LICENSE)
+[PayBack License (PBL) v2.0](LICENSE): free for people, not free for profit. If you use it, or anything built from it, to make money, a share of that revenue goes to the people who built it.

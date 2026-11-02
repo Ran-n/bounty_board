@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/11/01 17:05:24.251809
+Revised: 2026/11/02 08:41:11.150588
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -90,14 +90,8 @@ def page_loop(fake_page):
     fake_page.launches = launches
 
 
-def _now(target, *args) -> None:
-    """Starts a TCG+ request inline instead of on a thread."""
-    target(*args)
-
-
-def _stores(fake_page, services, start=_now) -> StoresView:
+def _stores(fake_page, services) -> StoresView:
     view = StoresView(fake_page, services)
-    view._entry._start = start
     view.refresh()
     return view
 
@@ -333,7 +327,7 @@ def test_a_questionnaire_changed_meanwhile_says_what_is_missing(fake_page, servi
     assert asking.tcg_plus.calls == [] and _of(view.control, ft.RadioGroup)
 
 
-def test_the_answers_are_not_kept_for_the_next_run(fake_page, services, asking, settings):
+def test_the_answers_are_not_kept_for_the_next_run(fake_page, services, asking, settings, window_threads):
     view = _open_questionnaire(fake_page, services)
     _answer_required(view)
     assert "Blue" not in json.dumps(to_dict(settings.current), default=str)
@@ -363,7 +357,7 @@ def _finish_cancel_window() -> None:
             thread.join(timeout=5)
 
 
-def test_a_cancellation_tcg_plus_wont_take_is_done_on_its_page_in_the_app(fake_page, services, both):
+def test_a_cancellation_tcg_plus_wont_take_is_done_on_its_page_in_the_app(fake_page, services, both, window_threads):
     both.sign_in_window.hold = threading.Event()
     both.sign_in_window.on_visit = lambda: both.tcg_plus.entries["bnid-2"].discard(1)
     view = _cancel_left_to_the_site(fake_page, services, both)
@@ -378,14 +372,14 @@ def test_a_cancellation_tcg_plus_wont_take_is_done_on_its_page_in_the_app(fake_p
     assert not ana.selected and not ana.disabled and fake_page.launches == []
 
 
-def test_closing_the_tcg_plus_page_without_cancelling_says_so(fake_page, services, both):
+def test_closing_the_tcg_plus_page_without_cancelling_says_so(fake_page, services, both, window_threads):
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
     assert _message(fake_page).startswith("ana is still entered at Dragon Cards")
     assert _chips(view.control, "ana")[0].selected and not _chips(view.control, "ana")[0].disabled
 
 
-def test_a_tcg_plus_window_that_cannot_open_falls_back_to_the_browser(fake_page, services, both):
+def test_a_tcg_plus_window_that_cannot_open_falls_back_to_the_browser(fake_page, services, both, window_threads):
     both.sign_in_window.error = SignInWindowError("no WebView2")
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
@@ -394,7 +388,7 @@ def test_a_tcg_plus_window_that_cannot_open_falls_back_to_the_browser(fake_page,
     assert _chips(view.control, "ana")[0].selected and not _chips(view.control, "ana")[0].disabled
 
 
-def test_tcg_plus_down_after_the_page_is_shown(fake_page, services, both):
+def test_tcg_plus_down_after_the_page_is_shown(fake_page, services, both, window_threads):
     both.sign_in_window.on_visit = lambda: setattr(both.tcg_plus, "down", SourceError("offline"))
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
@@ -402,7 +396,7 @@ def test_tcg_plus_down_after_the_page_is_shown(fake_page, services, both):
     assert not _chips(view.control, "ana")[0].disabled
 
 
-def test_a_session_gone_after_the_page_drops_the_chip(fake_page, services, both):
+def test_a_session_gone_after_the_page_drops_the_chip(fake_page, services, both, window_threads):
     both.sign_in_window.on_visit = lambda: setattr(both.tcg_plus, "valid", {"token-1"})
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
@@ -410,7 +404,7 @@ def test_a_session_gone_after_the_page_drops_the_chip(fake_page, services, both)
     assert not _chips(view.control, "ana") and _chips(view.control, "ran")
 
 
-def test_a_bug_while_cancelling_on_the_page_frees_the_chip(fake_page, services, both, caplog):
+def test_a_bug_while_cancelling_on_the_page_frees_the_chip(fake_page, services, both, caplog, window_threads):
     both.sign_in_window.on_visit = lambda: 1 / 0
     view = _cancel_left_to_the_site(fake_page, services, both)
     _finish_cancel_window()
@@ -421,11 +415,11 @@ def test_a_bug_while_cancelling_on_the_page_frees_the_chip(fake_page, services, 
     assert not _chips(view.control, "ana")[0].disabled
 
 
-def test_the_cancel_outcome_is_dropped_when_the_app_closed_meanwhile(fake_page, services, both, caplog):
+def test_the_cancel_outcome_is_dropped_when_the_app_closed_meanwhile(fake_page, services, both, caplog, window_threads):
     both.sign_in_window.hold = threading.Event()
     _cancel_left_to_the_site(fake_page, services, both)
     fake_page.run_task.side_effect = RuntimeError("event loop is closed")
-    with caplog.at_level(logging.INFO, logger="bounty_board.ui.views.store_entry"):
+    with caplog.at_level(logging.INFO, logger="bounty_board.ui.background"):
         both.sign_in_window.hold.set()
         _finish_cancel_window()
     assert "not shown: window already closed" in caplog.text
@@ -470,22 +464,20 @@ def test_no_entry_to_cancel_is_news_and_a_clash_a_problem(fake_page, services, b
     assert shown == [error]
 
 
-def test_the_window_stays_responsive_while_tcg_plus_answers(fake_page, services, both):
-    started = []
-    view = _stores(fake_page, services, start=lambda target, *args: started.append((target, args)))
+def test_the_window_stays_responsive_while_tcg_plus_answers(fake_page, services, both, held_work):
+    view = _stores(fake_page, services)
     _chips(view.control, "ran")[0].on_select(None)
     assert both.tcg_plus.calls == []  # not asked from the click itself
     ran = _chips(view.control, "ran")[0]
     assert ran.disabled and ran.label.value == "ran…"
-    target, args = started[0]
-    target(*args)
+    held_work.run()
     assert both.tcg_plus.calls == [("register", "Ran", 1)]
     ran = _chips(view.control, "ran")[0]
     assert ran.selected and not ran.disabled
 
 
-def test_a_request_runs_on_its_own_thread(fake_page, services, both):
-    view = _stores(fake_page, services, start=store_entry._on_thread)
+def test_a_request_runs_on_its_own_thread(fake_page, services, both, real_threads):
+    view = _stores(fake_page, services)
     _chips(view.control, "ran")[0].on_select(None)
     for thread in threading.enumerate():
         if thread.name == store_entry.REQUEST_THREAD:
@@ -504,14 +496,14 @@ def test_a_bug_while_asking_tcg_plus_frees_the_chip(fake_page, services, both, c
     assert not _chips(view.control, "ran")[0].disabled
 
 
-def test_an_answer_is_dropped_when_the_app_closed_meanwhile(fake_page, services, both, caplog):
-    started = []
-    view = _stores(fake_page, services, start=lambda target, *args: started.append((target, args)))
+def test_an_answer_is_dropped_when_the_app_closed_meanwhile(
+    fake_page, services, both, caplog, held_work, real_delivery
+):
+    view = _stores(fake_page, services)
     _chips(view.control, "ran")[0].on_select(None)
     fake_page.run_task.side_effect = RuntimeError("event loop is closed")
-    with caplog.at_level(logging.INFO, logger="bounty_board.ui.views.store_entry"):
-        target, args = started[0]
-        target(*args)
+    with caplog.at_level(logging.INFO, logger="bounty_board.ui.background"):
+        held_work.run()
     assert "not shown: window already closed" in caplog.text
 
 
@@ -534,7 +526,6 @@ def test_an_expired_session_drops_that_players_chip(fake_page, services, both):
 def test_the_map_panel_registers_too(fake_page, services, both):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(fake_page, services)
-    view._entry._start = _now
     view.refresh()
     view._select_store(7)
     _chips(view._panel, "ran")[0].on_select(None)
@@ -664,7 +655,7 @@ def test_registered_filter_empty_state_text(fake_page, services, both):
     assert "No events with these players registered." not in texts(view.control)
 
 
-def test_store_page_ignores_the_registered_filter(fake_page, services, entered):
+def test_store_page_ignores_the_registered_filter(fake_page, services, entered, window_threads):
     view = _filtered(fake_page, services, str(_ids(services)["ana"]))
     assert [v.event.id for v in view.store_events(7)] != []
     view.open_store(7)
@@ -757,7 +748,7 @@ def test_pasted_token_of_another_player(fake_page, services, listed):
     assert field.error.startswith("That TCG+ account is already ran's")
 
 
-def test_sign_in_window(fake_page, services, listed):
+def test_sign_in_window(fake_page, services, listed, window_threads):
     listed.sign_in_window.token = "token-2"
     listed.sign_in_window.hold = threading.Event()
     view = _players(fake_page, services)
@@ -771,14 +762,14 @@ def test_sign_in_window(fake_page, services, listed):
     assert not _sign_in_button(_card_of(view, "ran")).disabled
 
 
-def test_sign_in_window_opens_over_the_app(fake_page, services, listed):
+def test_sign_in_window_opens_over_the_app(fake_page, services, listed, window_threads):
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
     _finish_window()
     assert listed.sign_in_window.opened == [Area(100, 50, 1200, 900)]
 
 
-def test_sign_in_window_closed_first(fake_page, services, listed):
+def test_sign_in_window_closed_first(fake_page, services, listed, window_threads):
     listed.sign_in_window.token = None
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
@@ -787,7 +778,7 @@ def test_sign_in_window_closed_first(fake_page, services, listed):
     assert not _sign_in_button(_card_of(view, "ana")).disabled
 
 
-def test_sign_in_window_that_cannot_open(fake_page, services, listed):
+def test_sign_in_window_that_cannot_open(fake_page, services, listed, window_threads):
     listed.sign_in_window.error = SignInWindowError("no WebView2")
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
@@ -795,7 +786,7 @@ def test_sign_in_window_that_cannot_open(fake_page, services, listed):
     assert _message(fake_page) == "Couldn't show the sign-in window. Use a token instead."
 
 
-def test_sign_in_window_with_another_players_account(fake_page, services, listed):
+def test_sign_in_window_with_another_players_account(fake_page, services, listed, window_threads):
     _sign_in(listed, services, "ran")
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ana"))  # signs in as Ran's token-1
@@ -875,7 +866,9 @@ def test_sign_in_is_disabled_while_a_window_is_open(fake_page, services, listed)
 
 
 @pytest.mark.regression
-def test_an_unexpected_sign_in_error_is_logged_and_sign_in_works_again(fake_page, services, listed, caplog):
+def test_an_unexpected_sign_in_error_is_logged_and_sign_in_works_again(
+    fake_page, services, listed, caplog, window_threads
+):
     """Only the expected errors were caught: any other ended the worker with every player's Sign in greyed out
     until the app was restarted."""
     listed.sign_in_window.error = KeyError("token")
@@ -888,7 +881,7 @@ def test_an_unexpected_sign_in_error_is_logged_and_sign_in_works_again(fake_page
     assert any(r.exc_info for r in caplog.records)
 
 
-def test_sign_in_window_token_refused(fake_page, services, listed):
+def test_sign_in_window_token_refused(fake_page, services, listed, window_threads):
     listed.sign_in_window.token = "nonsense"
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))
@@ -896,7 +889,7 @@ def test_sign_in_window_token_refused(fake_page, services, listed):
     assert _message(fake_page) == "TCG+ didn't accept this token."
 
 
-def test_sign_in_window_with_tcg_plus_down(fake_page, services, listed, monkeypatch):
+def test_sign_in_window_with_tcg_plus_down(fake_page, services, listed, monkeypatch, window_threads):
     def down(player_id, over):
         raise SourceError("TCG+ down")
 
@@ -910,10 +903,10 @@ def test_sign_in_window_with_tcg_plus_down(fake_page, services, listed, monkeypa
     )
 
 
-def test_sign_in_window_finished_after_the_app_closed_is_logged(fake_page, services, listed, caplog):
+def test_sign_in_window_finished_after_the_app_closed_is_logged(fake_page, services, listed, caplog, window_threads):
     view = _players(fake_page, services)
     fake_page.run_task.side_effect = RuntimeError("destroyed session")
-    with caplog.at_level("INFO", "bounty_board.ui.views.player_account"):
+    with caplog.at_level("INFO", "bounty_board.ui.background"):
         _sign_in_button(_card_of(view, "ran")).on_click(None)
         _finish_window()
     assert "window already closed" in caplog.text
@@ -927,7 +920,7 @@ def test_a_second_sign_in_while_one_window_is_open_does_nothing(fake_page, servi
     assert listed.sign_in_window.opened == [] and view._accounts._waiting == _ids(services)["ana"]
 
 
-def test_sign_in_window_without_the_app_position(fake_page, services, listed):
+def test_sign_in_window_without_the_app_position(fake_page, services, listed, window_threads):
     fake_page.window.left = None
     view = _players(fake_page, services)
     _click_sign_in(fake_page, _card_of(view, "ran"))

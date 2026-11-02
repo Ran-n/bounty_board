@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/11/01 17:05:22.747542
+Revised: 2026/11/02 08:41:09.852386
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -20,6 +20,7 @@ from bounty_board.domain.pricing import Money
 from bounty_board.domain.store_events import (
     ALL_STORE_EVENT_KINDS,
     OTHER_KIND,
+    STORE_EVENT_FIELDS,
     StoredStoreEvent,
     alert_kind,
     diff_store_events,
@@ -232,3 +233,16 @@ def test_a_registration_opening_without_a_known_moment_says_it_is_open():
     opening = alerts.store_registration_opening(store_event(opens_at=None))
     assert opening.kind is AlertKind.STORE_REGISTRATION_OPENING and "REGISTRATION OPEN" in opening.headline
     assert "REGISTRATION OPENS" not in opening.headline
+
+
+def test_the_opening_is_shown_on_this_pcs_clock_as_in_the_alert_and_the_start_on_the_stores():
+    opens = dt.datetime(2026, 10, 8, 9, 0, tzinfo=dt.UTC)
+    event = store_event(opens_at=opens.astimezone(MADRID), starts_at=dt.datetime(2026, 10, 10, 17, 0, tzinfo=MADRID))
+    shown = {name: f(event) for name, f in STORE_EVENT_FIELDS.items()}
+    assert shown["registration_opens_at"].endswith(f"{opens.astimezone():%H:%M}")
+    assert shown["starts_at"].endswith("17:00")
+    assert not store_event_changes(event, store_event(opens_at=opens, starts_at=event.starts_at))
+
+
+def test_no_opening_has_no_shown_time():
+    assert STORE_EVENT_FIELDS["registration_opens_at"](store_event()) == ""

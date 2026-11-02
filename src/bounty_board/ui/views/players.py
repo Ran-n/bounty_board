@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/11/01 17:05:17.303527
+Revised: 2026/11/02 13:29:47.446162
 
 Players tab: the people you register for tournaments. Each card opens with a
 header (initials, name, and a muted line with username and player ID; then
@@ -36,6 +36,7 @@ from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui, unexpected_text
+from bounty_board.ui.formatting import player_names
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
 from bounty_board.ui.views.player_account import AccountRows
@@ -247,20 +248,19 @@ class _AlertsRow:
         self._test.update()
         player_id = self._player.id
 
-        def done(result: DispatchResult | None, error: Exception | None) -> None:
+        def work() -> tuple[DispatchResult, dict[int, str]]:
+            return self._s.notification_setup.send_player_test(player_id), player_names(self._s.players.all())
+
+        def done(outcome: tuple[DispatchResult, dict[int, str]] | None, error: Exception | None) -> None:
             self._test.disabled = False
-            if result is None:
+            if outcome is None:
                 tk.show_message(self._page, unexpected_text(error), error=True)
             else:
-                show_test_result(self._page, result, t("players.test_nowhere"))
+                result, names = outcome
+                show_test_result(self._page, result, t("players.test_nowhere"), names)
             self._page.update()
 
-        run_off_ui(
-            self._page,
-            TEST_THREAD,
-            lambda: self._s.notification_setup.send_player_test(player_id),
-            done,
-        )
+        run_off_ui(self._page, TEST_THREAD, work, done)
 
 
 class PlayersView:
@@ -413,7 +413,7 @@ class PlayersView:
                 field.on_submit(None)
 
         def open_calendar(_) -> None:
-            today = dt.date.today()
+            today = self._s.board.today()
             try:
                 current: dt.date | None = dt.date.fromisoformat((field.value or "").strip())
             except ValueError:

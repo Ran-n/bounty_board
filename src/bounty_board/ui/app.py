@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/10/10 15:35:14.783140
+Revised: 2026/11/02 08:41:02.847802
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the
@@ -25,6 +25,7 @@ from bounty_board import i18n
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings, WindowPlacement
 from bounty_board.ui import themes
+from bounty_board.ui.monitors import Monitors, connected_monitors, is_on_screen
 from bounty_board.ui.shell import Shell
 
 logger = logging.getLogger("bounty_board.ui.app")
@@ -46,8 +47,11 @@ class DesktopApp:
         start_hidden: bool,
         icon: Path | None = None,
         on_loop: Callable[[asyncio.AbstractEventLoop], None] | None = None,
+        monitors: Monitors = connected_monitors,
     ) -> None:
-        """``on_loop`` gets the window's event loop as soon as it runs (the crash hooks log its failures)."""
+        """``on_loop`` gets the window's event loop as soon as it runs (the crash hooks log its failures);
+        ``monitors`` lists the connected screens (injected so tests need no real ones)."""
+        self._monitors = monitors
         self._s = services
         self._on_loop = on_loop
         self._start_hidden = start_hidden
@@ -96,18 +100,23 @@ class DesktopApp:
         """Tuck the window away into the tray; the app keeps running and alerting."""
         self._post(self._hide)
 
-    def quit(self) -> None:
-        self._post(self._quit)
+    def quit(self) -> bool:
+        """Close the window the way the tray's Quit does; False when there is no window to close (not open yet,
+        or already gone)."""
+        return self._post(self._quit)
 
-    def _post(self, handler: Callable[[], Awaitable[None]]) -> None:
-        """Run ``handler`` on the page's event loop, unless the window is gone or going (its session is destroyed)."""
+    def _post(self, handler: Callable[[], Awaitable[None]]) -> bool:
+        """Run ``handler`` on the page's event loop, unless the window is gone or going (its session is destroyed);
+        whether it was handed over."""
         if self._page is None or self._quitting:
             logger.debug("%s skipped: no window", handler.__name__)
-            return
+            return False
         try:
             self._page.run_task(handler)
         except RuntimeError as ex:  # the window closed between the check above and this call
             logger.info("%s skipped: window already closed (%s)", handler.__name__, ex)
+            return False
+        return True
 
     async def _refresh(self) -> None:
         if self._shell is not None and self._page is not None:
@@ -145,8 +154,19 @@ class DesktopApp:
         window.width = max(saved.width, MIN_WIDTH)
         window.height = max(saved.height, MIN_HEIGHT)
         if saved.left is not None and saved.top is not None:
-            window.left, window.top = saved.left, saved.top
+            if self._on_a_monitor(saved, window.width, window.height):
+                window.left, window.top = saved.left, saved.top
+            else:
+                logger.warning(
+                    "saved window position (%s, %s) is on no monitor: using the default", saved.left, saved.top
+                )
+                self._placement.left = self._placement.top = None
         window.maximized = saved.maximized
+
+    def _on_a_monitor(self, saved: WindowPlacement, width: float, height: float) -> bool:
+        """Whether the remembered position is mostly on a connected screen; unknown screens count as yes."""
+        screens = self._monitors()
+        return not screens or is_on_screen(saved.left, saved.top, width, height, screens)
 
     def _track_placement(self, window: ft.Window) -> None:
         """Remember the normal (unmaximized) size and position, plus whether the window is maximized."""
@@ -170,6 +190,8 @@ class DesktopApp:
             self._s.settings.update(change)
         except OSError as ex:
             logger.error("could not save the window state: %s", ex)
+        except Exception:  # a bug must not stop the window hiding or the app quitting
+            logger.exception("could not save the window state")
 
     def _on_settings_change(self, settings: Settings) -> None:
         if settings.theme != self._theme_id:
@@ -192,6 +214,7 @@ class DesktopApp:
 
     def _relabel(self) -> None:
         """Every label is baked into controls, so the whole window is rebuilt; filters and tab come from settings."""
+        self._persist()  # the new window is built from settings: save the camera and filters as they are now
         self._page.locale_configuration = _locales(self._language)
         self._shell = Shell(self._page, self._s, on_hide=self.hide)
         self._page.controls = [self._shell.control]

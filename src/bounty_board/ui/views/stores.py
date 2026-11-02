@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/11/01 17:05:18.378814
+Revised: 2026/11/02 08:41:06.007400
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
@@ -23,6 +23,7 @@ favourite, and all its events. The open store is remembered between runs.
 """
 
 import datetime as dt
+import logging
 from collections import Counter
 from collections.abc import Callable
 from itertools import groupby
@@ -30,6 +31,7 @@ from itertools import groupby
 import flet as ft
 
 from bounty_board.application.board import StoreEventView
+from bounty_board.application.failures import os_failure_text
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.preferences import Settings
@@ -37,7 +39,7 @@ from bounty_board.domain.store_events import store_event_kinds
 from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, distance_label, local_stamp, maps_link, remembered
+from bounty_board.ui.formatting import countdown, distance_label, local_stamp, remembered
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.check_menu import CheckMenu
 from bounty_board.ui.views.event_bits import date_block, event_card, history_panel
@@ -47,6 +49,8 @@ from bounty_board.ui.views.store_bits import favourite_store_button, store_badge
 from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
 
+logger = logging.getLogger("bounty_board.ui.views.stores")
+
 
 class StoresView:
     def __init__(
@@ -54,7 +58,7 @@ class StoresView:
     ) -> None:
         self._page = page
         self._s = services
-        self._show_on_map = show_on_map or (lambda v: self._open(maps_link(v.event.address)))
+        self._show_on_map = show_on_map or tk.map_not_wired
         self._cards = CardCache()
         self._entry = EntryActions(page, services, self._render_and_update)
         self._details = EventDetails(page, services, self._render_and_update)
@@ -96,7 +100,7 @@ class StoresView:
             t("entry.filter.tip"),
             t("entry.filter.needs_players"),
         )
-        self._radius = RadiusFilter(services.settings, self._radius_moved, self._radius_picked)
+        self._radius = RadiusFilter(page, services.settings, self._radius_moved, self._radius_picked)
         self._searching = ft.Row(
             [ft.ProgressRing(width=14, height=14, stroke_width=2), ft.Text(t("stores.searching"), size=12)],
             spacing=6,
@@ -407,7 +411,12 @@ class StoresView:
         tk.open_url(self._page, self._s.browsers, url)
 
     def _toggle_favourite(self, store_id: int) -> None:
-        self._s.stores.toggle_favourite(store_id)
+        try:
+            self._s.stores.toggle_favourite(store_id)
+        except OSError as ex:
+            logger.error("toggling favourite store %d failed: %s", store_id, ex)
+            tk.show_message(self._page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+            return
         self._reload_and_update()
 
     def _back(self) -> None:
@@ -418,7 +427,7 @@ class StoresView:
         self._changed()
 
     def _save(self) -> None:
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
 
     def _radius_moved(self) -> None:
         """The list follows the slider as it moves, from what is stored."""

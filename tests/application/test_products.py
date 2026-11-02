@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.334711
-Revised: 2026/10/28 09:30:07.533687
+Revised: 2026/11/02 08:41:08.221552
 
 The product list use case: quiet first read, alerts for new and changed
 products, the NEW flag, and its place in the site check.
@@ -15,7 +15,7 @@ import pytest
 
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
 from bounty_board.domain.alerts import AlertKind
-from bounty_board.domain.products import ProductDetails
+from bounty_board.domain.products import RELEASE_GRACE_DAYS, ProductDetails
 from tests.fakes import REG_URL, page, product, regional
 
 EB05 = product(link="https://example.test/products/eb05.html", title="EXTRA BOOSTER [EB-05]", release_date=None)
@@ -258,3 +258,50 @@ def test_no_release_alerts_when_turned_off_undated_or_already_out(wired, setting
 def test_timed_alerts_include_product_releases(wired):
     stored_quietly(wired, product(release_date=TOMORROW))
     assert [a.kind for a in wired.timed.due()] == [AlertKind.PRODUCT_RELEASE_SOON]
+
+
+@pytest.mark.regression
+def test_a_release_day_missed_because_the_pc_was_off_is_announced_late(wired, clock):
+    """The release day alert only fired when the app ran on that very calendar day, so a PC that was off that day
+    never got it."""
+    stored_quietly(wired, product(release_date=TOMORROW))
+    clock.advance(days=2)  # release was yesterday
+    (out,) = wired.products.due()
+    assert out.kind is AlertKind.PRODUCT_RELEASED
+
+
+def test_a_late_release_day_alert_is_sent_once(wired, clock):
+    stored_quietly(wired, product(release_date=TOMORROW))
+    clock.advance(days=2)
+    wired.dispatcher.dispatch(wired.products.due())
+    clock.advance(days=1)
+    assert wired.products.due() == []
+
+
+def test_a_release_day_alert_sent_on_the_day_is_not_sent_again_after(wired, clock):
+    stored_quietly(wired, product(release_date=TOMORROW))
+    clock.advance(days=1)
+    wired.dispatcher.dispatch(wired.products.due())
+    clock.advance(days=2)
+    assert wired.products.due() == []
+
+
+def test_the_release_day_catch_up_ends_after_its_grace(wired, clock):
+    stored_quietly(wired, product(release_date=TOMORROW))
+    clock.advance(days=1 + RELEASE_GRACE_DAYS + 1)
+    assert wired.products.due() == []
+
+
+def test_a_product_first_listed_after_its_release_is_not_announced(wired, clock):
+    clock.advance(days=2)
+    stored_quietly(wired, product(release_date=TOMORROW))
+    assert wired.products.due() == []
+
+
+def test_a_moved_release_date_gets_a_new_catch_up(wired, clock):
+    stored_quietly(wired, product(release_date=TOMORROW))
+    clock.advance(days=1)
+    wired.dispatcher.dispatch(wired.products.due())
+    clock.advance(hours=1)
+    stored_quietly(wired, product(release_date=dt.date(2026, 10, 4)))
+    assert [a.kind for a in wired.products.due()] == [AlertKind.PRODUCT_RELEASED]

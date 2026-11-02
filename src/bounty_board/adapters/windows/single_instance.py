@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.108013
-Revised: 2026/10/27 12:16:33.600278
+Revised: 2026/11/02 08:40:59.892051
 
 One running copy per user. The first instance holds a lock file and listens
 on a loopback port; a second launch finds the lock taken, asks the first one
@@ -31,6 +31,8 @@ class SingleInstance:
         self._lock_file = None
         self._server: socket.socket | None = None
         self._thread: threading.Thread | None = None
+        self._port = ""
+        """The port written to the .port file; empty until ``listen()``."""
 
     def acquire(self) -> bool:
         """True when this is the only instance; the lock is held until ``release()``."""
@@ -49,7 +51,8 @@ class SingleInstance:
         server.bind(("127.0.0.1", 0))
         server.listen(1)
         self._server = server
-        self._port_path.write_text(str(server.getsockname()[1]), encoding="ascii")
+        self._port = str(server.getsockname()[1])
+        self._port_path.write_text(self._port, encoding="ascii")
         self._thread = threading.Thread(
             target=self._serve, args=(server, on_show), name="bounty-board-ipc", daemon=True
         )
@@ -72,6 +75,7 @@ class SingleInstance:
         if self._thread is not None:
             self._thread.join(timeout=3)
             self._thread = None
+        self._forget_port()  # before the lock goes: the next instance can only write its own after that
         if self._lock_file is not None:
             try:
                 _unlock(self._lock_file)
@@ -79,6 +83,19 @@ class SingleInstance:
                 self._lock_file.close()
                 self._lock_file = None
         logger.debug("instance lock released")
+
+    def _forget_port(self) -> None:
+        """Delete the .port file if it is still the one this instance wrote."""
+        if not self._port:
+            return
+        port, self._port = self._port, ""
+        try:
+            if self._port_path.read_text(encoding="ascii") == port:
+                self._port_path.unlink()
+        except FileNotFoundError:
+            pass  # already gone: nothing stale is left
+        except OSError as ex:
+            logger.warning("could not remove the port file: %s", ex)
 
     @staticmethod
     def _serve(server: socket.socket, on_show: Callable[[], None]) -> None:
@@ -96,7 +113,10 @@ class SingleInstance:
                     continue
             if data == SHOW:
                 logger.info("second launch: showing the window")
-                on_show()
+                try:
+                    on_show()
+                except Exception:  # noqa: BLE001 - one failed show must not end the listener
+                    logger.exception("showing the window for a second launch failed")
 
 
 if sys.platform == "win32":

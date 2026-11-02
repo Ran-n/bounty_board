@@ -2,13 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.439277
-Revised: 2026/10/07 16:17:27.617837
+Revised: 2026/11/02 08:41:09.523727
 """
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from bounty_board.domain.phone_countries import (
+    COUNTRY_ALIASES,
     PHONE_COUNTRIES,
+    country_called,
     country_in_address,
     country_named,
     phone_country,
@@ -98,3 +102,31 @@ def test_country_in_address_reads_the_last_part(address, code):
 )
 def test_country_in_address_is_none_without_a_country_at_the_end(address):
     assert country_in_address(address) is None
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("address", "code"),
+    [
+        ("Expo, Prague, Czech Republic", "CZ"),
+        ("Jaarbeurs, Utrecht, Holland", "NL"),
+        ("Hall, Seoul, Korea", "KR"),
+        ("Hall, Abidjan, Ivory Coast", "CI"),
+        ("Hall, Abidjan, Côte d'Ivoire", "CI"),
+        ("Hall, Istanbul, Türkiye", "TR"),
+        ("Hall, Manchester, Great Britain", "GB"),
+        ("Hall, Austin, U.S.A.", "US"),
+    ],
+)
+def test_country_called_reads_the_shared_aliases(address, code):
+    """world_regions kept its own alias table, so the two readers disagreed on "Czech Republic" and "UK"."""
+    assert country_in_address(address).code == code
+    assert country_called(address.rsplit(",", 1)[-1]).code == code
+
+
+@pytest.mark.property
+@given(st.sampled_from(sorted(COUNTRY_ALIASES)))
+def test_every_alias_points_at_a_listed_country_and_is_in_plain_form(alias):
+    assert phone_country(COUNTRY_ALIASES[alias]) is not None
+    assert alias == alias.casefold()
+    assert country_called(alias.upper()) == phone_country(COUNTRY_ALIASES[alias])

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.008915
-Revised: 2026/11/01 17:05:13.324220
+Revised: 2026/11/02 08:40:58.038871
 
 Telegram notifications through the Bot API.
 
@@ -38,6 +38,8 @@ UNAUTHORIZED, FORBIDDEN, NOT_FOUND = 401, 403, 404
 MAX_WAIT = 60
 """Longest rate-limit wait honoured, in seconds; Telegram asking for more fails the message instead."""
 TRIES = 3
+RECENT_UPDATES = 100
+"""How many of the bot's latest updates ``find_chat_id`` looks through (Telegram's own cap per call)."""
 
 
 class PhotoSource(Protocol):
@@ -98,8 +100,13 @@ class TelegramNotifier:
     def find_chat_id(self) -> str:
         """Chat ID of the most recent private message to the bot, else of the most recent group message (players
         sharing one chat, a family's group); ``""`` if none."""
-        result = self._call("getUpdates", {"allowed_updates": ["message"]})
-        chats = [(update.get("message") or {}).get("chat") or {} for update in reversed(result)]
+        # without an offset Telegram answers with the OLDEST 100 unconfirmed updates; a negative one counts from the end
+        result = self._call("getUpdates", {"allowed_updates": ["message"], "offset": -RECENT_UPDATES})
+        updates = [u for u in result if isinstance(u, dict)] if isinstance(result, list) else []
+        newest_first = sorted(
+            updates, key=lambda u: u.get("update_id") if isinstance(u.get("update_id"), int) else -1, reverse=True
+        )
+        chats = [(update.get("message") or {}).get("chat") or {} for update in newest_first]
         chats = [c for c in chats if c.get("id") is not None]
         chat = next((c for c in chats if c.get("type") == "private"), chats[0] if chats else None)
         if chat is not None:
@@ -136,10 +143,15 @@ class TelegramNotifier:
         body = {"data": payload, "files": files} if files else {"json": payload}
         try:
             response = self._client.post(API.format(token=token, method=method), timeout=30, **body)
-            return response, response.json()
+            data = response.json()
         except (httpx.HTTPError, ValueError) as ex:
-            logger.error("telegram %s failed: %s", method, type(ex).__name__)  # its text holds the URL, token and all
+            # httpx's error text can carry the request URL, which has the bot token in its path: type only
+            logger.error("telegram %s failed: %s", method, type(ex).__name__)
             raise NotifyError(t("notify.telegram.failed")) from ex
+        if not isinstance(data, dict):  # a proxy's or an outage page's JSON: not Telegram's envelope
+            logger.error("telegram %s answered JSON that is not an object (HTTP %d)", method, response.status_code)
+            raise NotifyError(t("notify.telegram.failed"))
+        return response, data
 
 
 def _refusal(code: object, reason: str) -> str:

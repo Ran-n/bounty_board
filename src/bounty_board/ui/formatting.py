@@ -2,20 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.529346
-Revised: 2026/11/01 17:05:16.597372
+Revised: 2026/11/02 08:41:03.074021
 
 Text formatting for the UI. Pure functions, no Flet.
 """
 
 import datetime as dt
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping
 from urllib.parse import quote
 
+from bounty_board.application.player_alerts import DELIVERY_ARROW, RECIPIENT_SEPARATOR
+from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.i18n import decimal, format_date, label, t
-
-DELIVERY_ARROW = " → "
-"""Between a channel and where a player's alert went ("email → ana #3")."""
 
 
 def countdown(days: int | None) -> str | None:
@@ -58,11 +58,32 @@ def remembered(ids: Iterable[int], existing: Iterable[int] | None) -> list[int]:
     return sorted(keep)
 
 
-def channel_label(channel: str) -> str:
-    """A delivery channel in words ("email" -> "Email"); a player's delivery ("email → ana #3") translates its
-    channel and keeps the rest."""
+PLAYER_TOKEN = re.compile(r"#(\d+)")
+
+
+def player_names(players: Iterable[Player]) -> dict[int, str]:
+    """Player ID -> the name shown for them, for ``channel_label``."""
+    return {p.id: p.handle for p in players}
+
+
+def channel_label(channel: str, names: Mapping[int, str] | None = None) -> str:
+    """A delivery channel in words ("email" -> "Email").
+
+    A player's delivery lists the players by ID only ("email → #3, #4": names never reach the log or the
+    database), so each ``#id`` is shown as that player's name from ``names``, or as "player #3" when they are
+    unknown or gone. Rows saved by older versions ("email → ana #3") keep their text as it was.
+    """
     head, arrow, rest = channel.partition(DELIVERY_ARROW)
-    return label("channel", head) + arrow + rest
+    recipients = RECIPIENT_SEPARATOR.join(_recipient(piece, names or {}) for piece in rest.split(RECIPIENT_SEPARATOR))
+    return label("channel", head) + arrow + recipients
+
+
+def _recipient(piece: str, names: Mapping[int, str]) -> str:
+    token = PLAYER_TOKEN.fullmatch(piece)
+    if token is None:
+        return piece
+    player_id = int(token[1])
+    return names.get(player_id) or t("alerts.player_number", id=player_id)
 
 
 def local_stamp(moment: dt.datetime) -> str:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/10/19 13:05:14.673444
+Revised: 2026/11/02 08:41:00.221684
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
@@ -35,8 +35,22 @@ RECENT = dt.timedelta(days=7)
 """How long an event counts as NEW / CHANGED after it was first seen / last changed."""
 
 
+class Recency:
+    """NEW / CHANGED flags for views that carry ``first_seen`` and ``last_changed_at`` (see ``RECENT``)."""
+
+    __slots__ = ()
+    first_seen: dt.datetime
+    last_changed_at: dt.datetime | None
+
+    def is_new(self, now: dt.datetime) -> bool:
+        return now - self.first_seen <= RECENT
+
+    def is_changed(self, now: dt.datetime) -> bool:
+        return self.last_changed_at is not None and now - self.last_changed_at <= RECENT
+
+
 @dataclass(frozen=True, slots=True)
-class RegionalView:
+class RegionalView(Recency):
     id: int
     regional: Regional
     span: DateRange | None
@@ -69,15 +83,9 @@ class RegionalView:
     def is_past(self, today: dt.date) -> bool:
         return self.span is not None and self.span.end < today
 
-    def is_new(self, now: dt.datetime) -> bool:
-        return now - self.first_seen <= RECENT
-
-    def is_changed(self, now: dt.datetime) -> bool:
-        return self.last_changed_at is not None and now - self.last_changed_at <= RECENT
-
 
 @dataclass(frozen=True, slots=True)
-class StoreEventView:
+class StoreEventView(Recency):
     event: StoreEvent
     distance_km: float | None
     favourite: bool
@@ -90,12 +98,6 @@ class StoreEventView:
 
     def is_past(self, now: dt.datetime) -> bool:
         return self.event.starts_at < now
-
-    def is_new(self, now: dt.datetime) -> bool:
-        return now - self.first_seen <= RECENT
-
-    def is_changed(self, now: dt.datetime) -> bool:
-        return self.last_changed_at is not None and now - self.last_changed_at <= RECENT
 
 
 class Board:
@@ -111,8 +113,7 @@ class Board:
         return local_date(self._clock())
 
     def regionals(self) -> list[RegionalView]:
-        home = self._settings.current.home
-        origin = Coordinates(home.latitude, home.longitude) if home.is_set else None
+        origin = home_of(self._settings.current)
         today = self.today()
         with self._uow() as uow:
             tracked, located, countries = uow.events.regionals(), uow.venues.known(), uow.venues.countries()

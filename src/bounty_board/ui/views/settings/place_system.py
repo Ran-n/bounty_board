@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/11/01 17:05:17.912202
+Revised: 2026/11/02 08:41:05.566877
 
 Settings: home location (for distances and the map; typed, or picked on the
 Map tab) and system integration: tray, start at logon, browser, the data
@@ -29,6 +29,7 @@ from bounty_board.ui.views.settings.fields import saver, section, switch_setting
 logger = logging.getLogger("bounty_board.ui.views.settings.place_system")
 
 GEOCODE_THREAD = "bounty-board-geocode-home"
+DIAGNOSTICS_THREAD = "bounty-board-diagnostics"
 DEFAULT_KEY = "default"
 """The browser list's option for the Windows default browser (saved as an empty string)."""
 
@@ -60,6 +61,8 @@ def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[],
                 field.error = unexpected_text(error)
             else:
                 field.error = None if found else t("settings.home.not_found")
+                if found and services.settings.current.stores.enabled:
+                    services.scheduler.trigger_stores_check()  # search store events around the new home now
             where.value = _where(services)
             clear_button.disabled = not services.settings.current.home.is_set
             page.update()
@@ -67,7 +70,12 @@ def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[],
         run_off_ui(page, GEOCODE_THREAD, lambda: services.geocoding.set_home(place), done, expected=(GeocodeError,))
 
     def clear(_) -> None:
-        services.geocoding.clear_home()
+        try:
+            services.geocoding.clear_home()
+        except OSError as ex:
+            logger.error("clearing home failed: %s", ex)
+            tk.show_message(page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+            return
         field.value, field.error = "", None
         where.value = _where(services)
         clear_button.disabled = True
@@ -140,6 +148,8 @@ def _log_controls(page: ft.Page, services: AppServices) -> list[ft.Control]:
         controls.append(
             ft.Text(t("settings.system.debug_log_env", value=services.log_level_env), size=12, color=tk.MUTED)
         )
+    diagnostics = ft.TextButton(t("settings.system.save_diagnostics"), icon=ft.Icons.SUMMARIZE)
+    diagnostics.on_click = lambda _: page.run_task(pick_diagnostics_target, page, services, diagnostics)
     controls.append(
         ft.Row(
             [
@@ -148,11 +158,7 @@ def _log_controls(page: ft.Page, services: AppServices) -> list[ft.Control]:
                     icon=ft.Icons.DESCRIPTION,
                     on_click=lambda _: _open_in_explorer(page, services.log_dir),
                 ),
-                ft.TextButton(
-                    t("settings.system.save_diagnostics"),
-                    icon=ft.Icons.SUMMARIZE,
-                    on_click=lambda _: page.run_task(pick_diagnostics_target, page, services),
-                ),
+                diagnostics,
             ],
             spacing=6,
             wrap=True,
@@ -169,7 +175,7 @@ def _open_in_explorer(page: ft.Page, folder: Path) -> None:
         tk.show_message(page, t("settings.system.folder_failed", error=os_failure_text(ex)), error=True)
 
 
-async def pick_diagnostics_target(page: ft.Page, services: AppServices) -> None:
+async def pick_diagnostics_target(page: ft.Page, services: AppServices, button: ft.TextButton | None = None) -> None:
     """Ask where to save the diagnostics zip; a cancelled dialog does nothing."""
     path = await ft.FilePicker().save_file(
         dialog_title=t("settings.system.diagnostics_dialog"),
@@ -178,17 +184,28 @@ async def pick_diagnostics_target(page: ft.Page, services: AppServices) -> None:
         allowed_extensions=["zip"],
     )
     if path:
-        save_diagnostics(page, services, Path(path).with_suffix(".zip"))
+        save_diagnostics(page, services, Path(path).with_suffix(".zip"), button)
 
 
-def save_diagnostics(page: ft.Page, services: AppServices, target: Path) -> None:
-    try:
-        services.diagnostics.build(target)
-    except OSError as ex:
-        logger.exception("saving the diagnostics to %s failed", target)
-        tk.show_message(page, t("settings.system.diagnostics_failed", error=os_failure_text(ex)), error=True)
-        return
-    tk.show_message(page, t("settings.system.diagnostics_saved", path=target))
+def save_diagnostics(page: ft.Page, services: AppServices, target: Path, button: ft.TextButton | None = None) -> None:
+    """Build the zip on a thread of its own (it reads the database and the logs), the button dimmed meanwhile."""
+    if button is not None:
+        button.disabled = True
+        page.update()
+
+    def done(_: object, error: Exception | None) -> None:
+        if button is not None:
+            button.disabled = False
+            page.update()
+        if isinstance(error, OSError):
+            logger.error("saving the diagnostics to %s failed", target, exc_info=error)
+            tk.show_message(page, t("settings.system.diagnostics_failed", error=os_failure_text(error)), error=True)
+        elif error is not None:
+            tk.show_message(page, unexpected_text(error), error=True)
+        else:
+            tk.show_message(page, t("settings.system.diagnostics_saved", path=target))
+
+    run_off_ui(page, DIAGNOSTICS_THREAD, lambda: services.diagnostics.build(target), done, expected=(OSError,))
 
 
 def browser_picker(page: ft.Page, services: AppServices) -> list[ft.Control]:
@@ -200,8 +217,17 @@ def browser_picker(page: ft.Page, services: AppServices) -> list[ft.Control]:
     options += [ft.DropdownOption(key=b.key, text=b.name) for b in installed]
     missing = ft.Text(t("settings.system.browser_missing"), size=12, color=tk.MUTED, visible=browsers.missing())
 
+    def saved_key() -> str:
+        current = services.settings.current.browser
+        return current if any(b.key == current for b in installed) else DEFAULT_KEY
+
     def pick(e) -> None:
-        browsers.choose("" if e.control.value == DEFAULT_KEY else e.control.value)
+        try:
+            browsers.choose("" if e.control.value == DEFAULT_KEY else e.control.value)
+        except OSError as ex:
+            logger.error("choosing the browser failed: %s", ex)
+            e.control.value = saved_key()
+            tk.show_message(page, t("settings.save_error", error=os_failure_text(ex)), error=True)
         missing.visible = browsers.missing()
         page.update()
 

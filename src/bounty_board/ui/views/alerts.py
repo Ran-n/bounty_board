@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/11/01 17:05:16.946017
+Revised: 2026/11/02 08:41:03.509036
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
@@ -18,7 +18,7 @@ from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui, unexpected_text
-from bounty_board.ui.formatting import channel_label, local_stamp, relative_time, remembered
+from bounty_board.ui.formatting import channel_label, local_stamp, player_names, relative_time, remembered
 from bounty_board.ui.views.test_result import show_test_result
 
 ICONS = {
@@ -53,6 +53,8 @@ class AlertsView:
         self._s = services
         self._on_read = on_read
         self._records: list[NotificationRecord] = []
+        self._names: dict[int, str] = {}
+        """Who each player ID in a delivery is, read with the log."""
         self._open = set(services.settings.current.view.alerts.open)
         self._loaded = False
         """Whether the log was read: until then the expanded entries saved last time are kept as they were."""
@@ -63,6 +65,7 @@ class AlertsView:
 
     def refresh(self) -> None:
         self._records = self._s.board.notifications()
+        self._names = player_names(self._s.players.all())
         self._loaded = True
         self._mark_read.disabled = all(r.read for r in self._records)
         if not self._records:
@@ -82,7 +85,7 @@ class AlertsView:
             [
                 ft.Icon(icon, color=tk.color(role) if role else tk.MUTED),
                 ft.Text(r.title, weight=ft.FontWeight.W_600 if not r.read else None, expand=True),
-                *[_delivery_chip(d.channel, d.ok, d.error) for d in r.deliveries],
+                *[_delivery_chip(d.channel, d.ok, d.error, self._names) for d in r.deliveries],
                 ft.Text(relative_time(r.created_at, now), size=12, color=tk.MUTED, tooltip=local_stamp(r.created_at)),
             ],
             spacing=8,
@@ -109,7 +112,7 @@ class AlertsView:
 
     def _toggle(self, notification_id: int) -> None:
         self._open ^= {notification_id}
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
         self.refresh()
         self._page.update()
 
@@ -126,18 +129,22 @@ class AlertsView:
         self._test.disabled = True
         self._page.update()
 
-        def done(result: DispatchResult | None, error: Exception | None) -> None:
+        def work() -> tuple[DispatchResult, dict[int, str]]:
+            return self._s.notification_setup.send_test(), player_names(self._s.players.all())
+
+        def done(outcome: tuple[DispatchResult, dict[int, str]] | None, error: Exception | None) -> None:
             self._test.disabled = False
-            if result is None:
+            if outcome is None:
                 tk.show_message(self._page, unexpected_text(error), error=True)
             else:
-                show_test_result(self._page, result, t("alerts.no_channel"))
+                result, names = outcome
+                show_test_result(self._page, result, t("alerts.no_channel"), names)
                 self.refresh()
                 if self._on_read:
                     self._on_read()
             self._page.update()
 
-        run_off_ui(self._page, TEST_THREAD, self._s.notification_setup.send_test, done)
+        run_off_ui(self._page, TEST_THREAD, work, done)
 
 
 def _kind(value: str) -> AlertKind | None:
@@ -147,9 +154,9 @@ def _kind(value: str) -> AlertKind | None:
         return None
 
 
-def _delivery_chip(channel: str, ok: bool, error: str) -> ft.Container:
+def _delivery_chip(channel: str, ok: bool, error: str, names: dict[int, str]) -> ft.Container:
     return tk.badge(
-        f"{channel_label(channel)} {'✓' if ok else '✗'}",
+        f"{channel_label(channel, names)} {'✓' if ok else '✗'}",
         None if ok else "danger",
         tooltip=t("alerts.delivered") if ok else error,
     )

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:06.553130
-Revised: 2026/10/27 12:13:57.484744
+Revised: 2026/11/02 08:41:05.005521
 
 Stores tab radius: a slider over ``RADIUS_STEPS_KM`` (plus the radius in
 settings, when it is none of them), the km it is on, and a button back to
@@ -32,7 +32,10 @@ def radius_steps(*also: int) -> list[int]:
 
 
 class RadiusFilter:
-    def __init__(self, settings: SettingsRepository, on_move: Callable[[], None], on_pick: Callable[[], None]) -> None:
+    def __init__(
+        self, page: ft.Page, settings: SettingsRepository, on_move: Callable[[], None], on_pick: Callable[[], None]
+    ) -> None:
+        self._page = page
         self._settings = settings
         self._on_move = on_move
         self._on_pick = on_pick
@@ -84,7 +87,7 @@ class RadiusFilter:
         def change(s: Settings) -> None:
             s.view.stores.radius_km = km
 
-        self._settings.update(change)
+        tk.save_settings(self._page, self._settings, change)
 
     def _show(self) -> None:
         default = self._settings.current.stores.radius_km

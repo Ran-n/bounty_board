@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/11/01 17:05:19.446978
+Revised: 2026/11/02 08:41:06.570682
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -20,7 +20,7 @@ import pytest
 import respx
 
 from bounty_board.adapters.tcg_plus.account import (
-    API_URL,
+    API_BASE_URL,
     AUTH_HEADER,
     CANCEL_REASON,
     ENTRIES_PAGE,
@@ -93,8 +93,8 @@ def _event(**overrides) -> dict:
 
 
 def _mock_event(event: dict, questionnaire: httpx.Response | None = None) -> None:
-    respx.get(f"{API_URL}/user/event/{EVENT}").mock(return_value=ok({"event": event}))
-    respx.get(f"{API_URL}/user/event/{EVENT}/before_application_questionnaire").mock(
+    respx.get(f"{API_BASE_URL}/user/event/{EVENT}").mock(return_value=ok({"event": event}))
+    respx.get(f"{API_BASE_URL}/user/event/{EVENT}/before_application_questionnaire").mock(
         return_value=questionnaire or ok({"items": []})
     )
 
@@ -111,7 +111,7 @@ def jwt(payload: dict) -> str:
 @respx.mock
 def test_account_reads_the_account_from_the_token(api):
     token = jwt({"bnid": {"userID": 42}})
-    route = respx.get(f"{API_URL}/user/profile").mock(return_value=ok({"player_name": "Ana"}))
+    route = respx.get(f"{API_BASE_URL}/user/profile").mock(return_value=ok({"player_name": "Ana"}))
     assert api.account(token) == TcgPlusAccount("Ana", "42")
     assert route.calls.last.request.headers[AUTH_HEADER] == token
 
@@ -124,27 +124,27 @@ def test_a_token_naming_no_account_gives_no_id(token, caplog):
 
 @respx.mock
 def test_renew_returns_the_fresh_token(api):
-    route = respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=ok({"user_token": "jwt-new"}))
+    route = respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=ok({"user_token": "jwt-new"}))
     assert api.renew(TOKEN) == "jwt-new"
     assert route.calls.last.request.headers[AUTH_HEADER] == TOKEN
 
 
 @respx.mock
 def test_401_means_signed_out(api):
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=refused(401))
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=refused(401))
     with pytest.raises(SignedOutError):
         api.renew(TOKEN)
 
 
 @respx.mock
 def test_account_finds_the_player_name_wherever_the_profile_keeps_it(api):
-    respx.get(f"{API_URL}/user/profile").mock(return_value=ok({"profile": {"player": {"player_name": "Ran"}}}))
+    respx.get(f"{API_BASE_URL}/user/profile").mock(return_value=ok({"profile": {"player": {"player_name": "Ran"}}}))
     assert api.account(TOKEN) == TcgPlusAccount("Ran")
 
 
 @respx.mock
 def test_account_without_a_name(api):
-    respx.get(f"{API_URL}/user/profile").mock(return_value=ok({"profile": [{"other": 1}]}))
+    respx.get(f"{API_BASE_URL}/user/profile").mock(return_value=ok({"profile": [{"other": 1}]}))
     assert api.account(TOKEN) == TcgPlusAccount("")
 
 
@@ -283,7 +283,7 @@ def test_a_questionnaire_that_cant_be_read_is_a_refusal_in_words(api, caplog):
 
 @respx.mock
 def test_conditions_without_an_event_are_a_layout_error(api):
-    respx.get(f"{API_URL}/user/event/{EVENT}").mock(return_value=ok({}))
+    respx.get(f"{API_BASE_URL}/user/event/{EVENT}").mock(return_value=ok({}))
     with pytest.raises(SiteLayoutError):
         api.conditions(TOKEN, EVENT)
 
@@ -300,8 +300,8 @@ def test_an_unreadable_opening_is_a_layout_error(api):
 
 @respx.mock
 def test_register_sends_what_the_site_sends(api):
-    master = respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    route = respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
+    master = respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    route = respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
     assert api.register(TOKEN, EVENT) == EntryResult(EntryOutcome.REGISTERED)
     assert api.register(TOKEN, EVENT).outcome is EntryOutcome.REGISTERED
     request = route.calls.last.request
@@ -316,10 +316,10 @@ def test_register_sends_what_the_site_sends(api):
 
 @respx.mock
 def test_register_sends_the_answers_as_the_site_does(api):
-    respx.get(f"{API_URL}/masterdata").mock(
+    respx.get(f"{API_BASE_URL}/masterdata").mock(
         return_value=httpx.Response(200, json={"success": {"master": {"app_version": [{"value": "2.64.1"}]}}})
     )
-    route = respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
+    route = respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
     answers = [
         Answer(NOTICED, ("Official Webpage (https://en.onepiece-cardgame.com/beginners/)",)),
         Answer(PLAYED, ("Yes",)),
@@ -330,8 +330,8 @@ def test_register_sends_the_answers_as_the_site_does(api):
 
 @respx.mock
 def test_several_ticked_options_go_joined_in_the_order_ticked(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    route = respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    route = respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "applied"}))
     decks = Question(3, QuestionKind.MULTIPLE, "Decks", True, ("Red", "Blue", "Green"))
     age = Question(12, QuestionKind.NUMBER, "Age")
     api.register(TOKEN, EVENT, [Answer(age, ("17",)), Answer(decks, ("Green", "Red"))])
@@ -343,8 +343,8 @@ def test_several_ticked_options_go_joined_in_the_order_ticked(api):
 
 @respx.mock
 def test_answers_tcg_plus_refuses_are_put_in_its_words(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(
         return_value=refused(400, validations={"questionnaire_items": ["questionnaireRequired"]})
     )
     result = api.register(TOKEN, EVENT, [Answer(PLAYED, ("Yes",))])
@@ -353,22 +353,22 @@ def test_answers_tcg_plus_refuses_are_put_in_its_words(api):
 
 @respx.mock
 def test_register_on_a_full_event_goes_on_the_waiting_list(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "alternate winning"}))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"team_status": "alternate winning"}))
     assert api.register(TOKEN, EVENT).outcome is EntryOutcome.WAITLISTED
 
 
 @respx.mock
 def test_register_without_an_address(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"not_registered_address": True}))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=ok({"not_registered_address": True}))
     assert api.register(TOKEN, EVENT).outcome is EntryOutcome.NEEDS_ADDRESS
 
 
 @respx.mock
 def test_new_terms_need_the_site(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(
         return_value=refused(400, validations={"term_of_use": ["agreeTermOfUse"]})
     )
     assert api.register(TOKEN, EVENT).outcome is EntryOutcome.NEEDS_SITE
@@ -387,8 +387,8 @@ def test_new_terms_need_the_site(api):
     ],
 )
 def test_codes_with_an_outcome_of_their_own_become_it(api, error, outcome):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
     assert api.register(TOKEN, EVENT) == EntryResult(outcome)
 
 
@@ -412,26 +412,26 @@ def test_codes_with_an_outcome_of_their_own_become_it(api, error, outcome):
     ],
 )
 def test_other_refusals_are_put_in_words(api, error, detail):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(409, **error))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=refused(409, **error))
     result = api.register(TOKEN, EVENT)
     assert result.outcome is EntryOutcome.REFUSED and detail in result.detail
 
 
 @respx.mock
 def test_two_codes_read_as_one_text_each_once(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
     error = {"validations": {"a": ["ECEventApply011", "ECEventOnTheDayReception002"], "b": ["ECEventApply025"]}}
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
     detail = api.register(TOKEN, EVENT).detail
     assert detail == "The event is full. The account has reached TCG+'s limit of entries for this month."
 
 
 @respx.mock
 def test_tcg_plus_sentences_are_logged_never_shown(api, caplog):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
     error = {"exception": [{"message": 'No routes found for "/x".'}], "alert": "ECEventApply011"}
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, **error))
     with caplog.at_level(logging.WARNING):
         result = api.register(TOKEN, EVENT)
     assert result == EntryResult(EntryOutcome.REFUSED, "The event is full.")
@@ -440,7 +440,8 @@ def test_tcg_plus_sentences_are_logged_never_shown(api, caplog):
 
 @respx.mock
 def test_a_cancel_tcg_plus_finds_no_entry_for_is_not_entered(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
+    _entries()
+    respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(
         return_value=refused(400, validations={"event": ["EVUserCheckinCode002"]})
     )
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.NOT_ENTERED)
@@ -448,8 +449,8 @@ def test_a_cancel_tcg_plus_finds_no_entry_for_is_not_entered(api):
 
 @respx.mock
 def test_an_unknown_code_is_logged_to_be_added(api, caplog):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
-    respx.post(f"{API_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, alert="brandNewCode"))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(return_value=refused(400, alert="brandNewCode"))
     with caplog.at_level(logging.WARNING, logger="bounty_board.adapters.tcg_plus.refusals"):
         api.register(TOKEN, EVENT)
     assert "TCG+ refusal code 'brandNewCode' has no text" in caplog.text
@@ -457,14 +458,15 @@ def test_an_unknown_code_is_logged_to_be_added(api, caplog):
 
 @respx.mock
 def test_master_data_without_a_version_is_a_layout_error(api):
-    respx.get(f"{API_URL}/masterdata").mock(return_value=ok({"master": {}}))
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=ok({"master": {}}))
     with pytest.raises(SiteLayoutError, match="app version"):
         api.register(TOKEN, EVENT)
 
 
 @respx.mock
 def test_cancel_withdraws_the_entry(api):
-    route = respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    _entries()
+    route = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
     assert json.loads(route.calls.last.request.content) == {"cancel_reason": CANCEL_REASON}
 
@@ -475,7 +477,8 @@ NO_CANCEL = "This event doesn't let players cancel their own entry. Ask the stor
 
 @respx.mock
 def test_cancel_refused(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
+    _entries()
+    respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(
         return_value=refused(400, validations={"event": ["EEEventCancel001"]})
     )
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, TOO_LATE)
@@ -485,36 +488,103 @@ NO_ROUTE = {"exception": [{"message": 'No routes found for "/api/user/x/register
 
 
 def _entries(*entries: dict) -> None:
-    respx.get(f"{API_URL}/user/my/event").mock(return_value=ok({"events": list(entries), "total": len(entries)}))
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(return_value=ok({"events": list(entries), "total": len(entries)}))
 
 
+@pytest.mark.regression
 @respx.mock
-def test_cancel_does_not_read_the_entry_list_when_the_event_id_works(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=ok({}))
-    entries = respx.get(f"{API_URL}/user/my/event")
-    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
-    assert not entries.called
-
-
-@respx.mock
-def test_cancel_with_no_route_for_the_event_tries_its_entry_id(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=refused(404, **NO_ROUTE))
-    entry = respx.delete(f"{API_URL}/user/555/register").mock(return_value=ok({}))
+def test_cancel_tries_the_entry_id_before_the_event_id(api):
+    """The event's ID used to be tried first, before the entry list was read to check it against other entries."""
+    entry = respx.delete(f"{API_BASE_URL}/user/555/register").mock(return_value=ok({}))
+    event = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
     _entries({"id": 555, "event_id": EVENT}, {"id": 556, "event_id": 9})
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
     assert json.loads(entry.calls.last.request.content) == {"cancel_reason": CANCEL_REASON}
+    assert not event.called
+
+
+@respx.mock
+def test_cancel_with_no_route_for_the_entry_id_falls_back_to_the_event_id(api):
+    respx.delete(f"{API_BASE_URL}/user/555/register").mock(return_value=refused(404, **NO_ROUTE))
+    event = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    _entries({"id": 555, "event_id": EVENT})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
+    assert event.called
+
+
+@respx.mock
+def test_cancel_uses_the_event_id_when_the_entry_list_does_not_show_the_event(api):
+    event = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    _entries({"id": 556, "event_id": 9})
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
+    assert event.call_count == 1
+
+
+@pytest.mark.regression
+@respx.mock
+def test_cancel_never_uses_the_event_id_that_is_another_entrys_own_id(api, caplog):
+    """The event's ID was sent to the withdraw route unchecked, so it could withdraw another entry with that ID."""
+    deletes = respx.delete(url__regex=rf"{API_BASE_URL}/user/\d+/register").mock(return_value=ok({}))
+    _entries({"id": EVENT, "event_id": 77})
+    with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.account"):
+        assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
+    assert not deletes.called
+    assert any("entry ID of another entry" in r.message for r in caplog.records)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    "listing",
+    [
+        httpx.Response(403, text="<html>blocked</html>"),
+        httpx.Response(429, text="slow down"),
+        httpx.ConnectError("down"),
+        ok({"events": "nope"}),
+    ],
+    ids=["firewall", "rate-limit", "network", "layout"],
+)
+@respx.mock
+def test_cancel_withdraws_by_the_event_id_when_the_entry_list_cannot_be_read(api, listing, caplog):
+    """The entry list is read before every cancel; when that read failed, the cancel raised and never sent the
+    withdraw by the event's ID that would have worked."""
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(
+        side_effect=listing if isinstance(listing, Exception) else [listing] * 3
+    )
+    withdraw = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.account"):
+        assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)
+    assert withdraw.call_count == 1
+    assert any("entry list unreadable" in r.message and r.levelno == logging.WARNING for r in caplog.records)
+
+
+@respx.mock
+def test_cancel_still_reports_a_refusal_when_the_entry_list_cannot_be_read(api):
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(return_value=httpx.Response(403, text="blocked"))
+    respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(
+        return_value=refused(400, validations={"event": ["EEEventCancel001"]})
+    )
+    assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, TOO_LATE)
+
+
+@respx.mock
+def test_cancel_signed_out_while_reading_the_entry_list_is_raised(api):
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(return_value=httpx.Response(401))
+    withdraw = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=ok({}))
+    with pytest.raises(SignedOutError):
+        api.cancel(TOKEN, EVENT)
+    assert not withdraw.called
 
 
 @respx.mock
 def test_cancel_with_no_route_for_any_id_sends_the_user_to_the_site(api):
-    respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    respx.delete(url__regex=rf"{API_BASE_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
     _entries({"id": 555, "event_id": EVENT})
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
 
 
 @respx.mock
 def test_cancel_with_no_entry_on_the_list_sends_the_user_to_the_site(api):
-    deletes = respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    deletes = respx.delete(url__regex=rf"{API_BASE_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
     _entries({"id": EVENT})
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
     assert deletes.call_count == 1
@@ -522,16 +592,15 @@ def test_cancel_with_no_entry_on_the_list_sends_the_user_to_the_site(api):
 
 @respx.mock
 def test_cancel_never_uses_an_entry_id_that_is_another_entered_event(api):
-    deletes = respx.delete(url__regex=rf"{API_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
+    deletes = respx.delete(url__regex=rf"{API_BASE_URL}/user/\d+/register").mock(return_value=refused(404, **NO_ROUTE))
     _entries({"id": 9, "event_id": EVENT}, {"id": 9})
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCEL_ON_SITE)
-    assert [str(c.request.url) for c in deletes.calls] == [f"{API_URL}/user/{EVENT}/register"]
+    assert [str(c.request.url) for c in deletes.calls] == [f"{API_BASE_URL}/user/{EVENT}/register"]
 
 
 @respx.mock
 def test_cancel_refused_by_the_entry_id_is_reported(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=refused(404, **NO_ROUTE))
-    respx.delete(f"{API_URL}/user/555/register").mock(
+    respx.delete(f"{API_BASE_URL}/user/555/register").mock(
         return_value=refused(400, validations={"event": ["EEEventCancel001"]})
     )
     _entries({"id": 555, "event_id": EVENT})
@@ -540,21 +609,23 @@ def test_cancel_refused_by_the_entry_id_is_reported(api):
 
 @respx.mock
 def test_cancel_asks_for_the_api_version_the_withdraw_route_exists_in(api):
-    route = respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(204))
+    _entries()
+    route = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(204))
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.CANCELLED)  # TCG+ answers a withdraw with no body
     assert route.calls.last.request.headers["X-Accept-Version"] == "v1"
 
 
 @respx.mock
 def test_every_call_asks_for_the_sites_api_version(api):
-    route = respx.get(f"{API_URL}/user/profile").mock(return_value=ok({"player_name": "Ran"}))
+    route = respx.get(f"{API_BASE_URL}/user/profile").mock(return_value=ok({"player_name": "Ran"}))
     api.account(TOKEN)
     assert route.calls.last.request.headers["X-Accept-Version"] == "v1"
 
 
 @respx.mock
 def test_an_empty_answer_other_than_no_content_is_a_refusal(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(500))
+    _entries()
+    respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(500))
     assert api.cancel(TOKEN, EVENT) == EntryResult(
         EntryOutcome.REFUSED, "TCG+ answered with an error and gave no reason (HTTP 500). Try again in a while."
     )
@@ -562,12 +633,11 @@ def test_an_empty_answer_other_than_no_content_is_a_refusal(api):
 
 @respx.mock
 def test_a_404_naming_a_field_is_a_refusal_not_a_missing_route(api):
-    respx.delete(f"{API_URL}/user/{EVENT}/register").mock(
+    respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(
         return_value=refused(404, validations={"event": ["ECEventCancel001"]})
     )
-    entries = respx.get(f"{API_URL}/user/my/event")
+    _entries()
     assert api.cancel(TOKEN, EVENT) == EntryResult(EntryOutcome.REFUSED, NO_CANCEL)
-    assert not entries.called
 
 
 # ---------------------------------------------------------------- entries
@@ -580,7 +650,7 @@ def test_entered_reads_every_page(api):
         events = [{"id": i} for i in range(offset, min(offset + ENTRIES_PAGE, 150))]
         return ok({"events": events, "total": 150})
 
-    route = respx.get(f"{API_URL}/user/my/event").mock(side_effect=page)
+    route = respx.get(f"{API_BASE_URL}/user/my/event").mock(side_effect=page)
     assert api.entered(TOKEN) == set(range(150))
     assert route.call_count == 2
     assert route.calls.last.request.url.params["selected_tab"] == "1"
@@ -588,7 +658,7 @@ def test_entered_reads_every_page(api):
 
 @respx.mock
 def test_entered_prefers_event_id_over_the_entry_id(api):
-    respx.get(f"{API_URL}/user/my/event").mock(
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(
         return_value=ok({"events": [{"id": 1, "event_id": 77}, {"id": 78}, {"name": "broken"}, "odd"], "total": 4})
     )
     assert api.entered(TOKEN) == {77, 78}
@@ -596,13 +666,13 @@ def test_entered_prefers_event_id_over_the_entry_id(api):
 
 @respx.mock
 def test_entered_with_none(api):
-    respx.get(f"{API_URL}/user/my/event").mock(return_value=ok({"events": [], "total": 0}))
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(return_value=ok({"events": [], "total": 0}))
     assert api.entered(TOKEN) == set()
 
 
 @respx.mock
 def test_entered_without_a_list_is_a_layout_error(api):
-    respx.get(f"{API_URL}/user/my/event").mock(return_value=ok({"total": 0}))
+    respx.get(f"{API_BASE_URL}/user/my/event").mock(return_value=ok({"total": 0}))
     with pytest.raises(SiteLayoutError):
         api.entered(TOKEN)
 
@@ -612,21 +682,101 @@ def test_entered_without_a_list_is_a_layout_error(api):
 
 @respx.mock
 def test_network_failure_is_a_source_error(api):
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(side_effect=httpx.ConnectError("down"))
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(SourceError, match="ConnectError"):
         api.renew(TOKEN)
 
 
 @respx.mock
 def test_html_instead_of_json_is_a_layout_error(api):
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=httpx.Response(403, text="<html>"))
-    with pytest.raises(SiteLayoutError, match="HTTP 403"):
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=httpx.Response(200, text="<html>"))
+    with pytest.raises(SiteLayoutError, match="not JSON"):
         api.renew(TOKEN)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("status", [403, 429, 500, 502, 503])
+@respx.mock
+def test_a_firewall_or_maintenance_page_is_unreachable_not_a_layout_change(api, caplog, status):
+    """A non-JSON 403/5xx page used to be a ``SiteLayoutError`` ("TCG+ changed"), though it is the firewall or
+    maintenance page: the user was told the site's layout changed."""
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=httpx.Response(status, text="<html>"))
+    with (
+        caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.account"),
+        pytest.raises(SourceError, match=f"HTTP {status}") as raised,
+    ):
+        api.renew(TOKEN)
+    assert not isinstance(raised.value, SiteLayoutError)
+    assert any(r.levelno == logging.WARNING and "firewall" in r.message for r in caplog.records)
+
+
+@respx.mock
+def test_html_with_another_error_status_is_still_a_layout_error(api):
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=httpx.Response(418, text="<html>"))
+    with pytest.raises(SiteLayoutError, match="HTTP 418"):
+        api.renew(TOKEN)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("body", ["null", "7", '"text"', "[1]"])
+@respx.mock
+def test_an_answer_that_is_not_an_object_is_not_a_crash(api, body):
+    """``"success" not in body`` raised ``TypeError`` for a ``null`` or number body."""
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=httpx.Response(200, text=body))
+    with pytest.raises(SiteLayoutError, match="unexpected answer"):
+        api.renew(TOKEN)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("body", ["null", "7", '"text"', "[1]"])
+@respx.mock
+def test_an_error_status_with_a_body_that_is_not_an_object_is_a_refusal(api, body):
+    """Same crash on error statuses: ``null`` or a number as the body of a 400."""
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=httpx.Response(400, text=body))
+    with pytest.raises(RefusedError):
+        api.renew(TOKEN)
+
+
+# ---------------------------------------------------------------- retries
+
+
+@pytest.mark.regression
+@respx.mock
+def test_a_read_that_failed_for_a_moment_is_tried_again(api, pauses):
+    """Every call was single-shot: one dropped connection or 503 failed a whole check."""
+    route = respx.get(f"{API_BASE_URL}/user/profile").mock(
+        side_effect=[httpx.ConnectError("down"), httpx.Response(503), ok({"player_name": "Ana"})]
+    )
+    assert api.account(TOKEN).player_name == "Ana"
+    assert route.call_count == 3 and len(pauses) == 2
+
+
+@pytest.mark.regression
+@respx.mock
+def test_a_write_is_never_sent_twice(api):
+    """A write that failed after reaching TCG+ may have happened: sending it again could enter a player twice."""
+    respx.get(f"{API_BASE_URL}/masterdata").mock(return_value=httpx.Response(200, json=MASTER))
+    route = respx.post(f"{API_BASE_URL}/user/event/apply/{EVENT}").mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(SourceError):
+        api.register(TOKEN, EVENT)
+    assert route.call_count == 1
+
+
+@pytest.mark.regression
+@respx.mock
+def test_a_withdraw_is_never_sent_twice(api):
+    _entries()
+    route = respx.delete(f"{API_BASE_URL}/user/{EVENT}/register").mock(return_value=httpx.Response(503, text="<html>"))
+    with pytest.raises(SourceError):
+        api.cancel(TOKEN, EVENT)
+    assert route.call_count == 1
 
 
 @respx.mock
 def test_success_that_isnt_an_object_is_a_layout_error(api):
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=httpx.Response(200, json={"success": []}))
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(
+        return_value=httpx.Response(200, json={"success": []})
+    )
     with pytest.raises(SiteLayoutError):
         api.renew(TOKEN)
 
@@ -634,7 +784,7 @@ def test_success_that_isnt_an_object_is_a_layout_error(api):
 @respx.mock
 def test_tokens_never_reach_the_log(api, caplog):
     caplog.set_level("DEBUG")
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=refused(500))
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=refused(500))
     with pytest.raises(SourceError):
         api.renew(TOKEN)
     assert TOKEN not in caplog.text
@@ -646,7 +796,7 @@ def test_entered_stops_after_the_page_limit_and_says_so(api, caplog):
         offset = int(request.url.params["offset"])
         return ok({"events": [{"id": offset + i} for i in range(ENTRIES_PAGE)], "total": 100_000})
 
-    route = respx.get(f"{API_URL}/user/my/event").mock(side_effect=page)
+    route = respx.get(f"{API_BASE_URL}/user/my/event").mock(side_effect=page)
     with caplog.at_level(logging.WARNING, "bounty_board.adapters.tcg_plus.account"):
         entered = api.entered(TOKEN)
     assert route.call_count == MAX_ENTRY_PAGES and len(entered) == MAX_ENTRY_PAGES * ENTRIES_PAGE
@@ -655,6 +805,6 @@ def test_entered_stops_after_the_page_limit_and_says_so(api, caplog):
 
 @respx.mock
 def test_a_renewal_without_a_token_is_a_layout_error(api):
-    respx.get(f"{API_URL}/user/register/refresh_token").mock(return_value=ok({}))
+    respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=ok({}))
     with pytest.raises(SiteLayoutError, match="no user_token"):
         api.renew(TOKEN)

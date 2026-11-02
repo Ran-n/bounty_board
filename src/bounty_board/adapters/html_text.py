@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:45.783812
-Revised: 2026/10/05 11:14:46.288645
+Revised: 2026/11/02 08:40:57.273576
 
 HTML to plain text, shared by every adapter that reads web pages.
 """
@@ -11,7 +11,7 @@ import html
 import re
 
 _INVISIBLE = dict.fromkeys(map(ord, "​‌‍﻿"), None)
-_HIDDEN = re.compile(r"<(script|style|noscript|template)\b.*?</\1\s*>|<!--.*?-->", re.S | re.I)
+HIDDEN_MARKUP = re.compile(r"<(script|style|noscript|template)\b.*?</\1\s*>|<!--.*?-->", re.S | re.I)
 
 
 def text_of(fragment: str) -> str:
@@ -25,4 +25,4 @@ def text_of(fragment: str) -> str:
 
 def visible_text(page: str) -> str:
     """Text a visitor would read: like ``text_of`` but without scripts, styles, templates and comments."""
-    return text_of(_HIDDEN.sub(" ", page))
+    return text_of(HIDDEN_MARKUP.sub(" ", page))

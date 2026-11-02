@@ -7,6 +7,7 @@
     "delete": "削除",
     "open_in_browser": "ブラウザで開く",
     "browser_failed": "{browser} を開けませんでした。代わりに既定のブラウザーで開きました。",
+    "link_refused": "このリンクは開きませんでした。ウェブアドレスではありません。",
     "copied": "{what}をコピーしました",
     "copy_what": "{what}をコピー",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "デスクトップ",
     "email": "メール",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "プレイヤー"
   },
   "date": {
     "weekdays": "月曜日,火曜日,水曜日,木曜日,金曜日,土曜日,日曜日",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count}件の商品", "other": "{count}件の商品"},
-    "places": {"one": "{count}か所", "other": "{count}か所"},
     "events": {"one": "{count}件のイベント", "other": "{count}件のイベント"},
     "tournaments": {"one": "{count}件の大会", "other": "{count}件の大会"},
     "store_events": {"one": "{count}件の店舗イベント", "other": "{count}件の店舗イベント"},
@@ -182,6 +183,10 @@
       "refused": "メールサーバーがメッセージを拒否しました。詳細はログにあります。",
       "bad_message": "メッセージを作成できませんでした: メールアドレスまたは件名にメールで扱えない文字があります。設定 → メール のアドレスを確認してください。",
       "no_account": "メールアカウントが未設定です (設定 → メール: 送信元と SMTP サーバー)"
+    },
+    "photo": {
+      "unavailable": "画像をダウンロードできませんでした。詳細はログにあります。",
+      "unreadable": "画像を読み取れませんでした。詳細はログにあります。"
     },
     "telegram": {
       "unreadable": "Windows 資格情報マネージャーから Telegram ボットのトークンを読み取れませんでした。",
@@ -462,8 +467,7 @@
     "no_match": "この条件に合う店舗イベントはありません。",
     "radius": "{km} km以内",
     "radius_reset": "設定の半径 ({km} km) に戻す",
-    "searching": "TCG+ を検索中…",
-    "next": "次回 {when} · {events}"
+    "searching": "TCG+ を検索中…"
   },
   "map": {
     "store_events": "店舗イベント",
@@ -477,8 +481,9 @@
     "show_all": "すべてのピンを表示",
     "home": "自宅: {place}",
     "tba": "未定",
-    "from_day": "{day}から · {events}",
     "more": {"one": "他{count}件", "other": "他{count}件"},
+    "tiles_unavailable": "地図タイルを読み込めません。接続を確認してください。",
+    "shared_title": {"one": "この地点に{count}会場", "other": "この地点に{count}会場"},
     "home_set": "ここを自宅に設定しました。距離と店舗イベントはこの地点が基準になります。"
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "リンクを開く",
     "marked_read": {"one": "{count}件の通知を既読にしました。", "other": "{count}件の通知を既読にしました。"},
     "no_channel": "記録しましたが、有効な通知チャネルがありません。設定で有効にしてください。",
+    "player_number": "プレイヤー #{id}",
     "some_failed": "一部のチャネルで失敗しました。{failures}",
     "test_sent": "テスト送信先: {channels}",
     "delivered": "配信済み"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "保存しました",
+    "save_error": "設定を保存できませんでした: {error}",
     "whole_number": "{low}から{high}までの整数を入力してください",
     "reset": "設定ファイルを読み込めなかったため、初期化しました (バックアップ: {backup})。",
     "reset_unmoved": "設定ファイルを読み込めなかったため、初期化しました。バックアップとして退避できなかったため、次の保存で上書きされます。",
+    "locked": "起動時に設定ファイルが別のプログラムにロックされていました。既定値で動作しており、再起動するまで変更は保存できません。ファイルはそのまま残っています。",
+    "locked_save": "起動時に設定ファイルがロックされていました。保存するにはアプリを再起動してください",
     "remind_before": "事前リマインド",
     "appearance": {
       "title": "外観",

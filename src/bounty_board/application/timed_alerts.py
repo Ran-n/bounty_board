@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/11/01 17:05:15.788527
+Revised: 2026/11/02 08:41:01.323216
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -18,7 +18,7 @@ Other clock-driven alerts (store events, product releases) plug in through ``als
 
 import datetime as dt
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from bounty_board.application.clock import Clock, local_date
@@ -37,6 +37,28 @@ logger = logging.getLogger("bounty_board.application.timed_alerts")
 
 class DueAlerts(Protocol):
     def due(self) -> list[Alert]: ...
+
+
+def sent_since_change(
+    was_sent: Callable[[str, int, dt.datetime | None], bool],
+    last_change: Callable[[int, str], dt.datetime | None],
+    kind: AlertKind,
+    owner_id: int,
+    field: str,
+) -> bool:
+    """Whether ``kind`` went out for ``owner_id`` since ``field`` last changed (ever, if it never has).
+
+    ``was_sent`` and ``last_change`` are the notification log's and the tracked table's own lookups, so one rule
+    serves Regionals, store events and products alike.
+    """
+    return was_sent(kind.value, owner_id, last_change(owner_id, field))
+
+
+def opening_pending(
+    opens: dt.datetime | None, lead: dt.timedelta, now: dt.datetime, already_sent: Callable[[], bool]
+) -> bool:
+    """Whether a registration opening is to be announced now and hasn't been; the log is only asked when it is due."""
+    return opens is not None and opening_due(opens, lead, now) and not already_sent()
 
 
 class TimedAlerts:
@@ -80,14 +102,15 @@ class TimedAlerts:
         if settings.alerts.registration_opening and regional.registration_note:
             opens = parse_registration_opening(regional.registration_note, span.start if span else None, today)
             lead = dt.timedelta(minutes=settings.registration_lead_minutes)
-            if (
-                opens is not None
-                and opening_due(opens, lead, now)
-                and not self._sent(uow, AlertKind.REGISTRATION_OPENING, tracked.id, "registration_note")
+            if opening_pending(
+                opens,
+                lead,
+                now,
+                lambda: self._sent(uow, AlertKind.REGISTRATION_OPENING, tracked.id, "registration_note"),
             ):
                 found.append(alerts.registration_opening(tracked.id, regional, opens, kind))
         return found
 
     @staticmethod
     def _sent(uow: UnitOfWork, kind: AlertKind, regional_id: int, field: str) -> bool:
-        return uow.notifications.sent_since(kind.value, regional_id, uow.events.last_change(regional_id, field))
+        return sent_since_change(uow.notifications.sent_since, uow.events.last_change, kind, regional_id, field)

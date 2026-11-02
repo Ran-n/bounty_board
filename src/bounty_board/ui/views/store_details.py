@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:45:12.928785
-Revised: 2026/11/01 17:05:18.146665
+Revised: 2026/11/02 08:41:05.786933
 
 A store event's full TCG+ page inside its card, shared by the Stores tab
 and the Map tab's store panel, unfolding in two steps:
@@ -35,6 +35,7 @@ from bounty_board.domain.preferences import Settings
 from bounty_board.domain.store_event_details import EventStatus, StoreEventDetails
 from bounty_board.i18n import format_date, t, tn
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.background import run_off_ui
 from bounty_board.ui.views.event_bits import history_panel
 
 logger = logging.getLogger("bounty_board.ui.views.store_details")
@@ -51,28 +52,15 @@ MAX_READING = 4
 STATUS_ROLES = {EventStatus.ACCEPTING: "new", EventStatus.DRAWN: "info", EventStatus.RUNNING: "soon"}
 """Badge colour of each status; the rest are plain."""
 
-type Starter = Callable[..., None]
-"""Runs a function with its arguments away from the UI (a thread in the app, inline in tests)."""
-
+READ_THREAD = "bounty-board-store-event"
 _reading = threading.BoundedSemaphore(MAX_READING)
 
 
-def _on_thread(target: Callable[..., None], *args: object) -> None:
-    def run() -> None:
-        with _reading:
-            target(*args)
-
-    threading.Thread(target=run, name="bounty-board-store-event", daemon=True).start()
-
-
 class EventDetails:
-    def __init__(
-        self, page: ft.Page, services: AppServices, rerender: Callable[[], None], start: Starter = _on_thread
-    ) -> None:
+    def __init__(self, page: ft.Page, services: AppServices, rerender: Callable[[], None]) -> None:
         self._page = page
         self._s = services
         self._rerender = rerender
-        self._start = start
         self._loading: set[int] = set()
         self._failed: dict[int, str] = {}
         """Why the last read of an event failed, until it is read again."""
@@ -146,7 +134,7 @@ class EventDetails:
             f.open_details = _latest([*f.open_details, event_id] if opening else _without(f.open_details, event_id))
             f.more_details = _without(f.more_details, event_id)
 
-        self._s.settings.update(change)
+        tk.save_settings(self._page, self._s.settings, change)
         if opening:
             self._load(event_id)
         self._rerender()
@@ -159,7 +147,7 @@ class EventDetails:
             f = s.view.stores
             f.more_details = _latest([*f.more_details, event_id] if more else _without(f.more_details, event_id))
 
-        self._s.settings.update(change)
+        tk.save_settings(self._page, self._s.settings, change)
         self._rerender()
 
     def _refresh(self, event_id: int) -> None:
@@ -169,30 +157,22 @@ class EventDetails:
     def _load(self, event_id: int, fresh: bool = False) -> None:
         self._loading.add(event_id)
         self._failed.pop(event_id, None)
-        self._start(self._read, event_id, fresh)
+        run_off_ui(
+            self._page,
+            READ_THREAD,
+            lambda: self._s.store_pages.read(event_id, fresh),
+            lambda _, error: self._read(event_id, error),
+            expected=(SourceError,),
+            label=f"details of TCG+ event {event_id}",
+            gate=_reading,
+        )
 
-    def _read(self, event_id: int, fresh: bool) -> None:
-        """Away from the UI: reads the event, then hands the result to the page's event loop."""
-        problem = None
-        try:
-            self._s.store_pages.read(event_id, fresh)
-        except SourceError as ex:
-            logger.info("details of TCG+ event %d not read: %s", event_id, ex)
-            problem = failure_text(ex, Source.TCG_PLUS)
-        except Exception as ex:  # a bug: logged in full, and the panel says so instead of reading forever
-            logger.exception("details of TCG+ event %d failed", event_id)
-            problem = failure_text(ex, Source.TCG_PLUS)
-
-        async def show() -> None:
-            self._loading.discard(event_id)
-            if problem is not None:
-                self._failed[event_id] = problem
-            self._rerender()
-
-        try:
-            self._page.run_task(show)
-        except RuntimeError as ex:  # the window closed meanwhile
-            logger.info("details of TCG+ event %d not shown: window already closed (%s)", event_id, ex)
+    def _read(self, event_id: int, error: Exception | None) -> None:
+        """On the page's loop: the event was read, or the panel says why not instead of reading forever."""
+        self._loading.discard(event_id)
+        if error is not None:
+            self._failed[event_id] = failure_text(error, Source.TCG_PLUS)
+        self._rerender()
 
     # ------------------------------------------------------------- pieces
 

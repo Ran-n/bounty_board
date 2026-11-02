@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.506908
-Revised: 2026/10/27 14:02:37.811897
+Revised: 2026/11/02 08:41:07.225612
 
 ``HttpTicketPages`` against mocked HTTP, with a fake page window for pages behind a bot wall.
 """
@@ -13,8 +13,9 @@ import httpx
 import pytest
 import respx
 
+from bounty_board.adapters.http_identity import BROWSER_USER_AGENT
 from bounty_board.adapters.page_window import PageWindowError
-from bounty_board.adapters.ticket_pages import BROWSER_UA, HttpTicketPages, offer_lines
+from bounty_board.adapters.ticket_pages import HttpTicketPages, offer_lines
 from bounty_board.application.ports.tickets import TicketPageError
 
 URL = "https://tickets.test/regional"
@@ -33,7 +34,7 @@ def test_reads_visible_text_and_declared_currency(pages):
     )
     page = pages.read(URL)
     assert page.text == "Inscrição: 75,00" and page.currency == "BRL"
-    assert route.calls.last.request.headers["User-Agent"] == BROWSER_UA
+    assert route.calls.last.request.headers["User-Agent"] == BROWSER_USER_AGENT
 
 
 @respx.mock
@@ -225,3 +226,10 @@ def test_links_are_not_followed_when_the_page_has_its_own_offers(pages):
     route = respx.get("https://www.eventbrite.com/e/other-2")
     pages.read(URL)
     assert not route.called
+
+
+@pytest.mark.regression
+def test_an_address_httpx_cannot_parse_is_a_ticket_page_error(pages):
+    """An organizer link with a control character raised httpx.InvalidURL and stopped the price lookup."""
+    with pytest.raises(TicketPageError):
+        pages.read("https://tickets.test/a\x00b")

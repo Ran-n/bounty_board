@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/11/01 17:05:23.361585
+Revised: 2026/11/02 13:29:02.742585
 
 The window: close behaviour (quit or hide to the tray), the Hide to tray
 button, and window placement
@@ -11,14 +11,20 @@ reaching the page once the window is going away.
 """
 
 import asyncio
+import ctypes
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import flet as ft
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
+from bounty_board.ui import monitors as monitors_module
 from bounty_board.ui import themes
 from bounty_board.ui.app import MIN_HEIGHT, MIN_WIDTH, DesktopApp
+from bounty_board.ui.monitors import Screen, connected_monitors, is_on_screen, logical
 from bounty_board.ui.shell import Shell
 from tests.ui.conftest import walk
 
@@ -119,7 +125,7 @@ def test_a_failed_save_does_not_block_quitting(app, window, services, monkeypatc
 def test_window_hooks_post_to_the_page_loop(app, fake_page):
     app.request_refresh()
     app.show()
-    app.quit()
+    assert app.quit() is True
     assert [c.args[0] for c in fake_page.run_task.call_args_list] == [app._refresh, app._show, app._quit]
 
 
@@ -127,6 +133,7 @@ def test_refresh_after_the_window_closed_is_skipped(app, fake_page, caplog):
     fake_page.run_task.side_effect = RuntimeError("An attempt to fetch destroyed session.")
     with caplog.at_level("INFO", logger="bounty_board.ui.app"):
         app.request_refresh()  # from a worker thread: must not raise into the scheduler
+        assert app.quit() is False
     assert "window already closed" in caplog.text
 
 
@@ -134,7 +141,7 @@ def test_no_hook_reaches_the_page_once_quitting(app, fake_page):
     asyncio.run(app._quit())
     app.request_refresh()
     app.show()
-    app.quit()
+    assert app.quit() is False
     fake_page.run_task.assert_not_called()
 
 
@@ -142,7 +149,7 @@ def test_hooks_before_the_window_exists_are_skipped(services):
     desktop = DesktopApp(services, start_hidden=False)
     desktop.request_refresh()
     desktop.show()
-    desktop.quit()
+    assert desktop.quit() is False  # the caller (a stop signal) must end the start-up another way
 
 
 def test_hide_saves_state_and_hides_the_window(app, window, services):
@@ -331,3 +338,212 @@ def test_the_window_state_is_saved_without_a_shell(services):
     desktop._placement.width = 1500.0
     desktop._persist()
     assert services.settings.current.view.window.width == 1500.0
+
+
+class _Broken:
+    """A settings save that fails in a way that is not a file error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def __call__(self, change):
+        raise self.error
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("error", [ValueError("bad"), RuntimeError("bug"), OSError("disk")])
+@pytest.mark.parametrize("path", ["tray_quit", "window_close"])
+def test_quitting_always_destroys_the_window_even_if_the_save_raises(
+    app, window, services, monkeypatch, caplog, error, path
+):
+    """``_persist`` caught only OSError: any other exception escaped ``_quit`` after ``_quitting`` was set, so the
+    window was never destroyed and every later quit was ignored."""
+    monkeypatch.setattr(services.settings, "update", _Broken(error))
+    with caplog.at_level("ERROR", logger="bounty_board.ui.app"):
+        if path == "tray_quit":
+            asyncio.run(app._quit())
+        else:
+            asyncio.run(app._on_window_event(event(ft.WindowEventType.CLOSE)))
+    window.destroy.assert_awaited_once()
+    assert window.prevent_close is False
+    assert "could not save the window state" in caplog.text
+
+
+@pytest.mark.regression
+def test_hiding_still_hides_when_the_save_raises_a_bug(app, window, services, monkeypatch, caplog):
+    """A non-OSError from the save escaped ``_hide`` before the window was hidden."""
+    monkeypatch.setattr(services.settings, "update", _Broken(RuntimeError("bug")))
+    with caplog.at_level("ERROR", logger="bounty_board.ui.app"):
+        asyncio.run(app._hide())
+    assert window.visible is False
+    assert "could not save the window state" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_language_change_keeps_unsaved_ui_state(app, services, fake_page):
+    """``_relabel`` rebuilt the shell from settings without saving first, so unsaved state (the Regionals search,
+    the map camera...) jumped back to the last saved one."""
+    app._shell._tabs[0][2]._search.value = "lugo"
+    app._language = "en"
+    app._relabel()
+    assert services.settings.current.view.regionals.query == "lugo"
+    assert app._shell._tabs[0][2]._search.value == "lugo"
+
+
+def _saved_at(services, left, top):
+    def saved(s):
+        w = s.view.window
+        w.width, w.height, w.left, w.top = 1000.0, 700.0, left, top
+
+    services.settings.update(saved)
+
+
+SCREEN = [Screen(0, 0, 1920, 1080)]
+
+
+@pytest.mark.regression
+def test_a_position_on_an_unplugged_monitor_falls_back_to_the_default(window, services, caplog):
+    """The remembered position was restored blindly: with the second monitor gone the window opened off-screen."""
+    _saved_at(services, 2500.0, 100.0)
+    desktop = DesktopApp(services, start_hidden=False, monitors=lambda: SCREEN)
+    with caplog.at_level("WARNING", logger="bounty_board.ui.app"):
+        desktop._restore_placement(window)
+    assert (window.left, window.top) == (None, None)
+    assert (desktop._placement.left, desktop._placement.top) == (None, None)
+    assert "on no monitor" in caplog.text
+
+
+@pytest.mark.parametrize(("left", "top"), [(100.0, 50.0), (-300.0, 50.0), (1000.0, 600.0)])
+def test_a_position_mostly_on_a_monitor_is_kept(window, services, left, top):
+    _saved_at(services, left, top)
+    DesktopApp(services, start_hidden=False, monitors=lambda: SCREEN + [Screen(-1920, 0, 0, 1080)])._restore_placement(
+        window
+    )
+    assert (window.left, window.top) == (left, top)
+
+
+def test_a_position_is_kept_when_the_monitors_cannot_be_listed(window, services):
+    _saved_at(services, 2500.0, 100.0)
+    DesktopApp(services, start_hidden=False, monitors=list)._restore_placement(window)
+    assert (window.left, window.top) == (2500.0, 100.0)
+
+
+def test_is_on_screen_counts_the_share_of_the_window_on_any_monitor():
+    two = [Screen(0, 0, 1000, 1000), Screen(1000, 0, 2000, 1000)]
+    assert is_on_screen(800, 0, 400, 400, two)  # straddles two monitors
+    assert not is_on_screen(900, 0, 400, 400, SCREEN[:0] + [Screen(0, 0, 1000, 1000)])  # 25% shown
+
+
+def test_the_real_monitor_list_is_never_a_crash():
+    assert isinstance(connected_monitors(), list)
+
+
+def _windll(monkeypatch, user32=None, shcore=None, error: Exception | None = None):
+    """A ``ctypes.windll`` whose ``user32`` and ``shcore`` are the ones given, or whose lookup raises ``error``."""
+
+    class Windll:
+        @property
+        def user32(self):
+            if error is not None:
+                raise error
+            return user32
+
+        @property
+        def shcore(self):
+            return shcore
+
+    monkeypatch.setattr(monitors_module.ctypes, "windll", Windll(), raising=False)
+
+
+class _FakeUser32:
+    """Lists ``rects`` (real pixels) through the callback, and records the DPI awareness asked for; plain
+    functions, as the code sets ``argtypes`` on them like on ctypes functions."""
+
+    def __init__(self, rects, listed=1, previous=1234):
+        self.contexts = []
+
+        def set_context(context):
+            self.contexts.append(context)
+            return previous if len(self.contexts) == 1 else 0
+
+        def enumerate_monitors(_dc, _clip, callback, _data):
+            for handle, (left, top, right, bottom) in enumerate(rects, start=1):
+                rect = monitors_module.wintypes.RECT(left, top, right, bottom)
+                callback(handle, None, ctypes.pointer(rect), 0)
+            return listed
+
+        self.SetThreadDpiAwarenessContext = set_context
+        self.EnumDisplayMonitors = enumerate_monitors
+
+
+def _fake_shcore(dpis):
+    def get_dpi(monitor, _kind, dpi_x, _dpi_y):
+        if dpis.get(monitor) is None:
+            return -2147024809  # E_INVALIDARG
+        dpi_x._obj.value = dpis[monitor]
+        return 0
+
+    return SimpleNamespace(GetDpiForMonitor=get_dpi)
+
+
+@pytest.mark.regression
+def test_each_monitor_is_measured_in_its_own_scale(monkeypatch):
+    """Monitors were listed DPI-unaware, scaled by the main monitor's DPI, while the window's position is in the
+    scale of the monitor it is on: on a 150% main monitor beside a 100% one, a window on the second was "off
+    screen" and its position dropped."""
+    user32 = _FakeUser32([(0, 0, 3840, 2160), (3840, 0, 5760, 1080)])
+    _windll(monkeypatch, user32, _fake_shcore({1: 144, 2: 96}))
+    assert connected_monitors() == [Screen(0, 0, 2560, 1440), Screen(3840, 0, 5760, 1080)]
+    assert user32.contexts == [monitors_module.PER_MONITOR_AWARE_V2, 1234]  # the thread's awareness put back
+
+
+def test_a_thread_whose_awareness_cannot_be_changed_is_left_alone(monkeypatch):
+    """Windows refusing the per-monitor context (NULL back) leaves nothing to restore afterwards."""
+    user32 = _FakeUser32([(0, 0, 1920, 1080)], previous=0)
+    _windll(monkeypatch, user32, _fake_shcore({1: 96}))
+    assert connected_monitors() == [Screen(0, 0, 1920, 1080)]
+    assert user32.contexts == [monitors_module.PER_MONITOR_AWARE_V2]
+
+
+def test_a_monitor_whose_scale_cannot_be_read_is_measured_unscaled(monkeypatch):
+    _windll(monkeypatch, _FakeUser32([(0, 0, 1920, 1080)]), _fake_shcore({}))
+    assert connected_monitors() == [Screen(0, 0, 1920, 1080)]
+
+
+@pytest.mark.property
+@given(
+    st.integers(-20_000, 20_000),
+    st.integers(-20_000, 20_000),
+    st.integers(1, 20_000),
+    st.integers(1, 20_000),
+    st.sampled_from([96, 120, 144, 168, 192, 288]),
+)
+def test_logical_divides_by_the_monitors_scale(left, top, width, height, dpi):
+    rect = Screen(left, top, left + width, top + height)
+    got, scale = logical(rect, dpi), dpi / 96
+    assert all(
+        abs(g * scale - v) <= scale / 2 + 1e-9
+        for g, v in zip(
+            (got.left, got.top, got.right, got.bottom), (rect.left, rect.top, rect.right, rect.bottom), strict=True
+        )
+    )
+    assert logical(rect, 0) == rect
+
+
+def test_windows_listing_no_monitor_is_a_warning_and_an_empty_list(monkeypatch, caplog):
+    user32 = _FakeUser32([], listed=0)
+    _windll(monkeypatch, user32, _fake_shcore({}))
+    with caplog.at_level(logging.WARNING, "bounty_board.ui.monitors"):
+        assert connected_monitors() == []
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING and "could not list the monitors" in record.getMessage()
+    assert user32.contexts[-1] == 1234
+
+
+@pytest.mark.parametrize("error", [AttributeError("no windll"), OSError("user32 unavailable")])
+def test_a_system_without_user32_is_a_warning_and_an_empty_list(monkeypatch, caplog, error):
+    _windll(monkeypatch, error=error)
+    with caplog.at_level(logging.WARNING, "bounty_board.ui.monitors"):
+        assert connected_monitors() == []
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING and str(error) in record.getMessage()

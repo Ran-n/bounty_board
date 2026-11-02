@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/09 15:08:55.992964 )
-[//]: # (+ Revised: 	2026/10/28 10:30:18.484251 )
+[//]: # (+ Revised: 	2026/11/02 08:40:56.835325 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -11,6 +11,10 @@ implement it fully, without asking anything. Work top to bottom unless an item
 says otherwise.
 
 Next item number: 17
+
+## Index
+
+(none yet)
 
 ## Adding an item
 
@@ -23,6 +27,8 @@ Next item number: 17
 - Number it with "Next item number" above, then increase that number. Numbers
   are IDs: never reused or renumbered.
 - File order is priority: the first item is the next one to do.
+- Keep the Index in file order: one `<n>. [title](#anchor)` line per item;
+  update it whenever an item is added, retitled, moved or deleted.
 - Screenshots go in `docs/todo/<n>-<slug>.png`, linked from the item.
 - Split anything bigger than one sitting into items that ship alone.
 
@@ -37,7 +43,8 @@ Next item number: 17
 6. For visible changes, run the app and check it in the states the item names.
 7. Update the listed docs; write the changelog line when committing.
 8. Tick every Done when line, with evidence.
-9. Delete the item and its screenshots; add follow-up work as new items.
+9. Delete the item, its Index line and its screenshots; add follow-up work as
+   new items.
 
 ## Template
 

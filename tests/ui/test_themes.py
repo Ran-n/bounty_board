@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.563122
-Revised: 2026/10/07 14:46:46.460632
+Revised: 2026/11/02 08:41:11.365605
 """
 
 from types import SimpleNamespace
@@ -122,4 +122,33 @@ def test_no_surface_is_darker_than_the_page_in_dark_themes(palette):
 @pytest.mark.parametrize("palette", PALETTES)
 def test_card_text_buttons_use_the_text_colour_with_an_accent_icon(palette):
     style = themes.material_theme(palette).text_button_theme.style
-    assert style.color == palette.fg and style.icon_color == palette.primary
+    assert style.color[ft.ControlState.DEFAULT] == palette.fg
+    assert style.icon_color[ft.ControlState.DEFAULT] == palette.primary
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("palette", PALETTES)
+def test_disabled_text_buttons_are_dimmed(palette):
+    """A plain ``color``/``icon_color`` in the TextButton theme applied to every state, so a disabled text button
+    (Mark all read, Send test, Detect...) looked exactly like an enabled one."""
+    style = themes.material_theme(palette).text_button_theme.style
+    for states in (style.color, style.icon_color):
+        assert isinstance(states, dict), "a plain value is the same colour in every state, disabled included"
+        disabled = states[ft.ControlState.DISABLED]
+        assert disabled != states[ft.ControlState.DEFAULT]
+        assert disabled == ft.Colors.with_opacity(0.38, palette.fg)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("palette", PALETTES)
+@pytest.mark.parametrize(
+    "kind", ["outlined_button_theme", "filled_button_theme", "elevated_button_theme", "icon_button_theme"]
+)
+def test_other_button_kinds_keep_materials_own_disabled_look(palette, kind):
+    """Only text buttons are themed; the other kinds must not get a one-colour style that hides disabled."""
+    theme = getattr(themes.material_theme(palette), kind, None)
+    style = getattr(theme, "style", None)
+    if style is None:
+        return
+    for value in (style.color, style.bgcolor, style.icon_color):
+        assert value is None or isinstance(value, dict) and ft.ControlState.DISABLED in value

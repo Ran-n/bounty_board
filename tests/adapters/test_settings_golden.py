@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:31:19.204574
-Revised: 2026/11/01 17:05:26.860452
+Revised: 2026/11/02 08:41:07.115098
 
 ``settings.json`` outlives app versions: the current format is pinned by a checked-in golden file built from a
-fixed ``Settings``, and a file written by 0.12.0 (before the open panels and the map camera were remembered)
-still loads, its values kept and the newer fields at their defaults.
+fixed ``Settings``, and files written by 0.12.0 (before the open panels and the map camera were remembered) and
+0.13.0 (before the Map's list of venues at one spot was remembered) still load, their values kept and the newer
+fields at their defaults.
 
 A deliberate format change rewrites ``golden/settings_current.json`` with ``BOUNTY_BOARD_UPDATE_GOLDEN=1``;
 review the diff, and add a golden file for the released version it replaces when that one isn't kept yet.
@@ -34,6 +35,7 @@ def _fixed() -> Settings:
     s.view.products.picked_picture = "https://example.test/products/op18-2.webp"
     s.view.map.center_latitude, s.view.map.center_longitude, s.view.map.zoom = 41.15, -8.61, 9.5
     s.view.map.selected = 3
+    s.view.map.shared_events, s.view.map.shared_stores = [3, 5], [41]
     s.view.alerts.open = [7]
     return s
 
@@ -73,3 +75,13 @@ def test_a_file_written_by_0_12_0_keeps_its_values_and_defaults_the_rest(tmp_pat
     assert (s.regions, s.remind_days_before, s.language, s.close_to_tray) == (["Europe", "Asia"], 7, "es", True)
     assert s.view.tab == "stores" and s.view.stores.open_details == [41, 42]
     assert s.view.regionals.expanded == [] and s.view.alerts.open == [] and s.view.map.zoom is None
+
+
+def test_a_file_written_by_0_13_0_keeps_its_values_and_defaults_the_rest(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_bytes((GOLDEN / "settings_0.13.0.json").read_bytes())
+    repo = JsonSettingsRepository(path)
+    s = repo.current
+    assert repo.load_error == ""
+    assert s.view.map.selected == 3 and s.view.map.zoom == 9.5 and s.view.alerts.open == [7]
+    assert s.view.map.shared_events == [] and s.view.map.shared_stores == []

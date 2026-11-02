@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 12:00:00.000000
-Revised: 2026/11/01 17:05:27.235307
+Revised: 2026/11/02 08:41:10.827419
 
 What the tabs leave open is remembered between runs (open histories, prizes and players on cards, expanded
 alerts, the picture picked on a product, the map's camera and open panel) and bounded to what still exists;
@@ -267,7 +267,7 @@ def test_the_store_radius_fields_use_the_catalog_unit(fake_page, services):
 def test_every_language_names_the_delivery_channels(language):
     """Channel ids (toast, email, telegram) were shown raw in every language."""
     names = catalog(language)["channel"]
-    assert set(names) == {"toast", "email", "telegram"} and all(names.values())
+    assert set(names) == {"toast", "email", "telegram", "players"} and all(names.values())
 
 
 def test_channel_label_translates_the_channel_and_keeps_where_it_went():
@@ -284,7 +284,7 @@ def test_a_test_result_names_the_channels_in_words(fake_page):
 
     deliveries = (Delivery("toast", True, ""), Delivery("telegram", False, "timed out"))
     result = DispatchResult(notification_ids=(), deliveries=deliveries)
-    show_test_result(fake_page, result, "nowhere")
+    show_test_result(fake_page, result, "nowhere", {})
     assert fake_page.show_dialog.call_args.args[0].content.value == "Some channels failed. Telegram: timed out"
 
 

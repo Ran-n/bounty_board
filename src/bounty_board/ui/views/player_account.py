@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/11/01 17:05:17.182744
+Revised: 2026/11/02 08:41:04.160563
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -17,7 +17,6 @@ from the TCG+ site. Tokens go to the OS credential store, never to a file.
 """
 
 import logging
-import threading
 from collections.abc import Callable
 
 import flet as ft
@@ -25,7 +24,7 @@ import flet as ft
 from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.ports.site import SourceError
-from bounty_board.application.ports.store_entries import Area, SignedOutError, SignInWindowError
+from bounty_board.application.ports.store_entries import SignedOutError, SignInWindowError
 from bounty_board.application.services import AppServices
 from bounty_board.application.store_entries import AccountTakenError
 from bounty_board.domain.players import Player
@@ -102,39 +101,32 @@ class AccountRows:
         self._token_open.discard(player.id)
         self._rerender()
         over = tk.app_area(self._page)
-        threading.Thread(target=self._sign_in_with_window, args=(player, over), name=WINDOW_THREAD, daemon=True).start()
+        run_off_ui(
+            self._page,
+            WINDOW_THREAD,
+            lambda: self._s.entries.sign_in_with_window(player.id, over),
+            lambda account, error: self._signed_in(player, account, error),
+            expected=(SignInWindowError, SignedOutError, AccountTakenError, SourceError, SecretVaultError),
+            label=f"TCG+ sign-in of player {player.id}",
+        )
 
-    def _sign_in_with_window(self, player: Player, over: Area | None) -> None:
-        """Worker thread: waits for the sign-in window, then hands the outcome to the page's event loop."""
-        account, problem = None, ""
-        try:
-            account = self._s.entries.sign_in_with_window(player.id, over)
-        except SignInWindowError as ex:
-            logger.warning("TCG+ sign-in window for player %d not shown: %s", player.id, ex)
-            problem = t("players.tcg_plus.window_failed")
-        except SignedOutError:
-            problem = t("players.tcg_plus.token_refused")
-        except AccountTakenError as ex:
-            problem = self._taken_text(player, ex)
-        except (SourceError, SecretVaultError) as ex:
-            logger.warning("TCG+ sign-in of player %d failed: %s", player.id, ex)
-            problem = t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
-        except Exception as ex:  # a bug: logged in full, and Sign in works again instead of staying greyed out
-            logger.exception("TCG+ sign-in of player %d failed", player.id)
-            problem = t("players.tcg_plus.failed", error=failure_text(ex, Source.TCG_PLUS))
+    def _sign_in_problem(self, player: Player, error: Exception) -> str:
+        if isinstance(error, SignInWindowError):
+            return t("players.tcg_plus.window_failed")
+        if isinstance(error, SignedOutError):
+            return t("players.tcg_plus.token_refused")
+        if isinstance(error, AccountTakenError):
+            return self._taken_text(player, error)
+        return t("players.tcg_plus.failed", error=failure_text(error, Source.TCG_PLUS))
 
-        async def show() -> None:
-            self._waiting = None
-            if problem:
-                tk.show_message(self._page, problem, error=True)
-            elif account is not None:
-                tk.show_message(self._page, _done_text(player, account))
-            self._rerender()
-
-        try:
-            self._page.run_task(show)
-        except RuntimeError as ex:  # the window closed meanwhile
-            logger.info("TCG+ sign-in of player %d not shown: window already closed (%s)", player.id, ex)
+    def _signed_in(self, player: Player, account: TcgPlusAccount | None, error: Exception | None) -> None:
+        """On the page's loop: say how the sign-in window ended."""
+        self._waiting = None
+        if error is not None:
+            tk.show_message(self._page, self._sign_in_problem(player, error), error=True)
+        elif account is not None:
+            tk.show_message(self._page, _done_text(player, account))
+        self._rerender()
 
     def _cancel_window(self) -> None:
         self._s.entries.close_sign_in_window()  # the worker then clears the waiting state

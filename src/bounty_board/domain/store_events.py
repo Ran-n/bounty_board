@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.612163
-Revised: 2026/10/09 12:59:38.498583
+Revised: 2026/11/02 08:41:02.629747
 
 Store events: tournaments local game stores list on Bandai TCG+ (Store
 Tournaments, Store Championships, Extra Grand Battles for stores, ...).
@@ -157,6 +157,13 @@ def _when(moment: dt.datetime | None) -> str:
     return f"{_WEEKDAYS[moment.weekday()]} {moment.day:02d} {_MONTHS[moment.month - 1]} {moment:%Y %H:%M}"
 
 
+def _local(moment: dt.datetime | None) -> dt.datetime | None:
+    """``moment`` on this PC's clock, as the registration opening alert shows it.
+
+    ``starts_at`` stays on the store's own clock, as that alert shows it."""
+    return None if moment is None else moment.astimezone()
+
+
 def _yes_no(value: bool) -> str:
     return _YES if value else _NO
 
@@ -168,7 +175,7 @@ STORE_EVENT_FIELDS: dict[str, Callable[[StoreEvent], str]] = {
     "entry_fee": lambda e: _fee(e.entry_fee),
     "capacity": lambda e: "" if e.capacity is None else str(e.capacity),
     "lottery": lambda e: _yes_no(e.lottery),
-    "registration_opens_at": lambda e: _when(e.registration_opens_at),
+    "registration_opens_at": lambda e: _when(_local(e.registration_opens_at)),
     "cancelled": lambda e: _yes_no(e.cancelled),
 }
 """Tracked fields and their stored form; a change is recorded when that form changes.

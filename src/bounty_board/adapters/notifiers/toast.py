@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.083079
-Revised: 2026/11/01 17:05:13.440958
+Revised: 2026/11/02 08:40:58.146168
 
 Windows toast notifications through the WinRT API, driven by PowerShell.
 
@@ -19,11 +19,14 @@ typographic quotes (‘ ’ ‚ ‛) as string delimiters, so a product named
 import html
 import logging
 import os
+import re
 import subprocess  # nosec B404 -- fixed argument list, no shell
 import sys
+from pathlib import Path
 
 from bounty_board.application.ports.notify import Message, NotifyError
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.web_links import is_web_link
 from bounty_board.i18n import t
 
 logger = logging.getLogger("bounty_board.adapters.notifiers.toast")
@@ -31,6 +34,10 @@ logger = logging.getLogger("bounty_board.adapters.notifiers.toast")
 POWERSHELL_APP_ID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
 MAX_LINES = 4
 MAX_BODY = 250
+
+_XML_INVALID = re.compile("[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+"""Characters XML 1.0 can't carry (control characters, lone surrogates, U+FFFE/U+FFFF): ``LoadXml`` refuses the
+whole toast over one, and ``html.escape`` leaves them alone."""
 
 XML_VARIABLE = "BOUNTY_BOARD_TOAST_XML"
 _SCRIPT = """
@@ -59,10 +66,12 @@ class ToastNotifier:
         script = _SCRIPT.format(variable=XML_VARIABLE, app=POWERSHELL_APP_ID)
         try:
             result = self._run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                [powershell_path(), "-NoProfile", "-NonInteractive", "-Command", script],
                 env={**os.environ, XML_VARIABLE: toast_xml(message)},
                 capture_output=True,
                 text=True,
+                encoding=_console_encoding(),
+                errors="replace",  # PowerShell's stderr is in the console code page: a strict decode raised
                 timeout=30,
                 check=False,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -78,14 +87,39 @@ class ToastNotifier:
         logger.info("toast shown: %s", message.title)
 
 
+def powershell_path() -> str:
+    """Windows PowerShell by absolute path (a ``powershell`` earlier on PATH would run instead); the bare name
+    when the system folder is unknown or lacks it."""
+    root = os.environ.get("SYSTEMROOT")
+    if root:
+        exe = Path(root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        if exe.is_file():
+            return str(exe)
+    logger.warning("Windows PowerShell not found in the system folder; relying on PATH")
+    return "powershell"
+
+
+def _console_encoding() -> str:
+    """The code page PowerShell writes its output in (the OEM one on Windows), utf-8 elsewhere."""
+    return "oem" if sys.platform == "win32" else "utf-8"
+
+
+def _xml_text(text: str) -> str:
+    return html.escape(_XML_INVALID.sub("", text))
+
+
 def toast_xml(message: Message) -> str:
     lines = list(message.headlines[:MAX_LINES])
     if len(message.headlines) > MAX_LINES:
         lines.append(t("notify.more", count=len(message.headlines) - MAX_LINES))
     body = "\n".join(lines)[:MAX_BODY]
-    launch = f' activationType="protocol" launch="{html.escape(message.link)}"' if message.link else ""
+    link = message.link
+    if link and not is_web_link(link):  # a toast click hands the link to Windows, whatever its scheme
+        logger.warning("toast without its link: it is not an http(s) address")  # never the link itself
+        link = ""
+    launch = f' activationType="protocol" launch="{_xml_text(link)}"' if link else ""
     return (
         f'<toast{launch}><visual><binding template="ToastGeneric">'
-        f"<text>{html.escape(message.title)}</text><text>{html.escape(body)}</text>"
+        f"<text>{_xml_text(message.title)}</text><text>{_xml_text(body)}</text>"
         "</binding></visual></toast>"
     )

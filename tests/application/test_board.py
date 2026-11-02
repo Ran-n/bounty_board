@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.481123
-Revised: 2026/11/01 17:05:20.752572
+Revised: 2026/11/02 08:41:07.675913
 """
 
 import datetime as dt
@@ -160,3 +160,24 @@ def test_removed_events_are_hidden_unless_asked_for(wired, clock):
     removed, today = replace(view, removed_at=clock()), wired.board.today()
     assert filter_regionals([removed], RegionalFilter(), today) == []
     assert filter_regionals([removed], RegionalFilter(show_removed=True), today) == [removed]
+
+
+def test_every_view_flags_new_and_changed_the_same_way(wired, clock):
+    from bounty_board.application.board import RECENT, StoreEventView
+    from bounty_board.application.products import ProductView
+    from tests.fakes import product, store_event
+
+    now = clock()
+    fresh, stale = now - RECENT, now - RECENT - dt.timedelta(seconds=1)
+    event = store_event()
+    for first_seen, changed, new, edited in [
+        (fresh, fresh, True, True),
+        (stale, stale, False, False),
+        (stale, None, False, False),
+    ]:
+        store_view = StoreEventView(event, None, False, first_seen, None, changed)
+        product_view = ProductView(1, product(), first_seen, changed, announced=True)
+        assert (store_view.is_new(now), store_view.is_changed(now)) == (new, edited)
+        assert (product_view.is_new(now), product_view.is_changed(now)) == (new, edited)
+    unannounced = ProductView(1, product(), fresh, None, announced=False)
+    assert not unannounced.is_new(now)

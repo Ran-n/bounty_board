@@ -7,6 +7,7 @@
     "delete": "Supprimer",
     "open_in_browser": "Ouvrir dans le navigateur",
     "browser_failed": "Impossible d'ouvrir {browser}. Ouvert dans le navigateur par défaut.",
+    "link_refused": "Ce lien n'a pas été ouvert : ce n'est pas une adresse web.",
     "copied": "{what} : copié",
     "copy_what": "Copier : {what_lower}",
     "labelled": "{label} : {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Bureau",
     "email": "E-mail",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Joueurs"
   },
   "date": {
     "weekdays": "lundi,mardi,mercredi,jeudi,vendredi,samedi,dimanche",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} produit", "other": "{count} produits"},
-    "places": {"one": "{count} lieu", "other": "{count} lieux"},
     "events": {"one": "{count} événement", "other": "{count} événements"},
     "tournaments": {"one": "{count} tournoi", "other": "{count} tournois"},
     "store_events": {"one": "{count} événement en boutique", "other": "{count} événements en boutique"},
@@ -182,6 +183,10 @@
       "refused": "Le serveur de messagerie a refusé le message. Les détails sont dans le journal.",
       "bad_message": "Le message n'a pas pu être construit : une adresse e-mail ou l'objet contient des caractères qu'un e-mail ne peut pas porter. Vérifiez les adresses dans Paramètres → E-mail.",
       "no_account": "aucun compte email configuré (Paramètres → Email : De et serveur SMTP)"
+    },
+    "photo": {
+      "unavailable": "L'image n'a pas pu être téléchargée. Les détails sont dans le journal.",
+      "unreadable": "L'image n'a pas pu être lue. Les détails sont dans le journal."
     },
     "telegram": {
       "unreadable": "Impossible de lire le jeton du bot Telegram dans le Gestionnaire d'identification de Windows.",
@@ -462,8 +467,7 @@
     "no_match": "Aucun événement en boutique ne correspond à ces filtres.",
     "radius": "À {km} km max.",
     "radius_reset": "Revenir à {km} km, le rayon des Paramètres",
-    "searching": "Recherche sur TCG+…",
-    "next": "prochain {when} · {events}"
+    "searching": "Recherche sur TCG+…"
   },
   "map": {
     "store_events": "Événements en boutique",
@@ -477,8 +481,9 @@
     "show_all": "Afficher tous les repères",
     "home": "Domicile : {place}",
     "tba": "À CONF.",
-    "from_day": "dès le {day} · {events}",
     "more": {"one": "+{count} autre", "other": "+{count} autres"},
+    "tiles_unavailable": "Tuiles de la carte indisponibles : vérifiez la connexion.",
+    "shared_title": {"one": "{count} lieu à cet endroit", "other": "{count} lieux à cet endroit"},
     "home_set": "Domicile fixé ici. Les distances et les événements en boutique partent désormais de ce point."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Ouvrir le lien",
     "marked_read": {"one": "{count} alerte marquée comme lue.", "other": "{count} alertes marquées comme lues."},
     "no_channel": "Enregistré, mais aucun canal n'est activé. Activez-en un dans Paramètres.",
+    "player_number": "joueur #{id}",
     "some_failed": "Certains canaux ont échoué. {failures}",
     "test_sent": "Test envoyé via : {channels}",
     "delivered": "Remis"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Enregistré",
+    "save_error": "Impossible d'enregistrer le réglage : {error}",
     "whole_number": "Saisissez un nombre entier de {low} à {high}",
     "reset": "Le fichier de paramètres était illisible et a été réinitialisé (copie : {backup}).",
     "reset_unmoved": "Le fichier de paramètres était illisible et a été réinitialisé ; il n'a pas pu être mis de côté en copie, le prochain enregistrement le remplacera.",
+    "locked": "Le fichier de paramètres était verrouillé par un autre programme au démarrage : les valeurs par défaut sont utilisées et les modifications ne peuvent pas être enregistrées avant un redémarrage. Votre fichier reste tel quel.",
+    "locked_save": "le fichier de paramètres était verrouillé au démarrage ; redémarrez l'application pour enregistrer",
     "remind_before": "Rappel avant",
     "appearance": {
       "title": "Apparence",

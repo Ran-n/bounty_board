@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/11/01 17:05:16.018484
+Revised: 2026/11/02 08:41:01.647767
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -307,12 +307,13 @@ def _page_detail(heading: str, page: EventPage, extra: Sequence[str] = ()) -> st
 
 
 def ended_on(dates: str, today: dt.date) -> dt.date | None:
-    """Last day of ``dates`` when that is ``today`` or earlier; ``None`` if still running, open-ended or unreadable.
+    """Last day of ``dates`` when it is before ``today``; ``None`` if still running (its last day is still on),
+    open-ended or unreadable.
 
     To the month when the text names no days ("Sep – Oct, 2026", as event pages often say): those pages used to
     be reported as removed, behind the removals switch, when they had simply ended."""
     period = parse_period(dates)
-    return period.end if period and period.end is not None and period.end <= today else None
+    return period.end if period and period.has_ended(today) else None
 
 
 def _explained(alert: Alert, why: str) -> Alert:

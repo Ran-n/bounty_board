@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.826168
-Revised: 2026/10/06 11:06:25.826168
+Revised: 2026/11/02 08:40:59.019528
 
 Persistence for store events (Bandai TCG+), their stores and change history.
 """
 
 import datetime as dt
+import logging
+import re
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -19,6 +21,10 @@ from bounty_board.domain.events import FieldChange
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.pricing import Money
 from bounty_board.domain.store_events import StoredStoreEvent, StoreEvent, TrackedStoreEvent
+
+logger = logging.getLogger("bounty_board.adapters.sqlite.repositories.store_events")
+
+_OFFSET = re.compile(r"([+-])(\d{2}):(\d{2})")
 
 
 class SqlStoreEventStore:
@@ -87,7 +93,7 @@ class SqlStoreEventStore:
 
 
 def _event(row: StoreEventRow, store: StoreRow) -> StoreEvent:
-    zone = ZoneInfo(row.timezone)
+    zone = _zone(row.timezone)
     has_place = row.latitude is not None and row.longitude is not None
     has_fee = row.fee_minor is not None and row.fee_currency is not None
     return StoreEvent(
@@ -129,7 +135,26 @@ def _values(event: StoreEvent) -> dict[str, object]:
 
 
 def _zone_name(moment: dt.datetime) -> str:
+    """The clock ``moment`` is on: an IANA name, else its fixed UTC offset ("+05:30"; "UTC" for none)."""
     zone = moment.tzinfo
     if isinstance(zone, ZoneInfo):
         return zone.key
-    return "UTC"
+    offset = moment.utcoffset()
+    if offset is None:
+        logger.warning("store event time without a time zone stored as UTC")
+        return "UTC"
+    minutes = round(offset.total_seconds() / 60)
+    if not minutes:
+        return "UTC"
+    sign, minutes = ("-" if minutes < 0 else "+"), abs(minutes)
+    return f"{sign}{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _zone(name: str) -> dt.tzinfo:
+    """The clock ``_zone_name`` stored."""
+    offset = _OFFSET.fullmatch(name)
+    if offset is None:
+        return ZoneInfo(name)
+    sign, hours, minutes = offset.groups()
+    delta = dt.timedelta(hours=int(hours), minutes=int(minutes))
+    return dt.timezone(-delta if sign == "-" else delta)

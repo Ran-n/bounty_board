@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 00:26:30.821508
-Revised: 2026/10/28 10:35:13.526635
+Revised: 2026/11/02 08:40:59.772927
 
 ``BrowserCatalog`` from the registry: the browsers Windows lists under
 ``SOFTWARE\\Clients\\StartMenuInternet`` (where its own "Default apps" page finds
@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
+from bounty_board.domain.web_links import is_web_link
 
 logger = logging.getLogger("bounty_board.adapters.windows.browsers")
 
@@ -50,6 +51,11 @@ class RegistryBrowsers:
         return list(found.values())
 
     def launch(self, browser: InstalledBrowser, url: str) -> None:
+        if not is_web_link(url):  # "-flag" would be read by the browser as an option, "file:" opens local files
+            logger.warning(
+                "refusing to open a link that isn't http(s) in %s", browser.name
+            )  # never the link: logs go into diagnostics
+            raise BrowserLaunchError(browser.name, "not an http(s) link")
         try:
             # A list, never a shell string: the URL can't become part of a command.
             self._popen([str(browser.executable), url], close_fds=True, creationflags=DETACHED)

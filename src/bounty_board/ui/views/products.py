@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/11/01 17:05:17.553694
+Revised: 2026/11/02 08:41:04.377631
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -26,7 +26,6 @@ line under the filters says when it was last read, or why that failed.
 
 import datetime as dt
 import logging
-import threading
 
 import flet as ft
 
@@ -40,10 +39,14 @@ from bounty_board.domain.products import PRODUCT_CATEGORIES, category_label
 from bounty_board.i18n import t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.background import run_off_ui
 from bounty_board.ui.formatting import relative_time, shorten
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.product_page import ProductPageContext, product_badges, product_page, release_text
+
+DETAILS_THREAD = "bounty-board-product-page"
+PICTURES_THREAD = "bounty-board-product-pictures"
 
 logger = logging.getLogger("bounty_board.ui.views.products")
 
@@ -238,36 +241,32 @@ class ProductsView:
 
     def _read_details(self, product_id: int, link: str) -> None:
         self._loading.add(link)
-        threading.Thread(
-            target=self._fetch_details, args=(product_id, link), name="bounty-board-product-page", daemon=True
-        ).start()
+        run_off_ui(
+            self._page,
+            DETAILS_THREAD,
+            lambda: self._s.products.details(link).pictures,
+            lambda pictures, error: self._details_read(product_id, link, pictures or (), error),
+            expected=(SourceError,),
+            label=f"product page {link}",
+        )
 
-    def _fetch_details(self, product_id: int, link: str) -> None:
-        """Worker thread: reads the product's page, then hands the result to the page's event loop."""
-        problem, pictures = "", ()
-        try:
-            pictures = self._s.products.details(link).pictures
-        except SourceError as ex:
-            logger.info("product page %s not read: %s", link, ex)
-            problem = failure_text(ex, Source.OFFICIAL_SITE)
-        except Exception as ex:  # a bug: logged in full, and the page says so instead of reading forever
-            logger.exception("product page %s failed", link)
-            problem = failure_text(ex, Source.OFFICIAL_SITE)
-
-        async def show() -> None:
-            self._loading.discard(link)
-            if problem:
-                self._failed[link] = problem
-            if self._open == product_id:
-                self._render()
-                self._page.update()
-
-        try:
-            self._page.run_task(show)
-        except RuntimeError as ex:  # the window closed meanwhile
-            logger.info("product page %s not shown: window already closed (%s)", link, ex)
-            return
-        self._s.product_pictures.save(pictures)  # shown from the site now, from the copy next time
+    def _details_read(self, product_id: int, link: str, pictures: tuple[str, ...], error: Exception | None) -> None:
+        """On the page's loop: show the page read, or why it could not be; then save its pictures (a thread of
+        their own: shown from the site now, from the copy next time)."""
+        self._loading.discard(link)
+        if error is not None:
+            self._failed[link] = failure_text(error, Source.OFFICIAL_SITE)
+        if self._open == product_id:
+            self._render()
+            self._page.update()
+        if error is None:
+            run_off_ui(
+                self._page,
+                PICTURES_THREAD,
+                lambda: self._s.product_pictures.save(pictures),
+                lambda _result, _error: None,
+                label=f"saving the pictures of product page {link}",
+            )
 
     def _pick(self, url: str) -> None:
         self._picked = url
@@ -336,7 +335,7 @@ class ProductsView:
         s.view.products.picked_picture = self._picked if self._open is not None else ""
 
     def _save(self) -> None:
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
 
     def _filtered(self) -> None:
         self._save()

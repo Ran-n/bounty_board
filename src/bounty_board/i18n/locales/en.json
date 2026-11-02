@@ -7,6 +7,7 @@
     "delete": "Delete",
     "open_in_browser": "Open in browser",
     "browser_failed": "Couldn't open {browser}. Opened in the default browser instead.",
+    "link_refused": "This link was not opened: it is not a web address.",
     "copied": "{what} copied",
     "copy_what": "Copy {what_lower}",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Desktop",
     "email": "Email",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Players"
   },
   "date": {
     "weekdays": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} product", "other": "{count} products"},
-    "places": {"one": "{count} place", "other": "{count} places"},
     "events": {"one": "{count} event", "other": "{count} events"},
     "tournaments": {"one": "{count} tournament", "other": "{count} tournaments"},
     "store_events": {"one": "{count} store event", "other": "{count} store events"},
@@ -182,6 +183,10 @@
       "refused": "The mail server refused the message. The details are in the log.",
       "bad_message": "The message couldn't be built: an email address or the subject has characters an email can't carry. Check the addresses in Settings → Email.",
       "no_account": "no email account set up (Settings → Email: From and SMTP host)"
+    },
+    "photo": {
+      "unavailable": "The picture couldn't be downloaded. The details are in the log.",
+      "unreadable": "The picture couldn't be read. The details are in the log."
     },
     "telegram": {
       "unreadable": "The Telegram bot token couldn't be read from Windows Credential Manager.",
@@ -462,8 +467,7 @@
     "no_match": "No store events match these filters.",
     "radius": "Within {km} km",
     "radius_reset": "Back to {km} km, the radius in Settings",
-    "searching": "Searching TCG+…",
-    "next": "next {when} · {events}"
+    "searching": "Searching TCG+…"
   },
   "map": {
     "store_events": "Store events",
@@ -477,8 +481,9 @@
     "show_all": "Show every pin",
     "home": "Home: {place}",
     "tba": "TBA",
-    "from_day": "from {day} · {events}",
     "more": {"one": "+{count} more", "other": "+{count} more"},
+    "tiles_unavailable": "Map tiles unavailable: check the connection.",
+    "shared_title": {"one": "{count} venue at this spot", "other": "{count} venues at this spot"},
     "home_set": "Home set here. Distances and store events now start from this point."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Open link",
     "marked_read": {"one": "Marked {count} alert as read.", "other": "Marked {count} alerts as read."},
     "no_channel": "Logged, but no channel is enabled. Turn one on in Settings.",
+    "player_number": "player #{id}",
     "some_failed": "Some channels failed. {failures}",
     "test_sent": "Test sent on: {channels}",
     "delivered": "Delivered"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Saved",
+    "save_error": "Could not save the setting: {error}",
     "whole_number": "Enter a whole number from {low} to {high}",
     "reset": "Settings file was unreadable and has been reset (backup: {backup}).",
     "reset_unmoved": "Settings file was unreadable and has been reset; it couldn't be set aside as a backup, so the next save replaces it.",
+    "locked": "The settings file was locked by another program at start-up: defaults are in use and changes can't be saved until a restart. Your file is left as it was.",
+    "locked_save": "the settings file was locked at start-up; restart the app to save",
     "remind_before": "Remind before",
     "appearance": {
       "title": "Appearance",

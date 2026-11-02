@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/11/01 17:05:23.777267
+Revised: 2026/11/02 08:41:10.608998
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
@@ -19,7 +19,7 @@ from bounty_board.application.board import StoreEventView
 from bounty_board.ui.shell import MAP_TAB, Shell
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.map import FOCUS_ZOOM, MapView
-from bounty_board.ui.views.map_stores import store_panel, store_places
+from bounty_board.ui.views.map_stores import store_label, store_panel, store_places, store_summary
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.store_bits import store_badges
 from bounty_board.ui.views.store_details import EventDetails
@@ -109,23 +109,36 @@ def test_tapping_a_store_pin_opens_its_panel(fake_page, services, stocked):
     assert not view._panel.visible
 
 
-def test_store_pins_are_always_labelled(fake_page, services, stocked):
+def test_store_pins_are_labelled_with_the_store_and_its_next_day(fake_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(fake_page, services)
     view.refresh()
-    labels = [t for m in store_markers(view) for t in texts(m.content)]
-    assert "Dragon Cards" in labels and any(t.startswith("next 10 OCT 17:00") for t in labels)
+    zoom_map(view, 14, NEAR.latitude, NEAR.longitude)
+    dragon = next(m for m in store_markers(view) if "Dragon Cards" in m.content.content.tooltip)
+    assert texts(dragon.content) == ["Dragon Cards · 10 OCT +1"]  # its second event counted
+    assert dragon.content.content.tooltip == "Dragon Cards · 10 OCT 17:00 · 2 events"
+    assert any(isinstance(c, ft.Icon) and c.icon == ft.Icons.STOREFRONT for c in walk(dragon.content))
 
 
-def test_store_places_show_as_compact_store_pins_zoomed_out(fake_page, services, stocked):
+def test_a_long_store_name_is_cut_on_the_label_but_whole_in_the_tooltip(services, stocked):
+    [dragon, _] = store_places(services.board.store_events(), services.board.now(), None)
+    long = tuple(replace(v, event=replace(v.event, store_name="The Very Long Name Card Shop")) for v in dragon)
+    assert store_label(long) == "The Very Long Name… · 10 OCT"
+    assert store_summary(long).startswith("The Very Long Name Card Shop · ")
+    assert store_label(dragon) == "Dragon Cards · 10 OCT"
+
+
+def test_store_places_share_a_store_pin_zoomed_out(fake_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(fake_page, services)
     view.refresh()
     zoom_map(view, 2)  # Dragon Cards and Hobby Port share a spot this far out
     [shared] = store_markers(view)
-    assert texts(shared.content) == ["2"]
     assert any(isinstance(c, ft.Icon) and c.icon == ft.Icons.STOREFRONT for c in walk(shared.content))
-    assert "Dragon Cards · 10 OCT" in shared.content.content.tooltip
+    assert shared.content.content.tooltip.splitlines() == [
+        "Dragon Cards · 10 OCT 17:00 · 2 events",
+        "Hobby Port · 10 OCT 17:00",
+    ]
 
 
 def test_stores_map_button_focuses_the_store_in_the_app(fake_page, services, stocked):
@@ -241,3 +254,25 @@ def test_an_event_without_a_countdown_fee_or_places_has_no_badges_row():
     body = _panel(_view(event=quiet))
     assert not any(isinstance(c, ft.Row) and c.spacing == 6 for c in walk(ft.Column(body)))  # the badges row
     assert store_badges(quiet) == []
+
+
+@pytest.mark.regression
+def test_two_stores_on_one_spot_list_in_the_panel(fake_page, services, stocked, wired):
+    """Stores in one mall merged at every zoom and no tap reached either panel: the pin zoomed, then did nothing."""
+    wired.store_source.returns(
+        store_event(1, store_id=7, where=NEAR),
+        store_event(4, store_id=30, store_name="Hobby Port", where=NEAR),
+    )
+    wired.stores.update()
+    services.settings.update(lambda s: setattr(s.view.map, "stores", True))
+    view = MapView(fake_page, services)
+    view.refresh()
+    zoom_map(view, 12)
+    (shared,) = store_markers(view)
+    fake_page.run_task.reset_mock()
+    tap(shared)
+    fake_page.run_task.assert_not_called()
+    rows = [c for c in walk(view._panel) if isinstance(c, ft.ListTile)]
+    assert len(rows) == 2 and "2 venues at this spot" in texts(view._panel)
+    next(r for r in rows if "Hobby Port" in r.title.value).on_click(None)
+    assert view._selected_store == 30 and "Hobby Port" in texts(view._panel)

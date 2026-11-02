@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:40:35.240669
-Revised: 2026/10/09 15:48:41.684622
+Revised: 2026/11/02 08:41:02.407010
 
 Products: boosters, decks and other goods listed on the official site's
 product page, with their release date and price.
@@ -87,6 +87,19 @@ class TrackedProduct:
     last_changed_at: dt.datetime | None
     announced: bool = False
     """It was news when first seen (see ``is_announcement``)."""
+
+
+RELEASE_GRACE_DAYS = 3
+"""A release day alert is still sent this many days late (the PC was off on the day)."""
+
+
+def release_alert_due(release: dt.date, today: dt.date, seen: dt.date) -> bool:
+    """Whether the release day alert of a product out on ``release`` is due ``today``.
+
+    Due on the day and, as a catch-up, for ``RELEASE_GRACE_DAYS`` after it, but only for a product the app knew
+    (``seen``: the day it was first listed) before it came out: one first read after the fact is no news.
+    """
+    return 0 <= (today - release).days <= RELEASE_GRACE_DAYS and seen <= release
 
 
 def is_announcement(product: Product, previous_read: dt.date, today: dt.date) -> bool:

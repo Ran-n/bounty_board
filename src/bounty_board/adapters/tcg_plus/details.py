@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:41:14.517620
-Revised: 2026/10/27 12:11:17.732487
+Revised: 2026/11/02 08:40:59.346906
 
 ``StoreEventDetailSource`` for Bandai TCG+: the event page its own app and
 site show, read without an account.
@@ -22,19 +22,20 @@ import json
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
 from bounty_board.adapters.official_site.client import SiteClient
-from bounty_board.adapters.tcg_plus.account import API_URL
+from bounty_board.adapters.tcg_plus.account import API_BASE_URL
 from bounty_board.adapters.tcg_plus.parser import clean_text, key_words, moment, whole_number
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange, StoreEventDetails
 
 logger = logging.getLogger("bounty_board.adapters.tcg_plus.details")
 
-EVENT_URL = API_URL + "/user/event/{}"
-MASTER_URL = API_URL + "/masterdata"
+EVENT_URL = API_BASE_URL + "/user/event/{}"
+MASTER_URL = API_BASE_URL + "/masterdata"
 
 STATUSES = {
     11: EventStatus.ACCEPTING,
@@ -55,6 +56,8 @@ LOGGED_FIELDS = {
     "streetAddress": "address",
 }
 """TCG+ change log item names the app has a name for."""
+MASTER_RETRY_S = 300.0
+"""After the master data could not be read, how long before the next detail page tries it again."""
 
 
 class TcgPlusEventDetails:
@@ -63,7 +66,12 @@ class TcgPlusEventDetails:
         self._formats: dict[int, str] = {}
         self._unnamed: set[int] = set()
         """Format IDs the last master data read had no name for, so they don't read it again."""
+        self._master_failed_at: float | None = None
+        """When the last master data read failed (``time.monotonic``); no new read is tried for ``MASTER_RETRY_S``."""
         self._lock = threading.Lock()
+        """Guards the state above only; never held across a network read."""
+        self._reading: threading.Event | None = None
+        """The master data read in flight, if any, as an event that is set when it ends: no two reads at once."""
 
     def details(self, event_id: int) -> StoreEventDetails:
         body = self._json(EVENT_URL.format(event_id), f"event {event_id}")
@@ -72,21 +80,56 @@ class TcgPlusEventDetails:
     def _format_names(self, ids: list[int]) -> tuple[str, ...]:
         """Names of the formats with these IDs, reading the master data the first time one is unknown (once per
         ID: one it had no name for stays left out until a new format turns up)."""
+        self._ensure_formats(ids)
         with self._lock:
-            if any(i not in self._formats and i not in self._unnamed for i in ids):
-                self._read_formats(ids)
             missing = [i for i in ids if i not in self._formats]
             if missing:
                 logger.warning("TCG+ formats %s have no name in the master data; left out", missing)
             return tuple(self._formats[i] for i in ids if i in self._formats)
 
-    def _read_formats(self, wanted: list[int]) -> None:
-        try:
-            self._formats = parse_format_names(self._json(MASTER_URL, "master data"))
-        except SourceError as ex:
-            logger.warning("TCG+ format names unreadable, formats left out: %s", ex)
+    def _ensure_formats(self, ids: list[int]) -> None:
+        """Read the master data when one of ``ids`` is unknown, outside the lock (the read is retried and can take
+        a while): one read at a time, the others needing it wait for that one's end, and those that don't go on."""
+        while True:
+            with self._lock:
+                if not self._unknown(ids) or self._backing_off():
+                    return
+                reading = self._reading
+                mine = reading is None
+                if mine:
+                    reading = self._reading = threading.Event()
+            if not mine:
+                reading.wait()
+                continue  # its answer, or its failure's back-off, decides whether there is more to read
+            try:
+                self._read_formats(ids)
+            finally:  # also on a bug: the waiting ones must not wait for ever
+                with self._lock:
+                    self._reading = None
+                reading.set()
             return
-        self._unnamed = (self._unnamed | set(wanted)) - self._formats.keys()
+
+    def _unknown(self, ids: list[int]) -> bool:
+        return any(i not in self._formats and i not in self._unnamed for i in ids)
+
+    def _backing_off(self) -> bool:
+        """Whether the master data failed so recently that every detail page asking again would only wait for it."""
+        failed = self._master_failed_at
+        return failed is not None and time.monotonic() - failed < MASTER_RETRY_S
+
+    def _read_formats(self, wanted: list[int]) -> None:
+        """Read the master data (no lock held) and publish what it says, or the failure's back-off, under the lock."""
+        try:
+            formats = parse_format_names(self._json(MASTER_URL, "master data"))
+        except SourceError as ex:
+            with self._lock:
+                self._master_failed_at = time.monotonic()
+            logger.warning("TCG+ format names unreadable, formats left out for %d s: %s", MASTER_RETRY_S, ex)
+            return
+        with self._lock:
+            self._formats = formats
+            self._master_failed_at = None
+            self._unnamed = (self._unnamed | set(wanted)) - formats.keys()
 
     def _json(self, url: str, what: str) -> dict[str, Any]:
         text = self._client.fetch(url)

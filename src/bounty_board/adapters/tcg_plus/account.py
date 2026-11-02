@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/10/28 10:30:18.537394
+Revised: 2026/11/02 08:40:59.236805
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -22,9 +22,11 @@ then drives:
 Every call carries the API version the site's script asks for
 (``X-Accept-Version: v1``). Since October 2026 TCG+ only routes the withdraw
 call for that version: without it, the answer is a 404 "no route". A cancel
-tries the event's ID, then the entry's own ``id`` from the entry list (next
-to the event's ``event_id``); when neither has a route, the user is sent to
-the TCG+ page to cancel there.
+tries the entry's own ``id`` from the entry list (next to the event's ``event_id``)
+first, then the event's ID; when neither has a route, the user is sent to the TCG+ page to cancel there. An ID
+that belongs to another entry (an entry ``id`` equal to another entry's ``event_id``, or the event's ID equal
+to another entry's own ``id``) is never used, so a cancel can't withdraw the wrong entry. Reads (GET) that
+failed for a moment are tried again (``http_retry``); writes are sent once.
 
 The token travels in the ``X-Authentication`` header. It is a JWT whose
 payload names the Bandai Namco ID (``bnid.userID``), read without checking
@@ -51,8 +53,9 @@ from typing import Any
 
 import httpx
 
+from bounty_board.adapters import http_retry
 from bounty_board.adapters.http_errors import one_line
-from bounty_board.adapters.official_site.client import USER_AGENT
+from bounty_board.adapters.http_identity import USER_AGENT
 from bounty_board.adapters.tcg_plus import refusals
 from bounty_board.adapters.tcg_plus.parser import clean_text, moment, whole_number
 from bounty_board.adapters.tcg_plus.source import ONE_PIECE_EN
@@ -71,12 +74,14 @@ from bounty_board.domain.store_entries import (
 
 logger = logging.getLogger("bounty_board.adapters.tcg_plus.account")
 
-API_URL = "https://api.bandai-tcg-plus.com/api"
+API_BASE_URL = "https://api.bandai-tcg-plus.com/api"
 AUTH_HEADER = "X-Authentication"
 VERSION_HEADERS = {"X-Accept-Version": "v1"}
 """The API version the site's script asks for with every call; some routes (the withdraw) exist only in it."""
 CANCEL_REASON = 4
 """What the TCG+ site sends when a player cancels their own entry."""
+BLOCKED_STATUSES = {403, 429}
+"""Answers that, without JSON, come from TCG+'s firewall or rate limit rather than its API."""
 WAITING_LIST = "alternate winning"
 ENTRIES_PAGE = 100
 MAX_ENTRY_PAGES = 5
@@ -189,11 +194,8 @@ class TcgPlusAccounts:
         return EntryResult(EntryOutcome.WAITLISTED if waiting else EntryOutcome.REGISTERED)
 
     def cancel(self, token: str, event_id: int) -> EntryResult:
-        result = self._withdraw(token, event_id)
-        if result is not None:
-            return result
-        for entry_id in self._entry_ids(token, event_id):
-            result = self._withdraw(token, entry_id)
+        for target in self._cancel_targets(token, event_id):
+            result = self._withdraw(token, target)
             if result is not None:
                 return result
         logger.warning("TCG+ event %d: no cancel route for any of its IDs; cancel on the site", event_id)
@@ -215,15 +217,29 @@ class TcgPlusAccounts:
             return None
         return EntryResult(EntryOutcome.CANCELLED)
 
-    def _entry_ids(self, token: str, event_id: int) -> list[int]:
-        """The event's entry's own ``id`` on the entry list, when it differs from the event's.
+    def _cancel_targets(self, token: str, event_id: int) -> list[int]:
+        """The IDs a cancel tries, in order: the event's entry's own ``id`` on the entry list when it differs from
+        the event's, then the event's ID (the only one when the entry list doesn't show the event, or can't be read).
 
-        An ID that is also another entered event's ID is left out, so a cancel never hits another entry.
+        An ID that belongs to another entry is left out (an entry ID that is another entered event's ID, the
+        event's ID that is another entry's own ``id``), so a cancel never hits another entry.
         """
-        entries = list(self._my_events(token))
+        try:
+            entries = [e for e in self._my_events(token) if isinstance(e, dict)]
+        except SignedOutError:
+            raise  # the withdraw would be refused the same way
+        except SourceError as ex:  # the entry list is only a safety check: the withdraw may work
+            logger.warning("TCG+ event %d: entry list unreadable (%s); trying the event's ID alone", event_id, ex)
+            return [event_id]
         events = {i for i in (_event_id(e) for e in entries) if i is not None}
-        own = {whole_number(e.get("id")) for e in entries if isinstance(e, dict) and _event_id(e) == event_id}
-        return sorted(i for i in own if i and i not in events)
+        own = {whole_number(e.get("id")) for e in entries if _event_id(e) == event_id}
+        others = {whole_number(e.get("id")) for e in entries if _event_id(e) != event_id}
+        targets = sorted(i for i in own if i and i not in events)
+        if event_id in others:
+            logger.warning("TCG+ event %d is the entry ID of another entry; not used to cancel", event_id)
+        else:  # never among the targets: those leave out every entered event's ID, this one included
+            targets.append(event_id)
+        return targets
 
     def _my_events(self, token: str) -> Iterator[Any]:
         """The upcoming entries on TCG+, page by page."""
@@ -279,14 +295,15 @@ class TcgPlusAccounts:
     def _request(self, method: str, path: str, token: str | None = None, **kwargs: Any) -> dict[str, Any]:
         """The ``success`` object of a TCG+ answer.
 
-        Raises ``SignedOutError`` (401), ``_Refused`` (other error answers), ``SourceError`` (network) or
+        Raises ``SignedOutError`` (401), ``_Refused`` (other error answers), ``SourceError`` (network, or a
+        403 / 429 / 5xx page that isn't JSON: a firewall or maintenance page, not a change of the API) or
         ``SiteLayoutError`` (not the expected JSON).
         """
         headers = {"User-Agent": USER_AGENT, **VERSION_HEADERS}
         if token is not None:
             headers[AUTH_HEADER] = token
         try:
-            response = self._http.request(method, API_URL + path, headers=headers, timeout=30, **kwargs)
+            response = http_retry.send(self._http, method, API_BASE_URL + path, headers=headers, timeout=30, **kwargs)
         except httpx.HTTPError as ex:
             logger.warning("TCG+ %s %s failed: %s", method, path, one_line(ex))
             raise SourceError(f"TCG+: {one_line(ex)}") from ex
@@ -295,9 +312,15 @@ class TcgPlusAccounts:
         try:
             body = response.json() if response.content else {}
         except ValueError as ex:
-            raise SiteLayoutError(f"TCG+ {path}: HTTP {response.status_code}, not JSON") from ex
+            status = response.status_code
+            if status in BLOCKED_STATUSES or status >= 500:
+                logger.warning("TCG+ %s %s: HTTP %d, not JSON (a firewall or maintenance page)", method, path, status)
+                raise SourceError(f"TCG+ {path}: HTTP {status}, not JSON") from ex
+            raise SiteLayoutError(f"TCG+ {path}: HTTP {status}, not JSON") from ex
         if response.status_code == 204:
             return {}
+        if response.is_success and not isinstance(body, dict):
+            raise SiteLayoutError(f"TCG+ {path}: unexpected answer")
         if not response.is_success or "success" not in body:
             error = body.get("error") if isinstance(body, dict) else None
             logger.info("TCG+ %s %s refused: HTTP %d", method, path, response.status_code)

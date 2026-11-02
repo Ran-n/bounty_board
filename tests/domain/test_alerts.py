@@ -2,15 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/11/01 17:05:22.394511
+Revised: 2026/11/02 08:41:09.087506
 """
 
 import datetime as dt
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import AlertKind
+from bounty_board.domain.dates import parse_period
 from bounty_board.domain.events import FieldChange
 from tests.fakes import page, product, regional
 
@@ -143,8 +146,8 @@ def test_product_alerts_carry_the_product_picture():
 EXTRA_BATTLE = "September 25 - October 11, 2026"
 
 
-@pytest.mark.parametrize("today", [dt.date(2026, 10, 11), dt.date(2026, 10, 12)])
-def test_event_gone_on_or_after_its_last_day_is_said_ended(today):
+@pytest.mark.parametrize("today", [dt.date(2026, 10, 12), dt.date(2026, 10, 13)])
+def test_event_gone_after_its_last_day_is_said_ended(today):
     p = page(title="Extra Grand Battle", period=EXTRA_BATTLE)
     a = alerts.event_removed(p, today)
     assert a.kind is AlertKind.EVENT_REMOVED and a.headline == "ENDED: Extra Grand Battle"
@@ -185,3 +188,30 @@ def test_tournament_gone_before_its_dates_is_said_removed_with_why():
     a = alerts.regional_removed(4, regional(), dt.date(2026, 11, 28), "Treasure Cup")
     assert a.headline.startswith("TREASURE CUP REMOVED: ")
     assert "cancelled" in a.detail.splitlines()[1] and a.link == "https://reg.test/1"
+
+
+@pytest.mark.regression
+def test_event_on_its_last_day_is_not_ended_and_agrees_with_period_has_ended():
+    """``ended_on`` used ``end <= today`` while ``Period.has_ended`` used ``end < today``: an event on its last day was
+    ended for one and still on for the other."""
+    last = dt.date(2026, 10, 11)
+    period = parse_period(EXTRA_BATTLE)
+    assert not period.has_ended(last) and alerts.ended_on(EXTRA_BATTLE, last) is None
+    assert alerts.event_removed(page(period=EXTRA_BATTLE), last).headline.startswith("REMOVED")
+    day_after = last + dt.timedelta(days=1)
+    assert period.has_ended(day_after) and alerts.ended_on(EXTRA_BATTLE, day_after) == last
+
+
+@pytest.mark.property
+@given(st.dates(min_value=dt.date(2000, 1, 1), max_value=dt.date(2040, 1, 1)))
+def test_ended_on_agrees_with_period_has_ended_on_every_day(today):
+    period = parse_period(EXTRA_BATTLE)
+    assert (alerts.ended_on(EXTRA_BATTLE, today) is not None) == period.has_ended(today)
+
+
+@pytest.mark.parametrize("text", ["Sep 0000", "Sep - Oct, 0000", "December - January 0001"])
+def test_gone_events_with_an_impossible_year_do_not_crash_and_are_said_removed(text):
+    today = dt.date(2026, 11, 1)
+    assert alerts.ended_on(text, today) is None
+    assert alerts.event_removed(page(period=text), today).headline.startswith("REMOVED")
+    assert alerts.regional_removed(4, regional(date_text=text), today).headline.startswith("REGIONAL REMOVED")

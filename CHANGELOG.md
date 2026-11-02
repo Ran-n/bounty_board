@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/01 20:44:01.588209 )
+[//]: # (+ Revised: 	2026/11/02 08:40:56.591063 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,77 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the map pins to one look at every zoom: a dot on the venue with a one-line label beside it (city or store and first day, "+N" for more events there), the type, price and every venue in its tooltip; no more three-line pills, flags or merged "N places" pins
+- Changed crowded map labels to move left of their dot, or be left off, instead of merging venues: every venue keeps its own dot unless the dots would overlap; labels also turn inwards at the map's edges and keep clear of the home pin's icon
+- Changed selecting a pin or switching a chip on the Map to lay the pins out again from what was already read, and panning to stay smooth with hundreds of pins (pins and labels are placed through a grid instead of checking every pair)
+- Changed picking home on the map to search only the store events, and only when they are on, instead of running a whole check
+- Changed page reads (official site, ticket pages, TCG+) to make up to three tries after a dropped connection, a timeout or a 502, 503, 504 or 429 answer; only reads are retried, never a registration or a cancellation
+- Changed the run header in the log and the diagnostics zip to write the data folder from `~`, so a shared log no longer carries the Windows user name
+- Changed the sign-in and page windows' log files to be moved aside once they reach 1 MB instead of growing without end
+
+### Added
+
+- Added a list of the venues on a map pin that zooming can't split (a store and a tournament in one building, two stores in one mall): a tap opens it in the side panel, each row opens that venue's panel, and it is remembered between runs
+- Added a muted *Map tiles unavailable* note when the basemap can't load (offline), instead of a blank map with no reason
+- Added quitting cleanly (scheduler, tray, database, instance lock) on Ctrl+Break, on closing the console the app was started from, and on SIGTERM, also while the app is still starting
+
+### Fixed
+
+- Fixed email alerts sending the mail server login over TLS without checking the server's certificate or name
+- Fixed the home location appearing in log files, the diagnostics zip and error messages when searching store events or geocoding
+- Fixed player names being written to the log and stored with each delivery; the Alerts tab and test results still show the names, looked up when shown
+- Fixed links that aren't web addresses (a scraped `file:` or `-flag` link) being handed to the browser, a toast or Windows
+- Fixed a crash in the middle of a check leaving it unfinished and starting it again every minute; it now backs off 15 minutes and still sends the alerts it had found
+- Fixed one broken tournament page cancelling the whole check; only that page is reported
+- Fixed the *site layout changed* warning being sent again at every retry; it goes out once per outage
+- Fixed store and product search problems leaving the header after a minute while they lasted, never showing at all when the rest of the check went fine, and failed checks never showing there
+- Fixed two background lookups sometimes running at once, breaking the geocoder's one request a second
+- Fixed one channel's or one player's failed alert hiding what the other channels had delivered
+- Fixed one player's unreadable TCG+ session stopping the other players' entries from refreshing
+- Fixed widening the Stores radius after a search cut short by too many results acting as if the area were already searched
+- Fixed the release-day product alert being missed when the app wasn't running that day; it is sent up to 3 days late
+- Fixed a store event's registration opening showing in the store's time in its history and in local time in the alert
+- Fixed venue regions for addresses ending in "Czech Republic", "Holland", "Türkiye", "Great Britain" or a country code ("Madrid, ES")
+- Fixed birth dates like "20000101" and BANDAI IDs with characters like "²" being accepted
+- Fixed an event period with an impossible year ("Sep 0000") stopping the check
+- Fixed an event on its last day being called *ended* in removal alerts
+- Fixed calendar files breaking on line breaks in event details or links
+- Fixed next year's edition of a tournament at the same venue being reported as the old one *back* with a new date
+- Fixed one malformed event in a TCG+ answer dropping the whole list, and an infinite entry fee dropping the page
+- Fixed a TCG+ firewall or maintenance page being reported as *the site's layout changed* instead of unreachable
+- Fixed cancelling a TCG+ entry trying the event's number before the entry's own
+- Fixed store event times of stores with a fixed UTC offset being stored as UTC
+- Fixed relative registration links on tournament pages, and a prize caption merging into the next prize's name
+- Fixed every TCG+ event page asking for the format names again while that read was failing; it now waits 5 minutes
+- Fixed deeply nested data on a ticket page stopping the price lookup
+- Fixed disabled text buttons (*Mark all read*, *Send test*, *Detect*, *Add to calendar*, *Clear home*…) looking enabled
+- Fixed the app becoming impossible to quit or hide when saving the window state failed
+- Fixed settings that couldn't be written looking saved; the error is shown and the control goes back
+- Fixed a language change putting the map back where it was last saved
+- Fixed the window opening off-screen after the monitor it was on was unplugged (each monitor is measured in its own display scale, so a position on a monitor scaled differently from the main one is kept)
+- Fixed store events staying stale after setting home in Settings
+- Fixed *Save diagnostics* freezing the window while the zip was built
+- Fixed Map labels near a pin focused from a card's **Map** button being left off until the map was moved
+- Fixed open prizes and players of tournaments hidden by the Map's chips being forgotten
+- Fixed picture errors on the Alerts tab showing addresses and English technical text
+- Fixed the Credential Manager's own errors escaping unexplained instead of being reported
+- Fixed a failed *show the window* request from a second start stopping later starts from showing it, and the port file staying behind
+- Fixed toasts failing on control characters in scraped titles or on PowerShell's non-UTF-8 output, and PowerShell being taken from the PATH
+- Fixed the Telegram chat search reading the oldest messages instead of the newest
+- Fixed a settings file locked by another program (an antivirus scan) being set aside and reset to defaults: a lock that outlasts a few tries now starts the app on defaults, says so in Settings and saves nothing over the file until a restart; a second bad file overwriting the first backup, and one failing listener making a saved setting look unsaved
+- Fixed two downloads of one picture writing the same temporary file, and a stalled download never giving up (2 minutes)
+- Fixed an answer from the sign-in or page window sent just before it closed being lost, and big non-Latin pages passing the size limit
+- Fixed map labels in Japanese being cut off
+- Fixed a failed settings write on the Map tab, or when adding a favourite store or picking home, raising an unexplained error; it shows a message, and a failed home pick no longer leaves the map waiting for a click
+- Fixed switching between two dark themes (or two light ones) leaving the map in the old theme's colours
+- Fixed cancelling a TCG+ entry giving up when the entry list couldn't be read, instead of withdrawing by the event's number
+- Fixed a slow TCG+ format-name read holding up every other store event's details
+- Fixed quitting waiting out the pauses between a page read's tries
+- Fixed a scraped link httpx can't parse (a control character in it) stopping a page, ticket price or picture read with an unexplained error
+- Fixed log lines carrying full links and addresses with their user name and password; they keep the site only
 
 ## [0.13.0] - 2026-11-01
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.458383
-Revised: 2026/10/19 12:47:19.419232
+Revised: 2026/11/02 08:41:09.305301
 """
 
 import datetime as dt
@@ -11,7 +11,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from bounty_board.domain.dates import DateRange, Period, parse_date_range, parse_period
+from bounty_board.domain import dates, registration
+from bounty_board.domain.dates import MONTHS, DateRange, Period, parse_date_range, parse_period
 
 
 @pytest.mark.parametrize(
@@ -111,3 +112,21 @@ def test_period_has_ended_only_after_its_end():
 def test_parse_period_never_raises_and_never_ends_before_it_starts(text):
     result = parse_period(text)
     assert result is None or result.end is None or result.start <= result.end
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("text", ["Sep 0000", "Sep - Oct, 0000", "December - January 0001", "Sep 0000 onwards"])
+def test_parse_period_with_a_year_no_date_has_is_unreadable(text):
+    """ "Sep 0000" raised ValueError out of ``dt.date`` instead of giving ``None`` like other unreadable text."""
+    assert parse_period(text) is None
+
+
+@pytest.mark.property
+@given(st.sampled_from(sorted(MONTHS)), st.integers(0, 9999))
+def test_parse_period_of_month_and_any_four_digit_year_never_raises(month, year):
+    result = parse_period(f"{month} {year:04d}")
+    assert (result is None) == (year == 0)
+
+
+def test_registration_shares_the_day_and_month_patterns_of_dates():
+    assert registration._DAY == dates.DAY_PATTERN and registration._MONTH == dates.MONTH_PATTERN

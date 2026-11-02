@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/11/01 17:05:15.556190
+Revised: 2026/11/02 08:41:01.215314
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -30,6 +30,7 @@ widening the tab's can search again straight away (``Scheduler.trigger_stores_ch
 import datetime as dt
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Protocol
 
 from bounty_board.application.clock import Clock, local_date
@@ -38,11 +39,11 @@ from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store import UnitOfWork, UnitOfWorkFactory
 from bounty_board.application.ports.store_events import StoreEventSource
+from bounty_board.application.timed_alerts import opening_pending, sent_since_change
 from bounty_board.domain import alerts
 from bounty_board.domain.alerts import Alert, AlertKind
 from bounty_board.domain.geo import Coordinates, distance_km
 from bounty_board.domain.preferences import Settings
-from bounty_board.domain.registration import opening_due
 from bounty_board.domain.store_events import StoreEvent, diff_store_events
 from bounty_board.i18n import t
 
@@ -92,7 +93,9 @@ class StoreEvents:
         self._clock = clock
         self._entries = entries
         self._searched: tuple[Coordinates, int] | None = None
-        """Home and radius of the last search this run; ``None`` until one succeeds."""
+        """Home and radius of the last complete search this run; ``None`` until one succeeds.
+
+        A cut-short search doesn't count: it can't vouch for the area, so the Stores tab asks again."""
 
     def covers(self, radius_km: int) -> bool:
         """Whether the last search this run reached ``radius_km`` around the current home."""
@@ -115,7 +118,10 @@ class StoreEvents:
         except SourceError as ex:
             logger.warning("store event search failed: %s", ex)
             return StoreUpdate(problem=t("failure.store_events", error=failure_text(ex, Source.TCG_PLUS)))
-        self._searched = (origin, radius)
+        if listing.complete:
+            self._searched = (origin, radius)
+        else:
+            logger.warning("store event search was cut short: %d km around home not marked as covered", radius)
 
         def in_range(e: StoreEvent) -> bool:
             km = distance_from(origin, e)
@@ -197,11 +203,11 @@ class StoreEvents:
                 ):
                     due.append(alerts.store_reminder(e, days_left))
                 opens = e.registration_opens_at
-                if (
-                    settings.alerts.registration_opening
-                    and opens is not None
-                    and opening_due(opens, lead, now)
-                    and not _sent(uow, AlertKind.STORE_REGISTRATION_OPENING, e.id, "registration_opens_at")
+                if settings.alerts.registration_opening and opening_pending(
+                    opens,
+                    lead,
+                    now,
+                    partial(_sent, uow, AlertKind.STORE_REGISTRATION_OPENING, e.id, "registration_opens_at"),
                 ):
                     due.append(alerts.store_registration_opening(e))
         if due:
@@ -210,5 +216,6 @@ class StoreEvents:
 
 
 def _sent(uow: UnitOfWork, kind: AlertKind, event_id: int, field_name: str) -> bool:
-    since = uow.store_events.last_change(event_id, field_name)
-    return uow.notifications.sent_for_store_event(kind.value, event_id, since)
+    return sent_since_change(
+        uow.notifications.sent_for_store_event, uow.store_events.last_change, kind, event_id, field_name
+    )

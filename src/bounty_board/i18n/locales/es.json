@@ -7,6 +7,7 @@
     "delete": "Eliminar",
     "open_in_browser": "Abrir en el navegador",
     "browser_failed": "No se pudo abrir {browser}. Se ha abierto en el navegador predeterminado.",
+    "link_refused": "No se abrió el enlace: no es una dirección web.",
     "copied": "{what}: copiado",
     "copy_what": "Copiar {what_lower}",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Escritorio",
     "email": "Correo",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Jugadores"
   },
   "date": {
     "weekdays": "lunes,martes,miércoles,jueves,viernes,sábado,domingo",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} producto", "other": "{count} productos"},
-    "places": {"one": "{count} lugar", "other": "{count} lugares"},
     "events": {"one": "{count} evento", "other": "{count} eventos"},
     "tournaments": {"one": "{count} torneo", "other": "{count} torneos"},
     "store_events": {"one": "{count} evento de tienda", "other": "{count} eventos de tienda"},
@@ -182,6 +183,10 @@
       "refused": "El servidor de correo ha rechazado el mensaje. Los detalles están en el registro.",
       "bad_message": "No se pudo crear el mensaje: una dirección de correo o el asunto tiene caracteres que un correo no admite. Revisa las direcciones en Ajustes → Correo.",
       "no_account": "no hay cuenta de email configurada (Ajustes → Email: De y servidor SMTP)"
+    },
+    "photo": {
+      "unavailable": "No se pudo descargar la imagen. Los detalles están en el registro.",
+      "unreadable": "No se pudo leer la imagen. Los detalles están en el registro."
     },
     "telegram": {
       "unreadable": "No se pudo leer el token del bot de Telegram del Administrador de credenciales de Windows.",
@@ -462,8 +467,7 @@
     "no_match": "Ningún evento de tienda coincide con estos filtros.",
     "radius": "A menos de {km} km",
     "radius_reset": "Volver a {km} km, el radio de Ajustes",
-    "searching": "Buscando en TCG+…",
-    "next": "próximo {when} · {events}"
+    "searching": "Buscando en TCG+…"
   },
   "map": {
     "store_events": "Eventos de tienda",
@@ -477,8 +481,9 @@
     "show_all": "Ver todos los marcadores",
     "home": "Casa: {place}",
     "tba": "POR CONF.",
-    "from_day": "desde {day} · {events}",
     "more": {"one": "+{count} más", "other": "+{count} más"},
+    "tiles_unavailable": "Mosaicos del mapa no disponibles: revisa la conexión.",
+    "shared_title": {"one": "{count} sede en este punto", "other": "{count} sedes en este punto"},
     "home_set": "Casa fijada aquí. Las distancias y los eventos de tienda parten ahora de este punto."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Abrir enlace",
     "marked_read": {"one": "{count} aviso marcado como leído.", "other": "{count} avisos marcados como leídos."},
     "no_channel": "Registrado, pero no hay ningún canal activo. Activa uno en Ajustes.",
+    "player_number": "jugador #{id}",
     "some_failed": "Algunos canales fallaron. {failures}",
     "test_sent": "Prueba enviada por: {channels}",
     "delivered": "Entregado"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Guardado",
+    "save_error": "No se pudo guardar el ajuste: {error}",
     "whole_number": "Escribe un número entero de {low} a {high}",
     "reset": "El archivo de ajustes no se podía leer y se ha restablecido (copia: {backup}).",
     "reset_unmoved": "El archivo de ajustes no se podía leer y se ha restablecido; no se pudo apartar como copia, así que el próximo guardado lo sustituye.",
+    "locked": "Otro programa tenía bloqueado el archivo de ajustes al arrancar: se usan los valores por defecto y los cambios no se pueden guardar hasta reiniciar. Tu archivo queda como estaba.",
+    "locked_save": "el archivo de ajustes estaba bloqueado al arrancar; reinicia la aplicación para guardar",
     "remind_before": "Recordar antes",
     "appearance": {
       "title": "Apariencia",

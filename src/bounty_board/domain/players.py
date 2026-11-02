@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/10/28 16:10:21.682336
+Revised: 2026/11/02 08:41:02.184720
 
 Players whose details get typed into tournament registration forms.
 
@@ -43,8 +43,11 @@ def player_field_label(name: str) -> str:
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _PHONE = re.compile(r"\+?[\d ()./-]{6,20}")
-_CHAT_ID = re.compile(r"-?\d{1,20}")
+_CHAT_ID = re.compile(r"-?\d{1,20}", re.ASCII)
 """A Telegram chat ID: a person's is positive, a group's negative."""
+_BANDAI_ID = re.compile(r"[0-9]+")
+_BIRTH_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+"""Exactly YYYY-MM-DD: ``date.fromisoformat`` also takes "20000101" and "2000-W01-1"."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,13 +135,26 @@ def field_error(name: str, value: str, today: dt.date) -> str | None:
         return t("player.error.country")
     if name == "phone" and not _PHONE.fullmatch(value):
         return t("player.error.phone")
-    if name == "bandai_id" and not value.isdigit():
+    if name == "bandai_id" and not _BANDAI_ID.fullmatch(value):
         return t("player.error.bandai_id")
     if name == "birth_date":
-        try:
-            born = dt.date.fromisoformat(value)
-        except ValueError:
+        born = _birth_date(value)
+        if born is None:
             return t("player.error.birth_date")
         if born > today:
             return t("player.error.future")
     return None
+
+
+def _birth_date(value: str) -> dt.date | None:
+    """The date of a YYYY-MM-DD ``value``; ``None`` for any other shape or a day that doesn't exist."""
+    if not _BIRTH_DATE.fullmatch(value):
+        return None
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+EDITABLE_FIELDS = tuple(f.name for f in fields(Player) if f.type is str)
+"""The text fields ``Players.set_field`` can save: not the id, the derived ``phone_country_code`` or the switches."""

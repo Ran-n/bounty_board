@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.995622
-Revised: 2026/10/27 19:06:24.867638
+Revised: 2026/11/02 08:41:08.656402
 """
 
 import datetime as dt
@@ -96,3 +96,35 @@ def test_disabled_toggles(wired, settings):
     wired.source.regionals[REG_URL] = [regional(date_text="October 9-10, 2026")]
     wired.check.run()
     assert [n.kind for n in wired.board.notifications()].count("reminder") == 1  # only the first-run one
+
+
+def test_sent_since_change_asks_the_log_since_the_field_last_changed():
+    from bounty_board.application.timed_alerts import sent_since_change
+    from bounty_board.domain.alerts import AlertKind
+
+    changed, asked = dt.datetime(2026, 10, 1, tzinfo=dt.UTC), []
+
+    def was_sent(kind, owner, since):
+        asked.append((kind, owner, since))
+        return True
+
+    assert sent_since_change(was_sent, lambda owner, field: changed, AlertKind.REMINDER, 4, "date_text")
+    assert asked == [("reminder", 4, changed)]
+
+
+def test_opening_pending_asks_the_log_only_for_an_opening_that_is_due():
+    from bounty_board.application.timed_alerts import opening_pending
+
+    now, lead = dt.datetime(2026, 10, 4, 10, tzinfo=dt.UTC), dt.timedelta(minutes=30)
+    asked = []
+
+    def never_sent():
+        asked.append(1)
+        return False
+
+    assert not opening_pending(None, lead, now, never_sent)
+    assert not opening_pending(now + dt.timedelta(hours=2), lead, now, never_sent)
+    assert not opening_pending(now - dt.timedelta(days=2), lead, now, never_sent)
+    assert asked == []
+    assert opening_pending(now + dt.timedelta(minutes=10), lead, now, never_sent) and asked == [1]
+    assert not opening_pending(now, lead, now, lambda: True)

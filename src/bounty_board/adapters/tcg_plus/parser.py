@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.039214
-Revised: 2026/10/27 12:49:51.163755
+Revised: 2026/11/02 08:40:59.452885
 
 Bandai TCG+ event list JSON → ``StoreEvent``.
 
@@ -16,13 +16,13 @@ Bandai TCG+ event list JSON → ``StoreEvent``.
 - ``is_arriving_first`` false for lottery entry; ``is_capacity_hidden``.
 
 Online events have no venue and are skipped. An event this parser can't
-read is skipped with a warning, so one odd entry doesn't lose the rest.
+read (or an item that isn't an event at all) is skipped with a warning, so one odd entry doesn't lose the rest.
 """
 
 import datetime as dt
 import logging
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -50,7 +50,7 @@ def parse_event_list(payload: Any) -> tuple[list[StoreEvent], int]:
     for raw in raw_events:
         try:
             event = parse_event(raw)
-        except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as ex:
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, ZoneInfoNotFoundError) as ex:
             logger.warning("skipped unreadable TCG+ event %s: %r", _id_of(raw), ex)
             continue
         if event is not None:
@@ -113,7 +113,7 @@ def _fee(amount: Any, currency: Any) -> Money | None:
         return None
     try:
         minor = int((Decimal(str(amount)) * 100).to_integral_value())
-    except InvalidOperation:
+    except ArithmeticError, ValueError:  # "Infinity" (OverflowError), "NaN", numbers too large for a Decimal
         return None
     return Money(minor, code) if minor >= 0 else None
 

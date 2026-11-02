@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.542042
-Revised: 2026/11/01 17:05:24.369784
+Revised: 2026/11/02 08:41:11.257878
 
 Stores tab and the Store events settings section, built on real data.
 """
@@ -367,7 +367,7 @@ def test_card_buttons_open_tcg_plus_maps_and_history(fake_page, services, stocke
     _button(view, "Open in TCG+").on_click(None)
     _button(view, "Map").on_click(None)
     _button(view, "Website").on_click(None)
-    assert fake_page.run_task.call_count == 3
+    assert fake_page.run_task.call_count == 2  # the Map button never goes to Google Maps by itself
     _button(view, "History").on_click(None)
     assert any("Entry fee: €5 → €6" in t for t in texts(view.control))
     _button(view, "Hide history").on_click(None)

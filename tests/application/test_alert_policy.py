@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/11 17:34:24.916724
-Revised: 2026/11/01 17:05:20.637045
+Revised: 2026/11/02 08:41:07.566938
 
 Which gone events alert: ended ones follow the ended switch, the rest the removals switch.
 """
@@ -90,3 +90,20 @@ def test_regional_changes_alert_only_while_that_switch_is_on(changes_on):
     diff = diff_regionals([StoredRegional(7, before)], [after])
     found = regional_alerts(diff, [], {7: before}, s, BEFORE)
     assert bool(found) is changes_on
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("period", ["Sep 0000", "December - January 0001"])
+def test_gone_page_with_an_impossible_year_follows_the_removals_switch(period):
+    """``parse_period`` raised ValueError on such years, which would have aborted the whole check."""
+    bad = page(title="Odd Cup", period=period)
+    assert gone_pages(settings(removals=True, ended=False), bad) == ["REMOVED: Odd Cup"]
+    assert gone_pages(settings(removals=False, ended=True), bad) == []
+
+
+def test_page_on_its_last_day_follows_the_removals_switch_not_the_ended_one():
+    previous = {ENDED_PAGE.url: ENDED_PAGE}
+    last_day = dt.date(2026, 10, 11)
+    s = settings(removals=False, ended=True)
+    assert page_alerts(Diff(removed=list(previous)), previous, s, last_day) == []
+    assert len(page_alerts(Diff(removed=list(previous)), previous, s, dt.date(2026, 10, 12))) == 1

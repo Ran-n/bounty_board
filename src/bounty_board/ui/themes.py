@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.676350
-Revised: 2026/10/07 14:46:46.082573
+Revised: 2026/11/02 08:41:03.293585
 
 Colour themes. A theme has a dark palette, a light one, or both; with both it
 follows the system light/dark setting. Gruvbox is the default.
@@ -260,6 +260,19 @@ def apply(page: ft.Page, theme_id: str) -> Palette:
     return _active
 
 
+def _text_button_style(p: Palette) -> ft.ButtonStyle:
+    """Text buttons in the text colour with an accent icon, dimmed when disabled.
+
+    A plain colour on a ``ButtonStyle`` is one value for every state in Flet 0.85, disabled included, so the
+    states are spelled out (the same approach as ``toolkit.coloured_button``).
+    """
+    dimmed = ft.Colors.with_opacity(0.38, p.fg)
+    return ft.ButtonStyle(
+        color={ft.ControlState.DISABLED: dimmed, ft.ControlState.DEFAULT: p.fg},
+        icon_color={ft.ControlState.DISABLED: dimmed, ft.ControlState.DEFAULT: p.primary},
+    )
+
+
 def material_theme(p: Palette) -> ft.Theme:
     """Every ColorScheme role set from the palette, so nothing falls back to colours seeded from ``primary``."""
     return ft.Theme(
@@ -307,7 +320,7 @@ def material_theme(p: Palette) -> ft.Theme:
             label_text_style=ft.TextStyle(color=p.fg),
             border_side=ft.BorderSide(1, p.outline),
         ),
-        text_button_theme=ft.TextButtonTheme(style=ft.ButtonStyle(color=p.fg, icon_color=p.primary)),
+        text_button_theme=ft.TextButtonTheme(style=_text_button_style(p)),
         navigation_rail_theme=ft.NavigationRailTheme(bgcolor=p.bg, indicator_color=p.primary_soft),
         divider_color=p.outline,
         tooltip_theme=ft.TooltipTheme(

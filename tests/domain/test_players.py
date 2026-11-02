@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.021694
-Revised: 2026/10/27 22:34:12.969873
+Revised: 2026/11/02 08:41:09.635423
 
 Player details and their validation.
 """
@@ -10,8 +10,10 @@ Player details and their validation.
 import datetime as dt
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
-from bounty_board.domain.players import PLAYER_FIELDS, Player, field_error
+from bounty_board.domain.players import ALERT_SWITCHES, EDITABLE_FIELDS, PLAYER_FIELDS, Player, field_error
 
 TODAY = dt.date(2026, 10, 5)
 
@@ -115,3 +117,46 @@ def test_every_copyable_field_exists_on_player():
 )
 def test_field_error(name, value, ok):
     assert (field_error(name, value, TODAY) is None) is ok
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("value", ["20000101", "2000-W01-1", "2000W011", "2000-1-1", "٢٠٠٠-٠١-٠١", "2000-01-01T00"])
+def test_birth_date_must_be_exactly_yyyy_mm_dd(value):
+    """``date.fromisoformat`` accepts basic and week forms, so "20000101" was saved though documented YYYY-MM-DD."""
+    assert field_error("birth_date", value, TODAY) is not None
+
+
+def test_birth_date_with_a_day_that_does_not_exist_is_rejected():
+    assert field_error("birth_date", "2001-02-30", TODAY) is not None
+
+
+@pytest.mark.property
+@given(st.dates(min_value=dt.date(1900, 1, 1), max_value=TODAY))
+def test_any_past_date_in_iso_form_is_accepted(day):
+    assert field_error("birth_date", day.isoformat(), TODAY) is None
+
+
+@pytest.mark.property
+@given(st.dates(min_value=dt.date(1900, 1, 1), max_value=TODAY))
+def test_any_other_rendering_of_a_date_is_rejected(day):
+    assert field_error("birth_date", day.strftime("%Y%m%d"), TODAY) is not None
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("value", ["²", "12³", "١٢٣"])
+def test_bandai_id_takes_ascii_digits_only(value):
+    """``str.isdigit`` is true for superscripts like "²", so they passed as a BANDAI ID."""
+    assert field_error("bandai_id", value, TODAY) is not None
+
+
+@pytest.mark.property
+@given(st.text(max_size=30))
+def test_bandai_id_is_accepted_exactly_when_it_is_ascii_digits(text):
+    value = text.strip()
+    ok = field_error("bandai_id", text, TODAY) is None
+    assert ok == (value == "" or (value.isascii() and value.isdigit()))
+
+
+def test_editable_fields_are_the_saved_text_fields():
+    assert "phone_country" in EDITABLE_FIELDS and "alert_email" in EDITABLE_FIELDS
+    assert not {"id", "phone_country_code", *ALERT_SWITCHES} & set(EDITABLE_FIELDS)

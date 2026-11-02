@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.691679
-Revised: 2026/11/01 17:05:24.137054
+Revised: 2026/11/02 08:41:11.042490
 
 A store event's Details on the Stores tab and the Map tab's store panel:
 the button, reading on open (inline here instead of on a thread), what the
@@ -24,7 +24,7 @@ from bounty_board.application.ports.site import SourceError
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.map import MapView
-from bounty_board.ui.views.store_details import LABEL_WIDTH, MAX_OPEN, MAX_READING, EventDetails
+from bounty_board.ui.views.store_details import LABEL_WIDTH, MAX_OPEN, MAX_READING
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, START, store_event, store_event_details
 from tests.ui.conftest import catalog, needs_windows_fonts, text_width, texts, walk
@@ -63,14 +63,9 @@ def loop_page(fake_page):
     return fake_page
 
 
-def _inline(details: EventDetails) -> None:
-    details._start = lambda target, *args: target(*args)
-
-
 @pytest.fixture
 def view(loop_page, services, stocked):
     stores = StoresView(loop_page, services)
-    _inline(stores._details)
     stores.refresh()
     return stores
 
@@ -265,15 +260,12 @@ def test_a_failed_refresh_keeps_what_was_read(view, stocked):
     )
 
 
-def test_while_reading_it_says_so(loop_page, services, stocked):
+def test_while_reading_it_says_so(loop_page, services, stocked, held_work):
     view = StoresView(loop_page, services)
-    started = []
-    view._details._start = lambda target, *args: started.append((target, args))
     view.refresh()
     _details_button(view.control).on_click(None)
     assert "Reading the event from TCG+…" in texts(view.control)
-    target, args = started.pop()
-    target(*args)
+    held_work.run()
     assert _players_in(view.control) == ("12", "/ 16")
     _button(view.control, "Refresh").on_click(None)
     refresh = _button(view.control, "Refresh")
@@ -283,7 +275,6 @@ def test_while_reading_it_says_so(loop_page, services, stocked):
 def test_details_left_open_are_read_again_on_start(loop_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.stores, "open_details", [1]))
     view = StoresView(loop_page, services)
-    _inline(view._details)
     view.refresh()
     assert _players_in(view.control) == ("12", "/ 16")
     view.refresh()
@@ -293,7 +284,6 @@ def test_details_left_open_are_read_again_on_start(loop_page, services, stocked)
 def test_a_failed_read_on_start_is_not_retried_by_itself(loop_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.stores, "open_details", [2]))
     view = StoresView(loop_page, services)
-    _inline(view._details)
     view.refresh()
     view.refresh()
     assert stocked.store_details.reads == [2]
@@ -316,17 +306,16 @@ def test_removed_events_cannot_open_details(loop_page, services, stocked, clock)
     assert [b.disabled for b in dragon] == [True, False]
 
 
-def test_window_closed_while_reading_is_logged(fake_page, services, stocked, caplog):
+def test_window_closed_while_reading_is_logged(fake_page, services, stocked, caplog, real_delivery):
     fake_page.run_task.side_effect = RuntimeError("An attempt to fetch destroyed session.")
     view = StoresView(fake_page, services)
-    _inline(view._details)
     view.refresh()
-    with caplog.at_level(logging.INFO, "bounty_board.ui.views.store_details"):
+    with caplog.at_level(logging.INFO, "bounty_board.ui.background"):
         _details_button(view.control).on_click(None)
     assert any("window already closed" in r.message for r in caplog.records)
 
 
-def test_details_on_a_real_thread(fake_page, services, stocked):
+def test_details_on_a_real_thread(fake_page, services, stocked, real_threads):
     shown = threading.Event()
     fake_page.run_task.side_effect = lambda task: (asyncio.run(task()), shown.set())
     view = StoresView(fake_page, services)
@@ -351,7 +340,7 @@ def test_an_unexpected_error_is_logged_and_shown_instead_of_reading_forever(view
 
 
 @pytest.mark.regression
-def test_only_a_few_pages_are_read_at_once(fake_page, services, stocked, monkeypatch):
+def test_only_a_few_pages_are_read_at_once(fake_page, services, stocked, monkeypatch, real_threads):
     """Every open event used to get its own thread at once: many details left open sent that many requests to
     TCG+ together on start."""
     lock, reading, most = threading.Lock(), [0], [0]
@@ -402,7 +391,6 @@ def test_store_page_cards_have_details_too(view, stocked):
 def test_map_store_panel_has_details(loop_page, services, stocked):
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     view = MapView(loop_page, services)
-    _inline(view._details)
     view.refresh()
     view._select_store(7)
     _details_button(view._panel).on_click(None)
@@ -414,7 +402,6 @@ def test_details_opened_on_the_stores_tab_show_on_the_map_too(view, loop_page, s
     _details_button(view.control).on_click(None)
     services.settings.update(lambda s: setattr(s.view.map, "stores", True))
     map_view = MapView(loop_page, services)
-    _inline(map_view._details)
     map_view.refresh()
     map_view._select_store(7)
     assert _players_in(map_view._panel) == ("12", "/ 16")

@@ -7,6 +7,7 @@
     "delete": "Elimina",
     "open_in_browser": "Apri nel browser",
     "browser_failed": "Impossibile aprire {browser}. Aperto nel browser predefinito.",
+    "link_refused": "Il link non è stato aperto: non è un indirizzo web.",
     "copied": "{what}: copiato",
     "copy_what": "Copia {what_lower}",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Desktop",
     "email": "Email",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Giocatori"
   },
   "date": {
     "weekdays": "lunedì,martedì,mercoledì,giovedì,venerdì,sabato,domenica",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} prodotto", "other": "{count} prodotti"},
-    "places": {"one": "{count} luogo", "other": "{count} luoghi"},
     "events": {"one": "{count} evento", "other": "{count} eventi"},
     "tournaments": {"one": "{count} torneo", "other": "{count} tornei"},
     "store_events": {"one": "{count} evento in negozio", "other": "{count} eventi in negozio"},
@@ -182,6 +183,10 @@
       "refused": "Il server di posta ha rifiutato il messaggio. I dettagli sono nel registro.",
       "bad_message": "Impossibile creare il messaggio: un indirizzo email o l'oggetto contiene caratteri che un'email non può portare. Controlla gli indirizzi in Impostazioni → Email.",
       "no_account": "nessun account email configurato (Impostazioni → Email: Da e server SMTP)"
+    },
+    "photo": {
+      "unavailable": "Impossibile scaricare l'immagine. I dettagli sono nel registro.",
+      "unreadable": "Impossibile leggere l'immagine. I dettagli sono nel registro."
     },
     "telegram": {
       "unreadable": "Impossibile leggere il token del bot Telegram da Gestione credenziali di Windows.",
@@ -462,8 +467,7 @@
     "no_match": "Nessun evento in negozio corrisponde a questi filtri.",
     "radius": "Entro {km} km",
     "radius_reset": "Torna a {km} km, il raggio delle Impostazioni",
-    "searching": "Ricerca su TCG+…",
-    "next": "prossimo {when} · {events}"
+    "searching": "Ricerca su TCG+…"
   },
   "map": {
     "store_events": "Eventi in negozio",
@@ -477,8 +481,9 @@
     "show_all": "Mostra tutti i segnaposto",
     "home": "Casa: {place}",
     "tba": "DA DEF.",
-    "from_day": "dal {day} · {events}",
     "more": {"one": "+{count} altro", "other": "+{count} altri"},
+    "tiles_unavailable": "Tessere della mappa non disponibili: controlla la connessione.",
+    "shared_title": {"one": "{count} sede in questo punto", "other": "{count} sedi in questo punto"},
     "home_set": "Casa impostata qui. Distanze ed eventi in negozio ora partono da questo punto."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Apri link",
     "marked_read": {"one": "{count} avviso segnato come letto.", "other": "{count} avvisi segnati come letti."},
     "no_channel": "Registrato, ma nessun canale è attivo. Attivane uno in Impostazioni.",
+    "player_number": "giocatore #{id}",
     "some_failed": "Alcuni canali non sono riusciti. {failures}",
     "test_sent": "Prova inviata su: {channels}",
     "delivered": "Consegnato"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Salvato",
+    "save_error": "Impossibile salvare l'impostazione: {error}",
     "whole_number": "Inserisci un numero intero da {low} a {high}",
     "reset": "Il file delle impostazioni era illeggibile ed è stato reimpostato (copia: {backup}).",
     "reset_unmoved": "Il file delle impostazioni era illeggibile ed è stato reimpostato; non è stato possibile metterlo da parte come copia, quindi il prossimo salvataggio lo sostituirà.",
+    "locked": "All'avvio il file delle impostazioni era bloccato da un altro programma: sono in uso i valori predefiniti e le modifiche non si possono salvare fino al riavvio. Il tuo file resta com'era.",
+    "locked_save": "il file delle impostazioni era bloccato all'avvio; riavvia l'app per salvare",
     "remind_before": "Ricorda prima",
     "appearance": {
       "title": "Aspetto",

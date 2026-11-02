@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.774799
-Revised: 2026/11/01 17:05:20.985948
+Revised: 2026/11/02 08:41:07.895901
 """
 
+import logging
 import threading
 
 import pytest
@@ -138,3 +139,30 @@ def test_a_notifier_bug_is_recorded_and_the_other_channels_deliveries_kept(uow, 
     assert result.failures[0].error == "Something went wrong inside the app. The details are in the log."
     assert len(good.sent) == 1 and len(wired.board.notifications()[0].deliveries) == 2
     assert "email delivery failed" in caplog.text and "RuntimeError: notifier bug" in caplog.text
+
+
+class _PlayersDown:
+    """Player alerts whose own bug escapes: not a delivery failure, a raised exception."""
+
+    def send(self, alerts, compose, settings):
+        raise RuntimeError("players bug")
+
+
+@pytest.mark.regression
+def test_a_failing_job_keeps_the_other_channels_deliveries(uow, settings, clock, wired, caplog):
+    """A job that raised made ``dispatch`` throw before the deliveries were recorded: messages already sent got
+    no row and the Alerts log showed nothing delivered."""
+    good = FakeNotifier("toast")
+    dispatcher = Dispatcher(uow, [good], settings, clock, EVENTS_URL, players=_PlayersDown())
+    with caplog.at_level(logging.ERROR, "bounty_board.application.dispatch"):
+        result = dispatcher.dispatch([alerts.test()])
+    assert [(d.channel, d.ok) for d in result.deliveries] == [("toast", True)]
+    assert len(good.sent) == 1 and [d.channel for d in wired.board.notifications()[0].deliveries] == ["toast"]
+    [record] = [r for r in caplog.records if r.name == "bounty_board.application.dispatch"]
+    assert record.levelno == logging.ERROR and record.exc_info and "players bug" in caplog.text
+
+
+def test_no_failing_job_changes_nothing(uow, settings, clock, wired, caplog):
+    with caplog.at_level(logging.ERROR, "bounty_board.application.dispatch"):
+        Dispatcher(uow, [FakeNotifier("toast")], settings, clock, EVENTS_URL).dispatch([alerts.test()])
+    assert not caplog.records

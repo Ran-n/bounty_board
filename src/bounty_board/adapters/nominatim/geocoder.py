@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:24.862795
-Revised: 2026/11/01 17:05:12.967520
+Revised: 2026/11/02 08:40:57.705479
 
 Venue geocoding through OpenStreetMap Nominatim.
 
@@ -14,6 +14,8 @@ from the venue name ("X Convention Centre - Ballroom ABCD", "X Center
 Exhibit Hall D" → "X Convention Centre", "X Center"), then the last three
 parts, then the last two ("City, Country"). The match's country comes from
 its address details.
+
+The place asked for can be the user's home: it is never logged or put in an error, only counted.
 """
 
 import logging
@@ -23,6 +25,7 @@ import time
 
 import httpx
 
+from bounty_board.adapters.http_errors import one_line
 from bounty_board.adapters.http_identity import GEOCODER_USER_AGENT
 from bounty_board.application.ports.geocoding import GeocodeError
 from bounty_board.domain.geo import Coordinates, Place
@@ -42,12 +45,13 @@ class NominatimGeocoder:
 
     def locate(self, query: str) -> Place | None:
         """Where ``query`` is (and its country) or ``None`` when nothing matches. Raises ``GeocodeError`` on failure."""
-        for candidate in candidate_queries(query):
+        candidates = candidate_queries(query)
+        for number, candidate in enumerate(candidates, 1):
             found = self._search(candidate)
             if found is not None:
-                logger.info("geocoded %r via %r", query, candidate)
+                logger.debug("geocoded via query %d of %d", number, len(candidates))
                 return found
-        logger.warning("no geocoding match for %r", query)
+        logger.warning("no geocoding match among %d queries", len(candidates))
         return None
 
     def _search(self, query: str) -> Place | None:
@@ -65,8 +69,10 @@ class NominatimGeocoder:
                 response.raise_for_status()
                 results = response.json()
             except (httpx.HTTPError, ValueError) as ex:
-                logger.warning("geocoding %r failed: %s", query, ex)
-                raise GeocodeError(str(ex)) from ex
+                # httpx's own texts quote the URL, query (the place) included
+                reason = one_line(ex) if isinstance(ex, httpx.HTTPError) else f"{type(ex).__name__}: {ex}"
+                logger.warning("geocoding failed: %s", reason)
+                raise GeocodeError(reason) from ex
             finally:
                 self._last_request = time.monotonic()
         if not results:
@@ -76,7 +82,7 @@ class NominatimGeocoder:
             country = str((best.get("address") or {}).get("country_code", "")).upper()
             return Place(Coordinates(float(best["lat"]), float(best["lon"])), country)
         except (KeyError, IndexError, TypeError, AttributeError, ValueError) as ex:
-            logger.warning("geocoding %r gave an unreadable answer: %s: %s", query, type(ex).__name__, ex)
+            logger.warning("geocoding gave an unreadable answer: %s: %s", type(ex).__name__, ex)
             raise GeocodeError(f"unreadable answer from Nominatim ({type(ex).__name__}: {ex})") from ex
 
 

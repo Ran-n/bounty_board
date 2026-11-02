@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/10/19 12:45:13.156064
+Revised: 2026/11/02 08:41:04.053842
 
 Store events on the Map tab: one pin per store (its upcoming events
-together), and the side panel listing them. Store pins carry a shop icon
-and the "info" colour so they read apart from tournament pins. Each event
+together), its label and tooltip text, and the side panel listing them. Store
+pins carry a shop icon and the "info" colour so they read apart from
+tournament pins. Each event
 in the panel has a chip per player signed in to TCG+ to register or cancel
 them (``store_entry``), and a Details button that unfolds everything the
 TCG+ app shows for the event (``store_details``).
@@ -17,14 +18,11 @@ from collections.abc import Callable
 from itertools import groupby
 
 import flet as ft
-import flet_map as fm
 
 from bounty_board.application.board import StoreEventView
 from bounty_board.i18n import format_date, t, tn
-from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, distance_label
-from bounty_board.ui.views.map_clusters import text_width
 from bounty_board.ui.views.store_bits import favourite_store_button, store_badges
 from bounty_board.ui.views.store_details import EventDetails
 from bounty_board.ui.views.store_entry import EntryActions
@@ -32,11 +30,8 @@ from bounty_board.ui.views.store_entry import EntryActions
 type StorePlace = tuple[StoreEventView, ...]
 """One store's upcoming events, soonest first (all at the store's coordinates)."""
 
-STORE_PIN_WIDTH, STORE_PIN_HEIGHT = 150, 44
-STORE_PIN_BODY_HEIGHT = 36
-"""How tall a store pin looks (pill and pointer): its footprint when pins are checked for overlap."""
-STORE_ICON_WIDTH = 15
-"""The shop icon and the gap after it."""
+STORE_NAME_CHARS = 20
+"""Longest store name on a pin's label; longer ones are cut with an ellipsis."""
 
 
 def store_places(views: list[StoreEventView], now: dt.datetime, focus_store: int | None) -> list[StorePlace]:
@@ -50,67 +45,20 @@ def store_places(views: list[StoreEventView], now: dt.datetime, focus_store: int
     return [tuple(group) for _, group in groupby(ordered, key=lambda v: v.event.store_id)]
 
 
-def store_pin(place: StorePlace, selected: bool, on_tap: Callable[[int], None]) -> fm.Marker:
-    palette, first = themes.active(), place[0]
-    fill = palette.fg if selected else palette.role("info")
-    content = _label(place, fill)
-    content.tooltip = "\n".join(
-        f"{v.event.store_name} · {format_date(v.event.starts_at, 'weekday_day_month_time')}" for v in place
-    )
-    where = first.event.coordinates
-    return fm.Marker(
-        content=ft.GestureDetector(
-            content=content, on_tap=lambda _: on_tap(first.event.store_id), mouse_cursor=ft.MouseCursor.CLICK
-        ),
-        coordinates=fm.MapLatitudeLongitude(where.latitude, where.longitude),
-        width=STORE_PIN_WIDTH,
-        height=STORE_PIN_HEIGHT,
-        alignment=ft.Alignment.TOP_CENTER,
-    )
+def store_label(place: StorePlace) -> str:
+    """A store pin's label: the (shortened) store name and the next event's day."""
+    first = place[0].event
+    name = first.store_name
+    if len(name) > STORE_NAME_CHARS:
+        name = name[: STORE_NAME_CHARS - 1].rstrip() + "…"
+    return f"{name} · {format_date(first.starts_at, 'day_month').upper()}"
 
 
-def store_pin_width(place: StorePlace) -> float:
-    """Width of a store pin's text and icon (without the pill's padding), estimated from its text."""
-    return STORE_ICON_WIDTH + max(text_width(place[0].event.store_name, 9.5, bold=True), text_width(_when(place), 8.5))
-
-
-def _when(place: StorePlace) -> str:
-    when = format_date(place[0].event.starts_at, "day_month_time").upper()
-    return when if len(place) == 1 else t("stores.next", when=when, events=tn("count.events", len(place)))
-
-
-def _label(place: StorePlace, fill: str) -> ft.Column:
-    palette, first = themes.active(), place[0].event
-    bottom = _when(place)
-    pill = ft.Container(
-        content=ft.Row(
-            [
-                ft.Icon(ft.Icons.STOREFRONT, size=11, color=palette.on(fill)),
-                ft.Column(
-                    [
-                        ft.Text(
-                            first.store_name, size=9.5, weight=ft.FontWeight.BOLD, color=palette.on(fill), no_wrap=True
-                        ),
-                        ft.Text(bottom, size=8.5, color=palette.on(fill), no_wrap=True),
-                    ],
-                    spacing=0,
-                    tight=True,
-                ),
-            ],
-            spacing=4,
-            tight=True,
-        ),
-        bgcolor=fill,
-        border=ft.Border.all(1.5, palette.bg),
-        border_radius=7,
-        padding=ft.Padding.symmetric(horizontal=5, vertical=1),
-    )
-    return ft.Column(
-        [pill, ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=fill, size=16, offset=ft.Offset(0, -0.45))],
-        spacing=0,
-        tight=True,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-    )
+def store_summary(place: StorePlace) -> str:
+    """A store pin's tooltip line: the store, its next event's day and time, and how many events it has."""
+    first = place[0].event
+    line = f"{first.store_name} · {format_date(first.starts_at, 'day_month_time').upper()}"
+    return line if len(place) == 1 else f"{line} · {tn('count.events', len(place))}"
 
 
 def store_panel(

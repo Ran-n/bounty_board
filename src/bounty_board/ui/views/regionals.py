@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/11/01 17:05:17.675623
+Revised: 2026/11/02 08:41:05.120165
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, distance, who's going, tournament types, regions, past/removed) and
@@ -24,7 +24,7 @@ from bounty_board.i18n import label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.calendar_export import export_calendar
-from bounty_board.ui.formatting import maps_link, remembered
+from bounty_board.ui.formatting import remembered
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.event_bits import picture_viewer
@@ -40,7 +40,7 @@ class RegionalsView:
     ) -> None:
         self._page = page
         self._s = services
-        self._show_on_map = show_on_map or (lambda v: tk.open_url(page, services.browsers, maps_link(v.regional.venue)))
+        self._show_on_map = show_on_map or tk.map_not_wired
         saved = services.settings.current.view.regionals
         self._views: list[RegionalView] = []
         self._regions: list[str] = []
@@ -135,7 +135,7 @@ class RegionalsView:
         f.players_open = remembered(self._players_open, existing)
 
     def _save(self) -> None:
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
 
     def _max_distance_km(self) -> int:
         """The distance filter in force: none while there is no home to measure from, whatever is picked."""

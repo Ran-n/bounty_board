@@ -7,6 +7,7 @@
     "delete": "Löschen",
     "open_in_browser": "Im Browser öffnen",
     "browser_failed": "{browser} konnte nicht geöffnet werden. Stattdessen im Standardbrowser geöffnet.",
+    "link_refused": "Dieser Link wurde nicht geöffnet: Er ist keine Webadresse.",
     "copied": "{what} kopiert",
     "copy_what": "{what} kopieren",
     "labelled": "{label}: {value}"
@@ -23,7 +24,8 @@
   "channel": {
     "toast": "Desktop",
     "email": "E-Mail",
-    "telegram": "Telegram"
+    "telegram": "Telegram",
+    "players": "Spieler"
   },
   "date": {
     "weekdays": "Montag,Dienstag,Mittwoch,Donnerstag,Freitag,Samstag,Sonntag",
@@ -50,7 +52,6 @@
   },
   "count": {
     "products": {"one": "{count} Produkt", "other": "{count} Produkte"},
-    "places": {"one": "{count} Ort", "other": "{count} Orte"},
     "events": {"one": "{count} Event", "other": "{count} Events"},
     "tournaments": {"one": "{count} Turnier", "other": "{count} Turniere"},
     "store_events": {"one": "{count} Store-Event", "other": "{count} Store-Events"},
@@ -182,6 +183,10 @@
       "refused": "Der Mailserver hat die Nachricht abgelehnt. Details stehen im Protokoll.",
       "bad_message": "Die Nachricht konnte nicht erstellt werden: Eine E-Mail-Adresse oder der Betreff enthält Zeichen, die eine E-Mail nicht tragen kann. Prüfe die Adressen in Einstellungen → E-Mail.",
       "no_account": "kein E-Mail-Konto eingerichtet (Einstellungen → E-Mail: Von und SMTP-Server)"
+    },
+    "photo": {
+      "unavailable": "Das Bild konnte nicht heruntergeladen werden. Details stehen im Protokoll.",
+      "unreadable": "Das Bild konnte nicht gelesen werden. Details stehen im Protokoll."
     },
     "telegram": {
       "unreadable": "Das Telegram-Bot-Token konnte nicht aus der Windows-Anmeldeinformationsverwaltung gelesen werden.",
@@ -462,8 +467,7 @@
     "no_match": "Keine Store-Events passen zu diesen Filtern.",
     "radius": "Umkreis {km} km",
     "radius_reset": "Zurück zu {km} km, dem Radius aus den Einstellungen",
-    "searching": "TCG+ wird durchsucht…",
-    "next": "nächstes {when} · {events}"
+    "searching": "TCG+ wird durchsucht…"
   },
   "map": {
     "store_events": "Store-Events",
@@ -477,8 +481,9 @@
     "show_all": "Alle Markierungen zeigen",
     "home": "Zuhause: {place}",
     "tba": "FOLGT",
-    "from_day": "ab {day} · {events}",
     "more": {"one": "+{count} weiterer", "other": "+{count} weitere"},
+    "tiles_unavailable": "Kartenkacheln nicht verfügbar: Verbindung prüfen.",
+    "shared_title": {"one": "{count} Veranstaltungsort an dieser Stelle", "other": "{count} Veranstaltungsorte an dieser Stelle"},
     "home_set": "Wohnort hier gesetzt. Entfernungen und Store-Events gehen jetzt von diesem Punkt aus."
   },
   "players": {
@@ -543,6 +548,7 @@
     "open_link": "Link öffnen",
     "marked_read": {"one": "{count} Meldung als gelesen markiert.", "other": "{count} Meldungen als gelesen markiert."},
     "no_channel": "Protokolliert, aber kein Kanal ist aktiv. Schalte einen in den Einstellungen ein.",
+    "player_number": "Spieler #{id}",
     "some_failed": "Einige Kanäle sind fehlgeschlagen. {failures}",
     "test_sent": "Test gesendet über: {channels}",
     "delivered": "Zugestellt"
@@ -552,9 +558,12 @@
   },
   "settings": {
     "saved": "Gespeichert",
+    "save_error": "Einstellung konnte nicht gespeichert werden: {error}",
     "whole_number": "Gib eine ganze Zahl von {low} bis {high} ein",
     "reset": "Die Einstellungsdatei war unlesbar und wurde zurückgesetzt (Sicherung: {backup}).",
     "reset_unmoved": "Die Einstellungsdatei war unlesbar und wurde zurückgesetzt; sie ließ sich nicht als Sicherung beiseitelegen und wird beim nächsten Speichern überschrieben.",
+    "locked": "Die Einstellungsdatei war beim Start von einem anderen Programm gesperrt: Es gelten die Standardwerte, und Änderungen werden erst nach einem Neustart gespeichert. Deine Datei bleibt unverändert.",
+    "locked_save": "die Einstellungsdatei war beim Start gesperrt; starte die App neu, um zu speichern",
     "remind_before": "Erinnern vorher",
     "appearance": {
       "title": "Darstellung",

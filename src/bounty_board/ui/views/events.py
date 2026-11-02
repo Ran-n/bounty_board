@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/10/19 12:47:19.332079
+Revised: 2026/11/02 08:41:03.616579
 
 All events tab: every event page from the official list, as cards, in one
 of two orders: soon to happen (coming up, soonest first; then on now, ending
@@ -172,7 +172,7 @@ class EventsView:
         s.view.events.levels = self._levels.saved
 
     def _save(self) -> None:
-        self._s.settings.update(self.save_into)
+        tk.save_settings(self._page, self._s.settings, self.save_into)
 
     def _filtered(self) -> None:
         self._save()

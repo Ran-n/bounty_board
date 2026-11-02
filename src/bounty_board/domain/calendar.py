@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.024316
-Revised: 2026/10/05 11:19:50.281723
+Revised: 2026/11/02 08:41:01.754473
 
 iCalendar (RFC 5545) export of Regionals as all-day events.
 """
@@ -32,7 +32,7 @@ def build_calendar(entries: Iterable[CalendarEntry], stamp: dt.datetime) -> str:
     for entry in entries:
         lines += [
             "BEGIN:VEVENT",
-            f"UID:{entry.uid}",
+            f"UID:{escape(entry.uid)}",
             f"DTSTAMP:{stamp_text}",
             f"DTSTART;VALUE=DATE:{entry.start:%Y%m%d}",
             # DTEND is exclusive for all-day events.
@@ -40,7 +40,7 @@ def build_calendar(entries: Iterable[CalendarEntry], stamp: dt.datetime) -> str:
             f"SUMMARY:{escape(entry.summary)}",
             f"LOCATION:{escape(entry.location)}",
             f"DESCRIPTION:{escape(entry.description)}",
-            f"URL:{entry.url}",
+            f"URL:{uri(entry.url)}",
             "END:VEVENT",
         ]
     lines.append("END:VCALENDAR")
@@ -48,9 +48,22 @@ def build_calendar(entries: Iterable[CalendarEntry], stamp: dt.datetime) -> str:
 
 
 def escape(text: str) -> str:
+    """An RFC 5545 TEXT value: backslash, semicolon and comma escaped, every line break (CRLF, CR, LF) as ``\\n``."""
     return (
-        text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n")
+        text
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\r", "\\n")
+        .replace("\n", "\\n")
     )
+
+
+def uri(text: str) -> str:
+    """A URI value: it has no escaping, so spaces and control characters (a stray CR or LF would end the content
+    line) are percent-encoded."""
+    return "".join("".join(f"%{b:02X}" for b in ch.encode()) if ch <= " " or ch == "\x7f" else ch for ch in text)
 
 
 def fold(line: str) -> str:

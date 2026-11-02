@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/11/01 17:31:26.267969
+Revised: 2026/11/02 08:41:08.330415
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -11,6 +11,7 @@ withdrawing them from store events, against a fake of TCG+.
 
 import datetime as dt
 import json
+import logging
 import threading
 from dataclasses import dataclass
 
@@ -640,6 +641,43 @@ def test_refresh_logs_an_unreadable_vault(signed_in, caplog):
     signed_in.vault.get = broken
     assert signed_in.entries.refresh() is False
     assert "reading the TCG+ sessions failed: locked" in caplog.text
+
+
+@pytest.mark.regression
+def test_refresh_goes_on_when_one_players_session_cant_be_read(wired, two, caplog):
+    """A vault error on one player's token escaped ``refresh`` (documented as never raising) and the players after
+    them were never refreshed."""
+    _keep(wired, two.ran, "token-1", RAN)
+    _keep(wired, two.ana, "token-2", ANA)
+    wired.tcg_plus.entries = {"bnid-1": {5}, "bnid-2": {6}}
+    wired.entries.accounts()  # loaded; only the later reads of a token fail
+    get = wired.vault.get
+
+    def locked_for_ran(name):
+        if name == tcg_plus_token(two.ran):
+            raise SecretVaultError("locked")
+        return get(name)
+
+    wired.vault.get = locked_for_ran
+    with caplog.at_level(logging.ERROR, "bounty_board.application.store_entries"):
+        assert wired.entries.refresh() is True
+    assert wired.entries.entered(two.ana, 6) is True and wired.entries.entered(two.ran, 5) is None
+    [record] = [r for r in caplog.records if "session failed" in r.getMessage()]
+    assert record.name == "bounty_board.application.store_entries" and record.levelno == logging.ERROR
+    assert f"player {two.ran}" in record.getMessage() and "locked" in record.getMessage()
+
+
+def test_entered_waits_for_the_lock_the_other_readers_take(signed_in, two):
+    signed_in.entries._lock.acquire()
+    done = threading.Event()
+    reader = threading.Thread(target=lambda: (signed_in.entries.entered(two.ran, 5), done.set()))
+    try:
+        reader.start()
+        assert not done.wait(0.3)
+    finally:
+        signed_in.entries._lock.release()
+    reader.join(5)
+    assert done.is_set()
 
 
 def test_the_scheduler_refreshes_entries_in_its_lookups(signed_in, two):

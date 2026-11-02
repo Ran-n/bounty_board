@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/10/27 14:02:37.957421
+Revised: 2026/11/02 08:41:10.069599
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
@@ -97,6 +97,7 @@ class _Recorder:
         monkeypatch.setattr(main, "TrayIcon", Tray)
         monkeypatch.setattr(main.socket_close, "install", lambda: calls.append(("socket close",)))
         monkeypatch.setattr(main.ft, "run", fake_run)
+        monkeypatch.setattr(main, "quit_on_signals", lambda quit_app: calls.append(("signals",)))
         monkeypatch.setattr(main, "run_window", lambda: calls.append(("sign-in window",)) or 0)
         monkeypatch.setattr(main, "run_reader", lambda: calls.append(("page window",)) or 0)
         self.main = main
@@ -118,6 +119,7 @@ STARTED = [
     "app",
     "tray",
     "subscribe",
+    "signals",
     "listen",
     "tray start",
     "scheduler start",
@@ -205,3 +207,47 @@ def test_the_flet_build_entry_point_runs_the_app(monkeypatch):
     monkeypatch.setattr(main, "run", lambda: started.append(True))
     runpy.run_path(str(Path(__file__).parents[1] / "src" / "main.py"), run_name="__main__")
     assert started == [True]
+
+
+@pytest.mark.regression
+def test_stop_signals_quit_the_app_like_the_tray_does(monkeypatch, caplog):
+    """Only Ctrl+C was handled: Ctrl+Break, closing the console or SIGTERM ended the app without its cleanup."""
+    import signal
+
+    from bounty_board import __main__ as main
+
+    handlers = {}
+    monkeypatch.setattr(main.signal, "signal", lambda number, handler: handlers.__setitem__(number, handler))
+    quits = []
+    main.quit_on_signals(lambda: quits.append(True) or True)
+    expected = {getattr(signal, n) for n in main.STOP_SIGNALS if hasattr(signal, n)}
+    assert set(handlers) == expected and signal.SIGTERM in expected
+    with caplog.at_level("INFO", logger="bounty_board.main"):
+        handlers[signal.SIGTERM](signal.SIGTERM, None)
+    assert quits == [True] and "SIGTERM received: quitting" in caplog.text
+
+
+def test_a_platform_without_sigbreak_still_handles_sigterm(monkeypatch):
+    import signal
+
+    from bounty_board import __main__ as main
+
+    handlers = {}
+    monkeypatch.delattr(main.signal, "SIGBREAK", raising=False)
+    monkeypatch.setattr(main.signal, "signal", lambda number, handler: handlers.__setitem__(number, handler))
+    main.quit_on_signals(lambda: True)
+    assert set(handlers) == {signal.SIGTERM}
+
+
+@pytest.mark.regression
+def test_a_stop_signal_before_the_window_exists_stops_like_ctrl_c(monkeypatch):
+    """The quit was posted to a window that didn't exist yet and silently skipped: the signal did nothing."""
+    import signal
+
+    from bounty_board import __main__ as main
+
+    handlers = {}
+    monkeypatch.setattr(main.signal, "signal", lambda number, handler: handlers.__setitem__(number, handler))
+    main.quit_on_signals(lambda: False)
+    with pytest.raises(KeyboardInterrupt):
+        handlers[signal.SIGTERM](signal.SIGTERM, None)

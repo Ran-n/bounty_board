@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/11/01 17:05:14.154866
+Revised: 2026/11/02 08:40:59.128443
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
-BCNF notes (see docs/design-decisions.md):
+BCNF notes (see the "BCNF" paragraph of docs/architecture.md):
 - Derived values are never stored: a regional's start/end come from
   ``date_text``, its registration opening from ``registration_note``, and
   "last changed" from ``regional_change``.
@@ -23,7 +23,8 @@ BCNF notes (see docs/design-decisions.md):
 - Store events (Bandai TCG+) keep TCG+'s own IDs as keys. A store's name and
   link depend on the store alone, so they live in ``store``, not on each event.
   Fee amount/currency and latitude/longitude are pairs, both set or both NULL.
-  ``starts_at`` is UTC; ``timezone`` is the store's, to show local times.
+  ``starts_at`` is UTC; ``timezone`` is the store's, to show local times: an IANA name, or a fixed offset
+  ("+05:30") when the event's clock had no name.
 - ``attendance`` is all key: a row says that player is going to that tournament.
 - Products have no ID on the site; ``id`` is ours and (``link``, ``title``) is the
   other candidate key. Their shop tags are rows of ``product_tag`` (site order

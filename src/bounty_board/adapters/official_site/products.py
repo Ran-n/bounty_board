@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:27.925225
-Revised: 2026/10/09 15:48:41.540164
+Revised: 2026/11/02 08:40:58.471200
 
 HTML parsing for the official site's product list (/products/).
 
@@ -35,7 +35,7 @@ import html
 import re
 from urllib.parse import urljoin
 
-from bounty_board.adapters.html_text import text_of
+from bounty_board.adapters.html_text import HIDDEN_MARKUP, text_of
 from bounty_board.adapters.official_site.parser import BASE_URL
 from bounty_board.domain.products import Product, ProductDetails
 
@@ -99,7 +99,6 @@ def _date(text: str) -> dt.date | None:
 
 
 _MAIN = re.compile(r"<main\b.*?</main>", re.S)
-_HIDDEN = re.compile(r"<(script|style|noscript)\b.*?</\1\s*>|<!--.*?-->", re.S | re.I)
 _RELATED = re.compile(r'<(?:section|div)\s+class="(?:relatedCol|infoCol)\b')
 _ANY_IMAGE = re.compile(r"<img\b[^>]*>", re.S)
 _SRC = re.compile(r'\b(data-src|src)="([^"]+)"')
@@ -125,7 +124,7 @@ _BULLET = "・"
 def parse_product_page(page: str, url: str) -> ProductDetails:
     """What a product's page says beyond the list (see the module notes); empty parts when it says nothing."""
     found = _MAIN.search(page)
-    main = _HIDDEN.sub(" ", found.group(0) if found else page)
+    main = HIDDEN_MARKUP.sub(" ", found.group(0) if found else page)
     related = _RELATED.search(main)
     main = main[: related.start()] if related else main
     facts = _facts(main)

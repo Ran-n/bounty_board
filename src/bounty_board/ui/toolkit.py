@@ -2,18 +2,24 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/11/01 17:05:16.828199
+Revised: 2026/11/02 08:41:03.401190
 
 Small shared widgets and helpers used across views.
 """
 
 import logging
+from collections.abc import Callable
+from urllib.parse import urlsplit
 
 import flet as ft
 
 from bounty_board.application.browsers import Browsers
+from bounty_board.application.failures import os_failure_text
 from bounty_board.application.ports.browsers import BrowserLaunchError
+from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store_entries import Area
+from bounty_board.domain.preferences import Settings
+from bounty_board.domain.web_links import is_web_link
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 
@@ -100,6 +106,42 @@ def show_message(page: ft.Page, text: str, error: bool = False) -> None:
     )
 
 
+def map_not_wired(_place: object) -> None:
+    """Default for a view's ``show_on_map`` when nothing is wired: every Map button belongs to the in-app Map tab,
+    so with none to focus the press is logged and does nothing, never a silent trip to Google Maps."""
+    logger.warning("a Map button was pressed but the view has no Map tab to show it on")
+
+
+class SaveFailed(Exception):
+    """The settings file could not be written; ``text`` says so in words for the user (the details are logged)."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.text = text
+
+
+def update_settings(settings: SettingsRepository, change: Callable[[Settings], None]) -> None:
+    """Save a settings change; a failed write is logged and raised as ``SaveFailed`` with its translated text."""
+    try:
+        settings.update(change)
+    except OSError as ex:
+        logger.error("could not save the settings: %s", ex)
+        raise SaveFailed(t("settings.save_error", error=os_failure_text(ex))) from ex
+
+
+def save_settings(page: ft.Page, settings: SettingsRepository, change: Callable[[Settings], None]) -> bool:
+    """``update_settings`` for a handler with no field to show the error on: a failure is shown as a message.
+
+    Returns whether it was saved, so the handler can put its control back to the saved value.
+    """
+    try:
+        update_settings(settings, change)
+    except SaveFailed as ex:
+        show_message(page, ex.text, error=True)
+        return False
+    return True
+
+
 class FailureNotice:
     """Tells the user about a failure that repeats on every redraw once, not on each one: it speaks again only
     after a success in between."""
@@ -125,18 +167,34 @@ def app_area(page: ft.Page) -> Area | None:
     return Area(int(w.left), int(w.top), int(w.width), int(w.height))
 
 
+def link_origin(url: str) -> str:
+    """``scheme://host`` of a link for the logs; never the path or query (map links carry venue addresses)."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return "<unparsable link>"
+    return f"{parts.scheme or '?'}://{host or '?'}"
+
+
 def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:
     """Open ``url`` in the browser picked in Settings, or the Windows default (also when the picked one fails)."""
 
     async def launch() -> None:
         await page.launch_url(url)
 
-    logger.debug("opening %s", url)
+    if not is_web_link(
+        url
+    ):  # scraped links: "-flag", "file:", "ms-settings:"... must reach neither a browser nor Windows
+        logger.warning("refused to open a link that is not a web address: %s", link_origin(url))
+        show_message(page, t("common.link_refused"), error=True)
+        return
+    logger.debug("opening a link on %s", link_origin(url))
     try:
         if browsers.open(url):
             return
     except BrowserLaunchError as ex:
-        logger.error("could not open %s in the chosen browser: %s", url, ex)
+        logger.error("could not open a link on %s in the chosen browser: %s", link_origin(url), ex)
         show_message(page, t("common.browser_failed", browser=ex.browser), error=True)
     page.run_task(launch)
 

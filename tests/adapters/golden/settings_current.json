@@ -124,7 +124,14 @@
       "selected": 3,
       "selected_store": null,
       "prizes_open": [],
-      "players_open": []
+      "players_open": [],
+      "shared_events": [
+        3,
+        5
+      ],
+      "shared_stores": [
+        41
+      ]
     },
     "alerts": {
       "open": [

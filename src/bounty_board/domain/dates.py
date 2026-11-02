@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.096310
-Revised: 2026/10/19 12:47:19.064935
+Revised: 2026/11/02 08:41:01.861176
 
 Parse the free-text dates the official site uses into date ranges.
 
@@ -44,8 +44,10 @@ MONTHS = {
     for name in names
 }
 
-_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
-_MONTH = r"([A-Za-z]{3,9})\.?"
+DAY_PATTERN = r"(\d{1,2})(?:st|nd|rd|th)?"
+MONTH_PATTERN = r"([A-Za-z]{3,9})\.?"
+"""Regex source for a day ("2nd") and a month name ("Sep."), one capture group each; shared with registration."""
+_DAY, _MONTH = DAY_PATTERN, MONTH_PATTERN
 _DASH = r"\s*[-–—~]\s*"
 _MONTH_FIRST = re.compile(rf"{_MONTH}\s+{_DAY}(?:{_DASH}(?:{_MONTH}\s+)?{_DAY})?,?\s+(\d{{4}})")
 _DAY_FIRST = re.compile(rf"{_DAY}(?:\s+{_MONTH})?(?:{_DASH}{_DAY})?\s+{_MONTH},?\s+(\d{{4}})")
@@ -122,8 +124,11 @@ def parse_period(text: str) -> Period | None:
     if not months:
         return None
     (y1, m1), (y2, m2) = months[0], months[-1]
-    end = None if open_end else dt.date(y2, m2, calendar.monthrange(y2, m2)[1])
-    return Period(dt.date(y1, m1, 1), end)
+    try:
+        end = None if open_end else dt.date(y2, m2, calendar.monthrange(y2, m2)[1])
+        return Period(dt.date(y1, m1, 1), end)
+    except ValueError:  # a year no date can have ("Sep 0000"): as unreadable as any other text
+        return None
 
 
 def _months(text: str) -> list[tuple[int, int]]:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/11/01 17:05:15.902805
+Revised: 2026/11/02 08:41:01.431672
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy import Engine
 
 from bounty_board import i18n
+from bounty_board.adapters import http_retry
 from bounty_board.adapters.keyring_vault import KeyringVault, native_backend
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
 from bounty_board.adapters.notifiers.email_smtp import EmailNotifier
@@ -83,6 +84,7 @@ class Container:
         for name, step in (
             ("sign-in window", self.services.entries.close_sign_in_window),
             ("page window", self.page_window.close),  # before the scheduler, so a lookup waiting on it returns
+            ("read retries", http_retry.stop_retries),  # before the scheduler: its lookups stop waiting to retry
             ("scheduler", self.services.scheduler.stop),
             ("http client", self.http.close),
             ("database", self.engine.dispose),
@@ -102,6 +104,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     engine = make_engine(db_file)
     migrate(engine)
     uow = SqlUnitOfWorkFactory(engine)
+    http_retry.resume_retries()  # a container closed earlier in this process left retries stopped
     http = httpx.Client()
     settings = JsonSettingsRepository(settings_file)
     _follow_language(settings)

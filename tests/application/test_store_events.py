@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.471343
-Revised: 2026/11/01 17:05:21.682619
+Revised: 2026/11/02 08:41:08.547895
 
 Store events use case: searching around home, storing quietly what merely came
 into range, alerting about what is new, changed, cancelled or gone, and the
@@ -339,3 +339,45 @@ def test_store_alerts_found_before_the_first_good_site_check_are_not_lost(wired,
     assert report.first_run and report.outcome.alerts == 2
     headlines = [m.headlines[0] for m in wired.notifier.sent]
     assert headlines[-2].startswith("NEW STORE EVENT") and headlines[-1].startswith("Watching")
+
+
+@pytest.mark.regression
+def test_a_cut_short_search_does_not_cover_the_radius_it_searched(wired, at_home):
+    """The Stores tab was told a widened radius was covered after a search that stopped early, so it never asked
+    again, while the same search was already reported as incomplete."""
+    wired.store_source.returns(store_event(1), complete=False)
+    assert "too many results" in wired.stores.update().problem
+    assert not wired.stores.covers(10) and not wired.stores.covers(25)
+
+
+def test_a_complete_search_after_a_cut_short_one_covers_the_radius(wired, at_home):
+    wired.store_source.returns(store_event(1), complete=False)
+    wired.stores.update()
+    wired.store_source.returns(store_event(1))
+    wired.stores.update()
+    assert wired.stores.covers(25)
+
+
+def test_a_cut_short_search_keeps_what_an_earlier_complete_one_covered(wired, at_home):
+    first_sync(wired, store_event(1))
+    at_home.update(lambda s: setattr(s.stores, "radius_km", 50))
+    wired.store_source.returns(store_event(1), complete=False)
+    wired.stores.update()
+    assert wired.stores.covers(25) and not wired.stores.covers(50)
+
+
+def test_a_cut_short_search_is_logged(wired, at_home, caplog):
+    wired.store_source.returns(store_event(1), complete=False)
+    with caplog.at_level("WARNING", logger="bounty_board.application.store_events"):
+        wired.stores.update()
+    assert "cut short" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_registration_opening_is_the_same_moment_in_whatever_zone_it_comes(wired, at_home):
+    """The opening's change line showed the wall time of the zone it arrived in while the alert showed this PC's
+    time, so the same moment in another zone read as a change."""
+    opens = dt.datetime(2026, 10, 8, 9, 0, tzinfo=dt.UTC)
+    first_sync(wired, store_event(1, opens_at=opens))
+    wired.store_source.returns(store_event(1, opens_at=opens.astimezone(MADRID)))
+    assert wired.stores.update().alerts == []

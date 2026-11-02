@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/11/01 17:05:24.484119
+Revised: 2026/11/02 13:29:47.515141
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -474,10 +474,10 @@ def test_shared_pin_names_every_type_there(fake_page, services, wired, uow, cloc
     with uow() as u:
         u.venues.put("Porto, Portugal", Place(Coordinates(41.15, -8.61)), clock())
     view = MapView(fake_page, services)
-    view.refresh()  # zoomed out: one compact pin, its tooltip naming both types
-    assert view._markers.markers[0].content.content.tooltip == "Porto · Regional + EGB · 07 NOV"
-    zoom_map(view, 6)
-    assert texts(view._markers.markers[0].content) == ["Porto", "Regional + EGB", "from 07 NOV · 2 events"]
+    view.refresh()
+    zoom_map(view, 6)  # one pin: its tooltip names both types, its label counts the second event
+    assert view._markers.markers[0].content.content.tooltip == "Porto · Regional + EGB · 07 NOV · 2 events"
+    assert texts(view._markers.markers[0].content) == ["Porto · 07 NOV +1"]
 
 
 def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, services, with_cup):
@@ -697,7 +697,7 @@ def test_birth_date_calendar_saves_the_picked_day(fake_page, services):
     button.on_click(None)
     picker = fake_page.show_dialog.call_args.args[0]
     assert isinstance(picker, ft.DatePicker) and picker.value is None
-    assert picker.date_picker_mode == ft.DatePickerMode.YEAR and picker.last_date == dt.date.today()
+    assert picker.date_picker_mode == ft.DatePickerMode.YEAR and picker.last_date == services.board.today()
     picker.value = dt.datetime(2001, 4, 23)
     picker.on_change(SimpleNamespace(control=picker))
     assert services.players.all()[0].birth_date == "2001-04-23" and field.value == "2001-04-23"

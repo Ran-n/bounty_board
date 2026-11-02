@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/10/27 14:02:37.669573
+Revised: 2026/11/02 08:40:57.164519
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -15,8 +15,10 @@ and with ``--read-page`` to read a ticket page behind a bot wall in a hidden
 window (``adapters.page_window``); those copies take no instance lock and
 show nothing else.
 
-Shutdown is the same on every path (tray Quit, window destroyed, Ctrl+C):
-stop the scheduler and tray, close resources, release the instance lock.
+Shutdown is the same on every path (tray Quit, window destroyed, Ctrl+C,
+and SIGTERM or SIGBREAK, which Windows sends on Ctrl+Break and when the
+console the app runs in is closed): stop the scheduler and tray, close
+resources, release the instance lock.
 The window's socket close is patched first (``adapters.windows.socket_close``)
 so a client that drops its connection can't keep Flet from returning.
 
@@ -28,8 +30,11 @@ the first window is in the log too). The last line gives the uptime.
 
 import argparse
 import logging
+import signal
 import sys
 import time
+from collections.abc import Callable
+from types import FrameType
 
 import flet as ft
 
@@ -74,6 +79,7 @@ def run() -> None:
         )
         tray = TrayIcon(on_open=app.show, on_check=services.scheduler.trigger_check, on_quit=app.quit)
         services.settings.subscribe(lambda _: tray.relabel())  # after the language listener the container set up
+        quit_on_signals(app.quit)
         instance.listen(app.show)
         tray.start()
         services.scheduler.start()
@@ -92,6 +98,24 @@ def run() -> None:
             built.close()
         instance.release()
         logger.info("Bounty Board stopped after %s", uptime(time.monotonic() - started))
+
+
+STOP_SIGNALS = ("SIGTERM", "SIGBREAK")
+"""Signals that quit the app the way the tray's Quit does; SIGBREAK exists only on Windows."""
+
+
+def quit_on_signals(quit_app: Callable[[], bool]) -> None:
+    """Make each of ``STOP_SIGNALS`` this platform has call ``quit_app``, so the usual cleanup runs; when it has
+    no window to close yet (still starting), stop the way Ctrl+C does."""
+
+    def handle(number: int, _frame: FrameType | None) -> None:
+        logger.info("%s received: quitting", signal.Signals(number).name)
+        if not quit_app():
+            raise KeyboardInterrupt
+
+    for name in STOP_SIGNALS:
+        if (number := getattr(signal, name, None)) is not None:
+            signal.signal(number, handle)
 
 
 def uptime(seconds: float) -> str:

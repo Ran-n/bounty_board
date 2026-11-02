@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/10/28 09:29:21.146586
+Revised: 2026/11/02 08:41:08.980538
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -120,13 +120,14 @@ class Map:
     ZOOM_IN = (1123, 272)
     ZOOM_OUT = (1123, 312)
     SHOW_ALL = (1123, 352)
-    BORDEAUX_PIN = (289, 291)
-    """Bordeaux's tournament pin on the opening view."""
+    BORDEAUX_PIN = (360, 302)
+    """The label of Bordeaux's tournament pin on the opening view."""
     PANEL_CLOSE = (1121, 274)
-    HOME_CLUSTER = (254, 302)
-    """The pins around home on the opening view, with store events on: a click zooms in on them."""
-    DRAGON_CARDS_PIN = (636, 360)
-    """Dragon Cards' store pin once zoomed in on home."""
+    HOME_CLUSTER = (340, 322)
+    """The label of the pin the venues around home share on the opening view, with store events on: a click zooms
+    in on them."""
+    DRAGON_CARDS_PIN = (720, 371)
+    """The label of Dragon Cards' store pin once zoomed in on home."""
     STORE_DETAILS = (1018, 538)
     """"Details" (then "Hide details") of the first event in Dragon Cards' store panel."""
     BELOW_STORE_DETAILS: Box = (800, 560, 1156, 795)

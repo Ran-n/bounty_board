@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/11/01 17:05:16.713373
+Revised: 2026/11/02 08:41:03.182781
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -150,7 +150,7 @@ class Shell:
     def _open_map(self) -> None:
         self._rail.selected_index = MAP_TAB
         self._show_tab(MAP_TAB)
-        self._s.settings.update(lambda s: setattr(s.view, "tab", TAB_IDS[MAP_TAB]))
+        tk.save_settings(self._page, self._s.settings, lambda s: setattr(s.view, "tab", TAB_IDS[MAP_TAB]))
         self._page.update()
 
     def show_store_on_map(self, v: StoreEventView) -> None:
@@ -221,7 +221,7 @@ class Shell:
 
     def _navigate(self, e) -> None:
         self._show_tab(int(e.control.selected_index))
-        self._s.settings.update(lambda s: setattr(s.view, "tab", TAB_IDS[self._index]))
+        tk.save_settings(self._page, self._s.settings, lambda s: setattr(s.view, "tab", TAB_IDS[self._index]))
         self._page.update()
 
     def _show_tab(self, index: int) -> None:
