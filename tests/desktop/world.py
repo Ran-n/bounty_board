@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/10/28 09:30:08.532277
+Revised: 2026/11/08 14:39:30.083691
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -68,6 +68,7 @@ from bounty_board.application.timed_alerts import TimedAlerts
 from bounty_board.bootstrap.logging_setup import level_from_env
 from bounty_board.bootstrap.run_header import header_lines
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.products import ProductDetails
 from bounty_board.domain.store_entries import (
     EntryConditions,
     EntryOutcome,
@@ -115,6 +116,11 @@ FEST_URL = "https://example.test/events/fest.html"
 PRIZE_COLOUR = (200, 120, 40)
 PRODUCT_COLOUR = (40, 120, 200)
 """Every prize and product picture is a plain square of its colour, easy to find on screen."""
+STARTER_PICTURES = ("https://example.test/img/op18.webp", "https://example.test/img/st30-back.webp")
+"""The starter deck's own page: two pictures, to go round. The first is the list's (every product's) picture,
+already saved by the first check, so the page shows a picture as soon as it opens."""
+BACK_COLOUR = (200, 60, 150)
+"""The starter deck's second picture, the one product picture not in ``PRODUCT_COLOUR``."""
 QUESTIONNAIRE_ENV = "BOUNTY_BOARD_TEST_QUESTIONNAIRE"
 CLASH_ENV = "BOUNTY_BOARD_TEST_CLASH"
 LANGUAGE_ENV = "BOUNTY_BOARD_TEST_LANGUAGE"
@@ -255,12 +261,20 @@ class FileNotifier:
             f.write(json.dumps(asdict(message)) + "\n")
 
 
-def picture_server(colour: tuple[int, int, int]) -> httpx.Client:
-    """An HTTP client whose every download is a plain square of ``colour``, for the real picture adapter."""
-    square = io.BytesIO()
-    Image.new("RGB", (240, 240), colour).save(square, format="PNG")
-    content = square.getvalue()
-    return httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, content=content)))
+def picture_server(colour: tuple[int, int, int], others: dict[str, tuple[int, int, int]] | None = None) -> httpx.Client:
+    """An HTTP client whose every download is a plain square of ``colour``, for the real picture adapter; a URL in
+    ``others`` gets a square of its own colour."""
+
+    def square(of: tuple[int, int, int]) -> bytes:
+        png = io.BytesIO()
+        Image.new("RGB", (240, 240), of).save(png, format="PNG")
+        return png.getvalue()
+
+    content = square(colour)
+    own = {url: square(of) for url, of in (others or {}).items()}
+    return httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, content=own.get(str(request.url), content)))
+    )
 
 
 @dataclass(slots=True)
@@ -287,6 +301,7 @@ def build(home: Path) -> World:
     store_source.returns(*STORE_EVENTS)
     product_source = FakeProductSource()
     product_source.result = list(PRODUCTS)
+    product_source.details = {PRODUCTS[1].link: ProductDetails(pictures=STARTER_PICTURES)}
     tcg_plus, vault = FakeTcgPlusApi(), FakeVault()
     if os.environ.get(QUESTIONNAIRE_ENV):
         _ask_questionnaire(tcg_plus, vault)
@@ -301,7 +316,10 @@ def build(home: Path) -> World:
     check = CheckSite(uow, source, stores, products, dispatcher, timed, settings, clock)
     geocoding = GeocodeVenues(uow, FakeGeocoder(VENUES), settings, clock)
     prices = TicketPrices(uow, FakeTicketPages(), clock)
-    prize_server, product_server = picture_server(PRIZE_COLOUR), picture_server(PRODUCT_COLOUR)
+    prize_server, product_server = (
+        picture_server(PRIZE_COLOUR),
+        picture_server(PRODUCT_COLOUR, {STARTER_PICTURES[1]: BACK_COLOUR}),
+    )
     pictures = PrizePictures(uow, HttpPictureFiles(home / "prize_pictures", prize_server))
     product_files = HttpPictureFiles(home / "product_pictures", product_server, kind="product picture")
     product_pictures = ProductPictures(uow, product_files, products)

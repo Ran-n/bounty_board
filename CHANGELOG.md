@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/02 13:54:29.743613 )
+[//]: # (+ Revised: 	2026/11/09 10:39:44.809338 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,19 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added ‹ › arrows and the Left/Right arrow keys to go round a product's pictures, with "2 / 5" under the big picture, on its page and zoomed in
+
+### Changed
+
+- Changed every upcoming store event card to show how many players are in out of the places ("12 / 16 players", in the full colour once full), read from TCG+ when the card is shown, without opening Details
+- Changed the store entry questionnaire to show one question at a time, moving on by itself after a one-choice answer, with Previous and Next to go back and change any answer
+
+### Security
+
+- Updated oauthlib to 4.0.1 (CVE-2026-49272)
 
 ## [0.14.0] - 2026-11-02
 

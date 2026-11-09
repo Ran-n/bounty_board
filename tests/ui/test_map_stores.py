@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.424297
-Revised: 2026/11/02 08:41:10.608998
+Revised: 2026/11/08 14:11:51.937469
 
 Store events on the Map tab (chip, pins, panel, focus from the Stores tab),
 camera moves without rebuilding the map, and reuse of built cards and pins.
@@ -217,6 +217,7 @@ def test_unchanged_refresh_reuses_pins_and_cards(fake_page, services, stocked, s
 def _panel(view, today=dt.date(2026, 10, 4)):
     entry, details = MagicMock(spec=EntryActions), MagicMock(spec=EventDetails)
     entry.row.return_value, details.button.return_value, details.panel.return_value = [], ft.Text("details"), []
+    details.count.return_value = details.problem.return_value = None  # the page not read yet
     now = dt.datetime(2026, 10, 4, tzinfo=dt.UTC)
     return store_panel([view], now, today, entry, details, lambda url: None, lambda store_id: None, lambda: None)
 

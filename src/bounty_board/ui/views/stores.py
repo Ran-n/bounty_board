@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.177664
-Revised: 2026/11/02 08:41:06.007400
+Revised: 2026/11/08 14:11:51.337293
 
 Stores tab: store events near home from Bandai TCG+, grouped by day. Each
 card has the store (★ marks a favourite: its events always alert), the
@@ -186,10 +186,12 @@ class StoresView:
         self._filters.visible = not own
         if own:
             self._details.load_open(v.event.id for v in own)
+            self._details.load_counts(own, self._s.board.now())
             self._list.controls = self._store_page(own)
         else:
             shown = self.visible()
             self._details.load_open(v.event.id for v in shown)
+            self._details.load_counts(shown, self._s.board.now())
             self._count.value = t("count.of", shown=len(shown), total=tn("count.store_events", len(self._views)))
             self._list.controls = self._items(shown) or [
                 tk.empty_state(self._empty_text(), ft.Icons.STOREFRONT_OUTLINED)
@@ -226,6 +228,7 @@ class StoresView:
             tuple(history) if history is not None else None,
             self._entry.key(v),
             self._details.key(v),
+            self._details.count_key(v),
         )
         return self._cards.get(key, lambda: self._card(v, now, today, history, in_store))
 
@@ -345,7 +348,15 @@ class StoresView:
             [
                 *heading,
                 ft.Row(
-                    _badges(v, now, today, self._s.settings.current.stores.remind_days_before), spacing=6, wrap=True
+                    _badges(
+                        v,
+                        now,
+                        today,
+                        self._s.settings.current.stores.remind_days_before,
+                        store_badges(e, self._details.count(e.id), self._details.problem(e.id)),
+                    ),
+                    spacing=6,
+                    wrap=True,
                 ),
                 *self._entry.row(v, now),
                 self._actions(v, history is not None, in_store),
@@ -466,7 +477,10 @@ def _day_title(day: dt.date, today: dt.date) -> str:
     return format_date(day, "weekday_long")
 
 
-def _badges(v: StoreEventView, now: dt.datetime, today: dt.date, remind_days: int) -> list[ft.Control]:
+def _badges(
+    v: StoreEventView, now: dt.datetime, today: dt.date, remind_days: int, event_badges: list[ft.Control]
+) -> list[ft.Control]:
+    """The card's badges; ``event_badges`` are the fee, players or places and lottery ones (``store_badges``)."""
     e = v.event
     out: list[ft.Control] = []
     if v.removed_at is not None:
@@ -489,7 +503,7 @@ def _badges(v: StoreEventView, now: dt.datetime, today: dt.date, remind_days: in
         key = "badge.registration_opened" if opens <= now else "badge.registration_opens"
         out.append(tk.badge(t(key, when=when), "info"))
     out.append(tk.badge(kind_label(e.kind), tooltip=t("badge.event_type")))
-    out += store_badges(e)
+    out += event_badges
     distance = distance_label(v.distance_km)
     if distance:
         out.append(tk.badge(distance, tooltip=t("badge.distance")))

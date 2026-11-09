@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.391001
-Revised: 2026/10/10 14:36:43.155496
+Revised: 2026/11/08 14:39:29.470138
 
 Drives a real top-level window through Win32 without touching the user's
 mouse or keyboard: clicks, hovers, wheel turns and key presses are posted as
@@ -38,8 +38,12 @@ _FULL_CONTENT = 2
 _CLOSE = 0x0010
 _GET_ICON, _ABORT_IF_HUNG = 0x007F, 0x0002
 _FLUTTER_VIEW = "FLUTTERVIEW"
-BACKSPACE, ENTER, ESCAPE, DOWN = 0x08, 0x0D, 0x1B, 0x28
+BACKSPACE, ENTER, ESCAPE, LEFT, RIGHT, DOWN = 0x08, 0x0D, 0x1B, 0x25, 0x27, 0x28
 _VK_TO_SCAN, _VK_TO_CHAR = 0, 2
+_EXTENDED = 1 << 24
+_EXTENDED_KEYS = frozenset(range(0x21, 0x29)) | {0x2D, 0x2E}
+"""Page Up/Down, End, Home, the arrows, Insert and Delete: keys a real keyboard sends with the extended flag;
+without it Flutter reads them as the number pad's ("Numpad 6" for Right)."""
 
 _Enum = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 _user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -201,12 +205,12 @@ class Window:
         time.sleep(0.4)  # posted characters queue up faster than a person types: let the field catch up
 
     def press(self, key: int) -> None:
-        """Press and release one key (``ESCAPE``, ``ENTER``, ``BACKSPACE``...).
+        """Press and release one key (``ESCAPE``, ``ENTER``, ``BACKSPACE``, ``LEFT``...).
 
         A key that types a character is followed by that character, as Windows' ``TranslateMessage`` does:
         Flutter holds such a key back until its character arrives.
         """
-        scan = _user32.MapVirtualKeyW(key, _VK_TO_SCAN) << 16
+        scan = _user32.MapVirtualKeyW(key, _VK_TO_SCAN) << 16 | (_EXTENDED if key in _EXTENDED_KEYS else 0)
         char = _user32.MapVirtualKeyW(key, _VK_TO_CHAR)
         self._post(_KEY_DOWN, key, 1 | scan)
         if char:

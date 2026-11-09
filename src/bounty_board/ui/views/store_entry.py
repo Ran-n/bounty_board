@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/11/02 08:41:05.897959
+Revised: 2026/11/08 14:11:51.255217
 
 Entering store events from the app, shared by the Stores tab and the Map
 tab's store panel: a "Register on TCG+:" label, then one chip per player
@@ -12,9 +12,12 @@ so you can see at a glance who is in. Clicking a chip registers the player;
 clicking a registered one asks in place before withdrawing their entry.
 
 When the event asks a questionnaire first, the chip row turns into it, in
-place: TCG+'s intro, then one field per question (text, number, one choice
-as radio buttons, several as checkboxes; required ones marked "*"), a
-Register button, dimmed until every required question is answered, and
+place: TCG+'s intro, then one question at a time under "Question n of N"
+(text, number, one choice as radio buttons, several as checkboxes; required
+ones marked "*"). Picking a one-choice answer moves on to the next question
+by itself (Enter does in a number field); Previous and Next go back and
+forth to check or change any answer. Under them, a Register button, dimmed
+until every required question is answered, whichever question is shown, and
 Back to return to the chips. The answers belong to that one entry: they are
 not saved, and are dropped on Back, once entered, or when the app closes.
 They stay on screen when TCG+ refuses them, to fix and send again.
@@ -101,6 +104,17 @@ class _Form:
     questionnaire: Questionnaire
     values: dict[int, list[str]] = field(default_factory=dict)
     """Per question ID, what the user gave so far (the ticked options in the order ticked, for several)."""
+    step: int = 0
+    """Index of the question shown."""
+
+    def move(self, by: int) -> bool:
+        """Show the question ``by`` places on, kept within the questionnaire; whether another one is shown."""
+        step = min(max(self.step + by, 0), len(self.questionnaire.questions) - 1)
+        moved, self.step = step != self.step, step
+        return moved
+
+    def at_last(self) -> bool:
+        return self.step >= len(self.questionnaire.questions) - 1
 
     def answers(self) -> tuple[Answer, ...]:
         """What was given, blank answers left out (an optional question left blank is not answered)."""
@@ -158,7 +172,7 @@ class EntryActions:
                 p.handle,
                 self._s.entries.entered(p.id, i),
                 (i, p.id) in self._confirming,
-                (i, p.id) in self._answering,
+                self._answering[i, p.id].step if (i, p.id) in self._answering else None,  # a new step redraws
                 (i, p.id) in self._busy,
             )
             for p in self._players
@@ -233,7 +247,8 @@ class EntryActions:
         )
 
     def _questionnaire(self, v: StoreEventView, player: Player) -> ft.Column:
-        """The event's questionnaire in place of the chips: intro, one field per question, Register and Back."""
+        """The event's questionnaire in place of the chips: intro, the question shown with Previous and Next
+        (when there are several), Register and Back."""
         slot = (v.event.id, player.id)
         form = self._answering[slot]
         busy = slot in self._busy
@@ -255,11 +270,16 @@ class EntryActions:
 
         gate()
         q = form.questionnaire
+        question = q.questions[form.step]
+        several = len(q.questions) > 1
+        step = t("entry.questionnaire_step", n=form.step + 1, total=len(q.questions))
         return ft.Column(
             [
                 ft.Text(t("entry.questionnaire_title", name=player.handle), size=13, weight=ft.FontWeight.W_600),
                 *([ft.Text(q.intro, size=12, color=tk.MUTED)] if q.intro else []),
-                *(_field(question, form.values.get(question.id, []), busy, changed) for question in q.questions),
+                *([ft.Text(step, size=12, color=tk.MUTED)] if several else []),
+                _field(question, form.values.get(question.id, []), busy, changed, lambda: self._step(slot, 1)),
+                *([self._steps(slot, form, busy)] if several else []),
                 ft.Row(
                     [
                         submit,
@@ -274,6 +294,26 @@ class EntryActions:
             tight=True,
         )
 
+    def _steps(self, slot: Slot, form: _Form, busy: bool) -> ft.Row:
+        """Previous and Next, each dimmed where there is no question that way."""
+        return ft.Row(
+            [
+                ft.TextButton(
+                    t("entry.questionnaire_previous"),
+                    icon=ft.Icons.CHEVRON_LEFT,
+                    disabled=busy or form.step == 0,
+                    on_click=lambda _: self._step(slot, -1),
+                ),
+                ft.TextButton(
+                    t("entry.questionnaire_next"),
+                    icon=ft.Icons.CHEVRON_RIGHT,
+                    disabled=busy or form.at_last(),
+                    on_click=lambda _: self._step(slot, 1),
+                ),
+            ],
+            spacing=6,
+        )
+
     # ------------------------------------------------------------- actions
 
     def _ask(self, slot: Slot) -> None:
@@ -285,6 +325,20 @@ class EntryActions:
         """Show the questionnaire in place of the event's chips."""
         self._confirming = {s for s in self._confirming if s[0] != slot[0]}
         self._answering = {s: f for s, f in self._answering.items() if s[0] != slot[0]} | {slot: _Form(questionnaire)}
+
+    def _step(self, slot: Slot, by: int) -> None:
+        """Show another question of the open questionnaire; nothing while it is being sent or past its ends."""
+        form = self._answering.get(slot)
+        if form is None or slot in self._busy or not form.move(by):
+            return
+        logger.debug(
+            "questionnaire step %d of %d for player %d, event %d",
+            form.step + 1,
+            len(form.questionnaire.questions),
+            slot[1],
+            slot[0],
+        )
+        self._rerender()
 
     def _back(self, slot: Slot) -> None:
         self._answering.pop(slot, None)
@@ -410,11 +464,19 @@ class EntryActions:
             tk.open_url(self._page, self._s.browsers, e.link)
 
 
-def _field(question: Question, values: list[str], busy: bool, changed: Callable[[int, list[str]], None]) -> ft.Control:
+def _field(
+    question: Question,
+    values: list[str],
+    busy: bool,
+    changed: Callable[[int, list[str]], None],
+    advance: Callable[[], None],
+) -> ft.Control:
     """One question as a form field under its title, filled with ``values``; every change goes to ``changed``.
 
     The title sits above every kind of field alike: as a text field's label, a long question wrapped inside
-    the box.
+    the box. ``advance`` moves on to the next question: once a choice is picked, the one kind where a click is
+    a whole answer, and on Enter in a number field holding a number or nothing; a text field takes Enter as a
+    new line.
     """
     qid = question.id
     title = ft.Text(f"{question.title} *" if question.required else question.title, size=13)
@@ -428,6 +490,10 @@ def _field(question: Question, values: list[str], busy: bool, changed: Callable[
                 e.control.update()
             changed(qid, [value] if value else [])
 
+        def submitted(e: ft.Event[ft.TextField]) -> None:
+            if _number_error(question, e.control.value or "") is None:
+                advance()
+
         field_ = ft.TextField(
             value=values[0] if values else "",
             error=_number_error(question, values[0]) if number and values else None,
@@ -438,20 +504,29 @@ def _field(question: Question, values: list[str], busy: bool, changed: Callable[
             width=NUMBER_WIDTH if number else TEXT_WIDTH,
             disabled=busy,
             dense=True,
+            autofocus=True,
             on_change=typed,
+            on_submit=submitted if number else None,
         )
         return ft.Column([title, field_], spacing=4, tight=True)
     if question.kind is QuestionKind.SINGLE:
         choices = [
             ft.Radio(value=o, label=o, disabled=busy, visual_density=ft.VisualDensity.COMPACT) for o in question.options
         ]
+
+        def picked(e: ft.Event[ft.RadioGroup]) -> None:
+            value = e.control.value
+            changed(qid, [value] if value else [])
+            if value:
+                advance()
+
         return ft.Column(
             [
                 title,
                 ft.RadioGroup(
                     ft.Column(choices, spacing=0, tight=True),
                     value=values[0] if values else None,
-                    on_change=lambda e: changed(qid, [e.control.value] if e.control.value else []),
+                    on_change=picked,
                 ),
             ],
             spacing=2,

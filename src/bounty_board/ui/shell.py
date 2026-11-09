@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/11/02 08:41:03.182781
+Revised: 2026/11/08 14:11:50.643443
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
@@ -13,10 +13,15 @@ picked: swapping tabs out made the window receive and build the whole tab
 again on every visit, which took seconds on the bigger ones. A hidden tab
 is isolated, so the page updates every click and keystroke make skip it
 instead of diffing every tab ever opened.
+
+The shell owns the page's one keyboard handler and hands each key to the
+tab shown, when it takes keys (``TakesKeys``): a tab setting the page's
+handler itself would silently replace another's.
 """
 
 import logging
 from collections.abc import Callable
+from typing import Protocol, runtime_checkable
 
 import flet as ft
 
@@ -37,6 +42,16 @@ from bounty_board.ui.views.stores import StoresView
 
 logger = logging.getLogger("bounty_board.ui.shell")
 
+
+@runtime_checkable
+class TakesKeys(Protocol):
+    """A tab that acts on keys pressed while it is shown."""
+
+    def on_key(self, e: ft.KeyboardEvent) -> bool:
+        """Act on the key; whether it was taken."""
+        ...
+
+
 TAB_IDS = ("regionals", "stores", "events", "products", "map", "players", "alerts", "settings")
 """Saved as the open tab; "regionals" is the Tournaments tab (its id predates the other types)."""
 ALERTS_TAB = TAB_IDS.index("alerts")
@@ -55,6 +70,7 @@ class Shell:
         """``on_hide`` hides the window to the tray; without it (tests, previews) the header has no such button."""
         self._page = page
         self._s = services
+        page.on_keyboard_event = self._on_key
         self._map = MapView(page, services)
         self._tabs = [
             (
@@ -218,6 +234,13 @@ class Shell:
             return " · ".join([*parts, t("shell.some_failed")]), tk.color("changed")
         text = " · ".join(parts)
         return text, tk.MUTED
+
+    def _on_key(self, e: ft.KeyboardEvent) -> None:
+        """A key pressed anywhere in the window goes to the tab shown, if it takes keys."""
+        view = self._tabs[self._index][2]
+        if isinstance(view, TakesKeys) and view.on_key(e):
+            logger.debug("key %s taken by the %s tab", e.key, TAB_IDS[self._index])
+            self._page.update()
 
     def _navigate(self, e) -> None:
         self._show_tab(int(e.control.selected_index))

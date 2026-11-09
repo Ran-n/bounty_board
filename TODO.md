@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/09 15:08:55.992964 )
-[//]: # (+ Revised: 	2026/11/02 08:40:56.835325 )
+[//]: # (+ Revised: 	2026/11/08 14:11:50.418982 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -10,7 +10,7 @@ The backlog. Each item is self-contained: reading it alone is enough to
 implement it fully, without asking anything. Work top to bottom unless an item
 says otherwise.
 
-Next item number: 17
+Next item number: 20
 
 ## Index
 
@@ -24,9 +24,11 @@ Next item number: 17
   if the implementer must choose, say how to choose and how to check.
 - Use the template below. Implementation is a numbered list of steps in the
   order to do them; Done when is a checklist.
-- Number it with "Next item number" above, then increase that number. Numbers
-  are IDs: never reused or renumbered.
+- Number it with "Next item number" above, then increase that number.
 - File order is priority: the first item is the next one to do.
+- Numbers ascend in file order. Deleting leaves a gap; when adding at the top
+  or moving an item breaks the order, renumber every item in file order (from
+  the lowest number in use) and update every reference to them.
 - Keep the Index in file order: one `<n>. [title](#anchor)` line per item;
   update it whenever an item is added, retitled, moved or deleted.
 - Screenshots go in `docs/todo/<n>-<slug>.png`, linked from the item.

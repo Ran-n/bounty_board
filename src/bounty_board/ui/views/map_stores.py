@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/11/02 08:41:04.053842
+Revised: 2026/11/08 14:11:50.854944
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), its label and tooltip text, and the side panel listing them. Store
@@ -106,7 +106,7 @@ def _event_block(
 ) -> list[ft.Control]:
     e = v.event
     badges = [tk.badge(x) for x in (countdown(v.days_until(today)),) if x]
-    badges += store_badges(e)
+    badges += store_badges(e, details.count(e.id), details.problem(e.id))
     if e.cancelled:
         badges.append(tk.badge(t("badge.cancelled"), "removed"))
     block: list[ft.Control] = [

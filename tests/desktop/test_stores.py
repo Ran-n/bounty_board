@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.412432
-Revised: 2026/10/19 13:31:34.250615
+Revised: 2026/11/08 14:39:28.242995
 
 The Stores tab: a store's name opens its page (remembered), where it can be
 made a favourite (saved in the settings, starred) and its Map button opens
 the app's Map tab; "Favourites only" and "Show past" are saved; the radius
-slider narrows the list at once, and widening it searches TCG+ again.
+slider narrows the list at once, and widening it searches TCG+ again; every
+card shows how many players are in without opening Details, a full event's
+badge in the full colour.
 """
 
 import pytest
@@ -21,8 +23,15 @@ DRAGON_CARDS = 7
 
 
 @pytest.fixture
-def tab(idle):
+def tab(idle, data):
+    """The Stores tab, once both cards' players-in counts are read: each read redraws its card, and a click
+    landing on the card while it is redrawn is lost."""
     go(idle, "stores")
+    wait_until(
+        lambda: "read TCG+ event 101: 12 entered" in data.log() and "read TCG+ event 102: 32 entered" in data.log(),
+        "both cards' TCG+ pages read when shown",
+    )
+    idle.shot(settle=0.5)
     return idle
 
 
@@ -95,6 +104,25 @@ def test_the_radius_slider_narrows_at_once_and_widening_searches_again(tab, data
     back = tab.shot(settle=0.5)
     for box in (Stores.LIST, Stores.BELOW_SECOND_CARD):
         assert changed(tab, listed, back, box) < 1.0, "the list did not come back"
+
+
+def _apart(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    return sum(abs(x - y) for x, y in zip(a, b, strict=True))
+
+
+def test_every_card_shows_its_players_in_without_details(tab, data):
+    wait_until(
+        lambda: "read TCG+ event 101: 12 entered" in data.log() and "read TCG+ event 102: 32 entered" in data.log(),
+        "both cards' TCG+ pages read when shown",
+    )
+    assert _filters(data)["open_details"] == []
+    shot = tab.shot(settle=1.0)
+
+    def pixel(point: tuple[int, int]) -> tuple[int, int, int]:
+        return shot.pixel(*tab.point(*point))
+
+    assert _apart(pixel(Stores.FIRST_PLAYERS_BADGE), pixel(Stores.FIRST_FEE_BADGE)) < 6, "open places not neutral"
+    assert _apart(pixel(Stores.SECOND_PLAYERS_BADGE), pixel(Stores.SECOND_FEE_BADGE)) > 15, "full not marked"
 
 
 def test_details_unfold_in_two_steps_and_are_saved(tab, data):

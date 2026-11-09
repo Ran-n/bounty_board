@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/11/02 08:41:03.727766
+Revised: 2026/11/08 14:11:50.782745
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -692,6 +692,7 @@ class MapView:
         store = next((p for p in self._store_places if p[0].event.store_id == self._selected_store), None)
         if store is not None:
             self._details.load_open(v.event.id for v in store)
+            self._details.load_counts(store, self._s.board.now())
             body = store_panel(
                 store,
                 self._s.board.now(),

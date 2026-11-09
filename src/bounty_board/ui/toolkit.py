@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/11/02 08:41:03.401190
+Revised: 2026/11/08 14:11:50.713207
 
 Small shared widgets and helpers used across views.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from urllib.parse import urlsplit
 
 import flet as ft
@@ -199,30 +199,125 @@ def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:
     page.run_task(launch)
 
 
+ARROW_SIZE = 40
+"""Width and height of a ‹ or › button over a picture."""
+
+
 def show_picture(page: ft.Page, browsers: Browsers, url: str, caption: str, src: str) -> None:
     """Big in-app view of one picture (``src``: its saved copy or ``url``): scroll or pinch to zoom, drag to pan."""
-    width = (getattr(page, "width", None) or 1000) * 0.85
-    height = (getattr(page, "height", None) or 800) * 0.75
-    logger.debug("showing picture %s", url)
-    page.show_dialog(
-        ft.AlertDialog(
-            title=ft.Text(caption, size=14, weight=ft.FontWeight.W_600),
-            content=ft.InteractiveViewer(
-                content=ft.Image(src=src, width=width, height=height, fit=ft.BoxFit.CONTAIN),
-                max_scale=5,
-                min_scale=1,
-            ),
+    PictureViewer(page, browsers, caption, [(url, src)]).show()
+
+
+def picture_arrow(forward: bool, on_click: Callable[[], None], **place: float) -> ft.IconButton:
+    """‹ or › over a picture, on a see-through round of the surface colour so it shows on light and dark
+    pictures alike; ``place`` positions it in a ``Stack`` (``left``/``right``, ``top``)."""
+    return ft.IconButton(
+        ft.Icons.CHEVRON_RIGHT if forward else ft.Icons.CHEVRON_LEFT,
+        tooltip=t("common.next_picture" if forward else "common.previous_picture"),
+        bgcolor=ft.Colors.with_opacity(0.7, ft.Colors.SURFACE),
+        width=ARROW_SIZE,
+        height=ARROW_SIZE,
+        on_click=lambda _: on_click(),
+        **place,
+    )
+
+
+class PictureViewer:
+    """Big in-app view of pictures, one at a time: scroll or pinch to zoom, drag to pan. Each picture is
+    ``(url, src)``: its address (for "Open in browser") and what to show (its saved copy, or the address).
+
+    With several, ‹ and › on the picture's edges, and ``move`` (the arrow keys), go round them, the caption
+    saying which one of how many is shown; ``on_move`` hears which one is shown after each move. Each move
+    starts at fit again: a zoom meant for one picture rarely suits the next.
+    """
+
+    def __init__(
+        self,
+        page: ft.Page,
+        browsers: Browsers,
+        caption: str,
+        pictures: Sequence[tuple[str, str]],
+        index: int = 0,
+        on_move: Callable[[int], None] | None = None,
+    ) -> None:
+        self._page = page
+        self._caption = caption
+        self._pictures = tuple(pictures)
+        self._index = index % len(self._pictures)
+        self._on_move = on_move
+        self._open = False
+        self._title = ft.Text(size=14, weight=ft.FontWeight.W_600)
+        self._dialog = ft.AlertDialog(
+            title=self._title,
             actions=[
                 ft.TextButton(
                     t("common.open_in_browser"),
                     icon=ft.Icons.OPEN_IN_NEW,
-                    on_click=lambda _: open_url(page, browsers, url),
+                    on_click=lambda _: open_url(page, browsers, self.url),
                 ),
-                ft.FilledTonalButton(t("common.close"), on_click=lambda _: page.pop_dialog()),
+                ft.FilledTonalButton(t("common.close"), on_click=lambda _: self._close()),
             ],
             inset_padding=24,
+            on_dismiss=lambda _: self._closed(),
         )
-    )
+
+    @property
+    def is_open(self) -> bool:
+        return self._open
+
+    @property
+    def url(self) -> str:
+        """The address of the picture shown."""
+        return self._pictures[self._index][0]
+
+    def show(self) -> None:
+        self._fill()
+        self._open = True
+        self._page.show_dialog(self._dialog)
+
+    def move(self, by: int) -> None:
+        """Show the picture ``by`` places on, going round; nothing with a single picture."""
+        if len(self._pictures) < 2:
+            return
+        self._index = (self._index + by) % len(self._pictures)
+        self._fill()
+        if self._on_move is not None:
+            self._on_move(self._index)
+        self._page.update()
+
+    def _fill(self) -> None:
+        """The dialog's title and content for the picture shown."""
+        width = (getattr(self._page, "width", None) or 1000) * 0.85
+        height = (getattr(self._page, "height", None) or 800) * 0.75
+        logger.debug("showing picture %s", self.url)
+        viewer = ft.InteractiveViewer(
+            content=ft.Image(src=self._pictures[self._index][1], width=width, height=height, fit=ft.BoxFit.CONTAIN),
+            max_scale=5,
+            min_scale=1,
+        )
+        count = len(self._pictures)
+        if count < 2:
+            self._title.value = self._caption
+            self._dialog.content = viewer
+            return
+        self._title.value = f"{self._caption} · {t('common.picture_of', n=self._index + 1, total=count)}"
+        top = (height - ARROW_SIZE) / 2
+        self._dialog.content = ft.Stack(
+            [
+                viewer,
+                picture_arrow(False, lambda: self.move(-1), left=8, top=top),
+                picture_arrow(True, lambda: self.move(1), right=8, top=top),
+            ],
+            width=width,
+            height=height,
+        )
+
+    def _close(self) -> None:
+        self._closed()
+        self._page.pop_dialog()
+
+    def _closed(self) -> None:
+        self._open = False
 
 
 def copy_to_clipboard(page: ft.Page, text: str, what: str) -> None:

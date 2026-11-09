@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:22.609517
-Revised: 2026/11/02 08:41:13.782428
+Revised: 2026/11/08 14:11:51.412232
 
 The scheduler under failure: back-off after a crashed check, the header's error staying until fixed,
 and one lookup thread at a time.
@@ -141,10 +141,11 @@ def test_a_loop_error_is_cleared_by_the_next_good_iteration(wired):
 def test_concurrent_starts_make_one_lookup_thread(wired, monkeypatch):
     """Checking ``is_alive()`` and starting the thread were two steps without a lock: the main thread and the
     worker could both start one, and two lookups at once break Nominatim's 1 request/s rule."""
-    release, runs = threading.Event(), []
+    release, started, runs, built = threading.Event(), threading.Event(), [], []
 
     def hung(stop):
         runs.append(1)
+        started.set()
         release.wait(5)
         return False
 
@@ -152,6 +153,7 @@ def test_concurrent_starts_make_one_lookup_thread(wired, monkeypatch):
     original = wired.scheduler._new_lookup_thread
 
     def slow_to_build():
+        built.append(1)
         thread = original()
         threading.Event().wait(0.05)  # widens the window between the check and the start
         return thread
@@ -169,6 +171,9 @@ def test_concurrent_starts_make_one_lookup_thread(wired, monkeypatch):
     for thread in threads:
         thread.join(5)
     try:
+        assert built == [1]  # every start has returned: a second thread would have been built by now
+        # the one thread runs the first lookups before the venues: under load it reaches them only later
+        assert started.wait(5)
         assert wired.scheduler.wait_for_lookups(0) is False
         assert runs == [1]
     finally:

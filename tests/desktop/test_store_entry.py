@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:18.938350
-Revised: 2026/10/28 09:29:37.346857
+Revised: 2026/11/08 14:11:51.641121
 
 Entering a store event that asks a questionnaire, in the real window: the
-chip row turns into the questions in place, Register stays dimmed until the
+chip row turns into the questions in place, one at a time; picking a choice
+moves on and Previous goes back to it, Register stays dimmed until the
 required ones are answered, Back brings the chips back, and Register sends
 the answers (the fake TCG+ logs how many) and shows the player in.
 """
@@ -13,7 +14,7 @@ the answers (the fake TCG+ logs how many) and shows the player in.
 import pytest
 
 from tests.desktop.app_data import wait_until
-from tests.desktop.board import Questionnaire, changed, go, rest
+from tests.desktop.board import Questionnaire, changed, go, is_accent, rest
 from tests.desktop.conftest import Harness
 from tests.desktop.world import QUESTIONNAIRE_ENV
 
@@ -55,17 +56,44 @@ def test_back_brings_the_chips_back(tab, data):
     assert changed(tab, chips, tab.shot(settle=0.8), Questionnaire.FORM) < 1, "Back did not bring the chips back"
 
 
-def test_answering_the_required_questions_lights_register_and_enters(tab, data):
+def _lit(window, shot, box) -> int:
+    """Pixels of ``box`` in the accent yellow: a lit Register fills most of its box, a dimmed one none."""
+    return shot.count(window.box(*box), is_accent)
+
+
+def test_previous_shows_the_earlier_answer(tab, data):
     _open(tab, data)
-    dimmed = tab.shot(settle=0.8)
+    fresh = tab.shot(settle=0.8)
     tab.click(*Questionnaire.PLAYED_NO)
     rest(tab)
-    assert changed(tab, dimmed, tab.shot(settle=0.5), Questionnaire.REGISTER) < 1, "Register lit with one answer"
+    second = tab.shot(settle=0.5)
+    assert changed(tab, fresh, second, Questionnaire.QUESTION) > 3, "picking a choice did not move on"
+
+    tab.click(*Questionnaire.PREVIOUS)
+    rest(tab)
+    back = tab.shot(settle=0.5)
+    assert changed(tab, fresh, back, Questionnaire.PLAYED_NO_RADIO) > 3, "question 1 came back without its answer"
+    tab.click(*Questionnaire.NEXT)
+    rest(tab)
+    assert changed(tab, second, tab.shot(settle=0.5), Questionnaire.QUESTION) < 1, "Next did not show question 2"
+    tab.click(*Questionnaire.PREVIOUS)
+    rest(tab)
+    assert changed(tab, back, tab.shot(settle=0.5), Questionnaire.QUESTION) < 1, "the answer did not survive"
+
+    tab.click(*Questionnaire.BACK)
+    rest(tab)
+
+
+def test_answering_the_required_questions_lights_register_and_enters(tab, data):
+    _open(tab, data)
+    tab.click(*Questionnaire.PLAYED_NO)
+    rest(tab)
+    assert _lit(tab, tab.shot(settle=0.5), Questionnaire.REGISTER_DIMMED) < 20, "Register lit with one answer"
 
     tab.click(*Questionnaire.NOTICED_FRIEND)
     rest(tab)
     lit = tab.shot(settle=0.5)
-    assert changed(tab, dimmed, lit, Questionnaire.REGISTER) > 20, "Register stayed dimmed"
+    assert _lit(tab, lit, Questionnaire.REGISTER) > 500, "Register stayed dimmed"
 
     left, top, right, bottom = Questionnaire.REGISTER
     tab.click((left + right) // 2, (top + bottom) // 2)

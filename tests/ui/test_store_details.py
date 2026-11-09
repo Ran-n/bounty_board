@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.691679
-Revised: 2026/11/02 08:41:11.042490
+Revised: 2026/11/08 14:11:52.080973
 
 A store event's Details on the Stores tab and the Map tab's store panel:
 the button, reading on open (inline here instead of on a thread), what the
@@ -22,6 +22,7 @@ import pytest
 from bounty_board import i18n
 from bounty_board.application.ports.site import SourceError
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange
+from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.store_details import LABEL_WIDTH, MAX_OPEN, MAX_READING
@@ -63,11 +64,16 @@ def loop_page(fake_page):
     return fake_page
 
 
-@pytest.fixture
-def view(loop_page, services, stocked):
+def _stores(loop_page, services) -> StoresView:
     stores = StoresView(loop_page, services)
     stores.refresh()
     return stores
+
+
+@pytest.fixture
+def view(loop_page, services, stocked):
+    """The Stores tab, shown: it has read both cards' pages for their players-in count (event 2's failed)."""
+    return _stores(loop_page, services)
 
 
 def _details_button(control, index=0, text=None):
@@ -131,7 +137,7 @@ def test_first_step_shows_players_in_big_and_the_key_facts(view, services, stock
     assert not any(isinstance(c, ft.Image) for c in walk(view.control))
     assert _details_button(view.control).content == "Hide details"
     assert _button(view.control, "More details").tooltip.startswith("Team size, phone")
-    assert stocked.store_details.reads == [1]
+    assert stocked.store_details.reads == [1, 2]  # read for the cards' counts; opening Details asked nothing more
     assert services.settings.current.view.stores.open_details == [1]
     assert services.settings.current.view.stores.more_details == []
 
@@ -147,7 +153,7 @@ def test_second_step_shows_everything_else(view, services, stocked):
     banner = next(c for c in walk(view.control) if isinstance(c, ft.Image))
     assert banner.src == "https://files.test/banner.png"
     assert services.settings.current.view.stores.more_details == [1]
-    assert stocked.store_details.reads == [1]  # nothing more to read
+    assert stocked.store_details.reads == [1, 2]  # nothing more to read than the cards' counts
 
     _button(view.control, "Fewer details").on_click(None)
     shown = texts(view.control)
@@ -164,16 +170,18 @@ def test_hiding_the_details_closes_both_steps(view, services):
     assert "986 000 000" not in texts(view.control)  # opens at the first step again
 
 
-def test_a_full_event_shows_its_count_in_the_removed_colour(view, stocked):
+def test_a_full_event_shows_its_count_in_the_removed_colour(loop_page, services, stocked):
     stocked.store_details.pages[1] = store_event_details(1, applicants=16, capacity=16, full=True)
+    view = _stores(loop_page, services)
     _details_button(view.control).on_click(None)
     count = next(c for c in walk(view.control) if isinstance(c, ft.Text) and c.value == "16")
     bar = next(c for c in walk(view.control) if isinstance(c, ft.ProgressBar))
     assert count.color == bar.color == tk.color("removed") and bar.value == 1.0
 
 
-def test_more_players_than_places_fills_the_bar_no_further(view, stocked):
+def test_more_players_than_places_fills_the_bar_no_further(loop_page, services, stocked):
     stocked.store_details.pages[1] = store_event_details(1, applicants=20, capacity=16)
+    view = _stores(loop_page, services)
     _details_button(view.control).on_click(None)
     assert next(c for c in walk(view.control) if isinstance(c, ft.ProgressBar)).value == 1.0
 
@@ -197,7 +205,7 @@ def test_reopening_soon_after_costs_no_request(view, stocked):
     _details_button(view.control).on_click(None)
     _details_button(view.control, text="Hide details").on_click(None)
     _details_button(view.control).on_click(None)
-    assert stocked.store_details.reads == [1]
+    assert stocked.store_details.reads == [1, 2]  # only the cards' counts
 
 
 def test_refresh_reads_tcg_plus_again(view, stocked):
@@ -205,11 +213,11 @@ def test_refresh_reads_tcg_plus_again(view, stocked):
     stocked.store_details.pages[1] = store_event_details(1, applicants=16, capacity=16, full=True)
     _button(view.control, "Refresh").on_click(None)
     shown = texts(view.control)
-    assert stocked.store_details.reads == [1, 1]
+    assert stocked.store_details.reads == [1, 2, 1]  # the cards' counts, then the refresh
     assert _count(shown) == ("16", "/ 16") and "FULL" in shown and "4 places left" not in shown
 
 
-def test_lottery_hidden_capacity_and_store_only_entry(view, stocked):
+def test_lottery_hidden_capacity_and_store_only_entry(loop_page, services, stocked):
     stocked.store_details.pages[1] = store_event_details(
         1,
         applicants=40,
@@ -219,6 +227,7 @@ def test_lottery_hidden_capacity_and_store_only_entry(view, stocked):
         registration_opens_at=None,
         registration_closes_at=dt.datetime(2026, 10, 9, 20, tzinfo=dt.UTC),
     )
+    view = _stores(loop_page, services)
     _details_button(view.control).on_click(None)
     shown = texts(view.control)
     assert any(t.startswith("closes ") for t in shown) and not any(t.startswith("opens ") for t in shown)
@@ -278,7 +287,7 @@ def test_details_left_open_are_read_again_on_start(loop_page, services, stocked)
     view.refresh()
     assert _players_in(view.control) == ("12", "/ 16")
     view.refresh()
-    assert stocked.store_details.reads == [1]
+    assert stocked.store_details.reads == [1, 2]  # one read of event 1 for both; event 2 for its count
 
 
 def test_a_failed_read_on_start_is_not_retried_by_itself(loop_page, services, stocked):
@@ -286,7 +295,7 @@ def test_a_failed_read_on_start_is_not_retried_by_itself(loop_page, services, st
     view = StoresView(loop_page, services)
     view.refresh()
     view.refresh()
-    assert stocked.store_details.reads == [2]
+    assert stocked.store_details.reads == [2, 1]  # event 1 only for its card's count; event 2 not again
 
 
 def test_only_the_latest_opened_details_are_remembered(view, services):
@@ -325,11 +334,12 @@ def test_details_on_a_real_thread(fake_page, services, stocked, real_threads):
 
 
 @pytest.mark.regression
-def test_an_unexpected_error_is_logged_and_shown_instead_of_reading_forever(view, stocked, caplog):
+def test_an_unexpected_error_is_logged_and_shown_instead_of_reading_forever(loop_page, services, stocked, caplog):
     """Only ``SourceError`` was caught: any other error ended the thread with the panel saying "Reading…"
     for good."""
     stocked.store_details.pages[1] = KeyError("status")
     with caplog.at_level(logging.ERROR, "bounty_board.ui.views.store_details"):
+        view = _stores(loop_page, services)
         _details_button(view.control).on_click(None)
     shown = texts(view.control)
     assert (
@@ -405,7 +415,7 @@ def test_details_opened_on_the_stores_tab_show_on_the_map_too(view, loop_page, s
     map_view.refresh()
     map_view._select_store(7)
     assert _players_in(map_view._panel) == ("12", "/ 16")
-    assert stocked.store_details.reads == [1]
+    assert stocked.store_details.reads == [1, 2]  # the Stores tab's card counts; the Map reads nothing again
 
 
 @pytest.mark.regression
@@ -415,3 +425,131 @@ def test_every_fact_name_fits_its_column_in_every_language(language):
     """ "Téléphone de la boutique" (fr) used to be wider than the 132 px column and wrap."""
     names = catalog(language)["details"]
     assert max(text_width(language, names[key], 12) for key in FACT_NAMES) <= LABEL_WIDTH
+
+
+# ---------------------------------------------------------------- players in, on every card
+
+
+def _badge(control, start):
+    """The badge whose text starts with ``start``, as (its text control, its tooltip)."""
+    return next(
+        (c.content, c.tooltip)
+        for c in walk(control)
+        if isinstance(c, ft.Container) and isinstance(c.content, ft.Text) and str(c.content.value).startswith(start)
+    )
+
+
+def test_every_upcoming_card_shows_its_players_in_without_details(view, stocked):
+    text, tip = _badge(view._list.controls[1], "12 / 16")
+    assert text.value == "12 / 16 players" and tip.startswith("Players entered on TCG+ · read ")
+    assert not any("16 places" in t for t in texts(view._list.controls[1]))  # instead of the places
+    assert text.color == tk.MUTED  # a neutral badge until the event is full
+    assert stocked.store_details.reads == [1, 2] and "players in" not in texts(view.control)  # Details closed
+
+
+def test_a_card_whose_page_fails_keeps_its_places_and_says_why_in_the_tooltip(view, stocked, loop_page, caplog):
+    text, tip = _badge(view._list.controls[2], "16 places")  # Hobby Port: no TCG+ page
+    assert tip == "Couldn't read the players in: TCG+ no longer has this page: it may have been removed."
+    assert not loop_page.show_dialog.called  # no message per card
+    assert any("details of TCG+ event 2 failed" in r.message for r in caplog.get_records("setup"))  # read on show
+
+
+def test_a_full_event_badge_is_red(loop_page, services, stocked):
+    stocked.store_details.pages[1] = store_event_details(1, applicants=16, capacity=16, full=True)
+    view = _stores(loop_page, services)
+    text, _ = _badge(view.control, "16 / 16")
+    assert text.color == themes.active().ink("removed")
+
+
+@pytest.mark.parametrize(("applicants", "shown"), [(1, "1 player"), (7, "7 players")])
+def test_hidden_capacity_shows_players_only(loop_page, services, stocked, applicants, shown):
+    stocked.store_details.pages[1] = store_event_details(1, applicants=applicants, capacity=None)
+    view = _stores(loop_page, services)
+    assert _badge(view._list.controls[1], shown)[0].value == shown
+
+
+def test_past_cancelled_and_removed_events_are_not_read(loop_page, services, stocked, clock):
+    stocked.store_source.returns(
+        store_event(1),
+        store_event(3, store_id=31, store_name="Gone Cards", cancelled=True),
+        store_event(4, store_id=32, store_name="Old Cards", starts_at=dt.datetime(2026, 10, 3, 17, tzinfo=dt.UTC)),
+    )
+    stocked.stores.update()
+    stocked.store_source.returns(store_event(1), store_event(3, store_id=31, store_name="Gone Cards", cancelled=True))
+    stocked.stores.update()  # event 4 and Hobby Port's event 2 are gone from TCG+
+    view = StoresView(loop_page, services)
+    view._past.value = True
+    view.refresh()
+    view._details.load_counts(view._views, services.board.now())
+    assert stocked.store_details.reads == [1]
+
+
+def test_counts_are_read_again_only_after_15_minutes(view, stocked, clock):
+    assert stocked.store_details.reads == [1, 2]
+    clock.advance(minutes=14)
+    view.refresh()
+    assert stocked.store_details.reads == [1, 2]
+    clock.advance(minutes=2)
+    stocked.store_details.pages[1] = store_event_details(1, applicants=13, capacity=16)
+    view.refresh()
+    assert stocked.store_details.reads == [1, 2, 1, 2]  # the failed one is tried again too
+    assert _badge(view._list.controls[1], "13 / 16")[0].value == "13 / 16 players"
+
+
+def test_opening_details_after_the_count_costs_no_request(view, stocked):
+    _details_button(view.control).on_click(None)
+    assert _players_in(view.control) == ("12", "/ 16") and stocked.store_details.reads == [1, 2]
+
+
+def test_a_count_read_rebuilds_only_its_card(loop_page, services, stocked, held_work):
+    view = StoresView(loop_page, services)
+    view.refresh()
+    before = list(view._list.controls)
+    assert any("16 places" in t for t in texts(before[1]))  # not read yet: the places
+    held_work.pop(0)[1]()  # Dragon Cards' page arrives first
+    after = list(view._list.controls)
+    assert after[1] is not before[1] and after[2] is before[2]
+    assert _badge(after[1], "12 / 16")[0].value == "12 / 16 players"
+    held_work.run()
+
+
+@pytest.mark.regression
+def test_only_a_few_card_counts_are_read_at_once(fake_page, services, stocked, monkeypatch, real_threads):
+    """Every card shown reads its page: many store events must not send that many requests to TCG+ together."""
+    lock, reading, most = threading.Lock(), [0], [0]
+    release = threading.Event()
+    done = threading.Semaphore(0)
+    real = stocked.store_details.details
+
+    def slow(event_id):
+        with lock:
+            reading[0] += 1
+            most[0] = max(most[0], reading[0])
+        release.wait(5)
+        with lock:
+            reading[0] -= 1
+        done.release()
+        return real(event_id)
+
+    ids = range(100, 100 + 3 * MAX_READING)
+    monkeypatch.setattr(stocked.store_details, "details", slow)
+    stocked.store_details.pages = {i: store_event_details(i) for i in ids}
+    stocked.store_source.returns(*(store_event(i, store_id=i, store_name=f"Store {i}") for i in ids))
+    stocked.stores.update()
+    StoresView(fake_page, services).refresh()
+    deadline = time.monotonic() + 5
+    while most[0] < MAX_READING and time.monotonic() < deadline:
+        time.sleep(0.01)
+    time.sleep(0.1)  # give any extra thread the chance to start reading too
+    assert most[0] == MAX_READING
+    release.set()
+    assert all(done.acquire(timeout=5) for _ in ids)
+
+
+def test_map_panel_cards_show_players_in(loop_page, services, stocked):
+    services.settings.update(lambda s: setattr(s.view.map, "stores", True))
+    map_view = MapView(loop_page, services)
+    map_view.refresh()
+    map_view._select_store(7)
+    assert _badge(map_view._panel, "12 / 16")[0].value == "12 / 16 players"
+    assert stocked.store_details.reads == [1]  # only the store shown in the panel

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/11/02 08:41:04.377631
+Revised: 2026/11/09 10:39:33.635560
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -43,10 +43,18 @@ from bounty_board.ui.background import run_off_ui
 from bounty_board.ui.formatting import relative_time, shorten
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
-from bounty_board.ui.views.product_page import ProductPageContext, product_badges, product_page, release_text
+from bounty_board.ui.views.product_page import (
+    ProductPageContext,
+    pictures_of,
+    product_badges,
+    product_page,
+    release_text,
+)
 
 DETAILS_THREAD = "bounty-board-product-page"
 PICTURES_THREAD = "bounty-board-product-pictures"
+ARROWS = {"Arrow Left": -1, "Arrow Right": 1}
+"""Keys that go round an open product's pictures, and which way."""
 
 logger = logging.getLogger("bounty_board.ui.views.products")
 
@@ -72,6 +80,8 @@ class ProductsView:
         self._open: int | None = saved.open_product
         self._picked = saved.picked_picture
         """The picture shown big on the open product's page."""
+        self._viewer: tk.PictureViewer | None = None
+        """The open product's pictures shown zoomed in, while that dialog is open or since it was."""
         self._loading: set[str] = set()
         self._failed: dict[str, str] = {}
         """Why a product page couldn't be read, by link (tried again when the product is opened again)."""
@@ -136,6 +146,7 @@ class ProductsView:
         if product_id != self._open:
             self._picked = ""
         self._open = product_id
+        self._viewer = None
         opened = self._opened()
         if opened is not None:
             self._failed.pop(opened.product.link, None)  # a page that failed before is tried again
@@ -235,6 +246,8 @@ class ProductsView:
             image=self._s.product_pictures.image,
             back=lambda: self.open_product(None),
             pick=self._pick,
+            step=self._step,
+            zoom=self._zoom,
             browsers=self._s.browsers,
         )
         return product_page(self._page, ctx)
@@ -272,6 +285,48 @@ class ProductsView:
         self._picked = url
         self._save()
         self._changed(None)
+
+    def _pictures(self) -> tuple[str, ...]:
+        """The open product's pictures; none on the list."""
+        opened = self._opened()
+        if opened is None:
+            return ()
+        return pictures_of(opened, self._s.products.known_details(opened.product.link))
+
+    def _step(self, by: int) -> bool:
+        """Show the open product's picture ``by`` places on, going round; whether there was another to show."""
+        pictures = self._pictures()
+        if len(pictures) < 2:
+            return False
+        at = pictures.index(self._picked) if self._picked in pictures else 0
+        self._pick(pictures[(at + by) % len(pictures)])
+        return True
+
+    def _zoom(self, pictures: tuple[str, ...], index: int) -> None:
+        """Show the open product's pictures zoomed in from ``index``; moving there moves the page's too."""
+        opened = self._opened()
+        if opened is None:
+            return
+        self._viewer = tk.PictureViewer(
+            self._page,
+            self._s.browsers,
+            opened.product.title,
+            [(url, self._s.product_pictures.image(url)) for url in pictures],
+            index,
+            on_move=lambda i: self._pick(pictures[i]),
+        )
+        self._viewer.show()
+
+    def on_key(self, e: ft.KeyboardEvent) -> bool:
+        """Left and Right go round the open product's pictures, zoomed in when that view is open; whether the
+        key was taken. Taken only with no Ctrl, Alt, Shift or Meta held, so no shortcut is lost."""
+        by = ARROWS.get(e.key)
+        if by is None or e.ctrl or e.alt or e.shift or e.meta:
+            return False
+        if self._viewer is not None and self._viewer.is_open:
+            self._viewer.move(by)
+            return True
+        return self._step(by)
 
     def _show_status(self) -> None:
         scheduler, products = self._s.scheduler, self._s.products

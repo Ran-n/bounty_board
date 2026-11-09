@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/11/02 08:41:11.150588
+Revised: 2026/11/09 10:39:35.064013
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -214,51 +214,176 @@ def _of(control, kind):
     return [c for form in forms for c in walk(form) if isinstance(c, kind)]
 
 
-def _answer_required(view) -> None:
-    """Answers "Played before?" with No and ticks Blue then Red."""
+def _step(view) -> str:
+    """The open questionnaire's "Question n of N" line; empty when it has none."""
+    return next((s for s in texts(view.control) if s.startswith("Question ")), "")
+
+
+def _next(view) -> None:
+    _buttons(view.control, "Next")[0].on_click(None)
+
+
+def _previous(view) -> None:
+    _buttons(view.control, "Previous")[0].on_click(None)
+
+
+def _pick(view, value: str) -> None:
     group = _of(view.control, ft.RadioGroup)[0]
-    group.value = "No"
+    group.value = value
     group.on_change(SimpleNamespace(control=group))
+
+
+def _type(view, value: str):
+    """Types ``value`` into the text or number field shown; returns the field."""
+    field = _of(view.control, ft.TextField)[0]
+    field.value = value
+    field.on_change(SimpleNamespace(control=field))
+    return field
+
+
+def _tick(view, *labels: str) -> None:
     boxes = {b.label: b for b in _of(view.control, ft.Checkbox)}
-    for label in ("Blue", "Red"):
+    for label in labels:
         boxes[label].value = True
         boxes[label].on_change(SimpleNamespace(control=boxes[label]))
+
+
+def _answer_required(view) -> None:
+    """Answers "Played before?" with No (which moves on), goes Next past "Anything to add?" and "Age", and
+    ticks Blue then Red on "Decks"."""
+    _pick(view, "No")
+    _next(view)
+    _next(view)
+    _tick(view, "Blue", "Red")
 
 
 def _register(view):
     return _buttons(view.control, "Register")[0]
 
 
-def test_a_questionnaire_shows_its_fields_in_place_of_the_chips(fake_page, services, asking):
+def test_a_questionnaire_opens_on_its_first_question(fake_page, services, asking):
     view = _open_questionnaire(fake_page, services)
     shown = texts(view.control)
     assert "TCG+ asks before entering ran:" in shown and "Thanks for applying." in shown
-    assert "Played before? *" in shown and "Decks *" in shown
-    assert "Anything to add?" in shown and "Age" in shown and len(_of(view.control, ft.TextField)) == 2
+    assert _step(view) == "Question 1 of 4" and "Played before? *" in shown
     assert [r.value for r in walk(_of(view.control, ft.RadioGroup)[0]) if isinstance(r, ft.Radio)] == ["Yes", "No"]
-    assert [b.label for b in _of(view.control, ft.Checkbox)] == ["Red", "Blue", "Green"]
+    assert "Anything to add?" not in shown and "Decks *" not in shown
+    assert not _of(view.control, ft.TextField) and not _of(view.control, ft.Checkbox)
+    assert _buttons(view.control, "Previous")[0].disabled and not _buttons(view.control, "Next")[0].disabled
     assert len(_chips(view.control, "ran")) == 1  # only the other event's chip row
     assert asking.tcg_plus.calls == [] and not fake_page.show_dialog.called  # no dialog
+
+
+def test_picking_a_choice_moves_to_the_next_question(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _pick(view, "No")
+    assert _step(view) == "Question 2 of 4" and "Anything to add?" in texts(view.control)
+    comment = _of(view.control, ft.TextField)[0]
+    assert comment.autofocus and comment.multiline  # type at once; Enter makes a new line, so it doesn't move on
+    assert not _buttons(view.control, "Previous")[0].disabled
+
+
+def test_next_and_previous_keep_the_answers(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _pick(view, "No")
+    _type(view, "Bring sleeves")
+    _next(view)
+    _next(view)
+    _tick(view, "Blue")
+    for _ in range(3):
+        _previous(view)
+    assert _step(view) == "Question 1 of 4" and _of(view.control, ft.RadioGroup)[0].value == "No"
+    _next(view)
+    assert _of(view.control, ft.TextField)[0].value == "Bring sleeves"
+    _next(view)
+    _next(view)
+    assert {b.label for b in _of(view.control, ft.Checkbox) if b.value} == {"Blue"}
+
+
+def test_changing_an_earlier_choice_moves_on_from_there(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    for _ in range(3):
+        _previous(view)
+    _pick(view, "Yes")
+    assert _step(view) == "Question 2 of 4"
+    _register(view).on_click(None)
+    assert asking.tcg_plus.answers_for[1][0] == Answer(PLAYED, ("Yes",))
+
+
+def test_enter_in_a_number_field_moves_on_only_with_a_number(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _pick(view, "No")
+    _next(view)
+    age = _type(view, "seventeen")
+    age.on_submit(SimpleNamespace(control=age))
+    assert _step(view) == "Question 3 of 4" and age.error == "Enter a number"
+    age = _type(view, "17")
+    age.on_submit(SimpleNamespace(control=age))
+    assert _step(view) == "Question 4 of 4"
+    _previous(view)
+    age = _type(view, "")
+    age.on_submit(SimpleNamespace(control=age))
+    assert _step(view) == "Question 4 of 4"  # an optional question left blank moves on too
+
+
+def test_a_text_field_does_not_move_on_with_enter(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _pick(view, "No")
+    assert _of(view.control, ft.TextField)[0].on_submit is None
+
+
+def test_the_last_question_has_no_next(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _answer_required(view)
+    assert _step(view) == "Question 4 of 4" and _buttons(view.control, "Next")[0].disabled
+    _tick(view, "Green")
+    assert _step(view) == "Question 4 of 4"
+
+
+def test_a_cleared_choice_stays_on_its_question(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
+    _pick(view, None)
+    assert _step(view) == "Question 1 of 4" and _register(view).disabled  # nothing picked: not answered, no move
+
+
+def test_the_last_choice_question_stays_put_once_answered(fake_page, services, asking):
+    asking.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=Questionnaire((COMMENT, PLAYED)))}
+    view = _open_questionnaire(fake_page, services)
+    _next(view)
+    _pick(view, "Yes")
+    assert _step(view) == "Question 2 of 2" and not _register(view).disabled
 
 
 def test_register_stays_dimmed_until_every_required_question_is_answered(fake_page, services, asking):
     view = _open_questionnaire(fake_page, services)
     register = _register(view)
     assert register.disabled and register.tooltip == "Answer the questions marked * first"
-    group = _of(view.control, ft.RadioGroup)[0]
-    group.value = "Yes"
-    group.on_change(SimpleNamespace(control=group))
-    assert register.disabled
+    _pick(view, "Yes")
+    assert _register(view).disabled
+    _next(view)
+    _next(view)
+    _tick(view, "Blue", "Red")
+    assert not _register(view).disabled and _register(view).tooltip is None
+
+
+def test_register_works_from_any_step(fake_page, services, asking):
+    view = _open_questionnaire(fake_page, services)
     _answer_required(view)
-    assert not register.disabled and register.tooltip is None
+    for _ in range(3):
+        _previous(view)
+    assert _step(view) == "Question 1 of 4" and not _register(view).disabled
+    _register(view).on_click(None)
+    assert asking.tcg_plus.answers_for[1] == (Answer(PLAYED, ("No",)), Answer(DECKS, ("Blue", "Red")))
 
 
 def test_registering_sends_the_answers_and_shows_the_player_in(fake_page, services, asking):
     view = _open_questionnaire(fake_page, services)
-    _answer_required(view)
-    age = _of(view.control, ft.TextField)[1]
-    age.value = "17"
-    age.on_change(SimpleNamespace(control=age))
+    _pick(view, "No")
+    _next(view)
+    _type(view, "17")
+    _next(view)
+    _tick(view, "Blue", "Red")
     _register(view).on_click(None)
     assert asking.tcg_plus.answers_for[1] == (
         Answer(PLAYED, ("No",)),
@@ -270,28 +395,59 @@ def test_registering_sends_the_answers_and_shows_the_player_in(fake_page, servic
     assert ran.selected and not _of(view.control, ft.RadioGroup)
 
 
+def test_a_single_question_has_no_navigation(fake_page, services, asking):
+    asking.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=Questionnaire((PLAYED,)))}
+    view = _open_questionnaire(fake_page, services)
+    assert _step(view) == "" and not _buttons(view.control, "Previous") and not _buttons(view.control, "Next")
+    _pick(view, "No")
+    assert _of(view.control, ft.RadioGroup)[0].value == "No" and not _register(view).disabled
+
+
+@pytest.mark.regression
+def test_a_step_change_redraws_the_cached_card(fake_page, services, asking):
+    """The Stores tab keeps each card by what it shows; a key without the step handed back the card still
+    showing the question before."""
+    view = _open_questionnaire(fake_page, services)
+    v = next(v for v in view.visible() if v.event.id == 1)
+    before = view._entry.key(v)
+    _next(view)
+    assert view._entry.key(v) != before and "Anything to add?" in texts(view.control)
+
+
+def test_navigation_is_disabled_while_registering(fake_page, services, asking, held_work):
+    view = _open_questionnaire(fake_page, services)
+    held_work.run()
+    _answer_required(view)
+    _previous(view)
+    _register(view).on_click(None)
+    assert all(_buttons(view.control, label)[0].disabled for label in ("Previous", "Next", "Back"))
+    assert _of(view.control, ft.Checkbox) == [] and _of(view.control, ft.TextField)[0].disabled
+    held_work.run()
+    assert _chips(view.control, "ran")[0].selected
+
+
 @pytest.mark.regression
 def test_text_in_an_optional_number_question_keeps_register_dimmed(fake_page, services, asking):
     """Text typed into an optional number question used to pass the form, then was dropped without a word on
     the way to TCG+."""
     view = _open_questionnaire(fake_page, services)
     _answer_required(view)
-    age = _of(view.control, ft.TextField)[1]
-    age.value = "seventeen"
-    age.on_change(SimpleNamespace(control=age))
+    _previous(view)
+    age = _type(view, "seventeen")
     assert age.error == "Enter a number" and _register(view).disabled
-    age.value = "17"
-    age.on_change(SimpleNamespace(control=age))
+    age = _type(view, "17")
     assert age.error is None and not _register(view).disabled
 
 
 def test_blank_optional_answers_are_not_sent(fake_page, services, asking):
     view = _open_questionnaire(fake_page, services)
-    _answer_required(view)
-    comment = _of(view.control, ft.TextField)[0]
-    comment.value = "   "
-    comment.on_change(SimpleNamespace(control=comment))
-    assert comment.error is None and not _register(view).disabled
+    _pick(view, "No")
+    comment = _type(view, "   ")
+    assert comment.error is None
+    _next(view)
+    _next(view)
+    _tick(view, "Blue", "Red")
+    assert not _register(view).disabled
     _register(view).on_click(None)
     assert [a.question for a in asking.tcg_plus.answers_for[1]] == [PLAYED, DECKS]
 
@@ -300,9 +456,9 @@ def test_back_brings_the_chips_back_and_drops_the_answers(fake_page, services, a
     view = _open_questionnaire(fake_page, services)
     _answer_required(view)
     _buttons(view.control, "Back")[0].on_click(None)
-    assert len(_chips(view.control, "ran")) == 2 and not _of(view.control, ft.RadioGroup)
+    assert len(_chips(view.control, "ran")) == 2 and not _of(view.control, ft.Checkbox)
     _chips(view.control, "ran")[0].on_select(None)
-    assert _register(view).disabled  # a fresh form
+    assert _register(view).disabled and _step(view) == "Question 1 of 4"  # a fresh form
     assert asking.tcg_plus.calls == []
 
 
@@ -312,9 +468,12 @@ def test_answers_tcg_plus_refuses_stay_on_screen_to_fix(fake_page, services, ask
     _answer_required(view)
     _register(view).on_click(None)
     assert _message(fake_page) == "TCG+ refused ran: answer out of range"
-    assert _of(view.control, ft.RadioGroup)[0].value == "No"
+    assert _step(view) == "Question 4 of 4"  # on the step it was sent from
     assert {b.label for b in _of(view.control, ft.Checkbox) if b.value} == {"Blue", "Red"}
     assert not _register(view).disabled
+    for _ in range(3):
+        _previous(view)
+    assert _of(view.control, ft.RadioGroup)[0].value == "No"
 
 
 def test_a_questionnaire_changed_meanwhile_says_what_is_missing(fake_page, services, asking):
@@ -324,14 +483,14 @@ def test_a_questionnaire_changed_meanwhile_says_what_is_missing(fake_page, servi
     asking.tcg_plus.conditions_for = {1: EntryConditions(questionnaire=Questionnaire((*ASKS.questions, newer)))}
     _register(view).on_click(None)
     assert _message(fake_page) == "Answer every question marked * to register ran."
-    assert asking.tcg_plus.calls == [] and _of(view.control, ft.RadioGroup)
+    assert asking.tcg_plus.calls == [] and _of(view.control, ft.Checkbox)
 
 
 def test_the_answers_are_not_kept_for_the_next_run(fake_page, services, asking, settings, window_threads):
     view = _open_questionnaire(fake_page, services)
     _answer_required(view)
     assert "Blue" not in json.dumps(to_dict(settings.current), default=str)
-    assert not _of(_stores(fake_page, services).control, ft.RadioGroup)  # a new window starts with the chips
+    assert not _of(_stores(fake_page, services).control, ft.Checkbox)  # a new window starts with the chips
 
 
 def _cancel_left_to_the_site(fake_page, services, both) -> StoresView:

@@ -2,18 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.119905
-Revised: 2026/10/10 14:08:44.119905
+Revised: 2026/11/08 14:39:28.307848
 
 The Products tab: category chips, the order and "Upcoming only" change the
 list and are saved; a card opens the product's page (remembered) with its
-picture; "Check products" reads the product list again.
+picture, and ‹ › or the arrow keys go round its pictures; "Check products"
+reads the product list again.
 """
 
 import pytest
 
 from tests.desktop.app_data import wait_until
-from tests.desktop.board import Products, changed, go, is_product_picture
-from tests.desktop.window import ENTER
+from tests.desktop.board import Products, changed, go, is_back_picture, is_product_picture, rest
+from tests.desktop.window import ENTER, LEFT
 
 pytestmark = pytest.mark.desktop
 
@@ -76,6 +77,41 @@ def test_a_card_opens_the_products_page_and_back_returns(tab, data):
 
     tab.click(*Products.PAGE_BACK)
     wait_until(lambda: _filters(data)["open_product"] is None, "back to the list, saved")
+
+
+def _shows(tab, colour_of, what: str) -> None:
+    """Wait for the big picture to be mostly ``what``. The test world's picture addresses lead nowhere, so a
+    picture shows only from its saved copy: the page's second one is saved a moment after the page is read,
+    and shown from the next redraw on."""
+    wait_until(
+        lambda: tab.shot(settle=0.3).count(tab.box(*Products.BIG_PICTURE), colour_of) > 5000,
+        f"the big picture to show {what}",
+    )
+
+
+def test_next_and_the_arrow_keys_go_round_the_pictures(tab, data):
+    starter = data.value("SELECT id FROM product WHERE title LIKE 'STARTER DECK%'")
+    tab.click(*Products.FIRST_CARD)
+    wait_until(lambda: _filters(data)["open_product"] == starter, "the starter deck opened")
+    try:
+        saved = data.home / "product_pictures"
+        wait_until(lambda: len(list(saved.iterdir())) >= 2, "the page's second picture saved")
+        tab.click(*Products.PICTURE_NEXT)
+        rest(tab)
+        _shows(tab, is_back_picture, "the second picture")
+        wait_until(lambda: _filters(data)["picked_picture"].endswith("st30-back.webp"), "the picture shown saved")
+
+        tab.press(LEFT)
+        _shows(tab, is_product_picture, "the first picture again")
+        tab.press(LEFT)
+        _shows(tab, is_back_picture, "the last picture, going round")
+        tab.click(*Products.PICTURE_PREVIOUS)
+        rest(tab)
+        _shows(tab, is_product_picture, "the first picture")
+    finally:
+        tab.click(*Products.PAGE_BACK)
+        wait_until(lambda: _filters(data)["open_product"] is None, "back to the list")
+    assert not data.errors()
 
 
 def test_check_products_reads_the_list_again(tab, data):

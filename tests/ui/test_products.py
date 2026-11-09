@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/11/02 08:41:10.718127
+Revised: 2026/11/09 10:39:33.761630
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
@@ -12,11 +12,13 @@ import asyncio
 import datetime as dt
 import threading
 from dataclasses import replace
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
 
 from bounty_board.domain.products import ProductDetails
+from bounty_board.ui import toolkit as tk
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views.chip_filter import ALL
 from bounty_board.ui.views.products import PICTURE_HEIGHT, TILE_HEIGHT, ProductsView
@@ -497,3 +499,191 @@ def test_a_page_read_after_the_window_closed_is_logged_and_its_pictures_not_save
                 thread.join(timeout=5)
     assert "window already closed" in caplog.text
     assert services.product_pictures.image("https://img.test/box.webp") == "https://img.test/box.webp"
+
+
+# ---------------------------------------------------------------- going round a product's pictures
+
+THREE = ("https://img.test/box.webp", "https://img.test/cards.webp", "https://img.test/back.webp")
+
+
+@pytest.fixture
+def pictured(fake_page, services, listed):
+    """OP18's page open, its own page (already read) holding ``THREE``."""
+    listed.product_source.details[OP18.link] = ProductDetails(pictures=THREE)
+    listed.products.details(OP18.link)
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    open_tile(view, OP18.title)
+    return view
+
+
+def _big(control):
+    return next(c for c in walk(control) if isinstance(c, ft.Container) and c.height == 420)
+
+
+def _arrow(control, forward: bool):
+    icon = ft.Icons.CHEVRON_RIGHT if forward else ft.Icons.CHEVRON_LEFT
+    return next((c for c in walk(control) if isinstance(c, ft.IconButton) and c.icon == icon), None)
+
+
+def _key(view, key: str, **held: bool) -> bool:
+    modifiers = {"ctrl": False, "alt": False, "shift": False, "meta": False} | held
+    return view.on_key(SimpleNamespace(key=key, **modifiers))
+
+
+def _highlighted(control) -> str:
+    """The thumbnail drawn with the thick border: the picture shown big."""
+    return next(
+        c.content.src
+        for c in walk(control)
+        if isinstance(c, ft.Container) and c.width == 64 and c.border.top.width == 2
+    )
+
+
+def _dialog(fake_page):
+    return fake_page.show_dialog.call_args.args[0]
+
+
+def test_a_page_with_several_pictures_has_next_previous_and_a_counter(pictured):
+    assert _arrow(pictured.control, False).tooltip == "Previous picture"
+    assert _arrow(pictured.control, True).tooltip == "Next picture"
+    assert "1 / 3" in texts(pictured.control)
+
+
+def test_next_and_previous_go_round(pictured):
+    _arrow(pictured.control, True).on_click(None)
+    assert _big(pictured.control).content.src == THREE[1] and "2 / 3" in texts(pictured.control)
+    assert _highlighted(pictured.control) == THREE[1]
+    _arrow(pictured.control, True).on_click(None)
+    _arrow(pictured.control, True).on_click(None)
+    assert _big(pictured.control).content.src == THREE[0]  # from the last back to the first
+    _arrow(pictured.control, False).on_click(None)
+    assert _big(pictured.control).content.src == THREE[2] and "3 / 3" in texts(pictured.control)
+
+
+def test_moving_saves_the_picked_picture(pictured, settings):
+    _arrow(pictured.control, True).on_click(None)
+    assert settings.current.view.products.picked_picture == THREE[1]
+
+
+def test_one_picture_has_no_navigation(fake_page, services, listed):
+    listed.products.details(EB05.link)  # an empty page: the list's picture alone
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    open_tile(view, EB05.title)
+    assert _arrow(view.control, True) is None and _arrow(view.control, False) is None
+    assert "1 / 1" not in texts(view.control)
+    assert _key(view, "Arrow Right") is False
+
+
+def test_the_arrows_appear_once_the_page_is_read(fake_page, services, listed, held_work):
+    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    listed.product_source.details[OP18.link] = ProductDetails(pictures=THREE)
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    open_tile(view, OP18.title)
+    assert _arrow(view.control, True) is None  # the list's picture only, while the page is read
+    held_work.run()
+    assert _arrow(view.control, True) is not None and "1 / 3" in texts(view.control)
+
+
+def test_arrow_keys_move_the_picture(pictured):
+    assert _key(pictured, "Arrow Right") is True
+    assert _big(pictured.control).content.src == THREE[1]
+    assert _key(pictured, "Arrow Left") is True and _key(pictured, "Arrow Left") is True
+    assert _big(pictured.control).content.src == THREE[2]
+
+
+@pytest.mark.parametrize("held", ["ctrl", "alt", "shift", "meta"])
+def test_arrow_keys_with_a_modifier_are_ignored(pictured, held):
+    assert _key(pictured, "Arrow Right", **{held: True}) is False
+    assert _big(pictured.control).content.src == THREE[0]
+
+
+@pytest.mark.parametrize("key", ["Arrow Up", "Arrow Down", "Enter", "A"])
+def test_other_keys_are_left_alone(pictured, key):
+    assert _key(pictured, key) is False
+
+
+def test_arrow_keys_do_nothing_on_the_list(fake_page, services, listed):
+    view = ProductsView(fake_page, services)
+    view.refresh()
+    assert _key(view, "Arrow Right") is False
+
+
+def test_the_zoomed_picture_has_next_previous(pictured, fake_page):
+    _arrow(pictured.control, True).on_click(None)
+    _big(pictured.control).on_click(None)
+    dialog = _dialog(fake_page)
+    assert dialog.title.value == f"{OP18.title} · 2 / 3"
+    assert _arrow(dialog.content, True) is not None and _arrow(dialog.content, False) is not None
+    assert next(c for c in walk(dialog.content) if isinstance(c, ft.Image)).src == THREE[1]
+
+
+def test_moving_in_the_dialog_moves_the_page_too(pictured, fake_page, settings):
+    _big(pictured.control).on_click(None)
+    dialog = _dialog(fake_page)
+    _arrow(dialog.content, True).on_click(None)
+    assert dialog.title.value == f"{OP18.title} · 2 / 3"
+    assert next(c for c in walk(dialog.content) if isinstance(c, ft.Image)).src == THREE[1]
+    next(c for c in dialog.actions if c.content == "Close").on_click(None)
+    fake_page.pop_dialog.assert_called_once()
+    assert _big(pictured.control).content.src == THREE[1]  # the last one looked at
+    assert settings.current.view.products.picked_picture == THREE[1]
+
+
+def test_keys_move_the_dialog_once(pictured, fake_page):
+    _big(pictured.control).on_click(None)
+    dialog = _dialog(fake_page)
+    assert _key(pictured, "Arrow Right") is True
+    assert dialog.title.value == f"{OP18.title} · 2 / 3"  # one picture on, not two
+    assert _big(pictured.control).content.src == THREE[1]
+
+
+def test_keys_go_back_to_the_page_once_the_dialog_is_dismissed(pictured, fake_page):
+    _big(pictured.control).on_click(None)
+    dialog = _dialog(fake_page)
+    dialog.on_dismiss(None)  # Esc, or a click outside
+    _key(pictured, "Arrow Right")
+    assert dialog.title.value == f"{OP18.title} · 1 / 3"  # the closed dialog stays where it was
+    assert _big(pictured.control).content.src == THREE[1]
+
+
+def test_a_zoom_click_after_the_product_closed_does_nothing(pictured, fake_page):
+    click = _big(pictured.control).on_click
+    pictured.open_product(None)  # e.g. Back, the click on the old page arriving after it
+    click(None)
+    assert not fake_page.show_dialog.called and pictured._viewer is None
+
+
+def test_open_in_browser_opens_the_picture_shown(pictured, fake_page, monkeypatch):
+    opened: list[str] = []
+    monkeypatch.setattr(tk, "open_url", lambda page, browsers, url: opened.append(url))
+    _big(pictured.control).on_click(None)
+    dialog = _dialog(fake_page)
+    _arrow(dialog.content, False).on_click(None)
+    next(c for c in dialog.actions if c.content == "Open in browser").on_click(None)
+    assert opened == [THREE[2]]
+
+
+def test_the_shell_hands_keys_to_the_tab_shown_only(fake_page, services, monkeypatch):
+    taken: list[str] = []
+    monkeypatch.setattr(ProductsView, "on_key", lambda self, e: taken.append(e.key) or True)
+    shell = Shell(fake_page, services)
+    shell.start()
+    assert fake_page.on_keyboard_event == shell._on_key  # the page's one keyboard handler
+    fake_page.on_keyboard_event(SimpleNamespace(key="Arrow Right"))
+    assert taken == []  # the Tournaments tab is shown
+    shell._show_tab(TAB_IDS.index("products"))
+    fake_page.update.reset_mock()
+    fake_page.on_keyboard_event(SimpleNamespace(key="Arrow Right"))
+    assert taken == ["Arrow Right"] and fake_page.update.called
+
+
+def test_a_tab_that_takes_no_keys_ignores_them(fake_page, services):
+    shell = Shell(fake_page, services)
+    shell.start()
+    shell._show_tab(TAB_IDS.index("stores"))
+    fake_page.update.reset_mock()
+    fake_page.on_keyboard_event(SimpleNamespace(key="Arrow Right"))
+    assert not fake_page.update.called

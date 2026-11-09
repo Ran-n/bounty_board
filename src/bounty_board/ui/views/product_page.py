@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 15:48:40.948220
-Revised: 2026/11/01 17:05:17.429374
+Revised: 2026/11/09 10:39:33.695372
 
 One product's page on the Products tab, opened by clicking its tile: a big
 picture with a thumbnail per picture on the product's own page (click one to
-show it big, click the big one to zoom), and next to it the badges, release
+show it big, or go round them with the ‹ › on the big one or the arrow keys,
+"2 / 5" under it; click the big one to zoom, where the same arrows and keys
+go on), and next to it the badges, release
 date, price, the page's description and facts (contents, rarities...), its
 fine print, **Product page** and the change history.
 
@@ -52,6 +54,10 @@ class ProductPageContext:
     """What to show for a picture URL: its saved copy when there is one, else the URL."""
     back: Callable[[], None]
     pick: Callable[[str], None]
+    step: Callable[[int], bool]
+    """Show the picture this many places on, going round; whether there was another to show."""
+    zoom: Callable[[tuple[str, ...], int], None]
+    """Show these pictures zoomed in, from the one at this index."""
     browsers: Browsers
     """Where links and "Open in browser" go."""
 
@@ -102,7 +108,7 @@ def product_page(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
     )
     body = ft.ResponsiveRow(
         [
-            ft.Container(_gallery(page, ctx), col={"xs": 12, "md": 5}),
+            ft.Container(_gallery(ctx), col={"xs": 12, "md": 5}),
             ft.Container(_info(page, ctx), col={"xs": 12, "md": 7}),
         ],
         spacing=20,
@@ -112,8 +118,8 @@ def product_page(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
     return ft.Column([header, body], spacing=12)
 
 
-def _gallery(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
-    p, pictures = ctx.view.product, pictures_of(ctx.view, ctx.details)
+def _gallery(ctx: ProductPageContext) -> ft.Control:
+    pictures = pictures_of(ctx.view, ctx.details)
     frame = {"height": BIG_PICTURE_HEIGHT, "bgcolor": ft.Colors.SURFACE_CONTAINER_HIGHEST, "border_radius": 10}
     if not pictures:
         big = ft.Container(
@@ -121,17 +127,28 @@ def _gallery(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
         )
         return ft.Column([big])
     picked = ctx.picked if ctx.picked in pictures else pictures[0]
+    index = pictures.index(picked)
     big = ft.Container(
         content=ft.Image(src=ctx.image(picked), fit=ft.BoxFit.CONTAIN, border_radius=8),
         alignment=ft.Alignment.CENTER,
         padding=10,
         tooltip=t("prizes.view_bigger"),
-        on_click=lambda _: tk.show_picture(page, ctx.browsers, picked, p.title, ctx.image(picked)),
+        on_click=lambda _: ctx.zoom(pictures, index),
         ink=True,
         **frame,
     )
     if len(pictures) == 1:
         return ft.Column([big])
+    top = (BIG_PICTURE_HEIGHT - tk.ARROW_SIZE) / 2
+    framed = ft.Stack(
+        [
+            big,
+            tk.picture_arrow(False, lambda: ctx.step(-1), left=8, top=top),
+            tk.picture_arrow(True, lambda: ctx.step(1), right=8, top=top),
+        ],
+        height=BIG_PICTURE_HEIGHT,
+    )
+    counter = ft.Text(t("common.picture_of", n=index + 1, total=len(pictures)), size=12, color=tk.MUTED)
     thumbs = ft.Row(
         [
             ft.Container(
@@ -154,7 +171,7 @@ def _gallery(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
         run_spacing=6,
         wrap=True,
     )
-    return ft.Column([big, thumbs], spacing=10)
+    return ft.Column([framed, counter, thumbs], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
 
 def _info(page: ft.Page, ctx: ProductPageContext) -> ft.Control:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:45:12.928785
-Revised: 2026/11/02 08:41:05.786933
+Revised: 2026/11/08 14:11:51.176477
 
 A store event's full TCG+ page inside its card, shared by the Stores tab
 and the Map tab's store panel, unfolding in two steps:
@@ -18,8 +18,14 @@ It is read from TCG+ on its own thread when opened (``StoreEventPages``
 keeps it a few minutes), with "Refresh" to read it again. Which events have
 their details open, and how far, is remembered between runs (the latest
 ``MAX_OPEN``), and read again on start.
+
+Every card that can still be entered shows how many players are in without
+opening anything (``load_counts``, ``store_bits.store_badges``): its page is
+read in the background when the card is shown, through the same cache and
+the same few-at-a-time gate, at most once per ``COUNT_FRESH_FOR``.
 """
 
+import datetime as dt
 import logging
 import threading
 from collections.abc import Callable, Iterable
@@ -49,6 +55,10 @@ MAX_OPEN = 200
 """Open details remembered at most (the latest opened), so the saved list stays small."""
 MAX_READING = 4
 """TCG+ pages read at once; the rest wait their turn (many details left open are read again on start)."""
+COUNT_FRESH_FOR = dt.timedelta(minutes=15)
+"""How old a card's players-in count may get before showing the card reads its page again. Longer than the
+cache's own few minutes: these reads happen for every card without a click, and TCG+ has blocked bursts of
+requests before; Details' Refresh still reads it now."""
 STATUS_ROLES = {EventStatus.ACCEPTING: "new", EventStatus.DRAWN: "info", EventStatus.RUNNING: "soon"}
 """Badge colour of each status; the rest are plain."""
 
@@ -64,6 +74,8 @@ class EventDetails:
         self._loading: set[int] = set()
         self._failed: dict[int, str] = {}
         """Why the last read of an event failed, until it is read again."""
+        self._failed_at: dict[int, dt.datetime] = {}
+        """When it failed: a card's count is tried again ``COUNT_FRESH_FOR`` later."""
 
     def is_open(self, event_id: int) -> bool:
         return event_id in self._s.settings.current.view.stores.open_details
@@ -78,6 +90,36 @@ class EventDetails:
             idle = event_id not in self._loading and event_id not in self._failed
             if idle and self.is_open(event_id) and self._s.store_pages.last_read(event_id) is None:
                 self._load(event_id)
+
+    def load_counts(self, views: Iterable[StoreEventView], now: dt.datetime) -> None:
+        """Start reading the page of every event shown that can still be entered, for its players-in count,
+        unless it was read, or failed to be, within ``COUNT_FRESH_FOR``."""
+        for v in views:
+            i = v.event.id
+            if v.removed_at is not None or v.event.cancelled or v.is_past(now) or i in self._loading:
+                continue
+            failed_at = self._failed_at.get(i)
+            if i in self._failed and failed_at is not None and now - failed_at < COUNT_FRESH_FOR:
+                continue
+            read = self._s.store_pages.last_read(i)
+            if read is not None and (read.read_at is None or now - read.read_at < COUNT_FRESH_FOR):
+                continue
+            self._load(i)
+
+    def count(self, event_id: int) -> StoreEventDetails | None:
+        """The event's page as last read, for its players-in count; ``None`` until it is."""
+        return self._s.store_pages.last_read(event_id)
+
+    def problem(self, event_id: int) -> str | None:
+        """Why the last read of the event's page failed; ``None`` unless it did."""
+        return self._failed.get(event_id)
+
+    def count_key(self, v: StoreEventView) -> tuple:
+        """Everything a card's players-in badge shows, for the card cache."""
+        i = v.event.id
+        read = self.count(i)
+        shown = (read.applicants, read.capacity, read.full, read.read_at) if read is not None else None
+        return (shown, self._failed.get(i))
 
     def key(self, v: StoreEventView) -> tuple:
         """Everything the details of a card show, for the card cache."""
@@ -172,6 +214,7 @@ class EventDetails:
         self._loading.discard(event_id)
         if error is not None:
             self._failed[event_id] = failure_text(error, Source.TCG_PLUS)
+            self._failed_at[event_id] = self._s.board.now()
         self._rerender()
 
     # ------------------------------------------------------------- pieces

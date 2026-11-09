@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/11/02 08:41:08.980538
+Revised: 2026/11/08 14:39:26.950215
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -16,7 +16,7 @@ the wrong thing fails instead of passing by accident.
 
 from bounty_board.ui.shell import TAB_IDS
 from tests.desktop.window import Shot, Window
-from tests.desktop.world import PRIZE_COLOUR, PRODUCT_COLOUR
+from tests.desktop.world import BACK_COLOUR, PRIZE_COLOUR, PRODUCT_COLOUR
 
 type Point = tuple[int, int]
 type Box = tuple[int, int, int, int]
@@ -77,6 +77,12 @@ class Stores:
     RADIUS_RESET = (807, 173)
     BELOW_SECOND_CARD: Box = (138, 670, 1143, 795)
     """Where a third card starts: empty with the two events within 25 km."""
+    FIRST_FEE_BADGE = (442, 329)
+    FIRST_PLAYERS_BADGE = (502, 329)
+    """Inside the "€5 entry" and "12 / 16 players" badges on Dragon Cards' card, clear of their text."""
+    SECOND_FEE_BADGE = (442, 559)
+    SECOND_PLAYERS_BADGE = (509, 559)
+    """The same on Pontevedra Games' card, whose event is full ("32 / 32 players", in the full colour)."""
 
 
 class Questionnaire:
@@ -86,11 +92,23 @@ class Questionnaire:
     """The signed-in player's "Register on TCG+" chip."""
     FORM: Box = (210, 345, 1143, 795)
     """Where the questionnaire unfolds in place of the chip row."""
-    PLAYED_NO = (238, 469)
-    NOTICED_FRIEND = (238, 594)
-    REGISTER: Box = (224, 755, 338, 785)
-    """The questionnaire's Register button: dimmed until both required questions are answered."""
-    BACK = (374, 769)
+    QUESTION: Box = (210, 400, 1143, 600)
+    """The "Question n of 3" line and the question shown under it."""
+    PLAYED_NO = (238, 494)
+    """"No" on question 1; picking it moves on to question 2."""
+    PLAYED_NO_RADIO: Box = (226, 484, 250, 505)
+    NEXT = (390, 534)
+    """Next, on question 1."""
+    BACK = (374, 574)
+    """Back to the chips, on question 1."""
+    NOTICED_FRIEND = (238, 526)
+    """"Friend" on question 2; picking it moves on to question 3, the last."""
+    PREVIOUS = (286, 630)
+    """Previous, on question 2 (its five choices push it down)."""
+    REGISTER_DIMMED: Box = (224, 658, 338, 684)
+    """The Register button on question 2, before its choice is picked."""
+    REGISTER: Box = (224, 538, 338, 566)
+    """The Register button on question 3: lit once both choice questions are answered."""
 
 
 class Events:
@@ -101,6 +119,9 @@ class Events:
     """The second level chip: the test world's pages are a Regional and a Fest (Major)."""
     LIST: Box = (138, 185, 1156, 320)
     """The group title and the first row of cards, under the level chips."""
+    GROUP_TITLE: Box = (138, 185, 500, 202)
+    """The first group's title alone ("NO DATE · 2", "RECENTLY PUBLISHED · 2"): a change of one line of small
+    text is too few pixels to tell over the whole list."""
 
 
 class Products:
@@ -111,6 +132,11 @@ class Products:
     DECKS = (368, 158)
     FIRST_CARD = (303, 360)
     PAGE_BACK = (157, 111)
+    BIG_PICTURE: Box = (140, 145, 548, 560)
+    """The big picture on a product's page."""
+    PICTURE_PREVIOUS = (165, 353)
+    PICTURE_NEXT = (522, 353)
+    """‹ and › on the big picture's edges, on a page with several pictures."""
     LIST: Box = (138, 230, 1143, 795)
 
 
@@ -222,12 +248,23 @@ def is_red(c: tuple[int, int, int]) -> bool:
     return r > 180 and g < 90 and b < 90
 
 
+def is_accent(c: tuple[int, int, int]) -> bool:
+    """The theme's yellow accent, as a lit filled button is drawn in (250, 189, 47)."""
+    r, g, b = c
+    return r > 220 and 150 < g < 220 and b < 90
+
+
 def is_prize_picture(c: tuple[int, int, int]) -> bool:
     return _near(c, PRIZE_COLOUR)
 
 
 def is_product_picture(c: tuple[int, int, int]) -> bool:
     return _near(c, PRODUCT_COLOUR)
+
+
+def is_back_picture(c: tuple[int, int, int]) -> bool:
+    """The starter deck's second picture."""
+    return _near(c, BACK_COLOUR)
 
 
 def _near(c: tuple[int, int, int], colour: tuple[int, int, int]) -> bool:

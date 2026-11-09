@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/11/02 13:29:47.515141
+Revised: 2026/11/08 14:11:52.220625
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
@@ -144,6 +144,16 @@ def test_picture_viewer_fits_the_window(fake_page, services, with_cup):
     next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger").on_click(None)
     image = first(shown_picture(fake_page).content, ft.Image)
     assert image.width < 1200 and image.height < 900 and image.fit == ft.BoxFit.CONTAIN
+
+
+def test_a_single_picture_dialog_has_no_navigation(fake_page, services, with_cup):
+    """Prize pictures open one at a time: no ‹ ›, no "1 / 1" in the caption."""
+    view = RegionalsView(fake_page, services)
+    view.refresh()
+    first(view.control, ft.TextButton, content="Prizes").on_click(None)
+    next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger").on_click(None)
+    dialog = shown_picture(fake_page)
+    assert not all_of(dialog.content, ft.IconButton) and " / " not in dialog.title.value
 
 
 def test_register_shows_saved_players_to_copy(fake_page, services, with_cup):
