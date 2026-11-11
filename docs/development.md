@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/11/11 17:09:33.512921 )
+[//]: # (+ Revised: 	2026/11/11 17:39:31.975274 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -92,7 +92,7 @@ uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw
 uv run python scripts/build_windows.py   # → dist\bounty-board-<version>-windows.zip and its .b3
 ```
 
-The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwise fails on the cp1252 console and stops the build), copies `pythonw.exe` beside the built executable, runs `uv sync` to take the build group back out of `.venv`, and zips `build\windows` with its BLAKE3 checksum.
+The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwise fails on the cp1252 console and stops the build), runs `uv sync` to take the build group back out of `.venv`, and zips `build\windows` plus `pythonw.exe` beside the executable, with its BLAKE3 checksum. That `pythonw.exe` goes into the zip only: a run from source (`uv run bounty-board`, the desktop tests) uses the last `.exe` in `build\windows` as its Flet window, so any other executable there makes it end at once.
 
 The built app runs on the Python Flet bundles (3.12 with Flet 0.85, `python312.dll` in `build\windows`), not the one you develop on, so the project stays on that version: `requires-python`, `.python-version`, ruff's `target-version` and the CI images all say 3.12, and `tests/test_bundled_python.py` holds them and every source to it. A newer Flet with a newer Python moves all of them together. The build sets no `sys.frozen` and installs no package metadata: `adapters.windows.packaged` knows the packaged app by `bounty-board.exe` beside the bundled Python and reads its version from that executable's version resource, which `flet build` writes from `pyproject.toml`. Before shipping, start `build\windows\bounty-board.exe` and check that its log opens with the run header naming the version and "run from the packaged executable"; a start-up crash is written only to `%LOCALAPPDATA%\Ran#\Bounty Board\console.log`.
 

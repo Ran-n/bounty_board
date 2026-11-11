@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.261363
-Revised: 2026/11/11 17:09:36.478956
+Revised: 2026/11/11 17:39:31.836390
 
 ``scripts/build_windows.py``: the shipped interpreter matches the bundled
 Python, the zip holds the build folder with forward-slash names and a b3sum
@@ -54,35 +54,33 @@ def test_a_build_without_python_is_refused(tmp_path):
         build_windows.bundled_python(tmp_path)
 
 
-@pytest.mark.regression
-def test_the_launcher_second_windows_need_is_shipped(tmp_path):
-    """The 0.16.0 build had no interpreter beside the executable, so no sign-in window could open."""
+def test_the_launcher_comes_from_the_python_of_the_bundled_series(tmp_path):
     out = fake_build(tmp_path / "build")
-    launcher = build_windows.add_launcher(out, fake_home(tmp_path / "py"), (3, 12))
-    assert launcher == out / "pythonw.exe" and launcher.read_bytes() == b"pythonw"
+    home = fake_home(tmp_path / "py")
+    assert build_windows.launcher_for(out, home, (3, 12)) == home / "pythonw.exe"
 
 
 def test_a_launcher_of_another_series_is_refused(tmp_path):
     out = fake_build(tmp_path / "build")
     with pytest.raises(build_windows.BuildError, match=r"this Python is 3.14 but the build bundles 3.12"):
-        build_windows.add_launcher(out, fake_home(tmp_path / "py"), (3, 14))
-    assert not (out / "pythonw.exe").exists()
+        build_windows.launcher_for(out, fake_home(tmp_path / "py"), (3, 14))
 
 
 def test_a_python_without_a_launcher_is_refused(tmp_path):
     out = fake_build(tmp_path / "build")
     (tmp_path / "py").mkdir()
     with pytest.raises(build_windows.BuildError, match="pythonw.exe not found"):
-        build_windows.add_launcher(out, tmp_path / "py", (3, 12))
+        build_windows.launcher_for(out, tmp_path / "py", (3, 12))
 
 
-def test_the_zip_holds_the_build_with_a_b3sum_checksum(tmp_path):
+def test_the_zip_holds_the_build_and_the_launcher_with_a_b3sum_checksum(tmp_path):
     out = fake_build(tmp_path / "build")
-    archive, checksum = build_windows.pack(out, tmp_path / "dist", "9.8.7")
+    launcher = fake_home(tmp_path / "py") / "pythonw.exe"
+    archive, checksum = build_windows.pack(out, tmp_path / "dist", "9.8.7", {"pythonw.exe": launcher})
     assert archive.name == "bounty-board-9.8.7-windows.zip"
     with zipfile.ZipFile(archive) as bundle:
-        assert sorted(bundle.namelist()) == ["bounty-board.exe", "data/app.so", "python312.dll"]
-        assert bundle.read("data/app.so") == b"so"
+        assert sorted(bundle.namelist()) == ["bounty-board.exe", "data/app.so", "python312.dll", "pythonw.exe"]
+        assert bundle.read("data/app.so") == b"so" and bundle.read("pythonw.exe") == b"pythonw"
     assert checksum.read_bytes() == f"{blake3.blake3(archive.read_bytes()).hexdigest()}  {archive.name}\n".encode()
 
 
@@ -100,7 +98,23 @@ def test_a_build_runs_flet_adds_the_launcher_syncs_and_packs(tmp_path, monkeypat
     archive, checksum = build_windows.build(run, tmp_path)
     assert runs == [(build_windows.FLET_BUILD, "utf-8"), (build_windows.SYNC, None)]
     assert archive == tmp_path / "dist" / "bounty-board-1.2.3-windows.zip" and checksum.exists()
-    assert "pythonw.exe" in zipfile.ZipFile(archive).namelist()
+    with zipfile.ZipFile(archive) as bundle:
+        assert bundle.read("pythonw.exe") == b"pythonw", "the 0.16.0 zip had none: no sign-in window could open"
+
+
+@pytest.mark.regression
+def test_the_build_folder_keeps_only_flets_executable(tmp_path, monkeypatch):
+    """A pythonw.exe in build/windows became the Flet window of every source run, which then ended at once."""
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
+    monkeypatch.setattr(sys, "base_prefix", str(fake_home(tmp_path / "py")))
+    monkeypatch.setattr(sys, "version_info", (3, 12, 13, "final", 0))
+
+    def run(args, cwd, check, env=None):
+        if args == build_windows.FLET_BUILD:
+            fake_build(tmp_path / "build" / "windows")
+
+    build_windows.build(run, tmp_path)
+    assert [path.name for path in (tmp_path / "build" / "windows").glob("*.exe")] == ["bounty-board.exe"]
 
 
 def test_the_build_group_leaves_the_venv_even_when_the_launcher_is_refused(tmp_path, monkeypatch):

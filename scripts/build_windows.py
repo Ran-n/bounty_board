@@ -2,12 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.356753
-Revised: 2026/11/11 17:09:33.646200
+Revised: 2026/11/11 17:39:31.630561
 
-Build the Windows release: ``flet build windows``, the interpreter the app's
-second windows and start-at-logon need beside the executable, the build group
-taken back out of ``.venv``, then ``dist/bounty-board-<version>-windows.zip``
-with its BLAKE3 checksum (``.b3``, the ``b3sum`` format).
+Build the Windows release: ``flet build windows``, the build group taken back
+out of ``.venv``, then ``dist/bounty-board-<version>-windows.zip`` (the build
+folder plus the interpreter the app's second windows and start at logon need
+beside the executable) with its BLAKE3 checksum (``.b3``, the ``b3sum`` format).
+
+That interpreter goes into the zip only, never into ``build/windows``: a run from
+source uses the last ``.exe`` it finds there as its Flet window, and a
+``pythonw.exe`` there made every source run, the desktop tests included, end
+at once.
 
 The built executable reads any argument as a Flet server's address, so the app
 starts its sign-in and page windows with the ``pythonw.exe`` shipped beside it
@@ -21,7 +26,6 @@ Run: ``uv run python scripts/build_windows.py``
 import logging
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -59,8 +63,8 @@ def bundled_python(build: Path) -> tuple[int, int]:
     raise BuildError(f"no python3XX.dll in {build}: the Flet build did not finish")
 
 
-def add_launcher(build: Path, home: Path, series: tuple[int, int]) -> Path:
-    """Copy ``pythonw.exe`` from the Python at ``home`` (of ``series``) beside the built executable."""
+def launcher_for(build: Path, home: Path, series: tuple[int, int]) -> Path:
+    """The ``pythonw.exe`` of the Python at ``home`` (of ``series``), checked to match the bundled one."""
     bundled = bundled_python(build)
     if series != bundled:
         raise BuildError(
@@ -70,17 +74,20 @@ def add_launcher(build: Path, home: Path, series: tuple[int, int]) -> Path:
     source = home / LAUNCHER
     if not source.is_file():
         raise BuildError(f"{source} not found")
-    return Path(shutil.copy2(source, build / LAUNCHER))
+    return source
 
 
-def pack(build: Path, dist: Path, version: str) -> tuple[Path, Path]:
-    """Zip the build folder's contents (forward-slash names) and write its ``.b3`` beside it."""
+def pack(build: Path, dist: Path, version: str, extra: dict[str, Path] | None = None) -> tuple[Path, Path]:
+    """Zip the build folder's contents and ``extra`` (name in the zip → file), with forward-slash names, and
+    write its ``.b3`` beside it."""
     dist.mkdir(parents=True, exist_ok=True)
     archive = dist / f"bounty-board-{version}-windows.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
         for path in sorted(build.rglob("*")):
             if path.is_file():
                 bundle.write(path, path.relative_to(build).as_posix())
+        for name, path in (extra or {}).items():
+            bundle.write(path, name)
     checksum = archive.with_name(archive.name + ".b3")
     hasher = blake3.blake3()
     with archive.open("rb") as data:
@@ -95,11 +102,11 @@ def build(run: Callable[..., object] = subprocess.run, root: Path = ROOT) -> tup
     logger.info("building Bounty Board %s for Windows", version)
     run(FLET_BUILD, cwd=root, env={**os.environ, **UTF8}, check=True)
     try:
-        launcher = add_launcher(root / "build" / "windows", Path(sys.base_prefix), sys.version_info[:2])
-        logger.info("added %s", launcher.name)
+        launcher = launcher_for(root / "build" / "windows", Path(sys.base_prefix), sys.version_info[:2])
     finally:
         run(SYNC, cwd=root, check=True)  # the build group made httpx load click, rich and pygments at every start
-    return pack(root / "build" / "windows", root / "dist", version)
+    logger.info("shipping %s from %s", LAUNCHER, launcher.parent)
+    return pack(root / "build" / "windows", root / "dist", version, {LAUNCHER: launcher})
 
 
 def main() -> int:
