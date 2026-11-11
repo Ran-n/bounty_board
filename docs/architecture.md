@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/11/11 09:19:07.049765 )
+[//]: # (+ Revised: 	2026/11/11 17:09:33.449310 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -39,7 +39,7 @@ src/bounty_board/
     settings_json.py                                      → SettingsRepository
     keyring_vault.py                                      → SecretVault
     system_locale.py Windows display language (else the process locale) → i18n.configure
-    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), installed browsers (StartMenuInternet) → BrowserCatalog, a pywebview window's second process (window_process.py: start, one-time secret, answer over 127.0.0.1, end)
+    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), the Flet-built app's executable, version and logon flag (packaged.py), installed browsers (StartMenuInternet) → BrowserCatalog, a pywebview window's second process (window_process.py: start, one-time secret, answer over 127.0.0.1, end)
   ui/            Flet views (a driving adapter); talks to application/ only; background.py runs a handler's slow call (network, SMTP) off the UI loop (`run_off_ui`, optionally gated); monitors.py lists the screens so a saved window position off every screen is dropped; toolkit.save_settings shows a write that failed
   i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
   bootstrap/     composition root: paths, logging (crash_hooks.py, run_header.py), wiring

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:20.467780
-Revised: 2026/11/02 08:41:11.703106
+Revised: 2026/11/11 17:09:33.923439
 
 A second and third try for reads that failed for a moment, in one place for every adapter that fetches pages.
 
@@ -90,6 +90,6 @@ def _retry_after(response: httpx.Response) -> float | None:
     """Seconds a ``Retry-After`` header asks to wait; ``None`` when absent or not a number of seconds (a date)."""
     try:
         seconds = float(response.headers["Retry-After"])
-    except KeyError, ValueError:
+    except (KeyError, ValueError):
         return None
     return seconds if seconds >= 0 else None  # also false for "nan"

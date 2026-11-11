@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/11/02 08:41:00.339030
+Revised: 2026/11/11 17:09:34.875686
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -91,7 +91,7 @@ class CheckSite:
             self._abort(run_id, first_run, gathered, ex)
             raise
 
-    def _abort(self, run_id: int, first_run: bool, gathered: _Gathered, error: Exception) -> None:
+    def _abort(self, run_id: int, first_run: bool, gathered: "_Gathered", error: Exception) -> None:
         """After a crash: send the alerts already stored but not yet sent (a retry won't find them again, the
         changes being stored), and end the run as failed so the scheduler backs off. Both are logged if they fail."""
         try:
@@ -104,7 +104,7 @@ class CheckSite:
         except Exception:
             logger.exception("could not end site check run %d", run_id)
 
-    def _send(self, gathered: _Gathered, batch: list[Alert]) -> None:
+    def _send(self, gathered: "_Gathered", batch: list[Alert]) -> None:
         """Dispatch alerts, noting that it began: a crash during it must not send them a second time."""
         gathered.sent = True
         self._dispatcher.dispatch(batch)
@@ -116,7 +116,7 @@ class CheckSite:
             last = uow.runs.last()
         return last is None or last.outcome is None or last.outcome.ok or last.outcome.error != problem
 
-    def _check(self, run_id: int, first_run: bool, gathered: _Gathered) -> CheckReport:
+    def _check(self, run_id: int, first_run: bool, gathered: "_Gathered") -> CheckReport:
         stores_job, products_job, pages_job = fan_out(
             (self._stores.update, self._products.update, self._source.fetch_event_pages),
             call,
@@ -169,7 +169,7 @@ class CheckSite:
         return finish(outcome)
 
     def _update(
-        self, pages: list[EventPage], now: dt.datetime, settings: Settings, first_run: bool, gathered: _Gathered
+        self, pages: list[EventPage], now: dt.datetime, settings: Settings, first_run: bool, gathered: "_Gathered"
     ) -> None:
         """Record what changed into ``gathered``: its alerts, warnings about pages the parser couldn't fully read,
         the number of tournaments found and the problems met. Alerts are added as soon as their changes are stored."""

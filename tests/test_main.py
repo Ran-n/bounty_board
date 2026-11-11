@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/11/11 09:19:06.657199
+Revised: 2026/11/11 17:09:36.614699
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
 """
+
+import os
 
 import pytest
 
@@ -144,6 +146,16 @@ def test_minimized_starts_hidden(monkeypatch, tmp_path):
     rec = _Recorder(monkeypatch)
     rec.run(monkeypatch, tmp_path, "--minimized")
     assert ("app", True, "icon.ico") in rec.calls
+
+
+@pytest.mark.regression
+def test_the_packaged_logon_launcher_starts_hidden(monkeypatch, tmp_path):
+    """The built executable takes no ``--minimized``; the start-at-logon launcher sets it in the environment."""
+    monkeypatch.setenv("BOUNTY_BOARD_MINIMIZED", "1")
+    rec = _Recorder(monkeypatch)
+    rec.run(monkeypatch, tmp_path)
+    assert ("app", True, "icon.ico") in rec.calls
+    assert "BOUNTY_BOARD_MINIMIZED" not in os.environ, "a second window would start minimized too"
 
 
 def test_a_second_start_shows_the_first_window_and_stops(monkeypatch, tmp_path):

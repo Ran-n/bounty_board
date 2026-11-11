@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.117836
-Revised: 2026/11/02 08:40:59.999785
+Revised: 2026/11/11 17:09:34.805732
 
 A pywebview window (the Edge WebView2 engine that comes with Windows) in a
 second copy of the app.
@@ -47,9 +47,13 @@ class Outcome:
     exit_code: int | None = None
 
 
+NOT_PASSED_ON = frozenset({"PYTHONINSPECT"})
+"""Set by the packaged executable for its own Python; a copy left inspecting after its window closes never ends."""
+
+
 def start(command: list[str], env_name: str, config: dict[str, Any], log_file: Path, popen: Callable[..., Any]) -> Any:
     """Start the copy with ``config`` in ``env_name``, its output going to ``log_file``. Raises ``OSError``."""
-    env = {**os.environ, env_name: json.dumps(config)}
+    env = {**{k: v for k, v in os.environ.items() if k not in NOT_PASSED_ON}, env_name: json.dumps(config)}
     log_file.parent.mkdir(parents=True, exist_ok=True)
     _rotate(log_file)
     with log_file.open("ab") as log:  # the window keeps its own handle
@@ -108,7 +112,7 @@ def _answer(server: socket.socket, secret: str, what: str, limit: int, *, wait: 
         if not wait:
             server.settimeout(0)
         conn, _ = server.accept()
-    except TimeoutError, BlockingIOError:
+    except (TimeoutError, BlockingIOError):
         return None
     finally:
         server.settimeout(timeout)

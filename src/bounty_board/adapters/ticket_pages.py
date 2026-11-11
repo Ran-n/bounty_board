@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/11/02 08:40:59.666119
+Revised: 2026/11/11 17:09:34.210914
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -115,7 +115,7 @@ def offer_lines(page: str) -> list[str]:
     for block in _STRUCTURED.findall(page):
         try:
             found = list(_offers(json.loads(block), ""))
-        except ValueError, RecursionError:  # the latter: JSON nested deeper than Python can follow
+        except (ValueError, RecursionError):  # the latter: JSON nested deeper than Python can follow
             logger.debug("unreadable structured data block skipped")
             continue
         for name, offer in found:

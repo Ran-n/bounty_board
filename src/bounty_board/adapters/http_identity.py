@@ -2,29 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:10:29.176766
-Revised: 2026/11/11 09:19:06.307313
+Revised: 2026/11/11 17:09:33.849357
 
 How the app introduces itself (User-Agent) to the sites it fetches from, in one place.
 """
 
-import importlib.metadata
 import logging
+
+from bounty_board.adapters.windows.packaged import PACKAGE, app_version
 
 logger = logging.getLogger("bounty_board.adapters.http_identity")
 
-PACKAGE = "bounty-board"
-
 
 def _version() -> str:
-    try:
-        return importlib.metadata.version(PACKAGE)
-    except importlib.metadata.PackageNotFoundError:
-        logger.warning("no installed metadata for %s: its version shows as unknown in the User-Agent", PACKAGE)
+    version = app_version()
+    if version is None:
+        logger.warning("no version found for %s: it shows as unknown in the User-Agent", PACKAGE)
         return "unknown"
+    return version
 
 
 APP_VERSION = _version()
-"""The installed version, as the licence server is told it."""
+"""The installed or built version, as the licence server is told it."""
 
 USER_AGENT = "Mozilla/5.0 (bounty_board; event watcher)"
 """How the app introduces itself to the official site and the picture hosts."""

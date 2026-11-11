@@ -5,7 +5,7 @@ description = "Desktop app that watches official trading card game events and al
 readme = "README.md"
 authors = [{ name = "Ran#" }]
 license-files = ["LICENSE"]
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
     "flet[desktop]==0.85.3",
     "flet-map==0.85.*",
@@ -79,7 +79,7 @@ fail_under = 99
 [tool.ruff]
 src = ["src"]
 extend-exclude = ["old"]
-target-version = "py314"
+target-version = "py312"
 line-length = 120
 preview = true
 

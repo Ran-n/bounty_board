@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/11/02 08:41:02.184720
+Revised: 2026/11/11 17:09:35.328534
 
 Players whose details get typed into tournament registration forms.
 
@@ -14,6 +14,7 @@ validation, no I/O.
 import datetime as dt
 import re
 from dataclasses import dataclass, fields, replace
+from typing import Self
 
 from bounty_board.domain.phone_countries import country_named, phone_country
 from bounty_board.i18n import t
@@ -113,7 +114,7 @@ class Player:
         """The phone with its dialling code in front, when both are known."""
         return " ".join(p for p in (self.phone_country_code, self.phone) if p) if self.phone else ""
 
-    def cleaned(self) -> Player:
+    def cleaned(self) -> Self:
         """Same player with every text field stripped of surrounding spaces and the phone country upper case."""
         texts = {f.name: v.strip() for f in fields(self) if isinstance(v := getattr(self, f.name), str)}
         stripped = replace(self, **texts)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.250306
-Revised: 2026/10/27 14:02:37.250306
+Revised: 2026/11/11 17:09:35.723129
 
 Test doubles for a window's second process (``adapters.windows.window_process``).
 """
@@ -48,10 +48,12 @@ class FakeStarter:
         self.process = FakeProcess()
         self.config: dict = {}
         self.args: list[str] = []
+        self.env: dict[str, str] = {}
         self.starts = 0
 
     def __call__(self, args, env, **kwargs):
         self.args = args
+        self.env = env
         self.config = json.loads(env[self.env_name])
         self.starts += 1
         if self.starts > 1:

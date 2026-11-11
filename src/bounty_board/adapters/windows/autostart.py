@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.960807
-Revised: 2026/10/10 01:54:49.323458
+Revised: 2026/11/11 17:09:34.519077
 
 ``Autostart`` through the per-user Run key (no admin rights needed).
 """
 
 import logging
+from pathlib import Path
 
+from bounty_board.adapters.windows.packaged import MINIMIZED_ENV, host_executable, python_launcher
 from bounty_board.adapters.windows.self_launch import app_argv
 
 logger = logging.getLogger("bounty_board.adapters.windows.autostart")
@@ -19,8 +21,18 @@ VALUE_NAME = "BountyBoard"
 
 def launch_command() -> str:
     """Command that starts the app hidden in the tray, without a console window."""
+    host = host_executable()
+    if host is not None:
+        return packaged_launch_command(host)
     exe, *args = app_argv("--minimized")
     return " ".join([f'"{exe}"', *args])  # the shape older versions saved, so they still count as enabled
+
+
+def packaged_launch_command(host: Path) -> str:
+    """The built executable reads arguments as a Flet server's address, so the shipped interpreter starts it
+    with ``MINIMIZED_ENV`` set instead of ``--minimized``."""
+    code = f"import os,subprocess;os.environ['{MINIMIZED_ENV}']='1';subprocess.Popen([r'{host}'])"
+    return f'"{python_launcher(host)}" -c "{code}"'
 
 
 class RegistryAutostart:

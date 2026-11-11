@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/11/11 09:19:06.246746
+Revised: 2026/11/11 17:09:33.713620
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -42,6 +42,7 @@ from bounty_board.adapters.page_window import READ_PAGE_FLAG, run_reader
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, run_window
 from bounty_board.adapters.windows import socket_close
 from bounty_board.adapters.windows.icon import write_ico
+from bounty_board.adapters.windows.packaged import started_minimized
 from bounty_board.adapters.windows.single_instance import SingleInstance
 from bounty_board.adapters.windows.tray import TrayIcon
 from bounty_board.bootstrap import container, crash_hooks, paths
@@ -73,7 +74,7 @@ def run() -> None:
         services.start_at_logon.sync()
         app = DesktopApp(
             services,
-            start_hidden=args.minimized,
+            start_hidden=args.minimized or started_minimized(),
             icon=write_ico(paths.data_dir() / "icon.ico"),
             on_loop=crash_hooks.install_asyncio,
         )

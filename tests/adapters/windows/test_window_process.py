@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.316273
-Revised: 2026/11/02 08:41:07.339769
+Revised: 2026/11/11 17:09:35.949507
 
 A window's second process (``window_process``): starting it with its settings,
 reading them back there, the one message it answers with (secret checked,
@@ -29,6 +29,16 @@ def test_start_hands_the_settings_over_and_logs_to_the_window_file(tmp_path):
     process = start(["app.exe", "--flag"], ENV, {"port": 1, "secret": "s"}, log, starter)
     assert process is starter.process and starter.args == ["app.exe", "--flag"]
     assert starter.config == {"port": 1, "secret": "s"} and log.exists()
+
+
+@pytest.mark.regression
+def test_the_packaged_pythons_inspect_flag_is_not_passed_on(tmp_path, monkeypatch):
+    """The packaged executable sets PYTHONINSPECT for its Python; a window started with it would never end."""
+    monkeypatch.setenv("PYTHONINSPECT", "1")
+    monkeypatch.setenv("PYTHONHOME", r"C:\Apps\Bounty Board")
+    starter = FakeStarter(ENV)
+    start(["pythonw.exe"], ENV, {}, tmp_path / "w.log", starter)
+    assert "PYTHONINSPECT" not in starter.env and starter.env["PYTHONHOME"] == r"C:\Apps\Bounty Board"
 
 
 @pytest.mark.regression

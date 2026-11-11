@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.612163
-Revised: 2026/11/02 08:41:02.629747
+Revised: 2026/11/11 17:09:35.495583
 
 Store events: tournaments local game stores list on Bandai TCG+ (Store
 Tournaments, Store Championships, Extra Grand Battles for stores, ...).
@@ -77,7 +77,7 @@ def alert_kind(kind: str) -> str:
     return kind if kind in ALL_STORE_EVENT_KINDS else OTHER_KIND
 
 
-def store_event_kinds(events: Iterable[StoreEvent]) -> list[str]:
+def store_event_kinds(events: Iterable["StoreEvent"]) -> list[str]:
     """Types present among ``events``: the known ones in display order, then the named ones A-Z, "Other" last."""
     present = {e.kind for e in events}
     known = [k for k, _ in STORE_EVENT_KINDS if k in present]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/11/02 13:29:47.446162
+Revised: 2026/11/11 17:09:35.568945
 
 Players tab: the people you register for tournaments. Each card opens with a
 header (initials, name, and a muted line with username and player ID; then
@@ -21,6 +21,7 @@ import datetime as dt
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Self
 
 import flet as ft
 
@@ -105,7 +106,7 @@ class _Identity:
     subline: ft.Text
 
     @classmethod
-    def of(cls, player: Player) -> _Identity:
+    def of(cls, player: Player) -> Self:
         identity = cls(
             ft.CircleAvatar(
                 radius=AVATAR_RADIUS, bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER

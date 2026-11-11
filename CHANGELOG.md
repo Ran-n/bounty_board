@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/11 10:22:18.383763 )
+[//]: # (+ Revised: 	2026/11/11 17:09:33.383966 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,18 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed the Windows zip crashing at start (0.15.0's never started; 0.16.0 shipped without one): the app now runs on the Python 3.12 that the packaged build bundles, not only on 3.14
+- Fixed the packaged app's window connection clean-up failing on Python 3.12, which kept it from exiting after the window closed
+- Fixed the packaged app reporting its version as unknown, in its log and to the licence server, and its log saying it ran from source
+- Fixed the TCG+ sign-in window and the hidden page window for ticket shops not opening in the packaged app: the Windows zip now ships the interpreter they start
+- Fixed start at logon not starting the packaged app: it passed `--minimized`, which the executable reads as a server address
+
+### Added
+
+- Added `scripts/build_windows.py`, which builds the versioned Windows zip and its `.b3` checksum in one step
 
 ## [0.16.0] - 2026-11-11
 

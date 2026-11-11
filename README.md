@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/11 10:22:18.460446 )
+[//]: # (+ Revised: 	2026/11/11 17:09:33.579360 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -150,7 +150,7 @@ No. Bounty Board is an independent project, not made or endorsed by Bandai.
 
 ## Run from source
 
-You need Windows 10 or 11, [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it fetches the right Python, 3.14 or newer, for you).
+You need Windows 10 or 11, [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it fetches the right Python, 3.12 or newer, for you).
 
 ```powershell
 git clone https://github.com/Ran-n/bounty_board.git

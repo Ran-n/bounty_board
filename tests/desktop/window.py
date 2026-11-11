@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.391001
-Revised: 2026/11/08 14:39:29.470138
+Revised: 2026/11/11 17:09:36.234689
 
 Drives a real top-level window through Win32 without touching the user's
 mouse or keyboard: clicks, hovers, wheel turns and key presses are posted as
@@ -22,6 +22,7 @@ import logging
 import time
 from collections.abc import Callable
 from ctypes import wintypes
+from typing import Self
 
 from PIL import Image
 
@@ -94,7 +95,7 @@ class Shot:
         left, top, right, bottom = box
         return sum(1 for y in range(top, bottom) for x in range(left, right) if match(self.pixel(x, y)))
 
-    def changed_share(self, other: Shot, box: tuple[int, int, int, int]) -> float:
+    def changed_share(self, other: Self, box: tuple[int, int, int, int]) -> float:
         """Percentage of pixels inside ``box`` that look different in the two shots (small shifts in tone ignored)."""
         _same_size(self, other)
         left, top, right, bottom = box
@@ -106,7 +107,7 @@ class Shot:
                 count += 1
         return 100 * changed / count
 
-    def difference(self, other: Shot, box: tuple[int, int, int, int]) -> float:
+    def difference(self, other: Self, box: tuple[int, int, int, int]) -> float:
         """Mean per-channel difference (0-255) between the two shots inside ``box`` (left, top, right, bottom)."""
         _same_size(self, other)
         left, top, right, bottom = box
@@ -129,7 +130,7 @@ class Window:
         self._view: int | None = None
 
     @classmethod
-    def wait_for(cls, title: str, timeout: float = 30.0) -> Window:
+    def wait_for(cls, title: str, timeout: float = 30.0) -> Self:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             found = cls.find(title)
@@ -139,7 +140,7 @@ class Window:
         raise TimeoutError(f"no visible window titled {title!r} after {timeout:.0f}s")
 
     @classmethod
-    def find(cls, title: str) -> Window | None:
+    def find(cls, title: str) -> Self | None:
         """The top-level window titled ``title``, shown or hidden."""
         handle = _user32.FindWindowW(None, title)
         return cls(handle) if handle else None

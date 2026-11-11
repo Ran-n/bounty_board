@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:58.118340
-Revised: 2026/11/11 09:18:58.118340
+Revised: 2026/11/11 17:09:36.308922
 
 A Clavren server in memory, signing real Ed25519 tokens, and a licence wired to it: what the use case, the UI
 and the window tests run against.
@@ -129,7 +129,7 @@ class FakeClavren:
         message = check_message(activation, body["challenge"], b64decode(body["nonce"])).encode()
         try:
             Ed25519PublicKey.from_public_bytes(b64decode(device)).verify(b64decode(body["signature"]), message)
-        except InvalidSignature, ValueError:
+        except (InvalidSignature, ValueError):
             return self._error(401, "challenge_invalid")
         if (refused := self._refusal(self.licences[key])) is not None:
             return refused

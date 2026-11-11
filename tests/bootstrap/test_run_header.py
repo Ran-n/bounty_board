@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.542260
-Revised: 2026/11/02 08:41:08.872576
+Revised: 2026/11/11 17:09:36.147354
 
 The run header each log starts with.
 """
@@ -53,16 +53,23 @@ def test_missing_package_metadata_gives_unknown_and_a_warning(tmp_path, monkeypa
     with caplog.at_level("WARNING", logger="bounty_board.run"):
         lines = header_lines(tmp_path, None)
     assert lines[0] == "==== Bounty Board unknown started ====" and lines[2] == "flet unknown"
-    assert "version shows as unknown" in caplog.text
+    assert "it shows as unknown" in caplog.text
 
 
 def test_env_level_is_marked_from_log_level(tmp_path):
     assert header_lines(tmp_path, "DEBUG")[6].endswith("(from LOG_LEVEL)")
 
 
+@pytest.mark.regression
 def test_packaged_run_is_named(tmp_path, monkeypatch):
-    monkeypatch.setattr(run_header.sys, "frozen", True, raising=False)
+    """The Flet build sets no ``sys.frozen``: its executable beside the bundled Python says so."""
+    (tmp_path / "bounty-board.exe").write_bytes(b"")
+    monkeypatch.setattr(run_header.sys, "base_prefix", str(tmp_path))
     assert header_lines(tmp_path, None)[4] == "run from the packaged executable"
+
+
+def test_a_source_run_is_named(tmp_path):
+    assert header_lines(tmp_path, None)[4] == "run from source"
 
 
 def test_log_run_header_writes_one_line_each(tmp_path, caplog):

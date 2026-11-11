@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:26:29.218598
-Revised: 2026/11/01 17:05:26.736402
+Revised: 2026/11/11 17:09:35.653630
 
 ``http_identity``: the User-Agents, the geocoder's carrying the installed version.
 """
@@ -24,4 +24,4 @@ def test_without_installed_metadata_the_version_is_unknown_and_logged(monkeypatc
     monkeypatch.setattr(importlib.metadata, "version", missing)
     with caplog.at_level("WARNING", logger="bounty_board.adapters.http_identity"):
         assert http_identity._version() == "unknown"
-    assert "no installed metadata for bounty-board" in caplog.text
+    assert "no version found for bounty-board" in caplog.text

@@ -1,6 +1,6 @@
 # GitLab's shared runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
 check:
-  image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
   variables:
     UV_LINK_MODE: copy
   rules:

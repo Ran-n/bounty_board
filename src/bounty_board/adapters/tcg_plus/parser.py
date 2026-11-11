@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.039214
-Revised: 2026/11/02 08:40:59.452885
+Revised: 2026/11/11 17:09:34.072392
 
 Bandai TCG+ event list JSON → ``StoreEvent``.
 
@@ -100,7 +100,7 @@ def _coordinates(geo: Any) -> Coordinates | None:
         return None
     try:
         latitude, longitude = float(geo["x"]), float(geo["y"])
-    except KeyError, TypeError, ValueError:
+    except (KeyError, TypeError, ValueError):
         return None
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180) or (latitude == 0 and longitude == 0):
         return None
@@ -113,7 +113,7 @@ def _fee(amount: Any, currency: Any) -> Money | None:
         return None
     try:
         minor = int((Decimal(str(amount)) * 100).to_integral_value())
-    except ArithmeticError, ValueError:  # "Infinity" (OverflowError), "NaN", numbers too large for a Decimal
+    except (ArithmeticError, ValueError):  # "Infinity" (OverflowError), "NaN", numbers too large for a Decimal
         return None
     return Money(minor, code) if minor >= 0 else None
 
@@ -125,7 +125,7 @@ def _currency(text: str) -> str:
 def _positive(value: Any) -> int | None:
     try:
         number = int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
     return number if number > 0 else None
 
@@ -147,5 +147,5 @@ def whole_number(value: Any) -> int:
     """The value as a whole number; 0 for nothing or anything unreadable."""
     try:
         return int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return 0

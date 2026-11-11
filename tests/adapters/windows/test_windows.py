@@ -2,14 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/11/02 08:41:07.455282
+Revised: 2026/11/11 17:09:36.030460
 """
 
+import ctypes
 import importlib.util
 import logging
+import os
 import socket
 import sys
 import threading
+from ctypes import wintypes
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -78,7 +81,7 @@ def test_autostart_stale_command_is_not_enabled():
 
 def test_launch_command_runs_minimized_module():
     command = launch_command()
-    assert command.endswith("--minimized") and ("-m bounty_board" in command or getattr(sys, "frozen", False))
+    assert command.endswith("--minimized") and "-m bounty_board" in command
 
 
 def test_app_argv_from_source_runs_the_module(monkeypatch, tmp_path):
@@ -91,11 +94,48 @@ def test_app_argv_from_source_runs_the_module(monkeypatch, tmp_path):
     assert app_argv("--x") == [str(tmp_path / "pythonw.exe"), "-m", "bounty_board", "--x"]
 
 
-def test_app_argv_when_built_runs_the_executable(monkeypatch):
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", r"C:\Apps\Bounty Board\bounty-board.exe")
-    assert app_argv("--x") == [r"C:\Apps\Bounty Board\bounty-board.exe", "--x"]
-    assert launch_command() == r'"C:\Apps\Bounty Board\bounty-board.exe" --minimized'  # as older versions saved it
+def packaged_at(folder: Path, monkeypatch) -> Path:
+    """Run as the Flet build does: its executable beside the bundled Python, ``sys.executable`` being it."""
+    host = folder / "bounty-board.exe"
+    host.write_bytes(b"")
+    monkeypatch.setattr(sys, "base_prefix", str(folder))
+    monkeypatch.setattr(sys, "executable", str(host))
+    return host
+
+
+def command_line_args(command: str) -> list[str]:
+    """``command`` split the way Windows splits it for the program it starts."""
+    shell32 = ctypes.WinDLL("shell32")
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    shell32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    count = ctypes.c_int()
+    argv = shell32.CommandLineToArgvW(command, ctypes.byref(count))
+    try:
+        return [argv[i] for i in range(count.value)]
+    finally:
+        ctypes.windll.kernel32.LocalFree(argv)
+
+
+@pytest.mark.regression
+def test_app_argv_when_packaged_runs_the_shipped_interpreter(monkeypatch, tmp_path):
+    """The built executable read ``--tcg-plus-sign-in`` as a Flet server's address: no sign-in window opened."""
+    packaged_at(tmp_path, monkeypatch)
+    assert app_argv("--x") == [str(tmp_path / "pythonw.exe"), "-m", "bounty_board", "--x"]
+
+
+@pytest.mark.regression
+def test_start_at_logon_when_packaged_starts_the_executable_minimized_without_arguments(monkeypatch, tmp_path):
+    """The built executable can't take ``--minimized``: the shipped interpreter starts it with the flag set."""
+    folder = tmp_path / "Bounty Board"  # a space, as under Program Files
+    folder.mkdir()
+    host = packaged_at(folder, monkeypatch)
+    exe, flag, code = command_line_args(launch_command())
+    assert (exe, flag) == (str(folder / "pythonw.exe"), "-c")
+    started = []
+    monkeypatch.setenv("BOUNTY_BOARD_MINIMIZED", "0")  # so monkeypatch takes out what the launcher sets
+    monkeypatch.setattr("subprocess.Popen", lambda args: started.append((args, os.environ["BOUNTY_BOARD_MINIMIZED"])))
+    exec(compile(code, "<start at logon>", "exec"), {})
+    assert started == [([str(host)], "1")]
 
 
 def test_single_instance_lock_and_show(tmp_path):

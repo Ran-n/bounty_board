@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:50:52.799786
-Revised: 2026/11/01 17:05:20.401840
+Revised: 2026/11/11 17:09:35.872776
 
 The proactor transport patch: a peer reset during the socket shutdown still
 detaches the transport from its server, so ``wait_closed()`` returns and the app
@@ -39,6 +39,34 @@ def fake_transport(shutdown_error=None):
     return SimpleNamespace(_called_connection_lost=False, _protocol=MagicMock(), _sock=sock, _server=MagicMock()), sock
 
 
+def assert_detached(server, transport):
+    """Detached the way this Python's ``Server._detach`` takes it."""
+    if socket_close.DETACH_TAKES_TRANSPORT:
+        server._detach.assert_called_once_with(transport)
+    else:
+        server._detach.assert_called_once_with()
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(("takes_transport", "expected"), [(True, "transport"), (False, None)])
+def test_the_server_is_detached_the_way_the_running_python_takes_it(monkeypatch, takes_transport, expected):
+    """3.13+ passes the transport; the packaged app's Python 3.12 takes none (a TypeError there kept it open)."""
+    monkeypatch.setattr(socket_close, "DETACH_TAKES_TRANSPORT", takes_transport)
+    transport, _ = fake_transport()
+    server = transport._server
+    socket_close._call_connection_lost(transport, None)
+    assert server._detach.call_args.args == ((transport,) if expected else ())
+
+
+def test_the_flag_matches_this_pythons_server():
+    import inspect
+    from asyncio import base_events
+
+    assert socket_close.DETACH_TAKES_TRANSPORT is (
+        "transport" in inspect.signature(base_events.Server._detach).parameters
+    )
+
+
 @windows_only
 def test_install_replaces_the_proactor_method(patched):
     assert patched._call_connection_lost is socket_close._call_connection_lost
@@ -59,7 +87,7 @@ def test_a_reset_during_shutdown_still_finishes_the_clean_up(caplog):
         socket_close._call_connection_lost(transport, None)
     transport._protocol.connection_lost.assert_called_once_with(None)
     sock.close.assert_called_once()
-    server._detach.assert_called_once_with(transport)
+    assert_detached(server, transport)
     assert (transport._sock, transport._server, transport._called_connection_lost) == (None, None, True)
     assert "window connection closed by the client" in caplog.text
 
@@ -69,7 +97,7 @@ def test_a_clean_close_shuts_the_socket_down_and_detaches():
     server = transport._server
     socket_close._call_connection_lost(transport, None)
     sock.shutdown.assert_called_once_with(socket.SHUT_RDWR)
-    server._detach.assert_called_once_with(transport)
+    assert_detached(server, transport)
 
 
 def test_other_socket_errors_are_not_swallowed():

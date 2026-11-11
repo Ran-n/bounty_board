@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:06:20.397866
-Revised: 2026/11/02 08:41:00.552468
+Revised: 2026/11/11 17:09:34.950209
 
 Use case: send each player the alerts about their own events, at their own
 address (``Player.contacts``), through the email account and Telegram bot set
@@ -83,7 +83,7 @@ class PlayerAlerts:
             )
         return sent
 
-    def _recipients(self, alerts: Sequence[Alert], settings: Settings) -> list[_Recipient]:
+    def _recipients(self, alerts: Sequence[Alert], settings: Settings) -> list["_Recipient"]:
         """The addresses to send to, each with the positions of the alerts it gets."""
         with self._uow() as uow:
             players = [p for p in uow.players.all() if p.contacts]

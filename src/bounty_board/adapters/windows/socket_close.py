@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:50:52.725390
-Revised: 2026/10/10 01:51:12.171765
+Revised: 2026/11/11 17:09:34.742395
 
 The Flet client drops its socket as the window is destroyed, and on Windows the
 proactor loop's ``_call_connection_lost`` then fails in ``sock.shutdown()`` with
@@ -15,12 +15,16 @@ is, a peer that is already gone, and finishes the clean-up.
 """
 
 import asyncio
+import inspect
 import logging
 import socket
 import sys
-from asyncio import proactor_events
+from asyncio import base_events, proactor_events
 
 logger = logging.getLogger("bounty_board.adapters.windows.socket_close")
+
+DETACH_TAKES_TRANSPORT = "transport" in inspect.signature(base_events.Server._detach).parameters
+"""Python 3.13 made ``Server._detach`` take the transport; the packaged app runs Flet's Python 3.12."""
 
 
 def install() -> None:
@@ -47,6 +51,9 @@ def _call_connection_lost(self: asyncio.BaseTransport, exc: BaseException | None
         self._sock = None
         server = self._server
         if server is not None:
-            server._detach(self)
+            if DETACH_TAKES_TRANSPORT:
+                server._detach(self)
+            else:
+                server._detach()
             self._server = None
         self._called_connection_lost = True

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:55.657748
-Revised: 2026/11/11 10:21:03.546503
+Revised: 2026/11/11 17:09:35.101308
 
 The rules of a Clavren licence, without any I/O: how a typed key is read, what the device signs on each
 check, what the app knows about its licence (``LicenceState``) and what it may do with it (``LicenceStatus``).
@@ -17,6 +17,7 @@ import datetime as dt
 import json
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
+from typing import Self
 
 KEY_PREFIX = "BRN"
 KEY_BODY_LENGTH = 16
@@ -69,7 +70,7 @@ def b64decode(text: str) -> bytes | None:
         return None
     try:
         return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-    except binascii.Error, ValueError:
+    except (binascii.Error, ValueError):
         return None
 
 
@@ -166,7 +167,7 @@ def unverified_claims(token: str) -> Claims | None:
             lic_exp=None if data.get("lic_exp") is None else _integer(data["lic_exp"]),
             test=data.get("test", False) is True,
         )
-    except ValueError, TypeError, KeyError:
+    except (ValueError, TypeError, KeyError):
         return None
 
 
@@ -214,7 +215,7 @@ class LicenceState:
         shown = {name: value for name, value in asdict(self).items() if name not in hidden}
         return f"LicenceState({', '.join(f'{k}={v!r}' for k, v in {**hidden, **shown}.items())})"
 
-    def copy(self) -> LicenceState:
+    def copy(self) -> Self:
         return LicenceState(**{name: getattr(self, name) for name in self.__slots__})
 
     def saw(self, time: dt.datetime) -> None:
@@ -260,7 +261,7 @@ class LicenceState:
         return json.dumps(data, separators=(",", ":")).encode()
 
     @classmethod
-    def from_json(cls, raw: bytes) -> LicenceState:
+    def from_json(cls, raw: bytes) -> Self:
         """Raises ``ValueError`` when ``raw`` isn't a saved state."""
         try:
             data = json.loads(raw)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.464191
-Revised: 2026/11/02 08:41:02.518872
+Revised: 2026/11/11 17:09:35.423616
 
 Registration-opening notes on Regionals pages.
 
@@ -93,7 +93,7 @@ def parse_registration_opening(note: str, event_start: dt.date | None, today: dt
             year = _likely_year(month, day, event_start, today)
         local = dt.datetime.combine(dt.date(year, month, day), time_of_day)
         return (local - dt.timedelta(hours=offset)).replace(tzinfo=dt.UTC)
-    except ValueError, OverflowError:
+    except (ValueError, OverflowError):
         return None
 
 

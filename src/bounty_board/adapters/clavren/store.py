@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:57.247928
-Revised: 2026/11/11 09:18:57.247928
+Revised: 2026/11/11 17:09:33.781227
 
 The licence kept on this computer: ``licence.dat`` in the data folder, protected with Windows DPAPI for the
 current user, so a copied file is useless on another computer or account. The product code is added as
@@ -20,6 +20,7 @@ import sys
 from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
+from typing import Self
 
 from bounty_board.application.ports.licence import LicenceStoreError, LicenceStoreUnreadable
 
@@ -82,7 +83,7 @@ class FileLicenceStore:
         self._unprotect = unprotect
 
     @classmethod
-    def for_windows(cls, path: Path, product: str) -> FileLicenceStore:
+    def for_windows(cls, path: Path, product: str) -> Self:
         if sys.platform != "win32":
             raise RuntimeError("the licence store needs Windows (DPAPI)")
         dpapi = DpapiProtector(product)
