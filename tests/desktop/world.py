@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/11/08 14:39:30.083691
+Revised: 2026/11/11 09:19:06.783304
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -24,6 +24,10 @@ With ``CLASH_ENV`` set, the first player is signed in to TCG+ and already
 entered at ``CLASH_OTHER`` (an hour after Dragon Cards' event), so TCG+
 refuses Dragon Cards' with its two-hour clash. ``LANGUAGE_ENV`` sets the
 language the world starts in (English otherwise).
+
+The licence comes from an in-memory Clavren (``tests.licence_fakes``) and is
+already activated, unless ``UNLICENSED_ENV`` is set: then the window opens on
+the licence screen and ``licence_fakes.KEY`` activates it.
 """
 
 import datetime as dt
@@ -49,6 +53,7 @@ from bounty_board.application.check_site import CheckSite
 from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
+from bounty_board.application.licence import LicenceChecks
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.ports.notify import Message
@@ -106,6 +111,7 @@ from tests.fakes import (
     store_event,
     store_event_details,
 )
+from tests.licence_fakes import licensed, make_licence
 
 logger = logging.getLogger("bounty_board.tests.world")
 
@@ -123,6 +129,7 @@ BACK_COLOUR = (200, 60, 150)
 """The starter deck's second picture, the one product picture not in ``PRODUCT_COLOUR``."""
 QUESTIONNAIRE_ENV = "BOUNTY_BOARD_TEST_QUESTIONNAIRE"
 CLASH_ENV = "BOUNTY_BOARD_TEST_CLASH"
+UNLICENSED_ENV = "BOUNTY_BOARD_TEST_UNLICENSED"
 LANGUAGE_ENV = "BOUNTY_BOARD_TEST_LANGUAGE"
 QUESTIONNAIRE_EVENT = 101
 QUESTIONNAIRE = Questionnaire(
@@ -325,6 +332,7 @@ def build(home: Path) -> World:
     product_pictures = ProductPictures(uow, product_files, products)
     store_details = FakeStoreEventDetails()
     store_details.pages = {p.event_id: p for p in STORE_EVENT_PAGES}
+    licence = make_licence(clock) if os.environ.get(UNLICENSED_ENV) else licensed(clock)
     scheduler = Scheduler(
         uow,
         check,
@@ -340,6 +348,7 @@ def build(home: Path) -> World:
         tick_seconds=0.5,
         first=(("TCG+ entries", entries.refresh),),
         also=(("product pictures", product_pictures.fill_missing),),
+        allowed=lambda: licence.status().licensed,
     )
     services = AppServices(
         board=Board(uow, settings, clock),
@@ -358,6 +367,8 @@ def build(home: Path) -> World:
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(FakeBrowserCatalog(), settings),
         diagnostics=Diagnostics(settings, uow, home / "logs", lambda: header_lines(home, level_from_env())),
+        licence=licence,
+        licence_checks=LicenceChecks(licence),
         data_dir=home,
         log_dir=home / "logs",
         log_level_env=level_from_env(),

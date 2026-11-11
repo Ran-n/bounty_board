@@ -797,5 +797,36 @@
       "tip": "Só os torneos aos que van estes xogadores",
       "needs_players": "Engade xogadores na lapela Xogadores para marcar quen vai"
     }
+  },
+  "licence": {
+    "title": "Introduce a túa clave de licenza",
+    "key": "Clave de licenza",
+    "activate": "Activar",
+    "check_now": "Comprobar agora",
+    "support": "Precisas unha clave ou axuda coa túa? Escribe a {email}.",
+    "save_failed": "Non se puido gardar a licenza neste ordenador. Téntao de novo; se segue fallando, escribe a {email}.",
+    "check_failed": "Non se puido confirmar a licenza: non se pode contactar co servidor de licenzas. Comproba a túa conexión a internet e téntao de novo.",
+    "status": {
+      "licensed": "Con licenza.",
+      "needs_activation": "Bounty Board precisa dunha clave de licenza. Introduce a clave que recibiches para comezar a usalo.",
+      "invalid_key": "Esa non é unha clave de licenza de Bounty Board. Revísaa e téntao de novo.",
+      "already_activated_elsewhere": "Esta clave xa se está a usar noutro ordenador. Para pasala a este, escribe a {email} e pide que a liberen.",
+      "revoked": "Esta licenza cancelouse ou este ordenador desvinculouse dela. Introduce unha clave nova ou escribe a {email}.",
+      "expired": "Esta licenza rematou. Para ampliala, escribe a {email}.",
+      "expired_on": "Esta licenza rematou o {date}. Para ampliala, escribe a {email}.",
+      "product_unavailable": "As licenzas de Bounty Board non se poden usar neste momento. Escribe a {email} para pedir axuda.",
+      "needs_check": "Bounty Board precisa confirmar a súa licenza por internet. Conéctate e preme Comprobar agora.",
+      "rate_limited": "Demasiados intentos. Volve tentalo dentro de {minutes} min.",
+      "unreachable": "Non se pode contactar co servidor de licenzas. Comproba a túa conexión a internet e téntao de novo."
+    },
+    "settings": {
+      "title": "Licenza",
+      "active": "Activa",
+      "test": "Licenza de proba",
+      "permanent": "permanente",
+      "ends": "remata o {date}",
+      "offline": "Funciona sen internet ata o {date}; renóvase soa cada vez que estás conectado.",
+      "offline_warning": "Conéctate a internet antes do {date} ou Bounty Board deterase ata poder confirmar a súa licenza."
+    }
   }
 }

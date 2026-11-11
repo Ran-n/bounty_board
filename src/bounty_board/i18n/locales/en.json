@@ -797,5 +797,36 @@
       "tip": "Only tournaments these players are going to",
       "needs_players": "Add players in the Players tab to mark who's going"
     }
+  },
+  "licence": {
+    "title": "Enter your licence key",
+    "key": "Licence key",
+    "activate": "Activate",
+    "check_now": "Check now",
+    "support": "Need a key, or help with yours? Write to {email}.",
+    "save_failed": "The licence couldn't be saved on this computer. Try again; if it keeps failing, write to {email}.",
+    "check_failed": "The licence couldn't be confirmed: the licence server can't be reached. Check your internet connection and try again.",
+    "status": {
+      "licensed": "Licensed.",
+      "needs_activation": "Bounty Board needs a licence key. Enter the key you received to start using it.",
+      "invalid_key": "That isn't a Bounty Board licence key. Check it and try again.",
+      "already_activated_elsewhere": "This key is already in use on another computer. To move it to this one, write to {email} and ask for it to be freed.",
+      "revoked": "This licence was cancelled, or this computer was released from it. Enter a new key, or write to {email}.",
+      "expired": "This licence has ended. To extend it, write to {email}.",
+      "expired_on": "This licence ended on {date}. To extend it, write to {email}.",
+      "product_unavailable": "Bounty Board licences can't be used at the moment. Write to {email} for help.",
+      "needs_check": "Bounty Board needs to confirm its licence online. Connect to the internet and press Check now.",
+      "rate_limited": "Too many attempts. Try again in {minutes} min.",
+      "unreachable": "The licence server can't be reached. Check your internet connection and try again."
+    },
+    "settings": {
+      "title": "Licence",
+      "active": "Active",
+      "test": "Test licence",
+      "permanent": "permanent",
+      "ends": "ends on {date}",
+      "offline": "Works without internet until {date}; it renews itself whenever you're online.",
+      "offline_warning": "Connect to the internet before {date}, or Bounty Board will stop until it can confirm its licence."
+    }
   }
 }

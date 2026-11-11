@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/11/02 08:41:02.847802
+Revised: 2026/11/11 09:19:06.539505
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the
@@ -10,6 +10,13 @@ changes), close behaviour (quit, or hide to the tray when the
 whatever that setting says), window placement and tab filters restored at
 start and saved on the way out, and thread-safe show/hide/quit hooks for the
 tray icon, the header and the single-instance listener.
+
+Until the app is licensed the window holds the licence screen
+(``views.licence``) instead of the tabs, and is shown even when started
+hidden in the tray, since nothing works meanwhile. A licence that stops
+holding while the app runs (revoked, expired, 30 days offline) brings the
+licence screen back; a key activated there, or the licence confirmed, brings
+the tabs back and lets the scheduler run what waited.
 """
 
 import asyncio
@@ -27,6 +34,7 @@ from bounty_board.domain.preferences import Settings, WindowPlacement
 from bounty_board.ui import themes
 from bounty_board.ui.monitors import Monitors, connected_monitors, is_on_screen
 from bounty_board.ui.shell import Shell
+from bounty_board.ui.views.licence import LicenceScreen
 
 logger = logging.getLogger("bounty_board.ui.app")
 
@@ -58,6 +66,7 @@ class DesktopApp:
         self._icon = icon
         self._page: ft.Page | None = None
         self._shell: Shell | None = None
+        self._licence_screen: LicenceScreen | None = None
         self._placement = WindowPlacement()
         self._quitting = False
         self.ready = threading.Event()
@@ -79,15 +88,51 @@ class DesktopApp:
         page.window.prevent_close = True
         page.window.on_event = self._on_window_event
 
-        self._shell = Shell(page, self._s, on_hide=self.hide)
-        page.add(self._shell.control)
-        self._shell.start()
+        licensed = self._s.licence.status().licensed
+        if licensed:
+            self._open_shell()
+        else:
+            self._open_licence_screen()
         self._s.scheduler.subscribe(self.request_refresh)
+        self._s.licence_checks.subscribe(lambda _status: self._post(self._apply_licence))
         self._s.settings.subscribe(self._on_settings_change)
-        page.window.visible = not self._start_hidden
+        hidden = self._start_hidden and licensed
+        if self._start_hidden and not licensed:
+            logger.info("started for the tray, but not licensed: showing the licence screen")
+        page.window.visible = not hidden
         page.update()
         self.ready.set()
-        logger.info("window ready (hidden=%s)", self._start_hidden)
+        logger.info("window ready (hidden=%s, licensed=%s)", hidden, licensed)
+
+    def _open_shell(self) -> None:
+        self._licence_screen = None
+        self._shell = Shell(self._page, self._s, on_hide=self.hide)
+        self._page.controls = [self._shell.control]
+        self._shell.start()
+
+    def _open_licence_screen(self) -> None:
+        self._shell = None
+        self._licence_screen = LicenceScreen(self._page, self._s, on_licensed=self._unlock)
+        self._page.controls = [self._licence_screen.control]
+
+    def _unlock(self) -> None:
+        """A key was activated, or the licence confirmed: the tabs come back and waiting work runs."""
+        logger.info("licensed: opening the tabs")
+        self._open_shell()
+        self._page.update()
+        self._s.scheduler.resume()
+
+    async def _apply_licence(self) -> None:
+        """The background check changed the licence's outcome: follow it."""
+        licensed = self._s.licence.status().licensed
+        if licensed and self._shell is None:
+            self._unlock()
+        elif not licensed and self._shell is not None:
+            logger.warning("the licence no longer holds: showing the licence screen")
+            self._persist()  # the tabs' filters and the open tab, as they are now
+            self._open_licence_screen()
+            self._page.window.visible = True  # alerts stopped: say why, even from the tray
+            self._page.update()
 
     def request_refresh(self) -> None:
         """Called from worker threads; the refresh itself runs on the page's event loop."""
@@ -206,9 +251,12 @@ class DesktopApp:
             self._retheme()
 
     def _retheme(self) -> None:
-        """Badges and status colours are baked into controls, so the visible tab is rebuilt too."""
+        """Badges and status colours are baked into controls, so the visible tab (or licence screen) is rebuilt."""
         themes.apply(self._page, self._theme_id)
-        self._shell.rerender()
+        if self._shell is not None:
+            self._shell.rerender()
+        else:
+            self._open_licence_screen()
         self._page.update()
         logger.info("theme applied: %s", self._theme_id)
 
@@ -216,9 +264,10 @@ class DesktopApp:
         """Every label is baked into controls, so the whole window is rebuilt; filters and tab come from settings."""
         self._persist()  # the new window is built from settings: save the camera and filters as they are now
         self._page.locale_configuration = _locales(self._language)
-        self._shell = Shell(self._page, self._s, on_hide=self.hide)
-        self._page.controls = [self._shell.control]
-        self._shell.start()
+        if self._shell is not None:
+            self._open_shell()
+        else:
+            self._open_licence_screen()
         self._page.update()
         logger.info("language applied: %s", self._language)
 

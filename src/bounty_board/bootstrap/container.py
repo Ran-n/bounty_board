@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/11/02 08:41:01.431672
+Revised: 2026/11/11 09:19:06.478971
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
 """
 
 import logging
+import os
+import platform
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +19,10 @@ from sqlalchemy import Engine
 
 from bounty_board import i18n
 from bounty_board.adapters import http_retry
+from bounty_board.adapters.clavren.crypto import Ed25519Crypto
+from bounty_board.adapters.clavren.server import HttpLicenceServer
+from bounty_board.adapters.clavren.store import FileLicenceStore
+from bounty_board.adapters.http_identity import APP_VERSION
 from bounty_board.adapters.keyring_vault import KeyringVault, native_backend
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
 from bounty_board.adapters.notifiers.email_smtp import EmailNotifier
@@ -47,6 +53,7 @@ from bounty_board.application.clock import utc_now
 from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.dispatch import Dispatcher
 from bounty_board.application.geocode_venues import GeocodeVenues
+from bounty_board.application.licence import Licence, LicenceChecks, LicenceConfig
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.player_alerts import PlayerAlerts
 from bounty_board.application.players import Players
@@ -67,6 +74,11 @@ from bounty_board.ui.views.player_account import sign_in_window_look
 
 logger = logging.getLogger("bounty_board.bootstrap.container")
 
+LICENCE_PRODUCT = "bounty-board"
+"""The product's code in Clavren."""
+LICENCE_FILE = "licence.dat"
+MACHINES = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}
+
 
 @dataclass(slots=True)
 class Container:
@@ -86,6 +98,7 @@ class Container:
             ("page window", self.page_window.close),  # before the scheduler, so a lookup waiting on it returns
             ("read retries", http_retry.stop_retries),  # before the scheduler: its lookups stop waiting to retry
             ("scheduler", self.services.scheduler.stop),
+            ("licence checks", self.services.licence_checks.stop),  # before the http client its check uses
             ("http client", self.http.close),
             ("database", self.engine.dispose),
         ):
@@ -143,6 +156,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     prices = TicketPrices(uow, HttpTicketPages(http, browser=page_window), utc_now)
     pictures = PrizePictures(uow, prize_files)
     product_pictures = ProductPictures(uow, product_files, products)
+    licence = build_licence(data_dir, http)
     scheduler = Scheduler(
         uow,
         check,
@@ -157,6 +171,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         utc_now,
         first=(("TCG+ entries", entries.refresh),),
         also=(("product pictures", product_pictures.fill_missing),),
+        allowed=lambda: licence.status().licensed,
     )
     services = AppServices(
         board=Board(uow, settings, utc_now),
@@ -177,12 +192,26 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         diagnostics=Diagnostics(
             settings, uow, paths.log_dir(), lambda: run_header.header_lines(data_dir, logging_setup.level_from_env())
         ),
+        licence=licence,
+        licence_checks=LicenceChecks(licence),
         data_dir=data_dir,
         log_dir=paths.log_dir(),
         log_level_env=logging_setup.level_from_env(),
     )
     logger.info("services built (database %s)", db_file)
     return Container(services, engine, http, page_window)
+
+
+def build_licence(data_dir: Path, http: httpx.Client) -> Licence:
+    """The licence from clavren.breren.com, kept in the data folder protected for this Windows account."""
+    config = LicenceConfig(
+        product=LICENCE_PRODUCT,
+        app_version=APP_VERSION,
+        device_name=os.environ.get("COMPUTERNAME") or platform.node() or "computer",
+        platform=f"windows-{MACHINES.get(platform.machine().lower(), platform.machine().lower() or 'unknown')}",
+    )
+    store = FileLicenceStore.for_windows(data_dir / LICENCE_FILE, LICENCE_PRODUCT)
+    return Licence(config, store, HttpLicenceServer(http), Ed25519Crypto(), utc_now)
 
 
 def _follow_language(settings: JsonSettingsRepository) -> None:

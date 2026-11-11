@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.244221 )
-[//]: # (+ Revised: 	2026/11/08 14:11:50.501521 )
+[//]: # (+ Revised: 	2026/11/11 09:19:07.049765 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Architecture
@@ -25,6 +25,7 @@ src/bounty_board/
                      the user's TCG+ account (account.py) → TcgPlusAccountApi (token sign-in, enter, cancel, entries)
                      refusal codes in words (refusals.py, TCG+'s own catalog in messages/) for account.py
                      sign-in window (sign_in_window.py)   → SignInWindow (pywebview, in a second process)
+    clavren/         the licence server (Clavren): HTTPS API (server.py), Ed25519 tokens and device key + BLAKE3 device hash (crypto.py, with the server's trusted token keys), licence.dat under DPAPI (store.py) → LicenceServer, LicenceCrypto, LicenceStore
     ticket_pages.py  organizers' ticket pages             → TicketPages
     page_window.py   a page behind a bot wall, in a hidden pywebview window (second process), for ticket_pages
     picture_files.py prize pictures saved on disk          → PictureFiles (checked to be a picture, at most 20 MB, before saving)
@@ -74,6 +75,7 @@ Inside each layer, modules are named after the domain (Screaming Architecture): 
 | `GeocodeVenues` | Fill the venue cache (coordinates and country) in the background, asking again for venues located before countries were kept, and set the home location. |
 | `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`), `PAGES_AT_ONCE` (4) pages at once, each price stored as its page comes in. A page behind a bot wall (Tixr's DataDome, Cloudflare) is read again in the hidden page window (`adapters.page_window`), one at a time. Prices only come from ticket pages. |
 | `PrizePictures`, `ProductPictures` | Save a local copy of every stored prize picture, every product's list picture and the pictures of product pages read this session, in the background (`prize_pictures\`, `product_pictures\` in the data folder, named by the URL's BLAKE3 hash; shared logic in `SavedPictures`). The UI shows the saved copy, by its file path, when there is one, else the URL: a path lets the window read the file itself, where the bytes would go through the app (a tab of 200 product pictures, 13 MB, didn't render). Copies are never deleted. |
+| `Licence` + `LicenceChecks` | The licence from Clavren (`../clavren`), a port of its Rust `clavren-client` with the same behaviour and test vectors (`domain.licence`: key normalisation, the check message, the saved state with how far the clock was set back). `status()` answers from the saved state without network or disk, so the window asks it at start and the scheduler before every iteration (`allowed`): until it says licensed, the window shows the licence screen (`ui.views.licence`) and the scheduler checks, alerts and looks up nothing. `activate(key)` saves a device key first, then binds the key to it; `check()` signs a one-time challenge with it and renews the token. Tokens (EdDSA JWTs, 30 days) are verified against the keys the app ships, by the server's time (measured from the signed `iat`), so a wrong clock works and a clock set back gains nothing; set back more than an hour in all, the licence needs an online check. A definitive refusal (revoked, reset, expired, withdrawn) is kept until a new activation; anything else changes nothing. `LicenceChecks` checks when due (daily; 1, 5, 15, 60 min backoff after a failure, longer when the server asks), saves the time seen every 10 minutes, and tells the window when the outcome's kind changes, which then locks or unlocks. Keys, tokens and device keys are never logged. |
 | `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
 | `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
 | `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
@@ -142,6 +144,8 @@ Independent work runs side by side through `application.fan_out` (a bounded `Thr
 |---|---|
 | Flet event loop | `ui.app.DesktopApp`. Worker threads reach it only through `page.run_task`. |
 | `bounty-board-scheduler` | `application.scheduler.Scheduler`; also reads the product list on its own when the Products tab asks (`trigger_products_check`), and searches the store events on their own when the Stores tab's radius is widened past the area searched (`trigger_stores_check`) |
+| `bounty-board-licence` | `application.licence.LicenceChecks`: the daily licence check; tells the window (through `page.run_task`) when the licence locks or unlocks |
+| `bounty-board-licence-activation`, `bounty-board-licence-check` | `ui.background.run_off_ui` from the licence screen (**Activate**, **Check now**) |
 | `bounty-board-lookups` | started by the scheduler at start-up and after each check; runs the user's TCG+ entries, geocoding, ticket prices, prize pictures and product pictures side by side (`bounty-board-lookup_*`) and returns once all are done; told to stop, each ends after the item in hand |
 | `site-check_*`, `tournament-page_*`, `page-location_*`, `ticket-page_*`, `<kind>-picture_*`, `alert-channel_*`, `player-alert_*` | short-lived `application.fan_out` pools inside a check, a lookup or a dispatch; joined before it returns |
 | `bounty-board-alerts-test`, `bounty-board-player-test`, `bounty-board-telegram-detect`, `bounty-board-geocode-home`, `bounty-board-sign-in-token` | `ui.background.run_off_ui`: a Send test, Detect, Locate or a pasted TCG+ token, so the window keeps responding (the button greyed out meanwhile); hands the outcome back with `page.run_task` |

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/11/02 08:40:57.164519
+Revised: 2026/11/11 09:19:06.246746
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -17,8 +17,8 @@ show nothing else.
 
 Shutdown is the same on every path (tray Quit, window destroyed, Ctrl+C,
 and SIGTERM or SIGBREAK, which Windows sends on Ctrl+Break and when the
-console the app runs in is closed): stop the scheduler and tray, close
-resources, release the instance lock.
+console the app runs in is closed): stop the scheduler, the licence checks
+and the tray, close resources, release the instance lock.
 The window's socket close is patched first (``adapters.windows.socket_close``)
 so a client that drops its connection can't keep Flet from returning.
 
@@ -83,6 +83,7 @@ def run() -> None:
         instance.listen(app.show)
         tray.start()
         services.scheduler.start()
+        services.licence_checks.start()
         logger.info("Bounty Board started")
         socket_close.install()
         ft.run(app.main, view=ft.AppView.FLET_APP_HIDDEN)

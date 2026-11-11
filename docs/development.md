@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/11/01 17:05:12.615115 )
+[//]: # (+ Revised: 	2026/11/11 09:19:07.123826 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -27,6 +27,7 @@ uv run pytest --cov      # with coverage; fails under 99% (fail_under in pyproje
 uv run pytest -m regression  # the pinned bug fixes (each fails on the code before its fix)
 uv run pytest -m ui      # only the Flet widget-tree tests
 uv run pytest -m live    # contract test against the real official site, events and product list (needs the network; not in "everything")
+                         # with BOUNTY_BOARD_LICENCE_TEST_KEY set to a test licence's key, also activates and checks it on clavren.breren.com
 uv run pytest -m desktop      # the real window, every tab, tray and restarts (Windows; your mouse and keyboard stay yours; ~5 min; not in "everything")
 uv run pytest -m desktop_real # what only real input shows: title-bar drag, wheel, Ctrl+A (takes over the cursor: run it away from the PC)
 ```
@@ -39,6 +40,8 @@ uv run pytest -m desktop_real # what only real input shows: title-bar drag, whee
 | UI | `tests/ui/` | real Flet control trees built against a fake page |
 | Desktop | `tests/desktop/` | the real app (`tests.desktop.harness`: its UI, scheduler and tray over an offline world of tournaments, stores, products and pictures in a throwaway data folder) driven like a person would: every tab's filters, pages and buttons, "Check now", alerts, players, settings (theme, language), the tray menu, close to tray and restarts |
 | Architecture | `tests/test_architecture.py` | layer dependency rules |
+
+The licence runs against an in-memory Clavren that signs real Ed25519 tokens (`tests/licence_fakes.py`); every UI and desktop test starts licensed, except the desktop world with `BOUNTY_BOARD_TEST_UNLICENSED` set (`tests/desktop/test_licence.py`). Never write a real licence key in the repository: a test licence works on any number of computers.
 
 When the official site changes, save fresh copies of the pages into `tests/fixtures/` and update the parser tests.
 

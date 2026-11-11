@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/09 12:13:59.252866 )
+[//]: # (+ Revised: 	2026/11/11 09:19:06.903498 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -85,7 +85,7 @@ A Windows tray app for players and the people who register them: it watches the 
 
 There is no installer yet: Bounty Board runs from its source with [uv](https://docs.astral.sh/uv/), on Windows 10 or 11 (see [Run from source](#run-from-source)).
 
-1. Start it; the first check runs straight away and sends you one summary of what's coming up.
+1. Start it and enter your licence key (it looks like `BRN-XXXX-XXXX-XXXX-XXXX`); the first check runs straight away and sends you one summary of what's coming up.
 2. In **Settings**, pick your regions and the event types that alert you.
 3. Set your home town for distances, or pick it on the map.
 4. Turn on email or Telegram ([setup](docs/user-guide.md#email-gmail)), and add your players on **Players**.
@@ -100,6 +100,7 @@ Every tab and setting is explained in the [user guide](docs/user-guide.md).
 - Everything (events, players, alerts, settings) lives in `%LOCALAPPDATA%\bounty_board\`.
 - Passwords and tokens are kept in Windows Credential Manager, never in a file.
 - Your players' details leave your PC only in the alerts you turn on and the TCG+ registrations you click.
+- Once a day the licence check tells the licence server (`clavren.breren.com`) your key, your computer's name and the app version, and proves it's the same computer with a key that never leaves it.
 
 See [Your data](docs/user-guide.md#your-data).
 
@@ -109,6 +110,12 @@ See [Your data](docs/user-guide.md#your-data).
 <summary><b>Is it free?</b></summary>
 
 Yes, for people. It's under the PayBack License: use it, change it and share it freely; if you make money with it or anything built from it, a share of that revenue goes back to the people who built it.
+</details>
+
+<details>
+<summary><b>Do I need a licence key?</b></summary>
+
+Yes. A key works on one computer: enter it at the first start. Bounty Board confirms it online once a day and keeps working for up to 30 days without internet. New computer? Ask for the key to be freed and enter it again there. To get a key, or help with yours, write to ran.hash@proton.me. See [Licence](docs/user-guide.md#licence).
 </details>
 
 <details>

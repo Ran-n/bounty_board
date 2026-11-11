@@ -16,6 +16,7 @@ dependencies = [
     "pystray>=0.19",
     "pillow>=13.0",
     "blake3>=1.0",
+    "cryptography>=50",
     "tzdata>=2025.2",
     "pywebview>=6.2",
 ]

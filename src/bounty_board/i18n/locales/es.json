@@ -797,5 +797,36 @@
       "tip": "Solo los torneos a los que van estos jugadores",
       "needs_players": "Añade jugadores en la pestaña Jugadores para marcar quién va"
     }
+  },
+  "licence": {
+    "title": "Introduce tu clave de licencia",
+    "key": "Clave de licencia",
+    "activate": "Activar",
+    "check_now": "Comprobar ahora",
+    "support": "¿Necesitas una clave o ayuda con la tuya? Escribe a {email}.",
+    "save_failed": "No se pudo guardar la licencia en este ordenador. Inténtalo de nuevo; si sigue fallando, escribe a {email}.",
+    "check_failed": "No se pudo confirmar la licencia: no se puede contactar con el servidor de licencias. Comprueba tu conexión a internet e inténtalo de nuevo.",
+    "status": {
+      "licensed": "Con licencia.",
+      "needs_activation": "Bounty Board necesita una clave de licencia. Introduce la clave que recibiste para empezar a usarlo.",
+      "invalid_key": "Esa no es una clave de licencia de Bounty Board. Revísala e inténtalo de nuevo.",
+      "already_activated_elsewhere": "Esta clave ya se está usando en otro ordenador. Para pasarla a este, escribe a {email} y pide que la liberen.",
+      "revoked": "Esta licencia se canceló o este ordenador se desvinculó de ella. Introduce una clave nueva o escribe a {email}.",
+      "expired": "Esta licencia ha terminado. Para ampliarla, escribe a {email}.",
+      "expired_on": "Esta licencia terminó el {date}. Para ampliarla, escribe a {email}.",
+      "product_unavailable": "Las licencias de Bounty Board no se pueden usar en este momento. Escribe a {email} para pedir ayuda.",
+      "needs_check": "Bounty Board necesita confirmar su licencia por internet. Conéctate y pulsa Comprobar ahora.",
+      "rate_limited": "Demasiados intentos. Vuelve a intentarlo dentro de {minutes} min.",
+      "unreachable": "No se puede contactar con el servidor de licencias. Comprueba tu conexión a internet e inténtalo de nuevo."
+    },
+    "settings": {
+      "title": "Licencia",
+      "active": "Activa",
+      "test": "Licencia de prueba",
+      "permanent": "permanente",
+      "ends": "termina el {date}",
+      "offline": "Funciona sin internet hasta el {date}; se renueva sola cada vez que estás conectado.",
+      "offline_warning": "Conéctate a internet antes del {date} o Bounty Board se detendrá hasta poder confirmar su licencia."
+    }
   }
 }

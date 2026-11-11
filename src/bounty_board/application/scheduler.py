@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/11/02 08:41:00.892417
+Revised: 2026/11/11 09:19:06.364320
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
@@ -68,7 +68,10 @@ class Scheduler:
         tick_seconds: float = TICK_SECONDS,
         first: Sequence[Lookup] = (),
         also: Sequence[Lookup] = (),
+        allowed: Callable[[], bool] = lambda: True,
     ) -> None:
+        """``allowed`` says whether the app may work now (it is licensed): while it says no, the worker checks
+        nothing, sends nothing and starts no lookups; ``resume`` starts them once it says yes again."""
         self._uow = uow
         self._check = check
         self._timed = timed
@@ -83,6 +86,7 @@ class Scheduler:
         self._tick = tick_seconds
         self._first = tuple(first)
         self._also = tuple(also)
+        self._allowed = allowed
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._force_check = False
@@ -122,6 +126,11 @@ class Scheduler:
         self._thread.start()
         self._start_lookups()  # catch up on venues, prices and pictures left over from a previous session
         logger.info("scheduler started")
+
+    def resume(self) -> None:
+        """The app may work again (just licensed): run what is due now, and the lookups left over."""
+        self._wake.set()
+        self._start_lookups()
 
     def trigger_check(self) -> None:
         self._force_check = True
@@ -182,7 +191,10 @@ class Scheduler:
             return uow.runs.last_successful() is not None and uow.products.last_read() is None
 
     def run_once(self) -> None:
-        """One scheduler iteration: a check if due (or requested), otherwise timed alerts."""
+        """One scheduler iteration: a check if due (or requested), otherwise timed alerts; nothing while the app
+        may not work (a requested check waits for it)."""
+        if not self._allowed():
+            return
         if self._force_check or self.check_due():
             self._force_check = self._force_products = self._force_stores = False  # a full check does them all
             self._run_check()
@@ -269,6 +281,8 @@ class Scheduler:
         return changed
 
     def _start_lookups(self) -> None:
+        if not self._allowed():
+            return
         with self._lookups_lock:  # check and start as one step: two lookup threads would break Nominatim's 1 req/s
             if self._lookup_thread is not None and self._lookup_thread.is_alive():
                 return

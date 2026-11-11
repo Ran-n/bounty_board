@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/10/19 12:45:13.493329
+Revised: 2026/11/11 09:19:06.419523
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -14,6 +14,7 @@ from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.geocode_venues import GeocodeVenues
+from bounty_board.application.licence import Licence, LicenceChecks
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.ports.settings import SettingsRepository
@@ -46,6 +47,8 @@ class AppServices:
     start_at_logon: StartAtLogon
     browsers: Browsers
     diagnostics: Diagnostics
+    licence: Licence
+    licence_checks: LicenceChecks
     data_dir: Path
     log_dir: Path
     log_level_env: str | None

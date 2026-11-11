@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/10/10 15:35:15.296868
+Revised: 2026/11/11 09:25:03.986493
 
 Settings tab: every preference, edited in place. Sections run from where
 you are and what you follow, to what alerts and how it reaches you, to the
@@ -14,9 +14,12 @@ from collections.abc import Callable
 import flet as ft
 
 from bounty_board.application.services import AppServices
+from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.views.licence import licence_lines
 from bounty_board.ui.views.settings.appearance import appearance_section
 from bounty_board.ui.views.settings.channels import channels_section
+from bounty_board.ui.views.settings.fields import section
 from bounty_board.ui.views.settings.following import alerts_section, following_section
 from bounty_board.ui.views.settings.place_system import home_section, system_section
 from bounty_board.ui.views.settings.stores import store_events_section
@@ -46,6 +49,7 @@ class SettingsView:
             store_events_section(page, s),
             alerts_section(page, s),
             channels_section(page, s),
+            section(t("licence.settings.title"), *licence_lines(s)),
             appearance_section(s),
             system_section(page, s),
         ]

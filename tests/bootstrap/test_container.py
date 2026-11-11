@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.228500
-Revised: 2026/11/02 08:41:08.765196
+Revised: 2026/11/11 09:19:06.843375
 
 The composition root: ``build`` wires a working app on a fresh data folder
 (migrated database, settings file, the real adapters) without going online,
@@ -16,14 +16,17 @@ import os
 import subprocess
 import sys
 
+import httpx
 import pytest
 from sqlalchemy import inspect
 
 from bounty_board.adapters import http_retry
+from bounty_board.adapters.clavren.server import LICENCE_SERVER
 from bounty_board.adapters.page_window import READ_PAGE_FLAG, PageWindowError
 from bounty_board.adapters.sqlite.tables import Base
 from bounty_board.bootstrap import container, paths
 from bounty_board.bootstrap.logging_setup import ROOT_LOGGER
+from bounty_board.domain.licence import LicenceKind
 
 
 @pytest.fixture(autouse=True)
@@ -146,3 +149,42 @@ def test_a_start_on_an_up_to_date_database_loads_no_unused_library(tmp_path):
 
     assert "alembic" in start()  # the first start creates the database
     assert start() == ""
+
+
+def test_the_licence_is_clavrens_kept_in_the_data_folder(built, tmp_path):
+    licence = built.services.licence
+    assert licence.status().kind is LicenceKind.NEEDS_ACTIVATION
+    assert licence._config.product == container.LICENCE_PRODUCT == "bounty-board"
+    assert licence._config.platform.startswith("windows-") and licence._config.device_name
+    assert licence._store._path == tmp_path / container.LICENCE_FILE
+    assert licence._server._base == LICENCE_SERVER
+    assert set(licence._crypto._trusted) == {"v1", "v2"}
+    assert built.services.licence_checks._licence is licence
+
+
+def test_the_scheduler_waits_for_the_licence(built):
+    assert built.services.scheduler._allowed() is False
+
+
+def test_close_stops_the_licence_checks(tmp_path, monkeypatch):
+    monkeypatch.setattr(container, "system_locale_tag", lambda: "en_GB")
+    result = container.build(tmp_path, tmp_path / "b.db", tmp_path / "settings.json")
+    stopped = []
+    monkeypatch.setattr(result.services.licence_checks, "stop", lambda: stopped.append(True))
+    result.close()
+    assert stopped == [True]
+
+
+@pytest.mark.parametrize(
+    ("machine", "named"), [("AMD64", "windows-x86_64"), ("ARM64", "windows-aarch64"), ("", "windows-unknown")]
+)
+def test_the_platform_is_named_as_clavren_expects(tmp_path, monkeypatch, machine, named):
+    monkeypatch.setattr(container.platform, "machine", lambda: machine)
+    with httpx.Client() as http:
+        assert container.build_licence(tmp_path, http)._config.platform == named
+
+
+def test_the_computer_is_named_after_windows_name(tmp_path, monkeypatch):
+    monkeypatch.setenv("COMPUTERNAME", "ANA-LAPTOP")
+    with httpx.Client() as http:
+        assert container.build_licence(tmp_path, http)._config.device_name == "ANA-LAPTOP"

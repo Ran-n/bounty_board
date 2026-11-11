@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/11/02 08:41:10.176821
+Revised: 2026/11/11 09:19:06.722413
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -19,12 +19,14 @@ import pytest
 from bounty_board import i18n
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.diagnostics import Diagnostics
+from bounty_board.application.licence import LicenceChecks
 from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.ui import background
 from tests.fakes import REG_URL, FakeAutostart, FakeBrowserCatalog, FakeChatFinder, FakeVault, page, regional
+from tests.licence_fakes import licensed
 
 
 @pytest.fixture
@@ -94,7 +96,12 @@ def browser_catalog():
 
 
 @pytest.fixture
-def services(wired, settings, tmp_path, uow, clock, browser_catalog):
+def licence(clock):
+    return licensed(clock)
+
+
+@pytest.fixture
+def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence):
     return AppServices(
         board=wired.board,
         scheduler=wired.scheduler,
@@ -112,6 +119,8 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog):
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(browser_catalog, settings),
         diagnostics=Diagnostics(settings, uow, tmp_path / "logs", lambda: ["==== Bounty Board test started ===="]),
+        licence=licence,
+        licence_checks=LicenceChecks(licence),
         data_dir=tmp_path,
         log_dir=tmp_path / "logs",
         log_level_env=None,

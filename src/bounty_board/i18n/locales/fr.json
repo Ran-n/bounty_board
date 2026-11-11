@@ -797,5 +797,36 @@
       "tip": "Seulement les tournois où vont ces joueurs",
       "needs_players": "Ajoutez des joueurs dans l'onglet Joueurs pour indiquer qui y va"
     }
+  },
+  "licence": {
+    "title": "Saisissez votre clé de licence",
+    "key": "Clé de licence",
+    "activate": "Activer",
+    "check_now": "Vérifier maintenant",
+    "support": "Besoin d'une clé, ou d'aide avec la vôtre ? Écrivez à {email}.",
+    "save_failed": "La licence n'a pas pu être enregistrée sur cet ordinateur. Réessayez ; si le problème persiste, écrivez à {email}.",
+    "check_failed": "La licence n'a pas pu être confirmée : le serveur de licences est injoignable. Vérifiez votre connexion internet et réessayez.",
+    "status": {
+      "licensed": "Licence valide.",
+      "needs_activation": "Bounty Board a besoin d'une clé de licence. Saisissez la clé que vous avez reçue pour commencer.",
+      "invalid_key": "Ce n'est pas une clé de licence Bounty Board. Vérifiez-la et réessayez.",
+      "already_activated_elsewhere": "Cette clé est déjà utilisée sur un autre ordinateur. Pour la transférer sur celui-ci, écrivez à {email} pour qu'elle soit libérée.",
+      "revoked": "Cette licence a été annulée, ou cet ordinateur en a été retiré. Saisissez une nouvelle clé, ou écrivez à {email}.",
+      "expired": "Cette licence a pris fin. Pour la prolonger, écrivez à {email}.",
+      "expired_on": "Cette licence a pris fin le {date}. Pour la prolonger, écrivez à {email}.",
+      "product_unavailable": "Les licences Bounty Board ne sont pas utilisables pour le moment. Écrivez à {email} pour obtenir de l'aide.",
+      "needs_check": "Bounty Board doit confirmer sa licence en ligne. Connectez-vous à internet et appuyez sur Vérifier maintenant.",
+      "rate_limited": "Trop de tentatives. Réessayez dans {minutes} min.",
+      "unreachable": "Le serveur de licences est injoignable. Vérifiez votre connexion internet et réessayez."
+    },
+    "settings": {
+      "title": "Licence",
+      "active": "Active",
+      "test": "Licence de test",
+      "permanent": "permanente",
+      "ends": "se termine le {date}",
+      "offline": "Fonctionne sans internet jusqu'au {date} ; elle se renouvelle d'elle-même dès que vous êtes en ligne.",
+      "offline_warning": "Connectez-vous à internet avant le {date}, sinon Bounty Board s'arrêtera jusqu'à pouvoir confirmer sa licence."
+    }
   }
 }

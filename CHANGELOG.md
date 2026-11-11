@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/09 12:13:59.157957 )
+[//]: # (+ Revised: 	2026/11/11 09:19:06.959558 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a licence key from Clavren (clavren.breren.com): the app opens on a licence screen until a key is activated on the computer, checks it online once a day, keeps working up to 30 days offline, shows it under Settings → Licence, and locks again with the reason if the licence is cancelled, ends or this computer is freed from it
 
 ## [0.15.0] - 2026-11-09
 

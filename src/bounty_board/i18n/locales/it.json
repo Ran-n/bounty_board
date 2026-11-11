@@ -797,5 +797,36 @@
       "tip": "Solo i tornei a cui vanno questi giocatori",
       "needs_players": "Aggiungi giocatori nella scheda Giocatori per segnare chi ci va"
     }
+  },
+  "licence": {
+    "title": "Inserisci la tua chiave di licenza",
+    "key": "Chiave di licenza",
+    "activate": "Attiva",
+    "check_now": "Verifica ora",
+    "support": "Ti serve una chiave o aiuto con la tua? Scrivi a {email}.",
+    "save_failed": "Non è stato possibile salvare la licenza su questo computer. Riprova; se continua a non funzionare, scrivi a {email}.",
+    "check_failed": "Non è stato possibile confermare la licenza: il server delle licenze non è raggiungibile. Controlla la connessione a internet e riprova.",
+    "status": {
+      "licensed": "Con licenza.",
+      "needs_activation": "Bounty Board ha bisogno di una chiave di licenza. Inserisci la chiave che hai ricevuto per iniziare a usarlo.",
+      "invalid_key": "Questa non è una chiave di licenza di Bounty Board. Controllala e riprova.",
+      "already_activated_elsewhere": "Questa chiave è già in uso su un altro computer. Per spostarla su questo, scrivi a {email} e chiedi di liberarla.",
+      "revoked": "Questa licenza è stata annullata, oppure questo computer ne è stato sganciato. Inserisci una nuova chiave o scrivi a {email}.",
+      "expired": "Questa licenza è scaduta. Per prolungarla, scrivi a {email}.",
+      "expired_on": "Questa licenza è scaduta il {date}. Per prolungarla, scrivi a {email}.",
+      "product_unavailable": "Le licenze di Bounty Board non sono utilizzabili al momento. Scrivi a {email} per ricevere aiuto.",
+      "needs_check": "Bounty Board deve confermare la licenza online. Connettiti a internet e premi Verifica ora.",
+      "rate_limited": "Troppi tentativi. Riprova tra {minutes} min.",
+      "unreachable": "Il server delle licenze non è raggiungibile. Controlla la connessione a internet e riprova."
+    },
+    "settings": {
+      "title": "Licenza",
+      "active": "Attiva",
+      "test": "Licenza di prova",
+      "permanent": "permanente",
+      "ends": "scade il {date}",
+      "offline": "Funziona senza internet fino al {date}; si rinnova da sola ogni volta che sei online.",
+      "offline_warning": "Connettiti a internet prima del {date}, altrimenti Bounty Board si fermerà finché non potrà confermare la licenza."
+    }
   }
 }

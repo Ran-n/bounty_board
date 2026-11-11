@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/11/08 14:11:50.573571 )
+[//]: # (+ Revised: 	2026/11/11 09:19:07.178384 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -16,6 +16,15 @@ uv run bounty-board --minimized  # start hidden in the tray
 - **Closing the window** quits Bounty Board. To keep it running in the tray instead (so alerts keep coming), turn on **Settings → System → Keep running in the tray when I close the window**. Or press the ↘ button at the top right to hide the window to the tray right away, whatever this setting says. Right-click the tray icon for **Open**, **Check now** and **Quit**.
 - **It remembers where you left off:** the open tab, every tab's filters and search, the panels you left open (histories, prizes, players, store event details, the Alerts tab's entries, the picture shown big on a product's page), the Map's regions, where you left the map and its open panel, and the window's size and position.
 - **Starting it again** while it's already running just brings the window back.
+
+## Licence
+
+Bounty Board needs a licence key, which looks like `BRN-XXXX-XXXX-XXXX-XXXX`. The first time it starts on a computer it opens on the licence screen instead of the tabs (even when it starts hidden in the tray); type or paste the key (case, spaces and dashes don't matter) and press **Activate** or Enter. Until then it checks nothing and sends no alerts.
+
+- **One key, one computer.** The key works on the first computer it's activated on. On a new computer (or after reinstalling Windows) ask for it to be freed, then enter the same key there.
+- **Offline for up to 30 days.** It confirms the licence online once a day, in the background, and keeps working on the saved licence without internet for up to 30 days. **Settings → Licence** shows until when, and turns red five days before. After that, or when the computer's clock was set back by more than an hour, it asks you to connect and press **Check now**.
+- **When it stops.** If the licence is cancelled, ends, or this computer is freed from it, the licence screen comes back (shown even from the tray, since alerts stop) and says why; enter a new key there. An ended licence that's extended unlocks by itself at the next daily check.
+- **Help:** write to ran.hash@proton.me.
 
 ## Tabs
 
@@ -57,6 +66,7 @@ uv run bounty-board --minimized  # start hidden in the tray
 | Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Grand Battles still show in the app when off); right below, which store event types alert you (one chip per type, all on by default; Other also covers any type listed under its own title, such as a Girls Cup: turn off, say, Store Tournament to stop hearing about every weekly local tournament; types left off still show on the Stores tab and the map, at favourite stores too); which alerts you get (new products, product releases and new store events near you included; **Events that ended**, off by default, alerts when an event or tournament leaves the site because its dates are over; changed release dates and prices follow the changes switch); how many days before a tournament to remind you; how many days before a product comes out to remind you (1 by default; 0 sends only the release day alert); how many minutes before registration opens; how often to check the site. |
 | Notifications | Windows notifications, email and Telegram. All enabled channels receive every alert: one message per check on the desktop and by email, one message per alert on Telegram. |
 | Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
+| Licence | Whether the licence is active (or a test licence), whether it's permanent or until when, and until when it works without internet. |
 | System | Keep running in the tray when the window closes; start with Windows; which browser opens links (the Windows default unless you pick one; notification clicks always use the default); open the data folder; **Detailed log (for troubleshooting)** adds more detail to the log at once and stays on until you turn it off (greyed out when the `LOG_LEVEL` environment variable sets the level); **Open logs folder**; **Save diagnostics…** (see [Reporting a problem](#reporting-a-problem)). |
 
 ### Email (Gmail)
@@ -163,6 +173,7 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 | `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open |
 | `tcg_plus_window\` | the TCG+ window's browser profile (sign-in and cancelling on TCG+): the TCG+ site's files and your language/region/game answer, never a session |
 | `page_window\` | the hidden page window's browser profile: cached files and the cookies ticket shops' bot walls hand out |
+| `licence.dat` | the licence on this computer (activation, the server's last answer, the device key), encrypted for your Windows account: a copy is useless on another account or computer |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` (a dated name when one is already there) and the app tells you. If another program keeps it locked while the app starts, the app runs on the defaults, says so in Settings and saves nothing over it until you restart. |
 | `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the TCG+ window's and the hidden page window's own messages (each moved to `.log.1` once it passes 1 MB). Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
 
@@ -184,13 +195,15 @@ Messages about something that went wrong say what kind of problem it was and wha
 - **Products:** the official site's product list, all its pages (about 18), once per check; a product's own page when you open it (once per session). Pictures are saved after each check (and a product page's when you open it), then shown from the saved copy, so they work offline.
 - **Entry prices:** each Regional's ticket page, read once per check while the event is upcoming.
 - **Store events:** the public event search of [Bandai TCG+](https://www.bandai-tcg-plus.com/), the same one its website uses, around your home and for the next 60 days, once per check. No account is needed for that, nor for an event's **Details** (read when you open them) or its players-in count (each upcoming event's TCG+ page, read when its card is shown, at most once every 15 minutes and four at a time); registering uses your own TCG+ account, through the same calls the TCG+ website makes.
+- **Licence:** Clavren (`clavren.breren.com`), the licence server: the key when activating, then once a day a signed check from this computer (its name and the app version included).
 - **Locations:** [OpenStreetMap Nominatim](https://nominatim.org/), one request per second, each venue looked up only once.
 - **Map tiles:** Esri Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors and the GIS user community).
 
 ## Known limitations
 
 - Alerts only arrive while your PC is on and Bounty Board is running. Missed reminders catch up at the next start.
-- One user, one PC.
+- One user, one PC: a licence key works on one computer at a time.
+- It needs the internet to activate a key, and at least once every 30 days after that.
 - Store events come from TCG+'s website search, which isn't a published API: Bandai can change or block it at any time. When that happens the check notes a problem and the Stores tab keeps what it last saw.
 - Registering for store events uses the TCG+ website's own calls, which aren't a published API either: if Bandai changes them, Register reports the problem and **Open in TCG+** still works. Questionnaires are answered in the app; events whose questionnaire has a kind of question the app doesn't know, a team or an ID check have to be finished on the TCG+ website.
 - Store events are searched up to 500 km from home and 60 days ahead. Online events are left out.

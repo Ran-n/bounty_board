@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/11/02 08:41:10.069599
+Revised: 2026/11/11 09:19:06.657199
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
@@ -78,6 +78,7 @@ class _Recorder:
                 trigger_check=lambda: None, start=lambda: calls.append(("scheduler start",))
             ),
             settings=types.SimpleNamespace(subscribe=lambda listener: calls.append(("subscribe",))),
+            licence_checks=types.SimpleNamespace(start=lambda: calls.append(("licence checks start",))),
         )
         built = types.SimpleNamespace(services=services, close=lambda: calls.append(("close",)))
 
@@ -123,6 +124,7 @@ STARTED = [
     "listen",
     "tray start",
     "scheduler start",
+    "licence checks start",
     "socket close",
     "window",
 ]
