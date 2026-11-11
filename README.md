@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/11 09:19:06.903498 )
+[//]: # (+ Revised: 	2026/11/11 10:22:18.460446 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -20,7 +20,7 @@ A Windows tray app for players and the people who register them: it watches the 
 [![GitLab](https://img.shields.io/badge/GitLab-mirror-3a1e10?style=flat-square&logo=gitlab)](https://gitlab.com/Ran-n/bounty_board)
 [![Codeberg](https://img.shields.io/badge/Codeberg-mirror-3a1e10?style=flat-square&logo=codeberg)](https://codeberg.org/ran-n/bounty_board)
 
-![Version 0.15.0](https://img.shields.io/badge/version-0.15.0-3a1e10?style=for-the-badge&labelColor=d6b67a)
+![Version 0.16.0](https://img.shields.io/badge/version-0.16.0-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![Windows](https://img.shields.io/badge/windows-10%20%7C%2011-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
 ![7 languages](https://img.shields.io/badge/languages-7-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![License: PBL v2.0](https://img.shields.io/badge/license-PBL_v2.0-d6b67a?style=for-the-badge&labelColor=3a1e10)
