@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/09 15:08:55.992964 )
-[//]: # (+ Revised: 	2026/11/09 13:56:28.183893 )
+[//]: # (+ Revised: 	2026/11/12 14:29:53.730467 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -80,7 +80,7 @@ Next item number: 22
 
 ## 20. Tell the user when a new version is out
 
-**Why:** Bounty Board now ships as a Windows zip on GitHub, GitLab and Codeberg (first tagged release: 0.15.0, 2026-11-09), but nothing inside the app says when a newer one exists. Someone who unzipped 0.15.0 keeps running it until they think to visit a forge. The README also still says "There is no installer yet: Bounty Board runs from its source with uv", which has been wrong since that release. This is the first half of an in-app updater; item 21 (download and install) builds on it.
+**Why:** Bounty Board now ships as a Windows zip on GitHub, GitLab and Codeberg (first tagged release: 0.15.0, 2026-11-09), but nothing inside the app says when a newer one exists. Someone who unzipped 0.15.0 keeps running it until they think to visit a forge. This is the first half of an in-app updater; item 21 (download and install) builds on it.
 **Goal:** about once a day, and at every start, the app asks GitHub for the latest release. When it's newer than the running version, the header shows **Version 0.16.0 is out** and Settings → System → **Updates** shows the version, **Release notes** and **Skip this version**. Everything happens inline: no dialogs.
 
 ### Behaviour
@@ -153,7 +153,7 @@ Next item number: 22
 - `tests/i18n`: every new key exists in all 7 locales.
 
 ### Docs
-- `README.md`, **Get started**: replace "There is no installer yet…" with downloading `bounty-board-X.Y.Z-windows.zip` from the latest release, unzipping it anywhere and running `bounty-board.exe`, and say the app tells you when a new version is out. Keep **Run from source** for developers.
+- `README.md`, **Download and install**: say the app tells you when a new version is out.
 - `docs/user-guide.md`, Settings table: add an **Updates** row: the version, **Check for new versions**, **Check now**, **Release notes**, **Skip this version**.
 - `docs/architecture.md`: in **Use cases**, add `UpdateChecker`. In **Threads and shutdown**, add `bounty-board-update-check` to the `run_off_ui` row, and note that the automatic check runs on `bounty-board-scheduler`.
 - `docs/development.md`: document `BOUNTY_BOARD_RELEASES_URL` next to `BOUNTY_BOARD_HOME`.

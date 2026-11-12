@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/11 17:10:11.120880 )
+[//]: # (+ Revised: 	2026/11/12 14:29:53.816804 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the README and user guide to install from the release zip (with a Download for Windows button, the files to pick and the SmartScreen warning) instead of running from source
 
 ## [0.16.1] - 2026-11-11
 

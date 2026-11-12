@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/11 17:10:11.202199 )
+[//]: # (+ Revised: 	2026/11/12 14:29:53.573733 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -14,11 +14,11 @@
 
 A Windows tray app for players and the people who register them: it watches the official events, the store events on Bandai TCG+ and the new products, and tells you the moment something matters.
 
-[![Get started on Windows](https://img.shields.io/badge/get_started-on_Windows-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)](#get-started)
+[![Download for Windows](https://img.shields.io/badge/download-for_Windows-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)](https://github.com/Ran-n/bounty_board/releases/latest)
 
-[![GitHub](https://img.shields.io/badge/GitHub-source-3a1e10?style=flat-square&logo=github)](https://github.com/Ran-n/bounty_board)
-[![GitLab](https://img.shields.io/badge/GitLab-mirror-3a1e10?style=flat-square&logo=gitlab)](https://gitlab.com/Ran-n/bounty_board)
-[![Codeberg](https://img.shields.io/badge/Codeberg-mirror-3a1e10?style=flat-square&logo=codeberg)](https://codeberg.org/ran-n/bounty_board)
+[![GitHub releases](https://img.shields.io/badge/GitHub-releases-3a1e10?style=flat-square&logo=github)](https://github.com/Ran-n/bounty_board/releases)
+[![GitLab releases](https://img.shields.io/badge/GitLab-releases-3a1e10?style=flat-square&logo=gitlab)](https://gitlab.com/Ran-n/bounty_board/-/releases)
+[![Codeberg releases](https://img.shields.io/badge/Codeberg-releases-3a1e10?style=flat-square&logo=codeberg)](https://codeberg.org/ran-n/bounty_board/releases)
 
 ![Version 0.16.1](https://img.shields.io/badge/version-0.16.1-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![Windows](https://img.shields.io/badge/windows-10%20%7C%2011-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
@@ -31,7 +31,7 @@ A Windows tray app for players and the people who register them: it watches the 
   <img src="docs/screenshots/regionals-dark.png" alt="The Tournaments tab">
 </picture>
 
-[Why Bounty Board?](#why-bounty-board) · [A closer look](#a-closer-look) · [Get started](#get-started) · [Your data](#your-data-stays-on-your-pc) · [Questions](#questions) · [Run from source](#run-from-source) · [Technical details](#technical-details)
+[Why Bounty Board?](#why-bounty-board) · [A closer look](#a-closer-look) · [Download](#download-and-install) · [Get started](#get-started) · [Your data](#your-data-stays-on-your-pc) · [Questions](#questions) · [Run from source](#run-from-source) · [Technical details](#technical-details)
 
 </div>
 
@@ -81,9 +81,20 @@ A Windows tray app for players and the people who register them: it watches the 
   </tr>
 </table>
 
-## Get started
+## Download and install
 
-There is no installer yet: Bounty Board runs from its source with [uv](https://docs.astral.sh/uv/), on Windows 10 or 11 (see [Run from source](#run-from-source)).
+Bounty Board runs on Windows 10 and 11. It needs no installer: download the zip from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases) and [Codeberg](https://codeberg.org/ran-n/bounty_board/releases)), unzip it anywhere, for example in your Documents, and run `bounty-board.exe` inside.
+
+| File | What it is |
+|---|---|
+| `bounty-board-X.Y.Z-windows.zip` | **The app.** Pick this one. |
+| `….b3` | Its checksum, to check the download with [b3sum](https://github.com/BLAKE3-team/BLAKE3) (`b3sum -c`) |
+| `bounty_board-X.Y.Z-py3-none-any.whl`, `bounty_board-X.Y.Z.tar.gz` | The Python package and the source, for developers |
+
+> [!NOTE]
+> The app isn't signed, so the first time you run it Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. To update, close Bounty Board (tray icon → **Quit**) and unzip the new version over the old folder; your events, players and settings live elsewhere and stay.
+
+## Get started
 
 1. Start it and enter your licence key (it looks like `BRN-XXXX-XXXX-XXXX-XXXX`); the first check runs straight away and sends you one summary of what's coming up.
 2. In **Settings**, pick your regions and the event types that alert you.
@@ -165,10 +176,10 @@ uv run bounty-board              # open the window
 uv run bounty-board --minimized  # start hidden in the tray
 ```
 
-**Build it** into a Windows app:
+**Build it** into the Windows zip a release ships:
 
 ```powershell
-uv run --group build flet build windows
+uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows.zip and its .b3
 ```
 
 See [Packaging](docs/development.md#packaging) for what to check in the built app.

@@ -1,12 +1,16 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/11/11 09:19:07.178384 )
+[//]: # (+ Revised: 	2026/11/12 14:29:53.657420 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
 
 ## Running it
+
+Unzip `bounty-board-X.Y.Z-windows.zip` from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) anywhere and run `bounty-board.exe` (if Windows says **Windows protected your PC**, click **More info**, then **Run anyway**: the app isn't signed). To update, quit it from the tray and unzip the new version over the old folder; everything you saved stays, since it lives in the data folder (see [Your data](#your-data)).
+
+From the source (see [Run from source](../README.md#run-from-source)):
 
 ```powershell
 uv run bounty-board              # open the window
