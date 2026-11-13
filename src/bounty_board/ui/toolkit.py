@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/11/08 14:11:50.713207
+Revised: 2026/11/13 14:04:25.469226
 
 Small shared widgets and helpers used across views.
 """
@@ -49,6 +49,13 @@ def coloured_button(background: str, foreground: str) -> ft.ButtonStyle:
             ft.ControlState.DEFAULT: foreground,
         },
     )
+
+
+def accent_text_button() -> ft.ButtonStyle:
+    """A text button in the accent colour, label and icon, that still dims when disabled."""
+    accent, dimmed = color("accent"), ft.Colors.with_opacity(0.38, color("accent"))
+    states = {ft.ControlState.DISABLED: dimmed, ft.ControlState.DEFAULT: accent}
+    return ft.ButtonStyle(color=states, icon_color=states)
 
 
 def badge(text: str, role: str | None = None, tooltip: str | None = None) -> ft.Container:

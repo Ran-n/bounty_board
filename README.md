@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/12 14:29:53.573733 )
+[//]: # (+ Revised: 	2026/11/13 14:04:24.107151 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -92,7 +92,7 @@ Bounty Board runs on Windows 10 and 11. It needs no installer: download the zip 
 | `bounty_board-X.Y.Z-py3-none-any.whl`, `bounty_board-X.Y.Z.tar.gz` | The Python package and the source, for developers |
 
 > [!NOTE]
-> The app isn't signed, so the first time you run it Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. To update, close Bounty Board (tray icon → **Quit**) and unzip the new version over the old folder; your events, players and settings live elsewhere and stay.
+> The app isn't signed, so the first time you run it Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it. Unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay.
 
 ## Get started
 
@@ -145,6 +145,12 @@ The official events page and product list, and Bandai TCG+ for store events. Non
 <summary><b>Can my players get the alerts themselves?</b></summary>
 
 Yes. Turn on **Email alerts** or **Telegram alerts** on a player's card and they get the alerts about their own events, through your email account and bot. See [Alerts for each player](docs/user-guide.md#alerts-for-each-player).
+</details>
+
+<details>
+<summary><b>How do I update it?</b></summary>
+
+When a new version is out, the top of the window says so. Click **Install**: it downloads the new version and checks it, then **Restart to update** closes the app, puts the new version in place and starts it. If anything goes wrong, the old version starts again and says why. See [Updating](docs/user-guide.md#updating).
 </details>
 
 <details>

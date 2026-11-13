@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/11/08 14:39:26.950215
+Revised: 2026/11/13 14:04:26.062601
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -183,22 +183,33 @@ class Alerts:
 
 
 class Settings:
-    """Positions with the tab scrolled to the top (``*_TOP``) or as far down as it goes (the rest)."""
+    """Positions with the tab scrolled to the top (``*_TOP``), as far down as it goes (the System and Updates
+    ones), or ``ABOVE_UPDATES`` up from there (language and themes)."""
 
     HOME_CLEAR_TOP = (622, 179)
     HOME_PICK_TOP = (743, 179)
     NORTH_AMERICA_TOP = (424, 348)
     STORE_LOOKUP_TOP = (183, 554)
+    ABOVE_UPDATES = 242
+    """The Updates section's height plus the gap above it: scrolled to the end and up this much, the Appearance
+    section is where the end of the tab was before Updates came after System."""
     LANGUAGE = (284, 160)
     SPANISH = (229, 312)
     """In the open language menu."""
     GRUVBOX_LIGHT = (599, 231)
     DRACULA = (599, 319)
-    TRAY_SWITCH = (183, 498)
-    LOGON_SWITCH = (183, 548)
-    DEBUG_LOG_SWITCH = (183, 698)
-    OPEN_LOGS = (237, 744)
-    SAVE_DIAGNOSTICS = (408, 744)
+    TRAY_SWITCH = (183, 256)
+    LOGON_SWITCH = (183, 306)
+    DEBUG_LOG_SWITCH = (183, 456)
+    OPEN_LOGS = (237, 502)
+    SAVE_DIAGNOSTICS = (408, 502)
+    UPDATES_SWITCH = (183, 640)
+    UPDATES_RESULT: Box = (150, 700, 600, 716)
+    """The line saying what the last check found."""
+    PRIMARY = (230, 790)
+    """Install / Downloading / Restart to update, on its own row; only in the packaged (``INSTALL_ENV``) world,
+    where it pushes the result line and the buttons below it down."""
+    SKIP = (534, 744)
 
 
 def rail_point(tab: str) -> Point:

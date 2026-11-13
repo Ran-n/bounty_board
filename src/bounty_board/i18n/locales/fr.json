@@ -272,7 +272,12 @@
     "checked": "Vérifié {ago}",
     "some_failed": "certaines pages ont échoué",
     "venue_not_on_map": "Ce lieu n'est pas encore sur la carte ; ouverture dans Google Maps.",
-    "store_not_on_map": "Cette boutique n'a pas de position sur TCG+ ; ouverture dans Google Maps."
+    "store_not_on_map": "Cette boutique n'a pas de position sur TCG+ ; ouverture dans Google Maps.",
+    "update_out": "La version {version} est sortie",
+    "update_install": "Installer {version}",
+    "update_downloading": "Téléchargement… {percent} %",
+    "update_downloading_mb": "Téléchargement… {mb} Mo",
+    "update_restart": "Redémarrer pour mettre à jour"
   },
   "badge": {
     "today": "AUJOURD'HUI",
@@ -677,6 +682,43 @@
       "browser_default": "Navigateur par défaut de Windows",
       "browser_missing": "Le navigateur choisi n'est plus installé. Les liens s'ouvrent dans le navigateur par défaut de Windows.",
       "note": "Option désactivée, fermer la fenêtre quitte Bounty Board et les alertes s'arrêtent jusqu'au prochain lancement. Option activée, utilisez Quitter dans le menu de la zone de notification. Un clic sur une notification ouvre toujours le navigateur par défaut de Windows."
+    },
+    "updates": {
+      "title": "Mises à jour",
+      "check": "Rechercher les nouvelles versions",
+      "check_now": "Rechercher maintenant",
+      "version": "Version {version}",
+      "checking": "Recherche d'une nouvelle version…",
+      "not_checked": "Pas encore vérifié",
+      "up_to_date": "Bounty Board {version} est à jour (vérifié {ago})",
+      "out": "La version {version} est sortie",
+      "out_skipped": "La version {version} est sortie (ignorée)",
+      "skip": "Ignorer cette version",
+      "unskip": "Ne plus ignorer",
+      "notes": "Notes de version",
+      "failed": "Impossible de rechercher les mises à jour : {error}",
+      "note": "Bounty Board cherche une nouvelle version sur GitHub au démarrage et une fois par jour. Une version ignorée n'est plus proposée avant la sortie d'une plus récente.",
+      "install": "Installer {version}",
+      "preparing": "Préparation de {version}…",
+      "downloading": "Téléchargement de {version}… {percent} %",
+      "downloading_mb": "Téléchargement de {version}… {mb} Mo",
+      "restart": "Redémarrer pour mettre à jour",
+      "ready": "La version {version} est téléchargée et vérifiée. Redémarrez Bounty Board pour terminer son installation.",
+      "install_failed": "Impossible d'installer la version {version} : {error}",
+      "updated": "Mis à jour vers {version}",
+      "failed_install": "La mise à jour vers {version} a échoué : {error}",
+      "problem": {
+        "unreachable": "le téléchargement n'a pas abouti. Vérifiez la connexion Internet et réessayez.",
+        "damaged": "le téléchargement est endommagé (somme de contrôle différente). Réessayez.",
+        "unsafe": "le téléchargement contient des fichiers qui sortiraient du dossier de l'app, il n'a donc pas été décompressé.",
+        "no_exe": "le téléchargement ne contient pas bounty-board.exe.",
+        "disk": "Windows a refusé d'enregistrer le téléchargement (plus de place, ou pas d'autorisation ici).",
+        "not_writable": "impossible de mettre à jour le dossier de l'app {folder}. Déplacez Bounty Board dans un dossier où vous pouvez écrire, ou mettez à jour à la main.",
+        "busy": "le dossier de l'app était utilisé (une fenêtre de l'Explorateur y est-elle ouverte ?), l'ancienne version a donc été conservée.",
+        "copy": "les nouveaux fichiers n'ont pas pu être copiés, l'ancienne version a donc été remise en place.",
+        "start": "la mise à jour n'a pas pu démarrer. Les détails sont dans le journal.",
+        "cancelled": "le téléchargement s'est arrêté car l'app se fermait."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "le site One Piece"
+      "official_site": "le site One Piece",
+      "releases": "GitHub"
     },
     "unreachable": "{source} ne répond pas. Vérifiez la connexion Internet et réessayez dans un moment.",
     "layout": "{source} a envoyé une réponse que l'application ne comprend pas ; le site a peut-être changé. Les détails sont dans le journal.",

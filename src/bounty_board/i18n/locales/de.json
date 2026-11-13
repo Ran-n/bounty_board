@@ -272,7 +272,12 @@
     "checked": "Geprüft {ago}",
     "some_failed": "einige Seiten fehlgeschlagen",
     "venue_not_on_map": "Dieser Austragungsort ist noch nicht auf der Karte; er wird stattdessen in Google Maps geöffnet.",
-    "store_not_on_map": "Dieser Store hat auf TCG+ keine Kartenposition; er wird stattdessen in Google Maps geöffnet."
+    "store_not_on_map": "Dieser Store hat auf TCG+ keine Kartenposition; er wird stattdessen in Google Maps geöffnet.",
+    "update_out": "Version {version} ist da",
+    "update_install": "{version} installieren",
+    "update_downloading": "Wird geladen… {percent} %",
+    "update_downloading_mb": "Wird geladen… {mb} MB",
+    "update_restart": "Neu starten zum Aktualisieren"
   },
   "badge": {
     "today": "HEUTE",
@@ -677,6 +682,43 @@
       "browser_default": "Windows-Standardbrowser",
       "browser_missing": "Der gewählte Browser ist nicht mehr installiert. Links öffnen sich im Windows-Standardbrowser.",
       "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs. Klicks auf Benachrichtigungen öffnen immer den Windows-Standardbrowser."
+    },
+    "updates": {
+      "title": "Updates",
+      "check": "Nach neuen Versionen suchen",
+      "check_now": "Jetzt suchen",
+      "version": "Version {version}",
+      "checking": "Suche nach einer neuen Version…",
+      "not_checked": "Noch nicht geprüft",
+      "up_to_date": "Bounty Board {version} ist aktuell (geprüft {ago})",
+      "out": "Version {version} ist da",
+      "out_skipped": "Version {version} ist da (übersprungen)",
+      "skip": "Diese Version überspringen",
+      "unskip": "Nicht überspringen",
+      "notes": "Versionshinweise",
+      "failed": "Konnte nicht nach Updates suchen: {error}",
+      "note": "Bounty Board sucht beim Start und einmal am Tag auf GitHub nach einer neuen Version. Eine übersprungene Version wird erst wieder angeboten, wenn eine neuere erscheint.",
+      "install": "{version} installieren",
+      "preparing": "{version} wird vorbereitet…",
+      "downloading": "{version} wird geladen… {percent} %",
+      "downloading_mb": "{version} wird geladen… {mb} MB",
+      "restart": "Neu starten zum Aktualisieren",
+      "ready": "Version {version} ist geladen und geprüft. Starte Bounty Board neu, um die Installation abzuschließen.",
+      "install_failed": "Version {version} konnte nicht installiert werden: {error}",
+      "updated": "Auf {version} aktualisiert",
+      "failed_install": "Das Update auf {version} ist fehlgeschlagen: {error}",
+      "problem": {
+        "unreachable": "der Download kam nicht an. Prüfe die Internetverbindung und versuche es erneut.",
+        "damaged": "der Download ist beschädigt (Prüfsumme stimmt nicht). Versuche es erneut.",
+        "unsafe": "der Download enthält Dateien, die außerhalb des App-Ordners landen würden, deshalb wurde er nicht entpackt.",
+        "no_exe": "der Download enthält keine bounty-board.exe.",
+        "disk": "Windows hat das Speichern des Downloads verweigert (kein Platz oder keine Berechtigung dort).",
+        "not_writable": "der App-Ordner {folder} kann nicht aktualisiert werden. Verschiebe Bounty Board in einen Ordner, in den du schreiben kannst, oder aktualisiere von Hand.",
+        "busy": "der App-Ordner war in Benutzung (ist darin ein Explorer-Fenster offen?), deshalb wurde die alte Version behalten.",
+        "copy": "die neuen Dateien konnten nicht kopiert werden, deshalb wurde die alte Version wiederhergestellt.",
+        "start": "das Update konnte nicht gestartet werden. Die Details stehen im Protokoll.",
+        "cancelled": "der Download wurde angehalten, weil die App beendet wurde."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "die One-Piece-Website"
+      "official_site": "die One-Piece-Website",
+      "releases": "GitHub"
     },
     "unreachable": "{source} war nicht erreichbar. Prüfe die Internetverbindung und versuche es in einer Weile noch einmal.",
     "layout": "{source} hat eine Antwort geschickt, die die App nicht versteht; die Website hat sich vielleicht geändert. Details stehen im Protokoll.",

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/11/11 17:39:31.975274 )
+[//]: # (+ Revised: 	2026/11/13 14:04:24.275300 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -13,7 +13,7 @@ uv sync
 uv run bounty-board
 ```
 
-Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data.
+Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data, and `BOUNTY_BOARD_RELEASES_URL` to an address serving a release JSON of your own (the shape of GitHub's `/releases/latest`: `tag_name`, `html_url`, `assets` with `name` and `browser_download_url`) to try the new-version notice and the in-app update without GitHub.
 
 ## Backlog
 
@@ -97,6 +97,8 @@ The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwis
 The built app runs on the Python Flet bundles (3.12 with Flet 0.85, `python312.dll` in `build\windows`), not the one you develop on, so the project stays on that version: `requires-python`, `.python-version`, ruff's `target-version` and the CI images all say 3.12, and `tests/test_bundled_python.py` holds them and every source to it. A newer Flet with a newer Python moves all of them together. The build sets no `sys.frozen` and installs no package metadata: `adapters.windows.packaged` knows the packaged app by `bounty-board.exe` beside the bundled Python and reads its version from that executable's version resource, which `flet build` writes from `pyproject.toml`. Before shipping, start `build\windows\bounty-board.exe` and check that its log opens with the run header naming the version and "run from the packaged executable"; a start-up crash is written only to `%LOCALAPPDATA%\Ran#\Bounty Board\console.log`.
 
 The TCG+ sign-in window and the hidden page window are pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` or `--read-page` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board`). The built executable reads any argument as a Flet server's address, so the packaged app starts the `pythonw.exe` shipped beside it, which inherits the executable's `PYTHONHOME` and `PYTHONPATH` (but not `PYTHONINSPECT`, which would keep it running after its window closes). Start at logon can't pass `--minimized` to the executable either: its Run-key command has that `pythonw.exe` start the executable with `BOUNTY_BOARD_MINIMIZED=1`. That copy takes no instance lock and shows only the window. The same window, started with a `visit` (token and page) in its settings, shows an event's TCG+ page signed in as a player, to cancel an entry TCG+ won't take from the app. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
+
+After packaging, check a real update too. Build version N, then bump to N+1 and build again, keeping both zips. Unzip N into a scratch folder, serve a release JSON for N+1 whose assets point at N+1's zip and `.b3` (`python -m http.server` in `dist`), start N with `BOUNTY_BOARD_RELEASES_URL` set to it, then **Install** and **Restart to update**: N+1 must start and say "Updated to N+1", the folder must hold only N+1's files, and `<folder>.previous` must be gone after that start. With an Explorer window open inside the folder the swap must fail, N start again and say why. The helper runs the new version's `pythonw.exe` with its own `PYTHONHOME`/`PYTHONPATH` (`update_install.helper_env`), importing the app's code from `data\flutter_assets\app\app.zip`; a `flet build` that moves that zip breaks updates, which this check catches.
 
 Ticket pages behind a bot wall are read the same way, in a hidden window started with `--read-page` (`adapters.page_window`). Both copies share `adapters.windows.window_process`. After packaging, check that a Tixr Regional's page is read (`read https://www.tixr.com/… in the page window` in the log) from the built executable too.
 

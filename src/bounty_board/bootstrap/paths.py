@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.878451
-Revised: 2026/10/04 16:56:02.143581
+Revised: 2026/11/13 14:04:25.111635
 
 Filesystem locations for everything the app writes at runtime.
 
@@ -16,6 +16,8 @@ from pathlib import Path
 
 APP_NAME = "bounty_board"
 HOME_ENV = "BOUNTY_BOARD_HOME"
+UPDATES = "updates"
+"""The data folder's folder for updates."""
 
 
 def data_dir() -> Path:
@@ -41,6 +43,11 @@ def log_dir() -> Path:
     path = data_dir() / "logs"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def updates_dir() -> Path:
+    """Where updates are downloaded and unpacked (``<version>/app``), and the helper's ``result.json``."""
+    return data_dir() / UPDATES
 
 
 def instance_lock_path() -> Path:

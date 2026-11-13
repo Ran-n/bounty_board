@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:21.771653
-Revised: 2026/11/02 08:41:12.940002
+Revised: 2026/11/13 14:04:25.688243
 
 The bounded retry of reads that failed for a moment, and the URLs it logs.
 """
@@ -236,3 +236,37 @@ def test_retries_work_again_after_resume(client):
     route = respx.get(URL).mock(side_effect=[httpx.Response(503), httpx.Response(200)])
     assert http_retry.send(client, "GET", URL).status_code == 200
     assert route.call_count == 2
+
+
+# ------------------------------------------------------------------ downloads (stream)
+
+
+@respx.mock
+def test_a_stream_leaves_the_body_for_the_caller_to_read(client):
+    respx.get(URL).respond(200, content=b"x" * 1000)
+    response = http_retry.send(client, "GET", URL, stream=True)
+    try:
+        assert not response.is_closed and b"".join(response.iter_bytes(100)) == b"x" * 1000
+    finally:
+        response.close()
+
+
+@respx.mock
+def test_a_stream_is_tried_again_and_the_dropped_try_closed(client, pauses, monkeypatch):
+    respx.get(URL).mock(side_effect=[httpx.Response(503), httpx.Response(200, stream=httpx.ByteStream(b"ok"))])
+    closed = []
+    real_close = httpx.Response.close
+    monkeypatch.setattr(httpx.Response, "close", lambda self: (closed.append(self.status_code), real_close(self)))
+    response = http_retry.send(client, "GET", URL, stream=True)
+    assert response.status_code == 200 and 503 in closed and len(pauses) == 1
+    assert response.read() == b"ok"  # the kept try is still open for the caller
+    response.close()
+
+
+@respx.mock
+def test_a_stream_follows_redirects_when_asked(client):
+    respx.get(URL).respond(302, headers={"Location": "https://files.test/zip"})
+    respx.get("https://files.test/zip").respond(200, content=b"zip")
+    response = http_retry.send(client, "GET", URL, stream=True, follow_redirects=True)
+    assert response.read() == b"zip" and str(response.url) == "https://files.test/zip"
+    response.close()

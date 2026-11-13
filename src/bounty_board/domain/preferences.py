@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.390090
-Revised: 2026/11/02 08:41:02.294365
+Revised: 2026/11/13 14:04:25.253854
 
 User settings, plus the UI state worth keeping between runs (filters, tab,
 window placement). Secrets (SMTP password, Telegram token) are not here: they
@@ -232,6 +232,14 @@ class ViewState:
 
 
 @dataclass(slots=True)
+class UpdateSettings:
+    check: bool = True
+    """Look for a new version of the app at start and once a day."""
+    skipped: str = ""
+    """The version the user chose to skip (``0.16.0``); only a newer one is offered again. Empty = none."""
+
+
+@dataclass(slots=True)
 class Settings:
     regions: list[str] = field(default_factory=lambda: ["Europe"])
     event_keywords: list[str] = field(default_factory=list)
@@ -256,6 +264,7 @@ class Settings:
     """Registry key of the browser that opens links (StartMenuInternet); empty = the Windows default."""
     debug_log: bool = False
     """Detailed (DEBUG) lines from the app in the log, for troubleshooting; ``LOG_LEVEL`` overrides it."""
+    updates: UpdateSettings = field(default_factory=UpdateSettings)
     view: ViewState = field(default_factory=ViewState)
 
     def follows_region(self, region: str) -> bool:

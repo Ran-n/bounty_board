@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.269302
-Revised: 2026/10/11 15:48:21.538486
+Revised: 2026/11/13 14:04:26.219934
 
 The Settings tab: each kind of control saves as it is changed (a region
 chip, a switch, the home's Clear and Pick on map, the Detailed log switch),
@@ -36,6 +36,13 @@ def bottom(idle, app):
     go(idle, "settings")
     app.scroll("end")
     return idle
+
+
+@pytest.fixture
+def appearance(bottom, app):
+    """Settings with Appearance (language, themes) in view, just above System and Updates."""
+    app.scroll(f"up:{Settings.ABOVE_UPDATES}")
+    return bottom
 
 
 def test_a_followed_region_chip_is_saved(tab, data):
@@ -89,7 +96,8 @@ def test_the_start_at_logon_switch_is_saved(bottom, data):
     wait_until(lambda: not data.settings()["start_at_logon"], "start at logon saved as off")
 
 
-def test_a_theme_card_recolours_the_window(bottom, app, data):
+def test_a_theme_card_recolours_the_window(appearance, app, data):
+    bottom = appearance
     dark = background(bottom, bottom.shot(settle=0))
     bottom.click(*Settings.GRUVBOX_LIGHT)
     wait_until(lambda: data.settings()["theme"] == "gruvbox_light", "the light theme saved")
@@ -97,13 +105,15 @@ def test_a_theme_card_recolours_the_window(bottom, app, data):
     wait_until(lambda: _lighter(background(bottom, bottom.shot(settle=0.3)), dark), "a light background")
 
     app.scroll("end")  # the tab was rebuilt in the new colours, back at the top
+    app.scroll(f"up:{Settings.ABOVE_UPDATES}")
     bottom.click(*Settings.DRACULA)
     wait_until(lambda: data.settings()["theme"] == "dracula", "Dracula saved")
     rest(bottom)
     wait_until(lambda: sum(background(bottom, bottom.shot(settle=0.3))) < 250, "a dark background again")
 
 
-def test_the_language_menu_relabels_the_window_and_the_tray(bottom, app, data):
+def test_the_language_menu_relabels_the_window_and_the_tray(appearance, app, data):
+    bottom = appearance
     english = bottom.shot(settle=0)
     bottom.click(*Settings.LANGUAGE)
     bottom.shot(settle=0.6)

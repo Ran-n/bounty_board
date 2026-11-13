@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/11/11 09:19:06.364320
+Revised: 2026/11/13 14:04:24.836498
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
@@ -13,7 +13,9 @@ player), new venues on the map, ticket prices, local copies of prize pictures,
 and any passed as ``also`` (product pictures). Each refreshes the window as
 soon as it is done. The product list can also be read on its own, when asked
 (``trigger_products_check``), and so can the store events near home
-(``trigger_stores_check``: the Stores tab's radius was widened).
+(``trigger_stores_check``: the Stores tab's radius was widened). After the
+first iteration, and every 24 hours from then, it asks whether a new version
+of the app is out (``UpdateChecker``), so the event check is never delayed.
 
 Runs on its own thread; ``stop()`` ends it (and the lookup thread) cleanly.
 Listeners are called whenever data may have changed, from the worker thread or
@@ -38,6 +40,7 @@ from bounty_board.application.products import Products
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.application.updates import UpdateChecker
 
 logger = logging.getLogger("bounty_board.application.scheduler")
 
@@ -69,9 +72,11 @@ class Scheduler:
         first: Sequence[Lookup] = (),
         also: Sequence[Lookup] = (),
         allowed: Callable[[], bool] = lambda: True,
+        updates: UpdateChecker | None = None,
     ) -> None:
         """``allowed`` says whether the app may work now (it is licensed): while it says no, the worker checks
-        nothing, sends nothing and starts no lookups; ``resume`` starts them once it says yes again."""
+        nothing, sends nothing and starts no lookups; ``resume`` starts them once it says yes again. ``updates``
+        looks for a new version of the app after each iteration that finds it due, licensed or not."""
         self._uow = uow
         self._check = check
         self._timed = timed
@@ -87,6 +92,7 @@ class Scheduler:
         self._first = tuple(first)
         self._also = tuple(also)
         self._allowed = allowed
+        self._updates = updates
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._force_check = False
@@ -192,7 +198,17 @@ class Scheduler:
 
     def run_once(self) -> None:
         """One scheduler iteration: a check if due (or requested), otherwise timed alerts; nothing while the app
-        may not work (a requested check waits for it)."""
+        may not work (a requested check waits for it). Then the new-version check, when it is due."""
+        self._run_work()
+        self._check_updates()
+
+    def _check_updates(self) -> None:
+        """Ask for a new version when due; its failure is kept in the checker's status, never the header's."""
+        if self._updates is not None and self._updates.due(self._clock()):
+            self._updates.check()
+            self._notify()
+
+    def _run_work(self) -> None:
         if not self._allowed():
             return
         if self._force_check or self.check_due():

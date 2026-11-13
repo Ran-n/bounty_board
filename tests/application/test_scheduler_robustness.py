@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:22.609517
-Revised: 2026/11/08 14:11:51.412232
+Revised: 2026/11/13 14:04:25.835345
 
 The scheduler under failure: back-off after a crashed check, the header's error staying until fixed,
-and one lookup thread at a time.
+one lookup thread at a time, and the new-version check after the event check, its failures kept out of the
+header.
 """
 
 import logging
@@ -14,7 +15,9 @@ import threading
 import pytest
 
 from bounty_board.application.ports.site import SourceError
-from tests.fakes import HOME, page
+from bounty_board.application.ports.updates import ReleaseFeedError
+from bounty_board.application.updates import UpdateChecker
+from tests.fakes import HOME, FakeReleaseFeed, page
 
 SCHEDULER_LOGGER = "bounty_board.application.scheduler"
 BUG = "Something went wrong inside the app. The details are in the log."
@@ -226,3 +229,63 @@ def test_an_ok_check_leaves_the_header_clear_of_a_problem_the_search_no_longer_h
     wired.source.regionals = {}
     wired.scheduler.run_once()
     assert wired.scheduler.last_error == ""
+
+
+# ------------------------------------------------------------------ the new-version check
+
+
+@pytest.fixture
+def with_updates(wired, settings, clock, monkeypatch):
+    """The scheduler with a new-version check against a feed offering 99.0.0."""
+    checker = UpdateChecker(FakeReleaseFeed(), settings, "0.16.1", clock)
+    monkeypatch.setattr(wired.scheduler, "_updates", checker)
+    return checker
+
+
+def test_an_iteration_checks_for_a_new_version_when_due_and_tells_the_listeners(wired, with_updates):
+    told = []
+    wired.scheduler.subscribe(lambda: told.append(with_updates.status.offered))
+    checked_once(wired)
+    wired.scheduler.run_once()
+    assert with_updates.status.offered is not None and told[-1] is not None
+
+
+def test_the_new_version_check_runs_after_the_event_check(wired, with_updates, monkeypatch):
+    order = []
+    monkeypatch.setattr(wired.check, "run", lambda: order.append("events") or wired.check.__class__.run(wired.check))
+    monkeypatch.setattr(with_updates, "check", lambda: order.append("updates"))
+    wired.source.pages, wired.source.regionals = [page()], {}
+    wired.scheduler.run_once()
+    assert order == ["events", "updates"]
+
+
+def test_the_new_version_check_waits_a_day(wired, with_updates, clock):
+    checked_once(wired)
+    wired.scheduler.run_once()
+    feed = with_updates._feed
+    wired.scheduler.run_once()
+    assert feed.calls == 1
+    clock.advance(hours=24)
+    wired.scheduler.run_once()
+    assert feed.calls == 2
+
+
+def test_with_the_switch_off_no_iteration_asks(wired, with_updates, settings):
+    settings.update(lambda s: setattr(s.updates, "check", False))
+    checked_once(wired)
+    wired.scheduler.run_once()
+    assert with_updates._feed.calls == 0
+
+
+def test_a_failed_new_version_check_leaves_the_event_check_and_the_header_alone(wired, with_updates):
+    with_updates._feed.result = ReleaseFeedError("https://api.test: HTTP 403 Forbidden")
+    wired.source.pages, wired.source.regionals = [page()], {}
+    wired.scheduler.run_once()
+    assert wired.scheduler.last_error == "" and with_updates.status.error is not None
+    assert wired.board.last_run().outcome.ok
+
+
+def test_an_unlicensed_app_still_learns_of_new_versions(wired, with_updates, monkeypatch):
+    monkeypatch.setattr(wired.scheduler, "_allowed", lambda: False)
+    wired.scheduler.run_once()
+    assert with_updates.status.offered is not None and wired.board.last_run() is None

@@ -272,7 +272,12 @@
     "checked": "Controllato {ago}",
     "some_failed": "alcune pagine non riuscite",
     "venue_not_on_map": "Questa sede non è ancora sulla mappa; la apro in Google Maps.",
-    "store_not_on_map": "Questo negozio non ha una posizione su TCG+; lo apro in Google Maps."
+    "store_not_on_map": "Questo negozio non ha una posizione su TCG+; lo apro in Google Maps.",
+    "update_out": "È uscita la versione {version}",
+    "update_install": "Installa {version}",
+    "update_downloading": "Download… {percent}%",
+    "update_downloading_mb": "Download… {mb} MB",
+    "update_restart": "Riavvia per aggiornare"
   },
   "badge": {
     "today": "OGGI",
@@ -677,6 +682,43 @@
       "browser_default": "Browser predefinito di Windows",
       "browser_missing": "Il browser scelto non è più installato. I link si aprono nel browser predefinito di Windows.",
       "note": "Con l'opzione disattivata, chiudere la finestra chiude Bounty Board e gli avvisi si fermano finché non lo riapri. Con l'opzione attiva, usa Esci nel menu dell'area di notifica. I clic sulle notifiche aprono sempre il browser predefinito di Windows."
+    },
+    "updates": {
+      "title": "Aggiornamenti",
+      "check": "Cerca nuove versioni",
+      "check_now": "Cerca ora",
+      "version": "Versione {version}",
+      "checking": "Ricerca di una nuova versione…",
+      "not_checked": "Non ancora controllato",
+      "up_to_date": "Bounty Board {version} è aggiornato (controllato {ago})",
+      "out": "È uscita la versione {version}",
+      "out_skipped": "È uscita la versione {version} (saltata)",
+      "skip": "Salta questa versione",
+      "unskip": "Non saltare",
+      "notes": "Note di rilascio",
+      "failed": "Impossibile cercare aggiornamenti: {error}",
+      "note": "Bounty Board cerca una nuova versione su GitHub all'avvio e una volta al giorno. Una versione saltata non viene più proposta finché non ne esce una più recente.",
+      "install": "Installa {version}",
+      "preparing": "Preparazione di {version}…",
+      "downloading": "Download di {version}… {percent}%",
+      "downloading_mb": "Download di {version}… {mb} MB",
+      "restart": "Riavvia per aggiornare",
+      "ready": "La versione {version} è scaricata e verificata. Riavvia Bounty Board per completare l'installazione.",
+      "install_failed": "Impossibile installare la versione {version}: {error}",
+      "updated": "Aggiornato alla {version}",
+      "failed_install": "L'aggiornamento alla {version} non è riuscito: {error}",
+      "problem": {
+        "unreachable": "il download non è arrivato. Controlla la connessione a Internet e riprova.",
+        "damaged": "il download è danneggiato (checksum diverso). Riprova.",
+        "unsafe": "il download contiene file che finirebbero fuori dalla cartella dell'app, quindi non è stato estratto.",
+        "no_exe": "il download non contiene bounty-board.exe.",
+        "disk": "Windows non ha permesso di salvare il download (spazio esaurito o nessun permesso lì).",
+        "not_writable": "impossibile aggiornare la cartella dell'app {folder}. Sposta Bounty Board in una cartella in cui puoi scrivere, oppure aggiorna a mano.",
+        "busy": "la cartella dell'app era in uso (c'è una finestra di Esplora file aperta al suo interno?), quindi è rimasta la versione precedente.",
+        "copy": "non è stato possibile copiare i nuovi file, quindi è stata ripristinata la versione precedente.",
+        "start": "non è stato possibile avviare l'aggiornamento. I dettagli sono nel log.",
+        "cancelled": "il download si è fermato perché l'app si stava chiudendo."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "il sito di One Piece"
+      "official_site": "il sito di One Piece",
+      "releases": "GitHub"
     },
     "unreachable": "{source} non risponde. Controlla la connessione a Internet e riprova tra un po'.",
     "layout": "{source} ha inviato una risposta che l'app non capisce; il sito potrebbe essere cambiato. I dettagli sono nel registro.",

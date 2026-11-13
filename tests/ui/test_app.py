@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/11/02 13:29:02.742585
+Revised: 2026/11/13 14:04:26.600780
 
 The window: close behaviour (quit or hide to the tray), the Hide to tray
 button, and window placement
@@ -547,3 +547,77 @@ def test_a_system_without_user32_is_a_warning_and_an_empty_list(monkeypatch, cap
         assert connected_monitors() == []
     [record] = caplog.records
     assert record.levelno == logging.WARNING and str(error) in record.getMessage()
+
+
+def test_the_first_start_after_an_update_says_updated_to(services, fake_page, window, monkeypatch):
+    fake_page.window = window
+    monkeypatch.setattr(services.installs, "clean_up", lambda: None)
+    asyncio.run(DesktopApp(services, start_hidden=False, updated_from="0.16.0").main(_main_page(fake_page)))
+    assert fake_page.show_dialog.call_args.args[0].content.value == "Updated to 0.16.1"
+
+
+def test_an_install_in_progress_refreshes_the_window(services, fake_page, window, monkeypatch):
+    fake_page.window = window
+    monkeypatch.setattr(services.installs, "clean_up", lambda: None)
+    desktop = DesktopApp(services, start_hidden=False)
+    asyncio.run(desktop.main(_main_page(fake_page)))
+    posted = fake_page.run_task.call_count
+    services.installs._notify()
+    assert fake_page.run_task.call_count == posted + 1
+
+
+def test_restart_to_update_quits_the_way_the_tray_does(services, fake_page, window, monkeypatch):
+    fake_page.window = window
+    monkeypatch.setattr(services.installs, "clean_up", lambda: None)
+    desktop = DesktopApp(services, start_hidden=False)
+    asyncio.run(desktop.main(_main_page(fake_page)))
+    assert desktop._shell._actions._quit == desktop.quit
+
+
+@pytest.mark.regression
+def test_quitting_releases_everything_before_the_window_closes(services, fake_page, window):
+    """The built app's process ends when its window closes, so the cleanup after ``ft.run`` never ran there: the
+    scheduler, database and page window were left as they were, and the page window held the app folder."""
+    order = []
+    window.destroy = AsyncMock(side_effect=lambda: order.append("destroy"))
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False, before_close=lambda: order.append("released"))
+    desktop._page = fake_page
+    asyncio.run(desktop._quit())
+    assert order == ["released", "destroy"]
+
+
+def test_hiding_releases_nothing(services, fake_page, window):
+    released = []
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False, before_close=lambda: released.append(1))
+    desktop._page = fake_page
+    asyncio.run(desktop._hide())
+    assert released == []
+
+
+def test_a_failed_release_is_logged_and_the_window_still_closes(services, fake_page, window, caplog):
+    fake_page.window = window
+
+    def broken():
+        raise RuntimeError("tray stuck")
+
+    desktop = DesktopApp(services, start_hidden=False, before_close=broken)
+    desktop._page = fake_page
+    with caplog.at_level(logging.ERROR, "bounty_board.ui.app"):
+        asyncio.run(desktop._quit())
+    window.destroy.assert_awaited_once()
+    assert "releasing resources before closing failed" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_session_that_ends_with_the_window_is_not_an_error(services, fake_page, window, caplog):
+    """In the built app ``destroy`` raised "Session closed" on every quit, logged as an ERROR."""
+    window.destroy = AsyncMock(side_effect=RuntimeError("Session closed"))
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False)
+    desktop._page = fake_page
+    with caplog.at_level(logging.INFO, "bounty_board.ui.app"):
+        asyncio.run(desktop._quit())
+    assert "window closed (Session closed)" in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]

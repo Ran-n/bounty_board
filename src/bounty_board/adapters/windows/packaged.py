@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:55:35.978346
-Revised: 2026/11/11 17:09:34.589134
+Revised: 2026/11/13 14:04:24.673231
 
 The app built by ``flet build windows``: a Flutter ``bounty-board.exe`` that runs
 the bundled Python (3.12) in its own process, with no package metadata and no
@@ -32,6 +32,9 @@ EXECUTABLE = "bounty-board.exe"
 PYTHON_LAUNCHER = "pythonw.exe"
 MINIMIZED_ENV = "BOUNTY_BOARD_MINIMIZED"
 """Set to ``1`` by the start-at-logon launcher, since the executable takes no ``--minimized``."""
+UPDATED_ENV = "BOUNTY_BOARD_UPDATED_FROM"
+"""The version an update just replaced, set by the update helper for the new version's first start (the
+executable takes no ``--updated``)."""
 
 
 def host_executable(home: Path | None = None) -> Path | None:
@@ -48,6 +51,12 @@ def python_launcher(host: Path) -> Path:
 def started_minimized() -> bool:
     """Whether the start-at-logon launcher asked for the tray; taken out so a second window doesn't inherit it."""
     return os.environ.pop(MINIMIZED_ENV, "") == "1"
+
+
+def updated_from() -> str | None:
+    """The version this start replaced, when an update just started it; taken out so a second window (or the next
+    start) doesn't inherit it."""
+    return os.environ.pop(UPDATED_ENV, "") or None
 
 
 def app_version(home: Path | None = None) -> str | None:

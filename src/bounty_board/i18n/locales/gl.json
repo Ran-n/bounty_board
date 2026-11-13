@@ -272,7 +272,12 @@
     "checked": "Revisado {ago}",
     "some_failed": "algunhas páxinas fallaron",
     "venue_not_on_map": "Esta sede aínda non está no mapa; ábrese en Google Maps.",
-    "store_not_on_map": "Esta tenda non ten posición en TCG+; ábrese en Google Maps."
+    "store_not_on_map": "Esta tenda non ten posición en TCG+; ábrese en Google Maps.",
+    "update_out": "Xa está a versión {version}",
+    "update_install": "Instalar {version}",
+    "update_downloading": "Descargando… {percent} %",
+    "update_downloading_mb": "Descargando… {mb} MB",
+    "update_restart": "Reiniciar para actualizar"
   },
   "badge": {
     "today": "HOXE",
@@ -677,6 +682,43 @@
       "browser_default": "Navegador predeterminado de Windows",
       "browser_missing": "O navegador que escolliches xa non está instalado. As ligazóns ábrense no navegador predeterminado de Windows.",
       "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa. Ao premer nunha notificación ábrese sempre o navegador predeterminado de Windows."
+    },
+    "updates": {
+      "title": "Actualizacións",
+      "check": "Buscar versións novas",
+      "check_now": "Buscar agora",
+      "version": "Versión {version}",
+      "checking": "Buscando unha versión nova…",
+      "not_checked": "Aínda sen comprobar",
+      "up_to_date": "Bounty Board {version} está ao día (comprobado {ago})",
+      "out": "Xa está a versión {version}",
+      "out_skipped": "Xa está a versión {version} (omitida)",
+      "skip": "Omitir esta versión",
+      "unskip": "Non omitir",
+      "notes": "Notas da versión",
+      "failed": "Non se puido buscar actualizacións: {error}",
+      "note": "Bounty Board busca unha versión nova en GitHub ao arrancar e unha vez ao día. Unha versión omitida non se volve ofrecer ata que saia outra máis nova.",
+      "install": "Instalar {version}",
+      "preparing": "Preparando {version}…",
+      "downloading": "Descargando {version}… {percent} %",
+      "downloading_mb": "Descargando {version}… {mb} MB",
+      "restart": "Reiniciar para actualizar",
+      "ready": "A versión {version} está descargada e comprobada. Reinicia Bounty Board para rematar de instalala.",
+      "install_failed": "Non se puido instalar a versión {version}: {error}",
+      "updated": "Actualizado a {version}",
+      "failed_install": "A actualización a {version} fallou: {error}",
+      "problem": {
+        "unreachable": "a descarga non chegou. Revisa a conexión a internet e volve intentalo.",
+        "damaged": "a descarga está danada (a suma de comprobación non coincide). Volve intentalo.",
+        "unsafe": "a descarga contén ficheiros que irían fóra do cartafol da app, así que non se descomprimiu.",
+        "no_exe": "a descarga non contén bounty-board.exe.",
+        "disk": "Windows non deixou gardar a descarga (sen espazo ou sen permiso aí).",
+        "not_writable": "non se pode actualizar o cartafol da app {folder}. Move Bounty Board a un cartafol no que poidas escribir, ou actualiza a man.",
+        "busy": "o cartafol da app estaba en uso (hai unha xanela do Explorador aberta dentro?), así que se mantivo a versión anterior.",
+        "copy": "non se puideron copiar os ficheiros novos, así que se restaurou a versión anterior.",
+        "start": "non se puido iniciar a actualización. Os detalles están no rexistro.",
+        "cancelled": "a descarga detívose porque a app estaba a pecharse."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "a web de One Piece"
+      "official_site": "a web de One Piece",
+      "releases": "GitHub"
     },
     "unreachable": "{source} non responde. Revisa a conexión a internet e volve tentalo dentro dun anaco.",
     "layout": "{source} enviou unha resposta que a aplicación non entende; pode que a web cambiase. Os detalles están no rexistro.",

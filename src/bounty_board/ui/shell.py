@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/11/08 14:11:50.643443
+Revised: 2026/11/13 14:04:25.395960
 
 App frame: navigation rail, header with check status, "Check now" and
-"Hide to tray", and the active tab. Refreshes when the scheduler reports new data. The open tab
+"Hide to tray" (plus "Version X is out" while a new version is offered: it
+opens Settings at Updates), and the active tab. Refreshes when the scheduler reports new data. The open tab
 and every tab's filters are remembered between runs.
 
 A tab stays in the page once opened and is only hidden when another is
@@ -38,6 +39,7 @@ from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.products import ProductsView
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
+from bounty_board.ui.views.settings.updates import UpdateActions
 from bounty_board.ui.views.stores import StoresView
 
 logger = logging.getLogger("bounty_board.ui.shell")
@@ -66,10 +68,18 @@ EDITED_IN_PLACE = {TAB_IDS.index("players"), SETTINGS_TAB}
 
 
 class Shell:
-    def __init__(self, page: ft.Page, services: AppServices, on_hide: Callable[[], None] | None = None) -> None:
-        """``on_hide`` hides the window to the tray; without it (tests, previews) the header has no such button."""
+    def __init__(
+        self,
+        page: ft.Page,
+        services: AppServices,
+        on_hide: Callable[[], None] | None = None,
+        on_quit: Callable[[], bool] = lambda: False,
+    ) -> None:
+        """``on_hide`` hides the window to the tray; without it (tests, previews) the header has no such button.
+        ``on_quit`` quits the app the clean way (Restart to update)."""
         self._page = page
         self._s = services
+        self._actions = UpdateActions(page, services, on_quit, on_change=self.refresh_status)
         page.on_keyboard_event = self._on_key
         self._map = MapView(page, services)
         self._tabs = [
@@ -91,7 +101,7 @@ class Shell:
             (
                 t("tab.settings"),
                 ft.Icons.SETTINGS_OUTLINED,
-                SettingsView(page, services, pick_home_on_map=self.pick_home_on_map),
+                SettingsView(page, services, pick_home_on_map=self.pick_home_on_map, actions=self._actions),
             ),
         ]
         saved_tab = services.settings.current.view.tab
@@ -107,6 +117,7 @@ class Shell:
         self._status = ft.Text(size=12, color=tk.MUTED)
         self._spinner = ft.ProgressRing(width=16, height=16, stroke_width=2, visible=False)
         self._check = ft.FilledButton(t("shell.check_now"), icon=ft.Icons.REFRESH, on_click=lambda _: self.check_now())
+        self._update = ft.TextButton(icon=ft.Icons.SYSTEM_UPDATE, visible=False, on_click=self._on_update_click)
         self._content = ft.Column(expand=True, spacing=0)
         self._mounted: dict[int, ft.Container] = {}
         hide: list[ft.Control] = []
@@ -125,7 +136,7 @@ class Shell:
                 )
             )
         header = ft.Row(
-            [self._title, ft.Container(expand=True), self._spinner, self._status, self._check, *hide],
+            [self._title, ft.Container(expand=True), self._update, self._spinner, self._status, self._check, *hide],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=10,
         )
@@ -178,6 +189,25 @@ class Shell:
         self._map.focus_store(v.event.store_id)
         self._open_map()
 
+    def open_updates(self) -> None:
+        """Settings tab, scrolled to its Updates section."""
+        self._rail.selected_index = SETTINGS_TAB
+        self._show_tab(SETTINGS_TAB)
+        tk.save_settings(self._page, self._s.settings, lambda s: setattr(s.view, "tab", TAB_IDS[SETTINGS_TAB]))
+        self._page.update()
+        self._page.run_task(self._settings_view.scroll_to_updates)
+
+    def _on_update_click(self, _) -> None:
+        """Install, or Restart to update, straight from the header when the app can; else open Settings at
+        Updates (release notes, and why an install failed)."""
+        logger.info("new-version notice clicked")
+        if not self._actions.act_from_header():
+            self.open_updates()
+
+    @property
+    def _settings_view(self) -> SettingsView:
+        return self._tabs[SETTINGS_TAB][2]
+
     def check_now(self) -> None:
         logger.info("check requested from the UI")
         self._s.scheduler.checking = True  # first: a check that ends at once must have the last word
@@ -211,10 +241,22 @@ class Shell:
             self._status.color = tk.color("danger")
         else:
             self._status.value, self._status.color = self._last_run_text()
+        self._refresh_update_notice()
         unread = board.unread_count()
         self._rail.destinations[ALERTS_TAB].icon = ft.Icon(
             ft.Icons.NOTIFICATIONS_OUTLINED, badge=ft.Badge(label=str(unread)) if unread else None
         )
+
+    def _refresh_update_notice(self) -> None:
+        """The header's notice while a new version is offered or being installed; the Updates section follows."""
+        label = self._actions.header_label()
+        self._update.visible = label is not None
+        if label is not None:
+            self._update.content = label
+            self._update.disabled = self._s.installs.state.busy
+            self._update.style = tk.accent_text_button()  # here, not once: the theme may have changed since
+        self._actions.tell_failure()
+        self._settings_view.refresh_updates()
 
     def _last_run_text(self) -> tuple[str, str]:
         run = self._s.board.last_run()

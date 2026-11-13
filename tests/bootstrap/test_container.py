@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.228500
-Revised: 2026/11/11 09:19:06.843375
+Revised: 2026/11/13 14:04:25.911406
 
 The composition root: ``build`` wires a working app on a fresh data folder
 (migrated database, settings file, the real adapters) without going online,
@@ -188,3 +188,38 @@ def test_the_computer_is_named_after_windows_name(tmp_path, monkeypatch):
     monkeypatch.setenv("COMPUTERNAME", "ANA-LAPTOP")
     with httpx.Client() as http:
         assert container.build_licence(tmp_path, http)._config.device_name == "ANA-LAPTOP"
+
+
+def test_the_update_check_reads_github_and_is_run_by_the_scheduler(built):
+    from bounty_board.adapters.app_version import app_version
+    from bounty_board.adapters.github_releases import DEFAULT_URL
+
+    updates = built.services.updates
+    assert updates._feed._url == DEFAULT_URL and updates.current_version == app_version()
+    assert built.services.scheduler._updates is updates
+
+
+def test_the_releases_address_can_be_replaced_for_tests(tmp_path, monkeypatch):
+    monkeypatch.setenv("BOUNTY_BOARD_RELEASES_URL", "http://127.0.0.1:9/latest.json")
+    monkeypatch.setattr(container, "system_locale_tag", lambda: "en_GB")
+    level = logging.getLogger(ROOT_LOGGER).level
+    built = container.build(tmp_path, tmp_path / "bounty_board.db", tmp_path / "settings.json")
+    try:
+        assert built.services.updates._feed._url == "http://127.0.0.1:9/latest.json"
+    finally:
+        built.close()
+        logging.getLogger(ROOT_LOGGER).setLevel(level)
+
+
+def test_closing_stops_an_update_download_before_the_http_client(built, monkeypatch):
+    order = []
+    monkeypatch.setattr(built.services.installs, "stop", lambda: order.append("download"))
+    close = built.http.close
+    monkeypatch.setattr(built.http, "close", lambda: (order.append("http"), close()))
+    built.close()
+    assert order == ["download", "http"]
+
+
+def test_updates_go_in_the_data_folder_and_install_only_from_a_built_app(built, tmp_path):
+    installs = built.services.installs
+    assert installs._dir == tmp_path / "updates" and not installs.supported  # the tests run from source

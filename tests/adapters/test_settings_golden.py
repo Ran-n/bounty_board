@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:31:19.204574
-Revised: 2026/11/02 08:41:07.115098
+Revised: 2026/11/13 14:04:25.762551
 
 ``settings.json`` outlives app versions: the current format is pinned by a checked-in golden file built from a
 fixed ``Settings``, and files written by 0.12.0 (before the open panels and the map camera were remembered) and
-0.13.0 (before the Map's list of venues at one spot was remembered) still load, their values kept and the newer
-fields at their defaults.
+0.13.0 (before the Map's list of venues at one spot was remembered) and 0.16.1 (before the update check's
+settings) still load, their values kept and the newer fields at their defaults.
 
 A deliberate format change rewrites ``golden/settings_current.json`` with ``BOUNTY_BOARD_UPDATE_GOLDEN=1``;
 review the diff, and add a golden file for the released version it replaces when that one isn't kept yet.
@@ -37,6 +37,7 @@ def _fixed() -> Settings:
     s.view.map.selected = 3
     s.view.map.shared_events, s.view.map.shared_stores = [3, 5], [41]
     s.view.alerts.open = [7]
+    s.updates.check, s.updates.skipped = False, "0.17.0"
     return s
 
 
@@ -85,3 +86,12 @@ def test_a_file_written_by_0_13_0_keeps_its_values_and_defaults_the_rest(tmp_pat
     assert repo.load_error == ""
     assert s.view.map.selected == 3 and s.view.map.zoom == 9.5 and s.view.alerts.open == [7]
     assert s.view.map.shared_events == [] and s.view.map.shared_stores == []
+
+
+def test_a_file_written_by_0_16_1_checks_for_updates_and_skips_nothing(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_bytes((GOLDEN / "settings_0.16.1.json").read_bytes())
+    repo = JsonSettingsRepository(path)
+    s = repo.current
+    assert repo.load_error == "" and s.view.tab == "map" and s.view.alerts.open == [7]
+    assert s.updates.check is True and s.updates.skipped == ""

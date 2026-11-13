@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/11/11 09:19:06.783304
+Revised: 2026/11/13 14:04:26.292052
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -28,6 +28,9 @@ language the world starts in (English otherwise).
 The licence comes from an in-memory Clavren (``tests.licence_fakes``) and is
 already activated, unless ``UNLICENSED_ENV`` is set: then the window opens on
 the licence screen and ``licence_fakes.KEY`` activates it.
+
+The release feed says the running version is the latest, unless
+``UPDATE_ENV`` is set: then version ``UPDATE_VERSION`` is out.
 """
 
 import datetime as dt
@@ -43,6 +46,7 @@ import httpx
 from PIL import Image
 from sqlalchemy import Engine
 
+from bounty_board.adapters.app_version import app_version
 from bounty_board.adapters.picture_files import HttpPictureFiles
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
@@ -70,6 +74,7 @@ from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.application.updates import UpdateChecker, UpdateInstall
 from bounty_board.bootstrap.logging_setup import level_from_env
 from bounty_board.bootstrap.run_header import header_lines
 from bounty_board.domain.preferences import Settings
@@ -98,16 +103,20 @@ from tests.fakes import (
     FakeClock,
     FakeGeocoder,
     FakeProductSource,
+    FakeReleaseFeed,
     FakeSignInWindow,
     FakeSource,
     FakeStoreEventDetails,
     FakeStoreSource,
     FakeTcgPlusApi,
     FakeTicketPages,
+    FakeUpdateDownloader,
+    FakeUpdateInstaller,
     FakeVault,
     page,
     product,
     regional,
+    release,
     store_event,
     store_event_details,
 )
@@ -131,6 +140,17 @@ QUESTIONNAIRE_ENV = "BOUNTY_BOARD_TEST_QUESTIONNAIRE"
 CLASH_ENV = "BOUNTY_BOARD_TEST_CLASH"
 UNLICENSED_ENV = "BOUNTY_BOARD_TEST_UNLICENSED"
 LANGUAGE_ENV = "BOUNTY_BOARD_TEST_LANGUAGE"
+UPDATE_ENV = "BOUNTY_BOARD_TEST_UPDATE"
+UPDATE_VERSION = "99.0.0"
+INSTALL_ENV = "BOUNTY_BOARD_TEST_INSTALL"
+"""With it (and ``UPDATE_ENV``), the app counts as packaged in ``INSTALLED_APP``: the new version can be installed
+(downloaded by a fake that writes ``bounty-board.exe``; Restart to update records the helper's start in
+``HELPER_FILE`` and quits)."""
+INSTALLED_APP = "installed_app"
+HELPER_FILE = "helper.json"
+DOWNLOAD_FLAG = "finish_download"
+"""The fake download stops halfway until this file exists in the data folder, so the window can be looked at
+while it downloads."""
 QUESTIONNAIRE_EVENT = 101
 QUESTIONNAIRE = Questionnaire(
     (
@@ -251,6 +271,37 @@ class StagedSource(FakeSource):
         return found
 
 
+class HeldDownloader(FakeUpdateDownloader):
+    """Reports 0 to 50% at once, then waits for ``DOWNLOAD_FLAG`` before the rest (and unpacking)."""
+
+    def __init__(self, home: Path) -> None:
+        super().__init__(total=1000, steps=())
+        self._flag = home / DOWNLOAD_FLAG
+
+    def download(self, release, target_dir, progress, stop):
+        for done in (0, 250, 500):
+            progress(done, 1000)
+        while not self._flag.exists() and not stop.wait(0.1):
+            pass
+        progress(1000, 1000)
+        return super().download(release, target_dir, progress, stop)
+
+
+class RecordingInstaller(FakeUpdateInstaller):
+    """Packaged in ``INSTALLED_APP`` with ``INSTALL_ENV`` set (else run from source); the helper's start is written
+    to ``HELPER_FILE`` instead of starting anything."""
+
+    def __init__(self, home: Path) -> None:
+        super().__init__(home / INSTALLED_APP if os.environ.get(INSTALL_ENV) else None)
+        self._file = home / HELPER_FILE
+
+    def start(self, prepared, target, old_version):
+        super().start(prepared, target, old_version)
+        self._file.write_text(
+            json.dumps({"prepared": str(prepared), "target": str(target), "from": old_version}), encoding="utf-8"
+        )
+
+
 class FileNotifier:
     """Writes each alert as one JSON line to ``SENT_FILE``, where a test can read it."""
 
@@ -333,6 +384,12 @@ def build(home: Path) -> World:
     store_details = FakeStoreEventDetails()
     store_details.pages = {p.event_id: p for p in STORE_EVENT_PAGES}
     licence = make_licence(clock) if os.environ.get(UNLICENSED_ENV) else licensed(clock)
+    running = app_version()
+    feed = FakeReleaseFeed(release(UPDATE_VERSION if os.environ.get(UPDATE_ENV) else running))
+    updates = UpdateChecker(feed, settings, running, clock)
+    installer = RecordingInstaller(home)
+    downloader = HeldDownloader(home)
+    installs = UpdateInstall(downloader, installer, home / "updates", running)
     scheduler = Scheduler(
         uow,
         check,
@@ -349,6 +406,7 @@ def build(home: Path) -> World:
         first=(("TCG+ entries", entries.refresh),),
         also=(("product pictures", product_pictures.fill_missing),),
         allowed=lambda: licence.status().licensed,
+        updates=updates,
     )
     services = AppServices(
         board=Board(uow, settings, clock),
@@ -369,6 +427,8 @@ def build(home: Path) -> World:
         diagnostics=Diagnostics(settings, uow, home / "logs", lambda: header_lines(home, level_from_env())),
         licence=licence,
         licence_checks=LicenceChecks(licence),
+        updates=updates,
+        installs=installs,
         data_dir=home,
         log_dir=home / "logs",
         log_level_env=level_from_env(),

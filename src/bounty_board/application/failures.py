@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.189785
-Revised: 2026/11/01 17:05:14.852855
+Revised: 2026/11/13 14:04:24.750858
 
 What to tell the user when reading a source failed, in the language in use.
 An exception's own text is for the log (URLs, HTTP internals, Python type
@@ -34,6 +34,8 @@ from bounty_board.i18n import t
 class Source(StrEnum):
     TCG_PLUS = "tcg_plus"
     OFFICIAL_SITE = "official_site"
+    RELEASES = "releases"
+    """Where new versions of the app are published (GitHub)."""
 
 
 def failure_text(error: BaseException, source: Source) -> str:

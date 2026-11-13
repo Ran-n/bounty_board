@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:20.467780
-Revised: 2026/11/11 17:09:33.923439
+Revised: 2026/11/13 14:04:24.594398
 
 A second and third try for reads that failed for a moment, in one place for every adapter that fetches pages.
 
@@ -46,17 +46,18 @@ def resume_retries() -> None:
     stopping.clear()
 
 
-def send(client: httpx.Client, method: str, url: str, **kwargs: Any) -> httpx.Response:
+def send(client: httpx.Client, method: str, url: str, *, stream: bool = False, **kwargs: Any) -> httpx.Response:
     """``client.request`` that tries a read again when it failed for a moment; other methods are sent once.
 
     The last try's response is returned, or its error raised, as if there had been no retries. The caller
-    still decides what a response means (``raise_for_status``).
+    still decides what a response means (``raise_for_status``). With ``stream`` the body is left unread (a
+    download): the caller reads it and must close the response; a try that is repeated is closed here.
     """
     attempts = ATTEMPTS if method.upper() in READS else 1
     for attempt in range(1, attempts + 1):
         last = attempt == attempts
         try:
-            response = client.request(method, url, **kwargs)
+            response = _request(client, method, url, stream, kwargs)
         except (httpx.ConnectError, httpx.TimeoutException) as ex:
             if last or not _wait(attempt, None, f"{safe_url(url)}: {one_line(ex)}"):
                 raise
@@ -65,7 +66,16 @@ def send(client: httpx.Client, method: str, url: str, **kwargs: Any) -> httpx.Re
             return response
         if not _wait(attempt, response, f"{safe_url(url)}: HTTP {response.status_code}"):
             return response
+        response.close()
     raise AssertionError("unreachable: the last attempt returns or raises")  # pragma: no cover
+
+
+def _request(client: httpx.Client, method: str, url: str, stream: bool, kwargs: dict[str, Any]) -> httpx.Response:
+    if not stream:
+        return client.request(method, url, **kwargs)
+    options = dict(kwargs)
+    follow = options.pop("follow_redirects", httpx.USE_CLIENT_DEFAULT)
+    return client.send(client.build_request(method, url, **options), stream=True, follow_redirects=follow)
 
 
 def _wait(attempt: int, response: httpx.Response | None, what: str) -> bool:

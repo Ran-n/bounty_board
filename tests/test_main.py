@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/11/11 17:09:36.614699
+Revised: 2026/11/13 14:04:26.445589
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
@@ -66,8 +66,10 @@ class _Recorder:
                 calls.append(("tray stop",))
 
         class App:
-            def __init__(self, services, start_hidden, icon, on_loop):
+            def __init__(self, services, start_hidden, icon, on_loop, updated_from=None, before_close=None):
                 calls.append(("app", start_hidden, icon.name))
+                recorder.updated_from = updated_from
+                recorder.before_close = before_close
 
             def main(self, page):
                 pass
@@ -86,6 +88,9 @@ class _Recorder:
 
         def fake_run(target, view):
             calls.append(("window", view))
+            if recorder.close_window_first:  # the built app: the window releases everything as it closes
+                calls.append(("released by the window",))
+                recorder.before_close()
             if recorder.window is not None:
                 raise recorder.window
 
@@ -103,6 +108,15 @@ class _Recorder:
         monkeypatch.setattr(main, "quit_on_signals", lambda quit_app: calls.append(("signals",)))
         monkeypatch.setattr(main, "run_window", lambda: calls.append(("sign-in window",)) or 0)
         monkeypatch.setattr(main, "run_reader", lambda: calls.append(("page window",)) or 0)
+
+        def finish(*args):
+            calls.append(("finish update", *args))
+            return recorder.finish_code
+
+        self.finish_code = 0
+        self.close_window_first = False
+        self.updated_from = "not passed"
+        monkeypatch.setattr(main.update_install, "finish", finish)
         self.main = main
 
     def run(self, monkeypatch, tmp_path, *argv):
@@ -265,3 +279,67 @@ def test_a_stop_signal_before_the_window_exists_stops_like_ctrl_c(monkeypatch):
     main.quit_on_signals(lambda: False)
     with pytest.raises(KeyboardInterrupt):
         handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+
+def test_the_finish_update_flag_logs_then_swaps_and_never_takes_the_lock(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from bounty_board.adapters.windows.update_install import FINISH_FLAG
+
+    rec = _Recorder(monkeypatch)
+    args = ("--source", "C:/data/updates/0.17.0/app", "--target", "C:/apps/bb", "--wait-pid", "4242")
+    with pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path, FINISH_FLAG, *args, "--from-version", "0.16.1")
+    assert stopped.value.code == 0
+    assert [c[0] for c in rec.calls] == ["logging", "crash hooks", "finish update"]
+    finish = rec.calls[-1]
+    assert finish[1:5] == (Path("C:/apps/bb"), Path("C:/data/updates/0.17.0/app"), "0.16.1", 4242)
+    assert finish[5] == tmp_path / "updates" / "result.json"
+
+
+def test_a_failed_swap_exits_with_its_code(monkeypatch, tmp_path):
+    from bounty_board.adapters.windows.update_install import FINISH_FLAG
+
+    rec = _Recorder(monkeypatch)
+    rec.finish_code = 1
+    with pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path, FINISH_FLAG, "--source", "s", "--target", "t", "--wait-pid", "1")
+    assert stopped.value.code == 1
+
+
+def test_a_crash_in_the_update_helper_is_logged(monkeypatch, tmp_path, caplog):
+    from bounty_board import __main__ as main
+    from bounty_board.adapters.windows.update_install import FINISH_FLAG
+
+    rec = _Recorder(monkeypatch)
+    monkeypatch.setattr(main.update_install, "finish", lambda *a: 1 / 0)
+    with caplog.at_level("ERROR", "bounty_board.main"), pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path, FINISH_FLAG, "--source", "s", "--target", "t", "--wait-pid", "1")
+    assert stopped.value.code == 1
+    assert any(r.message == "update helper failed" and r.exc_info for r in caplog.records)
+
+
+def test_the_version_an_update_replaced_reaches_the_window_once(monkeypatch, tmp_path):
+    """The built executable takes no ``--updated``: the update helper sets it in the environment."""
+    monkeypatch.setenv("BOUNTY_BOARD_UPDATED_FROM", "0.16.1")
+    rec = _Recorder(monkeypatch)
+    rec.run(monkeypatch, tmp_path)
+    assert rec.updated_from == "0.16.1"
+    assert "BOUNTY_BOARD_UPDATED_FROM" not in os.environ, "a second window would say it was updated too"
+
+
+def test_a_normal_start_says_nothing_about_an_update(monkeypatch, tmp_path):
+    monkeypatch.delenv("BOUNTY_BOARD_UPDATED_FROM", raising=False)
+    rec = _Recorder(monkeypatch)
+    rec.run(monkeypatch, tmp_path)
+    assert rec.updated_from is None
+
+
+@pytest.mark.regression
+def test_the_window_releases_everything_before_it_closes_and_only_once(monkeypatch, tmp_path):
+    """The built app ended with its window, before the ``finally`` after ``ft.run``: nothing was released."""
+    rec = _Recorder(monkeypatch)
+    rec.close_window_first = True
+    calls = rec.run(monkeypatch, tmp_path)
+    assert calls[-4:] == ["released by the window", *STOPPED]
+    assert calls.count("close") == 1 and calls.count("release") == 1

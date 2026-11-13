@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/11/11 09:19:06.478971
+Revised: 2026/11/13 14:04:25.036153
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -22,6 +22,7 @@ from bounty_board.adapters import http_retry
 from bounty_board.adapters.clavren.crypto import Ed25519Crypto
 from bounty_board.adapters.clavren.server import HttpLicenceServer
 from bounty_board.adapters.clavren.store import FileLicenceStore
+from bounty_board.adapters.github_releases import DEFAULT_URL, RELEASES_ENV, GitHubReleases
 from bounty_board.adapters.http_identity import APP_VERSION
 from bounty_board.adapters.keyring_vault import KeyringVault, native_backend
 from bounty_board.adapters.nominatim.geocoder import NominatimGeocoder
@@ -42,9 +43,11 @@ from bounty_board.adapters.tcg_plus.details import TcgPlusEventDetails
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, AppSignInWindow
 from bounty_board.adapters.tcg_plus.source import TcgPlusEvents
 from bounty_board.adapters.ticket_pages import HttpTicketPages
+from bounty_board.adapters.update_download import ZipDownloader
 from bounty_board.adapters.windows.autostart import RegistryAutostart
 from bounty_board.adapters.windows.browsers import RegistryBrowsers
 from bounty_board.adapters.windows.self_launch import app_argv
+from bounty_board.adapters.windows.update_install import WindowsUpdateInstaller
 from bounty_board.application.alert_pictures import AlertPictures
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
@@ -69,6 +72,7 @@ from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
 from bounty_board.application.timed_alerts import TimedAlerts
+from bounty_board.application.updates import UpdateChecker, UpdateInstall
 from bounty_board.bootstrap import logging_setup, paths, run_header
 from bounty_board.ui.views.player_account import sign_in_window_look
 
@@ -99,6 +103,7 @@ class Container:
             ("read retries", http_retry.stop_retries),  # before the scheduler: its lookups stop waiting to retry
             ("scheduler", self.services.scheduler.stop),
             ("licence checks", self.services.licence_checks.stop),  # before the http client its check uses
+            ("update download", self.services.installs.stop),  # before the http client it streams through
             ("http client", self.http.close),
             ("database", self.engine.dispose),
         ):
@@ -157,6 +162,10 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     pictures = PrizePictures(uow, prize_files)
     product_pictures = ProductPictures(uow, product_files, products)
     licence = build_licence(data_dir, http)
+    updates = UpdateChecker(
+        GitHubReleases(http, os.environ.get(RELEASES_ENV) or DEFAULT_URL), settings, APP_VERSION, utc_now
+    )
+    installs = UpdateInstall(ZipDownloader(http), WindowsUpdateInstaller(), data_dir / paths.UPDATES, APP_VERSION)
     scheduler = Scheduler(
         uow,
         check,
@@ -172,6 +181,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         first=(("TCG+ entries", entries.refresh),),
         also=(("product pictures", product_pictures.fill_missing),),
         allowed=lambda: licence.status().licensed,
+        updates=updates,
     )
     services = AppServices(
         board=Board(uow, settings, utc_now),
@@ -194,6 +204,8 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         ),
         licence=licence,
         licence_checks=LicenceChecks(licence),
+        updates=updates,
+        installs=installs,
         data_dir=data_dir,
         log_dir=paths.log_dir(),
         log_level_env=logging_setup.level_from_env(),

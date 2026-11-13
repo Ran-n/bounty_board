@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/11/11 09:19:06.539505
+Revised: 2026/11/13 14:04:25.323948
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the
@@ -17,6 +17,10 @@ hidden in the tray, since nothing works meanwhile. A licence that stops
 holding while the app runs (revoked, expired, 30 days offline) brings the
 licence screen back; a key activated there, or the licence confirmed, brings
 the tabs back and lets the scheduler run what waited.
+
+The first start after an update says "Updated to <version>" once; one after an
+update that failed (the old version was put back) says why. Either way what
+earlier updates left behind is deleted in the background.
 """
 
 import asyncio
@@ -35,6 +39,7 @@ from bounty_board.ui import themes
 from bounty_board.ui.monitors import Monitors, connected_monitors, is_on_screen
 from bounty_board.ui.shell import Shell
 from bounty_board.ui.views.licence import LicenceScreen
+from bounty_board.ui.views.settings.updates import announce_update
 
 logger = logging.getLogger("bounty_board.ui.app")
 
@@ -56,9 +61,15 @@ class DesktopApp:
         icon: Path | None = None,
         on_loop: Callable[[asyncio.AbstractEventLoop], None] | None = None,
         monitors: Monitors = connected_monitors,
+        updated_from: str | None = None,
+        before_close: Callable[[], None] = lambda: None,
     ) -> None:
         """``on_loop`` gets the window's event loop as soon as it runs (the crash hooks log its failures);
-        ``monitors`` lists the connected screens (injected so tests need no real ones)."""
+        ``monitors`` lists the connected screens (injected so tests need no real ones); ``updated_from`` is the
+        version an update just replaced (this is the new one's first start); ``before_close`` releases
+        everything just before the window closes when quitting (the built app's process ends with it)."""
+        self._updated_from = updated_from
+        self._before_close = before_close
         self._monitors = monitors
         self._s = services
         self._on_loop = on_loop
@@ -94,19 +105,21 @@ class DesktopApp:
         else:
             self._open_licence_screen()
         self._s.scheduler.subscribe(self.request_refresh)
+        self._s.installs.subscribe(self.request_refresh)
         self._s.licence_checks.subscribe(lambda _status: self._post(self._apply_licence))
         self._s.settings.subscribe(self._on_settings_change)
         hidden = self._start_hidden and licensed
         if self._start_hidden and not licensed:
             logger.info("started for the tray, but not licensed: showing the licence screen")
         page.window.visible = not hidden
+        announce_update(page, self._s, self._updated_from)
         page.update()
         self.ready.set()
         logger.info("window ready (hidden=%s, licensed=%s)", hidden, licensed)
 
     def _open_shell(self) -> None:
         self._licence_screen = None
-        self._shell = Shell(self._page, self._s, on_hide=self.hide)
+        self._shell = Shell(self._page, self._s, on_hide=self.hide, on_quit=self.quit)
         self._page.controls = [self._shell.control]
         self._shell.start()
 
@@ -188,9 +201,16 @@ class DesktopApp:
         self._quitting = True
         logger.info("quit requested")
         self._persist()
+        try:
+            self._before_close()
+        except Exception:  # the window must still close: what failed is logged
+            logger.exception("releasing resources before closing failed")
         self._page.window.prevent_close = False
         self._page.update()
-        await self._page.window.destroy()
+        try:
+            await self._page.window.destroy()
+        except RuntimeError as ex:  # the built app: its session ends as the window goes, before destroy answers
+            logger.info("window closed (%s)", ex)
 
     def _restore_placement(self, window: ft.Window) -> None:
         saved = self._s.settings.current.view.window

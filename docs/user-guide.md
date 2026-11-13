@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/11/12 14:29:53.657420 )
+[//]: # (+ Revised: 	2026/11/13 14:04:24.358491 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
@@ -72,6 +72,7 @@ Bounty Board needs a licence key, which looks like `BRN-XXXX-XXXX-XXXX-XXXX`. Th
 | Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
 | Licence | Whether the licence is active (or a test licence), whether it's permanent or until when, and until when it works without internet. |
 | System | Keep running in the tray when the window closes; start with Windows; which browser opens links (the Windows default unless you pick one; notification clicks always use the default); open the data folder; **Detailed log (for troubleshooting)** adds more detail to the log at once and stays on until you turn it off (greyed out when the `LOG_LEVEL` environment variable sets the level); **Open logs folder**; **Save diagnostics…** (see [Reporting a problem](#reporting-a-problem)). |
+| Updates | The version you run; **Check for new versions** (on by default: at every start and once a day, on GitHub); **Check now** (works with the switch off); what the last check found (up to date, a new version out, or why it couldn't check); **Release notes** of a newer version; **Skip this version** hides it until a newer one comes out (**Don't skip** brings it back). In the app from the zip, **Install** and **Restart to update** (see [Updating](#updating)). |
 
 ### Email (Gmail)
 
@@ -98,6 +99,17 @@ Each player can get the alerts about their own events (reminders, changes, cance
 - **Telegram:** switch on **Telegram alerts** on the player's card, have the player send your bot any message, then press the search button inside their **Telegram chat ID** (or type the ID in). Switch it off to stop; the chat ID is kept.
 
 Players sharing an address (say, one family chat) get the alerts about any of their events once (one message, or one per alert on Telegram), and an address that is also yours, while your channel is on, gets nothing extra: your own batch already has everything. Each delivery shows on the alert in the Alerts tab as, say, `email → ana #3` (or `telegram → ana #3, bo #4` for a shared chat).
+
+## Updating
+
+When a new version is out, the top of the window shows **Install X.Y.Z** (from the source code: **Version X.Y.Z is out**, which opens **Settings → Updates** with its release notes).
+
+1. **Install** first checks that Bounty Board can write to its own folder. If it can't (for example it was unzipped under `C:\Program Files`), it says so and downloads nothing: move the folder somewhere you can write to, such as your Documents, or update by hand.
+2. It downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. Closing the app stops the download.
+3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
+4. **Restart to update** closes Bounty Board the usual way, puts the new version in its folder and starts it, which says **Updated to X.Y.Z** once. The old version is kept aside until then, and deleted afterwards.
+
+If the swap fails (most often an Explorer window open inside the app's folder), the old version is put back and started, and says why; **Restart to update** is offered again. **Start at logon** keeps working: it starts the same `bounty-board.exe`.
 
 ## Prizes and entry prices
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/10/28 09:30:08.391068
+Revised: 2026/11/13 14:04:26.368326
 
 Test doubles for the application ports.
 """
@@ -10,6 +10,7 @@ Test doubles for the application ports.
 import datetime as dt
 import threading
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
@@ -18,6 +19,7 @@ from bounty_board.application.ports.pictures import PictureError
 from bounty_board.application.ports.site import MissingError, RegionalsPage, SourceError
 from bounty_board.application.ports.store_entries import Area, SignedOutError
 from bounty_board.application.ports.tickets import TicketPage, TicketPageError
+from bounty_board.application.ports.updates import ReleaseFeedError
 from bounty_board.domain.events import EventPage, Regional
 from bounty_board.domain.geo import Coordinates
 from bounty_board.domain.preferences import HomeLocation, Settings, from_dict, to_dict
@@ -27,6 +29,7 @@ from bounty_board.domain.products import Product, ProductDetails
 from bounty_board.domain.store_entries import Answer, EntryConditions, EntryOutcome, EntryResult, TcgPlusAccount
 from bounty_board.domain.store_event_details import EventStatus, LoggedChange, StoreEventDetails
 from bounty_board.domain.store_events import StoreEvent, StoreListing
+from bounty_board.domain.updates import Release, parse_version
 
 START = dt.datetime(2026, 10, 4, 10, 0, tzinfo=dt.UTC)
 """Where every test clock starts."""
@@ -422,6 +425,87 @@ class FakeBrowserCatalog:
         if self.error:
             raise self.error
         self.launched.append((browser.key, url))
+
+
+RELEASE_PAGE = "https://example.test/releases/v{version}"
+RELEASE_FILES = "https://example.test/download/v{version}/bounty-board-{version}-windows.zip"
+
+
+def release(version: str = "99.0.0", installable: bool = True) -> Release:
+    """A published release; ``installable`` gives it the Windows zip and its ``.b3``."""
+    zip_url = RELEASE_FILES.format(version=version)
+    return Release(
+        parse_version(version),
+        RELEASE_PAGE.format(version=version),
+        zip_url if installable else None,
+        zip_url + ".b3" if installable else None,
+    )
+
+
+class FakeReleaseFeed:
+    """Answers ``result`` (a release, or a ``ReleaseFeedError`` to raise) and counts the calls."""
+
+    def __init__(self, result: Release | ReleaseFeedError | None = None) -> None:
+        self.result: Release | ReleaseFeedError = result if result is not None else release()
+        self.calls = 0
+
+    def latest(self) -> Release:
+        self.calls += 1
+        if isinstance(self.result, ReleaseFeedError):
+            raise self.result
+        return self.result
+
+
+class FakeUpdateDownloader:
+    """Unpacks a release into ``<target>/app`` with a ``bounty-board.exe`` in it, reporting ``steps`` of progress
+    out of ``total``; or raises ``error``. ``hold`` (when set) keeps it waiting until released."""
+
+    def __init__(self, total: int | None = 1000, steps: Sequence[int] = (0, 250, 500, 1000)) -> None:
+        self.total = total
+        self.steps = tuple(steps)
+        self.error: Exception | None = None
+        self.hold: threading.Event | None = None
+        self.calls: list[tuple[str, Path]] = []
+
+    def download(self, release: Release, target_dir: Path, progress, stop: threading.Event) -> Path:
+        self.calls.append((str(release.version), target_dir))
+        for done in self.steps:
+            progress(done, self.total)
+            if self.hold is not None:
+                self.hold.wait(10)
+        if self.error is not None:
+            raise self.error
+        folder = target_dir / "app"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "bounty-board.exe").write_bytes(b"MZ new")
+        return folder
+
+
+class FakeUpdateInstaller:
+    """The packaged app's folder (``None`` = run from source); records the helper's start, or fails it."""
+
+    def __init__(self, app: Path | None, writable: bool = True) -> None:
+        self.app = app
+        self.writable = writable
+        self.started: list[tuple[Path, Path, str]] = []
+        self.error: Exception | None = None
+        self.left: Path | None = None
+        self.order: list[str] = []
+
+    def app_folder(self) -> Path | None:
+        return self.app
+
+    def can_write(self, folder: Path) -> bool:
+        return self.writable
+
+    def leftover(self) -> Path | None:
+        return self.left if self.left is not None and self.left.exists() else None
+
+    def start(self, prepared: Path, target: Path, old_version: str) -> None:
+        self.order.append("helper")
+        if self.error is not None:
+            raise self.error
+        self.started.append((prepared, target, old_version))
 
 
 def page(url: str = REG_URL, title: str = "Regionals A", kind: str = "Tournament", period: str = "2026") -> EventPage:

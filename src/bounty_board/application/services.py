@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/11/11 09:19:06.419523
+Revised: 2026/11/13 14:04:24.954696
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -27,6 +27,7 @@ from bounty_board.application.store_entries import StoreEntries
 from bounty_board.application.store_event_details import StoreEventPages
 from bounty_board.application.store_events import StoreEvents
 from bounty_board.application.ticket_prices import TicketPrices
+from bounty_board.application.updates import UpdateChecker, UpdateInstall
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +50,8 @@ class AppServices:
     diagnostics: Diagnostics
     licence: Licence
     licence_checks: LicenceChecks
+    updates: UpdateChecker
+    installs: UpdateInstall
     data_dir: Path
     log_dir: Path
     log_level_env: str | None

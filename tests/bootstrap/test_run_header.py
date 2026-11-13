@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.542260
-Revised: 2026/11/11 17:09:36.147354
+Revised: 2026/11/13 14:04:25.984919
 
 The run header each log starts with.
 """
@@ -50,10 +50,10 @@ def test_missing_package_metadata_gives_unknown_and_a_warning(tmp_path, monkeypa
         raise importlib.metadata.PackageNotFoundError(package)
 
     monkeypatch.setattr(importlib.metadata, "version", missing)
-    with caplog.at_level("WARNING", logger="bounty_board.run"):
+    with caplog.at_level("WARNING", logger="bounty_board.adapters.app_version"):
         lines = header_lines(tmp_path, None)
     assert lines[0] == "==== Bounty Board unknown started ====" and lines[2] == "flet unknown"
-    assert "it shows as unknown" in caplog.text
+    assert "no version found for bounty-board" in caplog.text and "no installed metadata for flet" in caplog.text
 
 
 def test_env_level_is_marked_from_log_level(tmp_path):

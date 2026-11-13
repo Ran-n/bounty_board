@@ -272,7 +272,12 @@
     "checked": "Revisado {ago}",
     "some_failed": "algunas páginas fallaron",
     "venue_not_on_map": "Esta sede aún no está en el mapa; se abre en Google Maps.",
-    "store_not_on_map": "Esta tienda no tiene posición en TCG+; se abre en Google Maps."
+    "store_not_on_map": "Esta tienda no tiene posición en TCG+; se abre en Google Maps.",
+    "update_out": "Ya está la versión {version}",
+    "update_install": "Instalar {version}",
+    "update_downloading": "Descargando… {percent} %",
+    "update_downloading_mb": "Descargando… {mb} MB",
+    "update_restart": "Reiniciar para actualizar"
   },
   "badge": {
     "today": "HOY",
@@ -677,6 +682,43 @@
       "browser_default": "Navegador predeterminado de Windows",
       "browser_missing": "El navegador que elegiste ya no está instalado. Los enlaces se abren en el navegador predeterminado de Windows.",
       "note": "Con la opción de bandeja desactivada, cerrar la ventana cierra Bounty Board y los avisos se detienen hasta que lo vuelvas a abrir. Con ella activada, usa Salir en el menú de la bandeja. Al hacer clic en una notificación siempre se abre el navegador predeterminado de Windows."
+    },
+    "updates": {
+      "title": "Actualizaciones",
+      "check": "Buscar versiones nuevas",
+      "check_now": "Buscar ahora",
+      "version": "Versión {version}",
+      "checking": "Buscando una versión nueva…",
+      "not_checked": "Aún sin comprobar",
+      "up_to_date": "Bounty Board {version} está al día (comprobado {ago})",
+      "out": "Ya está la versión {version}",
+      "out_skipped": "Ya está la versión {version} (omitida)",
+      "skip": "Omitir esta versión",
+      "unskip": "No omitir",
+      "notes": "Notas de la versión",
+      "failed": "No se pudo buscar actualizaciones: {error}",
+      "note": "Bounty Board busca una versión nueva en GitHub al arrancar y una vez al día. Una versión omitida no se vuelve a ofrecer hasta que salga otra más nueva.",
+      "install": "Instalar {version}",
+      "preparing": "Preparando {version}…",
+      "downloading": "Descargando {version}… {percent} %",
+      "downloading_mb": "Descargando {version}… {mb} MB",
+      "restart": "Reiniciar para actualizar",
+      "ready": "La versión {version} está descargada y comprobada. Reinicia Bounty Board para terminar de instalarla.",
+      "install_failed": "No se pudo instalar la versión {version}: {error}",
+      "updated": "Actualizado a {version}",
+      "failed_install": "La actualización a {version} falló: {error}",
+      "problem": {
+        "unreachable": "la descarga no llegó. Revisa la conexión a internet y vuelve a intentarlo.",
+        "damaged": "la descarga está dañada (la suma de comprobación no coincide). Vuelve a intentarlo.",
+        "unsafe": "la descarga contiene archivos que irían fuera de la carpeta de la app, así que no se descomprimió.",
+        "no_exe": "la descarga no contiene bounty-board.exe.",
+        "disk": "Windows no dejó guardar la descarga (sin espacio o sin permiso ahí).",
+        "not_writable": "no se puede actualizar la carpeta de la app {folder}. Mueve Bounty Board a una carpeta en la que puedas escribir, o actualiza a mano.",
+        "busy": "la carpeta de la app estaba en uso (¿hay una ventana del Explorador abierta dentro?), así que se mantuvo la versión anterior.",
+        "copy": "no se pudieron copiar los archivos nuevos, así que se restauró la versión anterior.",
+        "start": "no se pudo iniciar la actualización. Los detalles están en el registro.",
+        "cancelled": "la descarga se detuvo porque la app se estaba cerrando."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "la web de One Piece"
+      "official_site": "la web de One Piece",
+      "releases": "GitHub"
     },
     "unreachable": "{source} no responde. Revisa la conexión a internet y vuelve a intentarlo dentro de un rato.",
     "layout": "{source} ha enviado una respuesta que la aplicación no entiende; puede que la web haya cambiado. Los detalles están en el registro.",

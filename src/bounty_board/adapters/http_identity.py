@@ -2,27 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:10:29.176766
-Revised: 2026/11/11 17:09:33.849357
+Revised: 2026/11/13 14:04:24.518080
 
 How the app introduces itself (User-Agent) to the sites it fetches from, in one place.
 """
 
-import logging
+from bounty_board.adapters.app_version import app_version
 
-from bounty_board.adapters.windows.packaged import PACKAGE, app_version
-
-logger = logging.getLogger("bounty_board.adapters.http_identity")
-
-
-def _version() -> str:
-    version = app_version()
-    if version is None:
-        logger.warning("no version found for %s: it shows as unknown in the User-Agent", PACKAGE)
-        return "unknown"
-    return version
-
-
-APP_VERSION = _version()
+APP_VERSION = app_version()
 """The installed or built version, as the licence server is told it."""
 
 USER_AGENT = "Mozilla/5.0 (bounty_board; event watcher)"

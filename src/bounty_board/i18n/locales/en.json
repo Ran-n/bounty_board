@@ -272,7 +272,12 @@
     "checked": "Checked {ago}",
     "some_failed": "some pages failed",
     "venue_not_on_map": "This venue isn't on the map yet; opening it in Google Maps instead.",
-    "store_not_on_map": "This store has no map position on TCG+; opening it in Google Maps instead."
+    "store_not_on_map": "This store has no map position on TCG+; opening it in Google Maps instead.",
+    "update_out": "Version {version} is out",
+    "update_install": "Install {version}",
+    "update_downloading": "Downloading… {percent}%",
+    "update_downloading_mb": "Downloading… {mb} MB",
+    "update_restart": "Restart to update"
   },
   "badge": {
     "today": "TODAY",
@@ -677,6 +682,43 @@
       "browser_default": "Windows default browser",
       "browser_missing": "The browser you picked isn't installed any more. Links open in the Windows default browser.",
       "note": "With the tray option off, closing the window quits Bounty Board and alerts stop until you start it again. With it on, use Quit in the tray menu to exit. Notification clicks always open in the Windows default browser."
+    },
+    "updates": {
+      "title": "Updates",
+      "check": "Check for new versions",
+      "check_now": "Check now",
+      "version": "Version {version}",
+      "checking": "Checking for a new version…",
+      "not_checked": "Not checked yet",
+      "up_to_date": "Bounty Board {version} is up to date (checked {ago})",
+      "out": "Version {version} is out",
+      "out_skipped": "Version {version} is out (skipped)",
+      "skip": "Skip this version",
+      "unskip": "Don't skip",
+      "notes": "Release notes",
+      "failed": "Couldn't check for updates: {error}",
+      "note": "Bounty Board looks for a new version on GitHub when it starts and once a day. A skipped version isn't offered again until a newer one comes out.",
+      "install": "Install {version}",
+      "preparing": "Preparing {version}…",
+      "downloading": "Downloading {version}… {percent}%",
+      "downloading_mb": "Downloading {version}… {mb} MB",
+      "restart": "Restart to update",
+      "ready": "Version {version} is downloaded and checked. Restart Bounty Board to finish installing it.",
+      "install_failed": "Couldn't install version {version}: {error}",
+      "updated": "Updated to {version}",
+      "failed_install": "The update to {version} failed: {error}",
+      "problem": {
+        "unreachable": "the download didn't come through. Check the internet connection and try again.",
+        "damaged": "the download is damaged (checksum mismatch). Try again.",
+        "unsafe": "the download holds files that would land outside the app folder, so it wasn't unpacked.",
+        "no_exe": "the download doesn't contain bounty-board.exe.",
+        "disk": "Windows refused to save the download (no space, or no permission there).",
+        "not_writable": "can't update the app folder {folder}. Move Bounty Board to a folder you can write to, or update by hand.",
+        "busy": "the app folder was in use (is an Explorer window open inside it?), so the old version was kept.",
+        "copy": "the new files couldn't be copied, so the old version was put back.",
+        "start": "the update couldn't be started. The details are in the log.",
+        "cancelled": "the download stopped because the app was closing."
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "the One Piece site"
+      "official_site": "the One Piece site",
+      "releases": "GitHub"
     },
     "unreachable": "Couldn't reach {source}. Check the internet connection and try again in a while.",
     "layout": "{source} sent an answer the app doesn't understand; the site may have changed. The details are in the log.",

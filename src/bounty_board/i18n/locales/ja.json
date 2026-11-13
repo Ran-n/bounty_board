@@ -272,7 +272,12 @@
     "checked": "{ago}に確認",
     "some_failed": "一部のページで失敗",
     "venue_not_on_map": "この会場はまだ地図にありません。代わりに Google マップで開きます。",
-    "store_not_on_map": "この店舗は TCG+ に位置情報がありません。代わりに Google マップで開きます。"
+    "store_not_on_map": "この店舗は TCG+ に位置情報がありません。代わりに Google マップで開きます。",
+    "update_out": "バージョン {version} が公開されました",
+    "update_install": "{version} をインストール",
+    "update_downloading": "ダウンロード中… {percent}%",
+    "update_downloading_mb": "ダウンロード中… {mb} MB",
+    "update_restart": "再起動して更新"
   },
   "badge": {
     "today": "今日",
@@ -677,6 +682,43 @@
       "browser_default": "Windows の既定のブラウザー",
       "browser_missing": "選択したブラウザーはインストールされていません。リンクは Windows の既定のブラウザーで開きます。",
       "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。 通知をクリックすると常に Windows の既定のブラウザーで開きます。"
+    },
+    "updates": {
+      "title": "アップデート",
+      "check": "新しいバージョンを確認する",
+      "check_now": "今すぐ確認",
+      "version": "バージョン {version}",
+      "checking": "新しいバージョンを確認中…",
+      "not_checked": "まだ確認していません",
+      "up_to_date": "Bounty Board {version} は最新です ({ago}に確認)",
+      "out": "バージョン {version} が公開されました",
+      "out_skipped": "バージョン {version} が公開されました (スキップ済み)",
+      "skip": "このバージョンをスキップ",
+      "unskip": "スキップを取り消す",
+      "notes": "リリースノート",
+      "failed": "アップデートを確認できませんでした: {error}",
+      "note": "Bounty Board は起動時と1日1回、GitHub で新しいバージョンを確認します。スキップしたバージョンは、より新しいバージョンが出るまで表示されません。",
+      "install": "{version} をインストール",
+      "preparing": "{version} を準備中…",
+      "downloading": "{version} をダウンロード中… {percent}%",
+      "downloading_mb": "{version} をダウンロード中… {mb} MB",
+      "restart": "再起動して更新",
+      "ready": "バージョン {version} のダウンロードと確認が済みました。Bounty Board を再起動するとインストールが完了します。",
+      "install_failed": "バージョン {version} をインストールできませんでした: {error}",
+      "updated": "{version} に更新しました",
+      "failed_install": "{version} への更新に失敗しました: {error}",
+      "problem": {
+        "unreachable": "ダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。",
+        "damaged": "ダウンロードが壊れています (チェックサムが一致しません)。もう一度お試しください。",
+        "unsafe": "アプリのフォルダーの外に置かれるファイルが含まれているため、展開しませんでした。",
+        "no_exe": "ダウンロードに bounty-board.exe が含まれていません。",
+        "disk": "Windows がダウンロードの保存を拒否しました (空き容量がないか、そこへの権限がありません)。",
+        "not_writable": "アプリのフォルダー {folder} を更新できません。書き込めるフォルダーに Bounty Board を移すか、手動で更新してください。",
+        "busy": "アプリのフォルダーが使用中でした (中でエクスプローラーのウィンドウが開いていませんか?)。以前のバージョンのままです。",
+        "copy": "新しいファイルをコピーできなかったため、以前のバージョンに戻しました。",
+        "start": "更新を開始できませんでした。詳細はログにあります。",
+        "cancelled": "アプリが終了するため、ダウンロードを中止しました。"
+      }
     }
   },
   "entry": {
@@ -734,7 +776,8 @@
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
-      "official_site": "ONE PIECE 公式サイト"
+      "official_site": "ONE PIECE 公式サイト",
+      "releases": "GitHub"
     },
     "unreachable": "{source} に接続できませんでした。インターネット接続を確認し、しばらくしてからもう一度お試しください。",
     "layout": "{source} からの応答をアプリが理解できませんでした。サイトが変更された可能性があります。詳細はログにあります。",

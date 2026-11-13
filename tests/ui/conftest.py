@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/11/11 09:19:06.722413
+Revised: 2026/11/13 14:04:26.521088
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
@@ -24,8 +24,20 @@ from bounty_board.application.notification_setup import NotificationSetup
 from bounty_board.application.players import Players
 from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
+from bounty_board.application.updates import UpdateChecker, UpdateInstall
 from bounty_board.ui import background
-from tests.fakes import REG_URL, FakeAutostart, FakeBrowserCatalog, FakeChatFinder, FakeVault, page, regional
+from tests.fakes import (
+    REG_URL,
+    FakeAutostart,
+    FakeBrowserCatalog,
+    FakeChatFinder,
+    FakeReleaseFeed,
+    FakeUpdateDownloader,
+    FakeUpdateInstaller,
+    FakeVault,
+    page,
+    regional,
+)
 from tests.licence_fakes import licensed
 
 
@@ -101,7 +113,34 @@ def licence(clock):
 
 
 @pytest.fixture
-def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence):
+def release_feed():
+    return FakeReleaseFeed()
+
+
+@pytest.fixture
+def updates(release_feed, settings, clock):
+    """The new-version check, running 0.16.1 against a feed that offers 99.0.0 until a test says otherwise."""
+    return UpdateChecker(release_feed, settings, "0.16.1", clock)
+
+
+@pytest.fixture
+def downloader():
+    return FakeUpdateDownloader()
+
+
+@pytest.fixture
+def installer():
+    """Run from source unless a test gives it an app folder (``installer.app = ...``)."""
+    return FakeUpdateInstaller(None)
+
+
+@pytest.fixture
+def installs(downloader, installer, tmp_path):
+    return UpdateInstall(downloader, installer, tmp_path / "updates", "0.16.1")
+
+
+@pytest.fixture
+def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence, updates, installs):
     return AppServices(
         board=wired.board,
         scheduler=wired.scheduler,
@@ -121,6 +160,8 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence):
         diagnostics=Diagnostics(settings, uow, tmp_path / "logs", lambda: ["==== Bounty Board test started ===="]),
         licence=licence,
         licence_checks=LicenceChecks(licence),
+        updates=updates,
+        installs=installs,
         data_dir=tmp_path,
         log_dir=tmp_path / "logs",
         log_level_env=None,

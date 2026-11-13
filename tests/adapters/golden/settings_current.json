@@ -64,6 +64,10 @@
   "language": "es",
   "browser": "",
   "debug_log": false,
+  "updates": {
+    "check": false,
+    "skipped": "0.17.0"
+  },
   "view": {
     "tab": "map",
     "regionals": {

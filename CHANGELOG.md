@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/12 14:29:53.816804 )
+[//]: # (+ Revised: 	2026/11/13 15:40:30.530055 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a new-version notice: at every start and once a day the app asks GitHub for the latest release and, when it's newer, shows it at the top of the window and under Settings → Updates, with **Check now**, **Release notes** and **Skip this version** / **Don't skip** (the check can be switched off)
+- Added installing an update from inside the app from the zip: **Install** checks the app folder can be written, downloads the new version with its progress, checks its BLAKE3 checksum, then **Restart to update** closes the app cleanly, swaps the new version into its folder and starts it, which says "Updated to X.Y.Z" once
+- Added putting the old version back and starting it, with the reason shown, when the update swap fails (for example an Explorer window open inside the app folder)
 
 ### Changed
 
