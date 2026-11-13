@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/11/13 14:04:24.436476
+Revised: 2026/11/13 19:12:00.765889
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -50,6 +50,7 @@ from bounty_board.adapters.page_window import READ_PAGE_FLAG, run_reader
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, run_window
 from bounty_board.adapters.windows import socket_close, update_install
 from bounty_board.adapters.windows.icon import write_ico
+from bounty_board.adapters.windows.installed import RunningMark
 from bounty_board.adapters.windows.packaged import started_minimized, updated_from
 from bounty_board.adapters.windows.single_instance import SingleInstance
 from bounty_board.adapters.windows.tray import TrayIcon
@@ -78,6 +79,8 @@ def run() -> None:
     if not instance.acquire():
         instance.ask_existing_to_show()
         return
+    running = RunningMark()
+    running.hold()  # the installer asks for the app to be quit while this is held
     built = tray = None
     done = threading.Event()
 
@@ -92,6 +95,7 @@ def run() -> None:
         if built is not None:
             built.close()
         instance.release()
+        running.release()
         logger.info("Bounty Board stopped after %s", uptime(time.monotonic() - started))
 
     try:

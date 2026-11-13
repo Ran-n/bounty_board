@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.881868
-Revised: 2026/11/13 14:04:27.080423
+Revised: 2026/11/13 19:02:24.183764
 
 Whether a new version of the app is out: asked of the release feed at start and every 24 hours on the
 scheduler's thread (while the Check for new versions switch is on), and whenever the user presses Check now.
@@ -214,9 +214,19 @@ class UpdateInstall:
                 logger.info("install of %s asked while one is running: ignored", release.version)
                 return False
             self._set(InstallState(InstallPhase.CHECKING_FOLDER, str(release.version)))
-            self._thread = threading.Thread(target=self.prepare, args=(release,), name=DOWNLOAD_THREAD, daemon=True)
+            self._thread = threading.Thread(
+                target=self._prepare_safely, args=(release,), name=DOWNLOAD_THREAD, daemon=True
+            )
             self._thread.start()
         return True
+
+    def _prepare_safely(self, release: Release) -> None:
+        """``prepare`` on the download thread: a bug ends it as a failure the user can retry, never stuck busy."""
+        try:
+            self.prepare(release)
+        except Exception as ex:
+            logger.exception("preparing version %s stopped on an unexpected error", release.version)
+            self._fail(str(release.version), UpdateError(UpdateProblem.UNEXPECTED, f"{type(ex).__name__}: {ex}"))
 
     def prepare(self, release: Release) -> InstallState:
         """Check the app folder can be written, then download, check and unpack ``release`` (on the calling

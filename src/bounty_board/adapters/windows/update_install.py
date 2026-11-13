@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.718345
-Revised: 2026/11/13 14:04:26.908507
+Revised: 2026/11/13 19:12:00.836493
 
 Swapping the packaged app's folder for a new version's, which Windows can't do while the app runs: its
 executable and DLLs are locked. So the running app starts a helper and quits; the helper waits for it to be
@@ -15,6 +15,9 @@ runs with that folder as its working directory, so it holds nothing open in the 
 
 The new version is started through its ``bounty-board.exe``, which takes no arguments, so the version it
 replaced goes in ``UPDATED_ENV`` (read back by ``packaged.updated_from``).
+
+An app put there by the installer keeps its uninstaller, which lives beside the app folder, and has its
+new version recorded for Windows' list of installed apps (``installed.record_version``).
 
 Every failure puts the old folder back if it was moved, writes ``updates/result.json`` (read by
 ``UpdateInstall.last_result`` at the next start) and starts the old version: the user is never left
@@ -33,6 +36,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
+from bounty_board.adapters.windows.installed import record_version
 from bounty_board.adapters.windows.packaged import EXECUTABLE, PYTHON_LAUNCHER, UPDATED_ENV, host_executable
 from bounty_board.application.ports.updates import UpdateError, UpdateProblem
 
@@ -149,9 +153,11 @@ def finish(
     wait: Callable[[int, float], bool] = wait_for_exit,
     popen: Popen = subprocess.Popen,
     pause: Callable[[float], None] = time.sleep,
+    record: Callable[[Path, str], object] = record_version,
 ) -> int:
     """The helper's work: replace ``target`` with a copy of ``new`` once ``pid`` is gone, then start it. On any
-    failure the old folder is put back, ``result_file`` says why, and the old version starts. Its exit code."""
+    failure the old folder is put back, ``result_file`` says why, and the old version starts. Its exit code.
+    ``record`` tells Windows the installed version changed, when the app came from the installer."""
     version = new.parent.name
     logger.info("updating %s from %s to %s", target, old_version, version)
     previous = previous_folder(target)
@@ -168,6 +174,7 @@ def finish(
             shutil.copytree(new, target)
         except OSError as ex:
             raise UpdateError(UpdateProblem.COPY, f"copying {new} to {target}: {ex}") from ex
+        record(target, version)
         _launch(target / EXECUTABLE, clean_env(**{UPDATED_ENV: old_version}), popen)
     except (UpdateError, OSError) as ex:
         problem = ex.problem if isinstance(ex, UpdateError) else UpdateProblem.BUSY

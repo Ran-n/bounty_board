@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.803674
-Revised: 2026/11/13 14:04:26.978427
+Revised: 2026/11/13 19:02:24.314418
 
 Where the app learns about its own new versions, and how it downloads one and swaps it in.
 """
@@ -55,6 +55,8 @@ class UpdateProblem(StrEnum):
     """The update helper couldn't be started."""
     CANCELLED = "cancelled"
     """The app is shutting down: the download stopped."""
+    UNEXPECTED = "unexpected"
+    """A bug stopped the preparation (its traceback is in the log)."""
 
 
 class UpdateError(Exception):

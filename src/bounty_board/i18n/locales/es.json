@@ -717,7 +717,8 @@
         "busy": "la carpeta de la app estaba en uso (¿hay una ventana del Explorador abierta dentro?), así que se mantuvo la versión anterior.",
         "copy": "no se pudieron copiar los archivos nuevos, así que se restauró la versión anterior.",
         "start": "no se pudo iniciar la actualización. Los detalles están en el registro.",
-        "cancelled": "la descarga se detuvo porque la app se estaba cerrando."
+        "cancelled": "la descarga se detuvo porque la app se estaba cerrando.",
+        "unexpected": "un error inesperado lo detuvo. Los detalles están en el registro; inténtalo de nuevo."
       }
     }
   },

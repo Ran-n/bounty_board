@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:57.542529
-Revised: 2026/11/11 09:18:57.542529
+Revised: 2026/11/13 19:02:24.381647
 
 Clavren's application API over HTTPS (``../clavren/docs/api.md``, "Application API"). A plain ``http://``
 address is refused unless it is this computer, because the key travels in the activation.
@@ -46,5 +46,5 @@ class HttpLicenceServer:
         return ServerAnswer(
             status=response.status_code,
             body=parsed if isinstance(parsed, dict) else None,
-            retry_after=int(retry_after) if retry_after.isdigit() else None,
+            retry_after=int(retry_after) if retry_after.isascii() and retry_after.isdigit() else None,
         )

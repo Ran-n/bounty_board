@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/13 18:03:40.683196 )
+[//]: # (+ Revised: 	2026/11/13 19:12:01.313110 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,22 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a Windows installer to every release (`bounty-board-X.Y.Z-windows-setup.exe`, with its `.b3`): it installs for the current user with no administrator rights, in the app's seven languages, adds a Start menu entry and an optional desktop shortcut, asks for a running Bounty Board to be quit first, and uninstalls from Windows' Installed apps (the app, its shortcuts and its start at logon go; the saved data stays)
+- Added keeping the installed app's uninstaller and the version Windows lists for it right through updates from inside the app, which still come from the zip
+- Added `--installer-only` to `scripts/build_windows.py`, which now also compiles the installer with Inno Setup 6 (`installer/bounty-board.iss`)
+
+### Changed
+
+- Changed the README and user guide to install with the installer; the zip stays as the no-installer download
+
+### Fixed
+
+- Fixed an update install that hit an unexpected error staying on "Downloading…" until the app was restarted: it now fails with the reason, and **Install** can be pressed again
+- Fixed a release zip that Python can't unpack (a broken entry, an unsupported compression) stopping the install instead of being reported as a damaged download
+- Fixed a licence check crashing, instead of being refused or waiting, on a malformed token header or an unusual `Retry-After` header from the licence server
 
 ## [0.17.0] - 2026-11-13
 

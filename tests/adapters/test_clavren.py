@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:59.311762
-Revised: 2026/11/11 10:21:03.671738
+Revised: 2026/11/13 19:02:24.654460
 
 The Clavren adapters: Ed25519 tokens checked against the trusted keys, the licence file protected with the
 real Windows DPAPI, and the HTTPS API (through respx).
@@ -99,6 +99,15 @@ def _with_header(clavren, header: dict) -> str:
 def test_a_token_the_app_cant_run_on_is_refused(clavren, make, reason):
     with pytest.raises(TokenError, match=reason):
         clavren.crypto().verify_token(make(clavren), "bounty-board", NOW)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("kid", [["v1"], {"k": 1}, 1, None])
+def test_a_key_id_that_isnt_text_is_untrusted_not_a_crash(clavren, kid):
+    """A list or object as ``kid`` used to raise ``TypeError`` (unhashable) out of the dict lookup, which the
+    licence check doesn't expect from a token."""
+    with pytest.raises(TokenError, match="doesn't trust"):
+        clavren.crypto().verify_token(_with_header(clavren, {"alg": "EdDSA", "typ": "JWT", "kid": kid}), "x", NOW)
 
 
 # --- the licence file ----------------------------------------------------------------------------------------
@@ -216,6 +225,19 @@ def test_retry_after_is_read_in_seconds():
         server = HttpLicenceServer(http)
         assert server.post("/x", {}).retry_after == 90
         assert server.post("/y", {}).retry_after is None
+
+
+@pytest.mark.regression
+@respx.mock
+@pytest.mark.parametrize("header", ["²", "¹²"])
+def test_a_retry_after_of_digits_int_cant_read_is_none_not_a_crash(header):
+    """``"²".isdigit()`` is true but ``int("²")`` raises: a latin-1 header like that used to raise
+    ``ValueError`` out of the licence check."""
+    respx.post(f"{LICENCE_SERVER}/x").mock(
+        return_value=httpx.Response(429, headers={"Retry-After": header.encode("latin-1")})
+    )
+    with httpx.Client() as http:
+        assert HttpLicenceServer(http).post("/x", {}).retry_after is None
 
 
 @respx.mock

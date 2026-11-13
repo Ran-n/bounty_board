@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/13 18:03:40.328931 )
+[//]: # (+ Revised: 	2026/11/13 19:12:01.233269 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -83,16 +83,17 @@ A Windows tray app for players and the people who register them: it watches the 
 
 ## Download and install
 
-Bounty Board runs on Windows 10 and 11. It needs no installer: download the zip from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases) and [Codeberg](https://codeberg.org/ran-n/bounty_board/releases)), unzip it anywhere, for example in your Documents, and run `bounty-board.exe` inside.
+Bounty Board runs on Windows 10 and 11. Download the installer from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases) and [Codeberg](https://codeberg.org/ran-n/bounty_board/releases)) and run it: it installs for your Windows account only, asks for no administrator password, and adds Bounty Board to the Start menu. To remove it, use **Settings → Apps → Installed apps** in Windows.
 
 | File | What it is |
 |---|---|
-| `bounty-board-X.Y.Z-windows.zip` | **The app.** Pick this one. |
-| `….b3` | Its checksum, to check the download with [b3sum](https://github.com/BLAKE3-team/BLAKE3) (`b3sum -c`) |
+| `bounty-board-X.Y.Z-windows-setup.exe` | **The installer.** Pick this one. |
+| `bounty-board-X.Y.Z-windows.zip` | The same app with no installer: unzip it anywhere you can write to, for example in your Documents, and run `bounty-board.exe` inside |
+| `….b3` | Each file's checksum, to check the download with [b3sum](https://github.com/BLAKE3-team/BLAKE3) (`b3sum -c`) |
 | `bounty_board-X.Y.Z-py3-none-any.whl`, `bounty_board-X.Y.Z.tar.gz` | The Python package and the source, for developers |
 
 > [!NOTE]
-> The app isn't signed, so the first time you run it Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it. Unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay.
+> The app isn't signed, so the first time you run the installer (or the app from the zip) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the zip, unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
 
 ## Get started
 
@@ -182,10 +183,10 @@ uv run bounty-board              # open the window
 uv run bounty-board --minimized  # start hidden in the tray
 ```
 
-**Build it** into the Windows zip a release ships:
+**Build it** into the Windows installer and zip a release ships (the installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
 
 ```powershell
-uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows.zip and its .b3
+uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows-setup.exe, …-windows.zip and their .b3
 ```
 
 See [Packaging](docs/development.md#packaging) for what to check in the built app.

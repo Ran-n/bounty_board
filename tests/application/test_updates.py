@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.716601
-Revised: 2026/11/13 14:04:27.598486
+Revised: 2026/11/13 19:02:24.516125
 
 ``UpdateChecker``: when the automatic check is due, what it offers (following Skip live), and its failures kept
 in the status, logged, never raised. ``UpdateInstall``: the install's states, the helper started before the
@@ -244,6 +244,23 @@ def test_install_prepares_on_a_thread_of_its_own_and_only_once_at_a_time(install
     downloader.hold.set()
     installs._thread.join(5)
     assert installs.state.phase == InstallPhase.READY and len(downloader.calls) == 1
+
+
+@pytest.mark.regression
+def test_a_bug_on_the_download_thread_fails_the_install_instead_of_leaving_it_busy(installs, downloader, caplog):
+    """An exception other than ``UpdateError`` used to end the thread with the state still downloading, so
+    Install stayed greyed out ("Downloading…") until the app was restarted."""
+    downloader.error = KeyError("boom")
+    with caplog.at_level(logging.ERROR, LOGGER):
+        assert installs.install(release("0.17.0"))
+        installs._thread.join(5)
+    state = installs.state
+    assert state.phase == InstallPhase.FAILED and state.problem == UpdateProblem.UNEXPECTED and not state.busy
+    assert "unexpected error" in caplog.text and "KeyError" in caplog.text
+    downloader.error = None
+    assert installs.install(release("0.17.0"))  # it can be tried again at once
+    installs._thread.join(5)
+    assert installs.state.phase == InstallPhase.READY
 
 
 def test_stopping_ends_a_running_download(installs, downloader):

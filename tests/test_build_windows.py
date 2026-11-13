@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.261363
-Revised: 2026/11/11 17:39:31.836390
+Revised: 2026/11/13 19:12:01.015605
 
 ``scripts/build_windows.py``: the shipped interpreter matches the bundled
 Python, the zip holds the build folder with forward-slash names and a b3sum
-checksum, and the build group always leaves ``.venv`` again.
+checksum, the installer is compiled by Inno Setup from the same files with a
+checksum of its own, and the build group always leaves ``.venv`` again.
+(``tests/test_installer.py`` compiles and runs the real installer.)
 """
 
 import importlib.metadata
@@ -37,6 +39,20 @@ def fake_home(folder: Path) -> Path:
     folder.mkdir()
     (folder / "pythonw.exe").write_bytes(b"pythonw")
     return folder
+
+
+ISCC = Path("C:/inno/ISCC.exe")
+
+
+def is_compile(args) -> bool:
+    return args[0] == str(ISCC)
+
+
+def fake_compile(args) -> None:
+    """What Inno Setup does with the command: write the setup into the ``/O`` folder."""
+    out = Path(next(a[2:] for a in args if a.startswith("/O")))
+    version = next(a.split("=", 1)[1] for a in args if a.startswith("/DAppVersion="))
+    (out / f"bounty-board-{version}-windows-setup.exe").write_bytes(b"setup " + version.encode())
 
 
 def test_the_version_is_pyprojects():
@@ -94,10 +110,18 @@ def test_a_build_runs_flet_adds_the_launcher_syncs_and_packs(tmp_path, monkeypat
         runs.append((args, env and env.get("PYTHONIOENCODING")))
         if args == build_windows.FLET_BUILD:
             fake_build(tmp_path / "build" / "windows")
+        if is_compile(args):
+            fake_compile(args)
 
-    archive, checksum = build_windows.build(run, tmp_path)
-    assert runs == [(build_windows.FLET_BUILD, "utf-8"), (build_windows.SYNC, None)]
+    archive, checksum, setup, setup_checksum = build_windows.build(run, tmp_path, find_compiler=lambda: ISCC)
+    assert [r for r in runs if not is_compile(r[0])] == [
+        (build_windows.FLET_BUILD, "utf-8"),
+        (build_windows.SYNC, None),
+    ]
+    assert is_compile(runs[-1][0]), "the installer is compiled last, from the finished build"
     assert archive == tmp_path / "dist" / "bounty-board-1.2.3-windows.zip" and checksum.exists()
+    assert setup == tmp_path / "dist" / "bounty-board-1.2.3-windows-setup.exe"
+    assert setup_checksum.read_bytes() == f"{blake3.blake3(b'setup 1.2.3').hexdigest()}  {setup.name}\n".encode()
     with zipfile.ZipFile(archive) as bundle:
         assert bundle.read("pythonw.exe") == b"pythonw", "the 0.16.0 zip had none: no sign-in window could open"
 
@@ -112,8 +136,10 @@ def test_the_build_folder_keeps_only_flets_executable(tmp_path, monkeypatch):
     def run(args, cwd, check, env=None):
         if args == build_windows.FLET_BUILD:
             fake_build(tmp_path / "build" / "windows")
+        if is_compile(args):
+            fake_compile(args)
 
-    build_windows.build(run, tmp_path)
+    build_windows.build(run, tmp_path, find_compiler=lambda: ISCC)
     assert [path.name for path in (tmp_path / "build" / "windows").glob("*.exe")] == ["bounty-board.exe"]
 
 
@@ -128,24 +154,138 @@ def test_the_build_group_leaves_the_venv_even_when_the_launcher_is_refused(tmp_p
             fake_build(tmp_path / "build" / "windows")
 
     with pytest.raises(build_windows.BuildError):
-        build_windows.build(run, tmp_path)
+        build_windows.build(run, tmp_path, find_compiler=lambda: ISCC)
     assert runs == [build_windows.FLET_BUILD, build_windows.SYNC]
+
+
+def project(tmp_path, monkeypatch, version="1.2.3") -> None:
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n', encoding="utf-8")
+    monkeypatch.setattr(sys, "base_prefix", str(fake_home(tmp_path / "py")))
+    monkeypatch.setattr(sys, "version_info", (3, 12, 13, "final", 0))
+
+
+def test_a_missing_compiler_stops_the_build_before_flet_runs(tmp_path, monkeypatch):
+    project(tmp_path, monkeypatch)
+    runs = []
+
+    def missing():
+        raise build_windows.BuildError("ISCC.exe not found")
+
+    with pytest.raises(build_windows.BuildError, match="ISCC.exe not found"):
+        build_windows.build(lambda *a, **k: runs.append(a), tmp_path, find_compiler=missing)
+    assert runs == []
+
+
+def test_installer_only_packs_the_build_already_there_without_flet(tmp_path, monkeypatch):
+    project(tmp_path, monkeypatch)
+    fake_build(tmp_path / "build" / "windows")
+    runs = []
+
+    def run(args, cwd, check, env=None):
+        runs.append(args)
+        fake_compile(args)
+
+    built = build_windows.build(run, tmp_path, flet=False, find_compiler=lambda: ISCC)
+    assert len(runs) == 1 and is_compile(runs[0])
+    assert [path.name for path in built] == [
+        "bounty-board-1.2.3-windows.zip",
+        "bounty-board-1.2.3-windows.zip.b3",
+        "bounty-board-1.2.3-windows-setup.exe",
+        "bounty-board-1.2.3-windows-setup.exe.b3",
+    ]
+
+
+def test_the_compiler_gets_the_build_the_launcher_a_drawn_icon_and_the_version(tmp_path, monkeypatch):
+    project(tmp_path, monkeypatch)
+    fake_build(tmp_path / "build" / "windows")
+    seen = []
+
+    def run(args, cwd, check, env=None):
+        seen.append((args, cwd, check))
+        fake_compile(args)
+
+    build_windows.build(run, tmp_path, flet=False, find_compiler=lambda: ISCC)
+    [(args, cwd, check)] = seen
+    icon = tmp_path / "build" / "installer" / "bounty-board.ico"
+    assert args == [
+        str(ISCC),
+        "/Q",
+        "/DAppVersion=1.2.3",
+        f"/DBuildDir={tmp_path / 'build' / 'windows'}",
+        f"/DLauncher={tmp_path / 'py' / 'pythonw.exe'}",
+        f"/DIconFile={icon}",
+        f"/O{tmp_path / 'dist'}",
+        str(tmp_path / "installer" / "bounty-board.iss"),
+    ]
+    assert cwd == tmp_path and check is True
+    assert icon.read_bytes()[:4] == b"\x00\x00\x01\x00", "a real .ico, drawn by the app's own icon code"
+    assert not list((tmp_path / "build" / "windows").glob("*.ico")), "nothing is added to the build folder"
+
+
+def test_a_compile_that_writes_no_setup_is_a_failed_build_and_ships_no_old_one(tmp_path, monkeypatch):
+    project(tmp_path, monkeypatch)
+    fake_build(tmp_path / "build" / "windows")
+    stale = tmp_path / "dist" / "bounty-board-1.2.3-windows-setup.exe"
+    stale.parent.mkdir()
+    stale.write_bytes(b"from an earlier build")
+    with pytest.raises(build_windows.BuildError, match="Inno Setup did not write"):
+        build_windows.build(lambda *a, **k: None, tmp_path, flet=False, find_compiler=lambda: ISCC)
+    assert not stale.exists()
+
+
+def test_the_compiler_on_the_path_is_used(tmp_path):
+    found = build_windows.inno_compiler({}, lambda name: str(tmp_path / name))
+    assert found == tmp_path / "ISCC.exe"
+
+
+@pytest.mark.parametrize(
+    ("variable", "below"),
+    [
+        ("LOCALAPPDATA", "Programs/Inno Setup 6"),
+        ("ProgramFiles(x86)", "Inno Setup 6"),
+        ("ProgramFiles", "Inno Setup 6"),
+    ],
+)
+def test_the_compiler_is_found_where_inno_setup_installs_itself(tmp_path, variable, below):
+    folder = tmp_path / below
+    folder.mkdir(parents=True)
+    (folder / "ISCC.exe").write_bytes(b"MZ")
+    env = {"LOCALAPPDATA": str(tmp_path / "nothing here"), variable: str(tmp_path)}
+    assert build_windows.inno_compiler(env, lambda name: None) == folder / "ISCC.exe"
+
+
+def test_no_compiler_anywhere_says_how_to_get_one(tmp_path):
+    with pytest.raises(build_windows.BuildError, match="winget install JRSoftware.InnoSetup"):
+        build_windows.inno_compiler({"LOCALAPPDATA": str(tmp_path)}, lambda name: None)
+
+
+def test_the_real_environment_is_searched_by_default(monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    for name in build_windows.INNO_HOMES:
+        monkeypatch.setenv(name, str(tmp_path))
+    with pytest.raises(build_windows.BuildError, match="ISCC.exe not found"):
+        build_windows.inno_compiler()
 
 
 def test_main_reports_a_failed_step(monkeypatch, caplog):
     def failing(*_args, **_kwargs):
         raise subprocess.CalledProcessError(1, build_windows.FLET_BUILD)
 
-    monkeypatch.setattr(build_windows, "build", lambda: failing())
+    monkeypatch.setattr(build_windows, "build", lambda flet: failing())
     with caplog.at_level("ERROR", logger="build_windows"):
-        assert build_windows.main() == 1
+        assert build_windows.main([]) == 1
     assert "build failed" in caplog.text
 
 
 def test_main_names_what_it_built(tmp_path, monkeypatch, caplog):
     archive = tmp_path / "bounty-board-1.2.3-windows.zip"
     archive.write_bytes(b"zip")
-    monkeypatch.setattr(build_windows, "build", lambda: (archive, tmp_path / "x.b3"))
+    setup = tmp_path / "bounty-board-1.2.3-windows-setup.exe"
+    setup.write_bytes(b"setup")
+    asked = []
+    monkeypatch.setattr(build_windows, "build", lambda flet: asked.append(flet) or [archive, setup])
     with caplog.at_level("INFO", logger="build_windows"):
-        assert build_windows.main() == 0
+        assert build_windows.main([]) == 0
     assert "built bounty-board-1.2.3-windows.zip (3 bytes)" in caplog.text
+    assert "built bounty-board-1.2.3-windows-setup.exe (5 bytes)" in caplog.text
+    assert build_windows.main(["--installer-only"]) == 0 and asked == [True, False]

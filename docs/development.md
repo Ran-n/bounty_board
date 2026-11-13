@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/11/13 14:04:24.275300 )
+[//]: # (+ Revised: 	2026/11/13 19:12:01.469861 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Development
@@ -89,10 +89,22 @@ uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw
 `flet build` reads `[tool.flet]` in `pyproject.toml` and runs `src/main.py`, which starts the same app as `bounty-board`. The Flet command line lives in the `build` dependency group, which `uv sync` leaves out: installed, its click/rich/pygments made httpx load its own command line on every start, seconds of a cold start from a spinning disk.
 
 ```powershell
-uv run python scripts/build_windows.py   # → dist\bounty-board-<version>-windows.zip and its .b3
+uv run python scripts/build_windows.py   # → dist\bounty-board-<version>-windows.zip, …-windows-setup.exe and their .b3
+uv run python scripts/build_windows.py --installer-only   # the same from the build\windows already there, without the Flet build
 ```
 
-The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwise fails on the cp1252 console and stops the build), runs `uv sync` to take the build group back out of `.venv`, and zips `build\windows` plus `pythonw.exe` beside the executable, with its BLAKE3 checksum. That `pythonw.exe` goes into the zip only: a run from source (`uv run bounty-board`, the desktop tests) uses the last `.exe` in `build\windows` as its Flet window, so any other executable there makes it end at once.
+The installer is compiled by [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`; the script finds `ISCC.exe` on the `PATH` or where Inno Setup installs itself, and stops before the Flet build when there is none) from `installer\bounty-board.iss`, with the same files as the zip and an icon drawn by `adapters/windows/icon.py`. A release ships both: the zip is what the app downloads to update itself, so a release without it can't be installed from inside the app.
+
+- **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
+- **The app's files go in `<install folder>\app`, the uninstaller beside that folder.** An in-app update swaps the whole app folder (`update_install.finish`), which would take an uninstaller inside it along. For the same reason the old version is kept aside in `<install folder>\app.previous`, and both installing and uninstalling delete those two folders whole instead of file by file.
+- **`AppId`** is the same for every version (a new installer installs over the old one) and also names the registry entry Windows lists (`HKCU\…\Uninstall\{AppId}_is1`). After an in-app update the helper writes the new version there (`installed.record_version`); a copy from the zip has no entry and is left alone.
+- **`AppMutex`**: the running app holds a named mutex (`installed.RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on locked files. Second windows and the update helper don't hold it.
+- **Uninstalling** also deletes the start-at-logon Run value when it starts this copy, and never touches the data folder.
+- **Languages:** one per app locale; `tests/test_installer.py` fails when a locale is added without one. Galician is not shipped with Inno Setup: `installer\Galician.isl` is its unofficial translation from [jrsoftware/issrc](https://github.com/jrsoftware/issrc/tree/main/Files/Languages/Unofficial).
+
+`tests/test_installer.py` holds the script's names to the app's and, where Inno Setup is installed, compiles it around a stand-in build under test-only names and really installs, updates and uninstalls it (skipped without Inno Setup). After packaging, also run the real `…-windows-setup.exe` once: install, start from the Start menu, check **Sign in** opens its window, run the installer again while the app is in the tray (it must ask to quit it), then uninstall from Installed apps.
+
+The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwise fails on the cp1252 console and stops the build), runs `uv sync` to take the build group back out of `.venv`, zips `build\windows` plus `pythonw.exe` beside the executable, and compiles the installer from the same files, each with its BLAKE3 checksum. That `pythonw.exe` goes into the zip and the installer only: a run from source (`uv run bounty-board`, the desktop tests) uses the last `.exe` in `build\windows` as its Flet window, so any other executable there makes it end at once.
 
 The built app runs on the Python Flet bundles (3.12 with Flet 0.85, `python312.dll` in `build\windows`), not the one you develop on, so the project stays on that version: `requires-python`, `.python-version`, ruff's `target-version` and the CI images all say 3.12, and `tests/test_bundled_python.py` holds them and every source to it. A newer Flet with a newer Python moves all of them together. The build sets no `sys.frozen` and installs no package metadata: `adapters.windows.packaged` knows the packaged app by `bounty-board.exe` beside the bundled Python and reads its version from that executable's version resource, which `flet build` writes from `pyproject.toml`. Before shipping, start `build\windows\bounty-board.exe` and check that its log opens with the run header naming the version and "run from the packaged executable"; a start-up crash is written only to `%LOCALAPPDATA%\Ran#\Bounty Board\console.log`.
 

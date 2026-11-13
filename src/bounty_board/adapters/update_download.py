@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.593085
-Revised: 2026/11/13 14:04:26.833370
+Revised: 2026/11/13 19:02:24.250407
 
 Download a release's Windows zip, check it, unpack it: in that order, each step only once the one before it
 worked, with nothing partial left behind when one fails.
@@ -20,6 +20,7 @@ import logging
 import shutil
 import threading
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import blake3
@@ -38,6 +39,9 @@ CHUNK = 64 * 1024
 APP_FOLDER = "app"
 TIMEOUT = httpx.Timeout(30.0, read=60.0)
 HEX = frozenset("0123456789abcdef")
+UNREADABLE_ZIP = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+"""What ``zipfile`` raises for an archive it can't read: not a zip, a broken or cut-short entry, a compression
+method or an encryption it doesn't support."""
 
 
 class ZipDownloader:
@@ -138,9 +142,9 @@ def _unpack(archive: Path, folder: Path) -> Path:
     except UpdateError:
         _remove_tree(partial)
         raise
-    except (OSError, zipfile.BadZipFile) as ex:
+    except (OSError, *UNREADABLE_ZIP) as ex:
         _remove_tree(partial)
-        problem = UpdateProblem.DAMAGED if isinstance(ex, zipfile.BadZipFile) else UpdateProblem.DISK
+        problem = UpdateProblem.DAMAGED if isinstance(ex, UNREADABLE_ZIP) else UpdateProblem.DISK
         raise UpdateError(problem, f"unpacking {archive.name}: {ex}") from ex
     logger.info("unpacked into %s", folder)
     return folder

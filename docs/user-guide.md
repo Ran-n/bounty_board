@@ -1,14 +1,19 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/05 09:28:45.774894 )
-[//]: # (+ Revised: 	2026/11/13 14:04:24.358491 )
+[//]: # (+ Revised: 	2026/11/13 19:12:01.388225 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # User guide
 
 ## Running it
 
-Unzip `bounty-board-X.Y.Z-windows.zip` from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) anywhere and run `bounty-board.exe` (if Windows says **Windows protected your PC**, click **More info**, then **Run anyway**: the app isn't signed). To update, quit it from the tray and unzip the new version over the old folder; everything you saved stays, since it lives in the data folder (see [Your data](#your-data)).
+Run `bounty-board-X.Y.Z-windows-setup.exe` from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (if Windows says **Windows protected your PC**, click **More info**, then **Run anyway**: the app isn't signed), then start **Bounty Board** from the Start menu.
+
+- **The installer** speaks the app's languages, installs for your Windows account only (no administrator password) into `%LOCALAPPDATA%\Programs\Bounty Board` unless you pick another folder, adds a Start menu entry and, if you tick it, a desktop shortcut. If Bounty Board is running it asks you to quit it first (tray icon → **Quit**).
+- **A newer installer** run over an installed app replaces it; so does [updating from inside the app](#updating), which is the usual way.
+- **To uninstall**, use **Settings → Apps → Installed apps** in Windows. It removes the app, its shortcuts and its start at logon. Everything you saved stays, since it lives in the data folder (see [Your data](#your-data)); delete that folder too if you want nothing left.
+- **Without the installer:** unzip `bounty-board-X.Y.Z-windows.zip` anywhere you can write to and run `bounty-board.exe`. It's the same app, and it updates itself the same way.
 
 From the source (see [Run from source](../README.md#run-from-source)):
 
@@ -104,8 +109,8 @@ Players sharing an address (say, one family chat) get the alerts about any of th
 
 When a new version is out, the top of the window shows **Install X.Y.Z** (from the source code: **Version X.Y.Z is out**, which opens **Settings → Updates** with its release notes).
 
-1. **Install** first checks that Bounty Board can write to its own folder. If it can't (for example it was unzipped under `C:\Program Files`), it says so and downloads nothing: move the folder somewhere you can write to, such as your Documents, or update by hand.
-2. It downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. Closing the app stops the download.
+1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the zip was unzipped under `C:\Program Files`), it says so and downloads nothing: move the folder somewhere you can write to, such as your Documents, or update by hand.
+2. It downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. Closing the app stops the download. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again.
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
 4. **Restart to update** closes Bounty Board the usual way, puts the new version in its folder and starts it, which says **Updated to X.Y.Z** once. The old version is kept aside until then, and deleted afterwards.
 

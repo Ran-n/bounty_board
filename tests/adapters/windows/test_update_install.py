@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.631284
-Revised: 2026/11/13 14:04:27.526755
+Revised: 2026/11/13 19:12:01.161488
 
 The update helper's swap on real folders: the new version copied in and started, and every failure (the app
 not quitting, the folder held open, a copy cut halfway) putting the old version back untouched, recording why
@@ -53,11 +53,40 @@ def folders(tmp_path):
     return target, new, tmp_path / "data" / "updates" / "result.json"
 
 
-def run(folders, popen, wait=lambda pid, timeout: True, pauses=None):
+def run(folders, popen, wait=lambda pid, timeout: True, pauses=None, recorded=None):
     target, new, result = folders
     return ui.finish(
-        target, new, "0.16.1", 4242, result, wait=wait, popen=popen, pause=(pauses if pauses is not None else []).append
+        target,
+        new,
+        "0.16.1",
+        4242,
+        result,
+        wait=wait,
+        popen=popen,
+        pause=(pauses if pauses is not None else []).append,
+        record=lambda folder, version: (recorded if recorded is not None else []).append((folder, version)),
     )
+
+
+def test_a_swap_records_the_new_version_for_windows_before_starting_it(folders):
+    target, _new, _result = folders
+    recorded, popen = [], Popen()
+    assert run(folders, popen, recorded=recorded) == 0
+    assert recorded == [(target, "0.17.0")] and len(popen.starts) == 1
+
+
+def test_a_failed_swap_records_no_version(folders):
+    recorded = []
+    assert run(folders, Popen(), wait=lambda pid, timeout: False, recorded=recorded) == 1
+    assert recorded == []
+
+
+def test_the_helper_records_through_the_installers_registry_entry():
+    import inspect
+
+    from bounty_board.adapters.windows.installed import record_version
+
+    assert inspect.signature(ui.finish).parameters["record"].default is record_version
 
 
 def test_a_swap_puts_the_new_files_in_place_keeps_the_old_aside_and_starts_the_new_one(folders):

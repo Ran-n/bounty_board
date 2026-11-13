@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.541710
-Revised: 2026/11/13 14:04:27.450691
+Revised: 2026/11/13 19:02:24.584162
 
 ``ZipDownloader``: a release's zip streamed, checked against its BLAKE3 file and unpacked, in that order, with
 nothing partial left behind when any step fails (a cut download, a wrong checksum, zip slip, no executable,
@@ -13,6 +13,7 @@ import io
 import logging
 import threading
 import zipfile
+import zlib
 from pathlib import Path
 
 import blake3
@@ -151,6 +152,31 @@ def test_a_zip_without_the_executable_is_refused(downloader, target):
 @respx.mock
 def test_a_file_that_isnt_a_zip_is_damaged(downloader, target):
     serve(b"<html>error page</html>")
+    with pytest.raises(UpdateError) as raised:
+        downloader.download(RELEASE, target, lambda *_: None, threading.Event())
+    assert raised.value.problem == UpdateProblem.DAMAGED and nothing_but(target)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    "error",
+    [
+        zlib.error("invalid stored block lengths"),
+        EOFError(),
+        NotImplementedError("compression type 99"),
+        RuntimeError("encrypted"),
+    ],
+)
+@respx.mock
+def test_a_zip_zipfile_cant_read_is_damaged_not_a_crash(downloader, target, monkeypatch, error):
+    """``zipfile`` raises more than ``BadZipFile`` for an archive it can't read; those used to escape the downloader
+    and crash its thread with the install left stuck."""
+    serve(make_zip())
+
+    def broken(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(zipfile.ZipFile, "extract", broken)
     with pytest.raises(UpdateError) as raised:
         downloader.download(RELEASE, target, lambda *_: None, threading.Event())
     assert raised.value.problem == UpdateProblem.DAMAGED and nothing_but(target)

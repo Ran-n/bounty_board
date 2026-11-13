@@ -717,7 +717,8 @@
         "busy": "der App-Ordner war in Benutzung (ist darin ein Explorer-Fenster offen?), deshalb wurde die alte Version behalten.",
         "copy": "die neuen Dateien konnten nicht kopiert werden, deshalb wurde die alte Version wiederhergestellt.",
         "start": "das Update konnte nicht gestartet werden. Die Details stehen im Protokoll.",
-        "cancelled": "der Download wurde angehalten, weil die App beendet wurde."
+        "cancelled": "der Download wurde angehalten, weil die App beendet wurde.",
+        "unexpected": "ein unerwarteter Fehler hat es angehalten. Die Details stehen im Protokoll; versuch es noch einmal."
       }
     }
   },

@@ -717,7 +717,8 @@
         "busy": "le dossier de l'app était utilisé (une fenêtre de l'Explorateur y est-elle ouverte ?), l'ancienne version a donc été conservée.",
         "copy": "les nouveaux fichiers n'ont pas pu être copiés, l'ancienne version a donc été remise en place.",
         "start": "la mise à jour n'a pas pu démarrer. Les détails sont dans le journal.",
-        "cancelled": "le téléchargement s'est arrêté car l'app se fermait."
+        "cancelled": "le téléchargement s'est arrêté car l'app se fermait.",
+        "unexpected": "une erreur inattendue l'a arrêté. Les détails sont dans le journal ; réessaie."
       }
     }
   },

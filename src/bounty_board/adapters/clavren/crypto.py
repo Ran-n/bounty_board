@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:56.875569
-Revised: 2026/11/11 09:18:56.875569
+Revised: 2026/11/13 19:02:24.448391
 
 Ed25519 for the device key and Clavren's tokens (JWTs signed ``EdDSA``), BLAKE3 for the device hash.
 
@@ -60,7 +60,8 @@ class Ed25519Crypto:
         header = _json(header_part)
         if header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
             raise TokenError("the token is malformed")
-        key = self._trusted.get(header.get("kid"))
+        kid = header.get("kid")
+        key = self._trusted.get(kid) if isinstance(kid, str) else None
         if key is None:
             raise TokenError("the token was signed with a key this app doesn't trust")
         signature = b64decode(signature_part)

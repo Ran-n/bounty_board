@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/11/13 14:04:26.445589
+Revised: 2026/11/13 19:12:01.090688
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
@@ -52,6 +52,17 @@ class _Recorder:
             def release(self):
                 calls.append(("release",))
 
+        self.running: list[str] = []
+        running = self.running
+
+        class Mark:
+            def hold(self):
+                running.append("hold")
+                return True
+
+            def release(self):
+                running.append("release")
+
         class Tray:
             def __init__(self, on_open, on_check, on_quit):
                 calls.append(("tray",))
@@ -99,6 +110,7 @@ class _Recorder:
         monkeypatch.setattr(main.crash_hooks, "install", lambda: calls.append(("crash hooks",)))
         monkeypatch.setattr(main, "log_run_header", lambda *a: calls.append(("header",)))
         monkeypatch.setattr(main, "SingleInstance", Instance)
+        monkeypatch.setattr(main, "RunningMark", Mark)
         monkeypatch.setattr(main.container, "build", lambda *a: calls.append(("build",)) or built)
         monkeypatch.setattr(main, "write_ico", lambda path: path)
         monkeypatch.setattr(main, "DesktopApp", App)
@@ -343,3 +355,23 @@ def test_the_window_releases_everything_before_it_closes_and_only_once(monkeypat
     calls = rec.run(monkeypatch, tmp_path)
     assert calls[-4:] == ["released by the window", *STOPPED]
     assert calls.count("close") == 1 and calls.count("release") == 1
+
+
+def test_the_installers_running_mark_is_held_from_start_to_stop(monkeypatch, tmp_path):
+    rec = _Recorder(monkeypatch)
+    rec.run(monkeypatch, tmp_path)
+    assert rec.running == ["hold", "release"]
+
+
+def test_a_second_launch_never_holds_the_running_mark(monkeypatch, tmp_path):
+    rec = _Recorder(monkeypatch, first=False)
+    rec.run(monkeypatch, tmp_path)
+    assert rec.running == [] and ("show existing",) in rec.calls
+
+
+@pytest.mark.parametrize("flag", ["--tcg-plus-sign-in", "--read-page"])
+def test_a_second_window_never_holds_the_running_mark(monkeypatch, tmp_path, flag):
+    rec = _Recorder(monkeypatch)
+    with pytest.raises(SystemExit):
+        rec.run(monkeypatch, tmp_path, flag)
+    assert rec.running == []
