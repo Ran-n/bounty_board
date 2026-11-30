@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
 ### Added
 
 - Added arming a player's chip on a store event that hasn't opened yet: the app enters them the second registration opens, by TCG+'s own clock, and an AUTO-ENTRY alert says how it went
