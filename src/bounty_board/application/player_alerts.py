@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:06:20.397866
-Revised: 2026/11/11 17:09:34.950209
+Revised: 2026/11/21 18:34:23.526905
 
 Use case: send each player the alerts about their own events, at their own
 address (``Player.contacts``), through the email account and Telegram bot set
@@ -10,7 +10,8 @@ up in settings.
 
 A player's events are the tournaments they're marked as going to and the store
 events they're entered in on TCG+ (as last read; not read yet counts as not
-entered). Each address gets its alerts as the main channels do (one message
+entered); an automatic entry's result also goes to every player it names.
+Each address gets its alerts as the main channels do (one message
 per batch, or one per alert on Telegram): players sharing an address (a
 family's chat) get the alerts about any of their events once, and an address
 that is also the main
@@ -74,7 +75,7 @@ class PlayerAlerts:
         sent: list[BatchDelivery] = []
         for outcome in sends:
             if outcome.error is None:
-                sent += outcome.value
+                sent += outcome.result()
                 continue
             recipient = outcome.item
             logger.error("%s delivery failed", recipient.label, exc_info=outcome.error)
@@ -131,7 +132,13 @@ class PlayerAlerts:
     def _concerns(self, player: Player, alert: Alert, going: dict[int, frozenset[int]]) -> bool:
         if alert.regional_id is not None and player.id in going.get(alert.regional_id, frozenset()):
             return True
-        return alert.store_event_id is not None and self._entries.entered(player.id, alert.store_event_id) is True
+        if player.id in alert.player_ids:  # armed for the event: how their automatic entry went
+            return True
+        return (
+            alert.store_event_id is not None
+            and player.id is not None
+            and self._entries.entered(player.id, alert.store_event_id) is True
+        )
 
 
 @dataclass(slots=True)

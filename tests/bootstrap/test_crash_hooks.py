@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.464068
-Revised: 2026/11/01 17:05:22.042270
+Revised: 2026/11/15 00:18:17.477522
 
 Crash hooks: exceptions escaping threads, the main program, finalisers and
 the window's event loop are logged with their traceback, then passed on.
@@ -74,12 +74,13 @@ def test_asyncio_handler_logs_a_failed_task(caplog, monkeypatch):
     try:
         crash_hooks.install_asyncio(loop)
         handler = loop.get_exception_handler()
-        monkeypatch.setattr(loop, "default_exception_handler", lambda context: None)
-        with caplog.at_level("ERROR", logger="bounty_board.crash"):
+        with caplog.at_level("ERROR"):
             handler(loop, {"message": "Task exception was never retrieved", "exception": RuntimeError("lost")})
             handler(loop, {"message": "only a message"})
         assert "Task exception was never retrieved" in caplog.text and "lost" in caplog.text
         assert "only a message" in caplog.text and caplog.records[1].exc_info is None
+        # once each, on the app's logger: the loop's own handler used to log every failure a second time
+        assert [r.name for r in caplog.records] == ["bounty_board.crash", "bounty_board.crash"]
     finally:
         loop.close()
 

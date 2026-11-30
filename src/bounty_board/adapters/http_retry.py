@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:20.467780
-Revised: 2026/11/13 14:04:24.594398
+Revised: 2026/11/15 00:17:35.383659
 
 A second and third try for reads that failed for a moment, in one place for every adapter that fetches pages.
 

@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.593918
-Revised: 2026/10/10 00:12:52.145596
+Revised: 2026/11/15 00:17:37.474587
 
 Persistence for sent notifications and their per-channel delivery results.
 """
 
 import datetime as dt
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from bounty_board.adapters.sqlite.tables import DeliveryRow, NotificationRow
@@ -94,5 +94,5 @@ class SqlNotificationLog:
         return self._s.scalar(select(func.count()).where(NotificationRow.read_at.is_(None))) or 0
 
     def mark_all_read(self, now: dt.datetime) -> int:
-        result = self._s.execute(update(NotificationRow).where(NotificationRow.read_at.is_(None)).values(read_at=now))
-        return result.rowcount or 0
+        # Query.update returns the matched row count in its stubs; Session.execute only gives a Result, with no rowcount
+        return self._s.query(NotificationRow).where(NotificationRow.read_at.is_(None)).update({"read_at": now})

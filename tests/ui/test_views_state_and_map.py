@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.828162
-Revised: 2026/11/02 08:41:11.582015
+Revised: 2026/11/15 00:19:06.883073
 
 Remembered filters and tab, the price editor and prizes on cards, the map
 (pins, panel, region chips, focus, tiles) and the close-to-tray switch.
@@ -721,10 +721,10 @@ def test_a_past_tournament_is_a_removed_coloured_pin_with_no_countdown_badge(fak
 def test_closing_the_players_strip_on_the_map_panel_remembers_it_closed(fake_page, services, seeded):
     view = MapView(fake_page, services)
     regional_id = organizer(services, "Soon").id
-    view._show_players(regional_id, True)
-    assert regional_id in view._players_open
-    view._show_players(regional_id, False)
-    assert regional_id not in view._players_open
+    view._panels.show_players(regional_id, True)
+    assert regional_id in view._panels.players
+    view._panels.show_players(regional_id, False)
+    assert regional_id not in view._panels.players
 
 
 def test_the_all_chip_selects_every_region_then_clears_them(fake_page, services, seeded):

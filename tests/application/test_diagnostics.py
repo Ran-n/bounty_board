@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.624090
-Revised: 2026/10/10 15:35:13.624090
+Revised: 2026/11/15 00:18:13.846634
 
 The diagnostics zip, on a real SQLite database: logs, about.txt and masked
 settings only, no rows of personal data, and one unreadable log never loses
@@ -41,6 +41,7 @@ def diagnostics(settings, uow, log_dir) -> Diagnostics:
 def _personal(s: Settings) -> None:
     s.email.sender, s.email.recipient, s.telegram.chat_id = "me@example.com", "you@example.com", "12345"
     s.home.label, s.home.latitude, s.home.longitude = "Rúa do Príncipe, Vigo", 42.23, -8.72
+    s.view.map.center_latitude, s.view.map.center_longitude = 42.2, -8.7
 
 
 def _zip(path: Path) -> dict[str, bytes]:

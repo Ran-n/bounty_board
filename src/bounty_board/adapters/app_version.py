@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:05:33.942347
-Revised: 2026/11/13 14:04:26.676906
+Revised: 2026/11/15 00:17:32.885322
 
 The running app's version as text, and any installed package's, in one place: the User-Agents, the run header,
 the licence server and the update check all read it here, so a missing version shows as ``unknown`` the same

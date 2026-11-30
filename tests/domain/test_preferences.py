@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.048077
-Revised: 2026/10/19 13:05:16.366735
+Revised: 2026/11/15 02:47:42.763756
 """
 
 import pytest
 
-from bounty_board.domain.preferences import Settings, from_dict, to_dict
+from bounty_board.domain.preferences import HomeLocation, Settings, from_dict, to_dict
 
 
 def test_defaults():
@@ -65,6 +65,13 @@ def test_home_is_set():
     assert not s.home.is_set
     s.home.latitude, s.home.longitude = 0.0, 0.0
     assert s.home.is_set
+
+
+def test_home_point_needs_both_coordinates():
+    home = HomeLocation(latitude=None, longitude=2.0)
+    assert home.point is None and not home.is_set
+    home.latitude = 1.5
+    assert home.point == (1.5, 2.0) and home.is_set
 
 
 def test_view_state_defaults():

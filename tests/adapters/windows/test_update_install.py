@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.631284
-Revised: 2026/11/13 19:12:01.161488
+Revised: 2026/11/15 00:36:50.786826
 
 The update helper's swap on real folders: the new version copied in and started, and every failure (the app
 not quitting, the folder held open, a copy cut halfway) putting the old version back untouched, recording why
 and starting it. Plus the helper's own start: the new version's Python, told to run from its own folder.
 """
 
+import ctypes
 import json
 import os
 import shutil
@@ -314,10 +315,37 @@ def test_the_old_folder_keeps_working_after_a_real_copy(folders):
     shutil.rmtree(ui.previous_folder(target))
 
 
-def test_a_process_windows_wont_let_us_watch_is_not_counted_as_gone(caplog):
-    """PID 4 is the System process: opening it is refused, which says nothing about it having ended."""
+def test_the_system_process_is_never_counted_as_gone():
+    """PID 4 is the System process: refused to a plain account, watched (and still running) by an administrator."""
     assert not ui.wait_for_exit(4, 0.1)
-    assert "could not watch process 4" in caplog.text
+
+
+class RefusingKernel:
+    """A kernel32 whose OpenProcess is refused with "access denied", as Windows answers for a protected process."""
+
+    ACCESS_DENIED = 5
+
+    def __init__(self, *args, **kwargs) -> None:
+        def refuse(access: int, inherit: bool, pid: int) -> int:
+            ctypes.set_last_error(self.ACCESS_DENIED)
+            return 0
+
+        def never(*args) -> int:
+            raise AssertionError("no handle was opened, so nothing to wait for or close")
+
+        def never_closed(*args) -> int:
+            raise AssertionError("no handle was opened, so nothing to close")
+
+        # plain functions, as the code sets argtypes and restype on them like on the real ones
+        self.OpenProcess, self.WaitForSingleObject, self.CloseHandle = refuse, never, never_closed
+
+
+@pytest.mark.regression
+def test_a_process_windows_wont_let_us_watch_is_not_counted_as_gone(caplog):
+    """Being refused says nothing about the process having ended. The test asked the real System process, which an
+    administrator (GitHub's runner) is allowed to open, so there it failed."""
+    assert not ui.wait_for_exit(4, 0.1, load=RefusingKernel)
+    assert "could not watch process 4 (error 5)" in caplog.text
 
 
 def test_a_failure_that_cant_be_recorded_is_logged(folders, monkeypatch, caplog):

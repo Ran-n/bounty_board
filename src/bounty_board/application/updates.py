@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.881868
-Revised: 2026/11/13 19:02:24.183764
+Revised: 2026/11/23 08:01:43.222505
 
 Whether a new version of the app is out: asked of the release feed at start and every 24 hours on the
 scheduler's thread (while the Check for new versions switch is on), and whenever the user presses Check now.
@@ -39,7 +39,7 @@ from bounty_board.application.ports.updates import (
     UpdateInstaller,
     UpdateProblem,
 )
-from bounty_board.domain.updates import Release, Version, update_to_offer, version_or_none
+from bounty_board.domain.updates import Release, ReleaseState, Version, release_state, version_or_none
 
 logger = logging.getLogger("bounty_board.application.updates")
 
@@ -60,11 +60,13 @@ class UpdateStatus:
     """The latest release is newer than the running one (offered, or skipped)."""
     checking: bool = False
     """A check is running now."""
+    no_build: Release | None = None
+    """The latest release is newer, but has no signed build to install (zip, ``.b3`` or signature missing)."""
 
     @property
     def skipped(self) -> bool:
         """The latest release is newer than the running one, but the user skipped it."""
-        return self.newer and self.offered is None
+        return self.newer and self.offered is None and self.no_build is None
 
 
 class UpdateChecker:
@@ -87,9 +89,11 @@ class UpdateChecker:
     @property
     def status(self) -> UpdateStatus:
         latest = self._latest
-        offered = update_to_offer(self._current, latest, self._settings.current.updates.skipped) if latest else None
+        state = release_state(self._current, latest, self._settings.current.updates.skipped) if latest else None
+        offered = latest if state is ReleaseState.AVAILABLE else None
+        no_build = latest if state is ReleaseState.NO_BUILD else None
         newer = latest is not None and self._is_newer(latest)
-        return UpdateStatus(offered, latest, self._checked_at, self._error, newer, self._checking)
+        return UpdateStatus(offered, latest, self._checked_at, self._error, newer, self._checking, no_build)
 
     def _is_newer(self, release: Release) -> bool:
         return self._current is None or release.version > self._current
@@ -123,6 +127,8 @@ class UpdateChecker:
         elif latest.version not in self._announced:
             self._announced.add(latest.version)
             logger.info("version %s is out (running %s)", latest.version, self.current_version)
+            if not latest.installable:
+                logger.info("release %s has no signed build yet: not offered", latest.version)
 
 
 DOWNLOAD_THREAD = "bounty-board-update-download"
@@ -293,7 +299,7 @@ class UpdateInstall:
         stale = [self._installer.leftover()]
         try:
             if self._dir.is_dir():
-                stale += [d for d in self._dir.iterdir() if d.is_dir() and not self._is_newer(d.name)]
+                stale += [d for d in self._dir.iterdir() if d.is_dir() and self._is_spent(d.name)]
         except OSError as ex:
             logger.warning("could not list %s: %s", self._dir, ex)
         for folder in stale:
@@ -314,6 +320,11 @@ class UpdateInstall:
             thread.join(10)
             if thread.is_alive():
                 logger.error("the update download did not stop within 10 s")
+
+    def _is_spent(self, name: str) -> bool:
+        """Whether a folder is a prepared version no newer than this one; anything not named as a version was
+        not put there by an update and is left alone."""
+        return version_or_none(name) is not None and not self._is_newer(name)
 
     def _is_newer(self, name: str) -> bool:
         version = version_or_none(name)

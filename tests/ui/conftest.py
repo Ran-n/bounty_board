@@ -2,21 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.117051
-Revised: 2026/11/13 14:04:26.521088
+Revised: 2026/11/21 19:17:22.867401
 
 Real Flet control trees built against a fake Page, with real use cases on a
 real SQLite database underneath.
 """
 
+import asyncio
 import json
+import os
+import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
 
 from bounty_board import i18n
+from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
+from bounty_board.application.auto_entries import AutoEntries
+from bounty_board.application.auto_entry_rules import AutoEntryRules
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.diagnostics import Diagnostics
 from bounty_board.application.licence import LicenceChecks
@@ -26,6 +33,7 @@ from bounty_board.application.services import AppServices
 from bounty_board.application.startup import StartAtLogon
 from bounty_board.application.updates import UpdateChecker, UpdateInstall
 from bounty_board.ui import background
+from bounty_board.ui.loader import LOAD_THREAD
 from tests.fakes import (
     REG_URL,
     FakeAutostart,
@@ -41,6 +49,24 @@ from tests.fakes import (
 from tests.licence_fakes import licensed
 
 
+def run_now(task) -> None:
+    """Run a page task to its end, as the window's loop would. Each one runs on a helper thread of its own, since a
+    task may hand over another (a copy, a link) and asyncio cannot nest. An error the task raised is raised here."""
+    errors: list[BaseException] = []
+
+    def go() -> None:
+        try:
+            asyncio.run(task())
+        except BaseException as ex:  # handed back to the caller, which is what a failing run_task would do
+            errors.append(ex)
+
+    thread = threading.Thread(target=go, name="page-task", daemon=True)
+    thread.start()
+    thread.join()
+    if errors:
+        raise errors[0]
+
+
 @pytest.fixture
 def fake_page():
     return SimpleNamespace(
@@ -48,16 +74,63 @@ def fake_page():
         show_dialog=MagicMock(),
         pop_dialog=MagicMock(),
         run_task=MagicMock(),
-        launch_url=MagicMock(),
+        launch_url=AsyncMock(),
         platform_brightness=ft.Brightness.DARK,
         window=SimpleNamespace(left=100.0, top=50.0, width=1200.0, height=900.0),
     )
 
 
+OFF_LOOP = threading.local()
+"""``on`` is set while work that a worker would run is run where the test is (see ``run_off_loop``)."""
+UI_SOURCE = os.path.normcase(str(Path(__file__).resolve().parents[2] / "src" / "bounty_board" / "ui")) + os.sep
+
+
+def run_off_loop(work):
+    """Run ``work`` as a worker thread would, on this thread: database reads are then allowed (they are not the
+    event loop's), and the loop guard below knows it."""
+    previous = getattr(OFF_LOOP, "on", False)
+    OFF_LOOP.on = True
+    try:
+        return work()
+    finally:
+        OFF_LOOP.on = previous
+
+
+def assert_not_on_loop(what: str) -> None:
+    """Fail when ``what`` (a database read or write) runs on the event loop on behalf of a UI module: on the main
+    thread outside a worker, with a module under ``src/bounty_board/ui`` on the stack. Test code may use the
+    database freely, as may the application layer on a worker."""
+    if getattr(OFF_LOOP, "on", False) or threading.current_thread() is not threading.main_thread():
+        return
+    frame = sys._getframe(1)
+    while frame is not None:
+        if os.path.normcase(frame.f_code.co_filename).startswith(UI_SOURCE):
+            raise AssertionError(f"{what} on the event loop, from {frame.f_code.co_filename}:{frame.f_lineno}")
+        frame = frame.f_back
+
+
+class GuardedUnitOfWork:
+    """The unit-of-work factory, refusing to open one for the UI on the event loop (the owner's rule: the UI never
+    waits on the database)."""
+
+    def __init__(self, inner: SqlUnitOfWorkFactory) -> None:
+        self._inner = inner
+
+    def __call__(self):
+        assert_not_on_loop("a database unit of work was opened")
+        return self._inner()
+
+
+@pytest.fixture
+def uow(engine):
+    """Every view's database access is guarded: a read or write from the event loop fails the test."""
+    return GuardedUnitOfWork(SqlUnitOfWorkFactory(engine))
+
+
 @pytest.fixture(autouse=True)
 def inline_workers(monkeypatch):
     """Work handed off the UI thread runs where it is asked, and its outcome is shown at once."""
-    monkeypatch.setattr(background, "_start", lambda name, target: target())
+    monkeypatch.setattr(background, "_start", lambda name, target: run_off_loop(target))
     monkeypatch.setattr(background, "_deliver", lambda page, name, show: show())
 
 
@@ -66,40 +139,67 @@ REAL_START, REAL_DELIVER = background._start, background._deliver
 
 
 @pytest.fixture
-def real_delivery(monkeypatch):
+def real_delivery(monkeypatch, fake_page):
     """Outcomes go through the page's ``run_task`` again (work itself still runs inline)."""
     monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+    fake_page.run_task.side_effect = run_now
 
 
 @pytest.fixture
-def real_threads(monkeypatch):
-    """Background work on real named threads again (for tests that join them or count them)."""
-    monkeypatch.setattr(background, "_start", REAL_START)
+def real_threads(monkeypatch, fake_page):
+    """Background work on real named threads again (for tests that join them or count them). A view's own reads
+    still run where asked: they are quick, and the view is filled as soon as it is shown."""
+    monkeypatch.setattr(
+        background,
+        "_start",
+        lambda name, target: run_off_loop(target) if name == LOAD_THREAD else REAL_START(name, target),
+    )
     monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+    fake_page.run_task.side_effect = run_now
 
 
 @pytest.fixture
-def window_threads(monkeypatch):
+def window_threads(monkeypatch, fake_page):
     """Only the work that waits for a TCG+ window runs on a real thread (the test releases it); the rest runs
     where it is asked. Outcomes go through the page's ``run_task``."""
     monkeypatch.setattr(background, "_deliver", REAL_DELIVER)
+    fake_page.run_task.side_effect = run_now
     monkeypatch.setattr(
-        background, "_start", lambda name, target: REAL_START(name, target) if "window" in name else target()
+        background,
+        "_start",
+        lambda name, target: REAL_START(name, target) if "window" in name else run_off_loop(target),
     )
 
 
-@pytest.fixture
-def held_work(monkeypatch):
-    """Background work waiting for the test to run it: ``held_work.run()`` finishes everything started."""
+def _held(monkeypatch, holds):
+    """Work whose ``holds(name)`` is true waits in a queue for the test to run it (``queue.run()`` finishes
+    everything started); the rest runs where it is asked, as ``inline_workers`` does."""
 
     class Held(list):
         def run(self) -> None:
             while self:
-                self.pop(0)[1]()
+                run_off_loop(self.pop(0)[1])
 
     queue = Held()
-    monkeypatch.setattr(background, "_start", lambda name, target: queue.append((name, target)))
+    monkeypatch.setattr(
+        background,
+        "_start",
+        lambda name, target: queue.append((name, target)) if holds(name) else run_off_loop(target),
+    )
     return queue
+
+
+@pytest.fixture
+def held_work(monkeypatch):
+    """Background work other than a view's own reads (a TCG+ request, a details read, a save) waits for the test;
+    the reads a view makes run where asked, so its list is filled as soon as it is shown."""
+    return _held(monkeypatch, lambda name: name != LOAD_THREAD)
+
+
+@pytest.fixture
+def held_loads(monkeypatch):
+    """A view's own reads wait for the test, the rest runs where asked (for the loader's own tests)."""
+    return _held(monkeypatch, lambda name: name == LOAD_THREAD)
 
 
 @pytest.fixture
@@ -141,6 +241,7 @@ def installs(downloader, installer, tmp_path):
 
 @pytest.fixture
 def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence, updates, installs):
+    auto = AutoEntries(uow, wired.entries, wired.dispatcher, clock)
     return AppServices(
         board=wired.board,
         scheduler=wired.scheduler,
@@ -154,6 +255,8 @@ def services(wired, settings, tmp_path, uow, clock, browser_catalog, licence, up
         products=wired.products,
         product_pictures=wired.product_pictures,
         entries=wired.entries,
+        auto_entries=auto,
+        auto_entry_rules=AutoEntryRules(uow, wired.entries, auto.arm, auto.rules_due, settings, clock),
         notification_setup=NotificationSetup(wired.dispatcher, FakeVault(), FakeChatFinder("5")),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(browser_catalog, settings),

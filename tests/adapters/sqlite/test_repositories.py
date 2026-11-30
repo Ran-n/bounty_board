@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.969912
-Revised: 2026/11/01 17:05:19.330280
+Revised: 2026/11/15 00:18:05.874027
 
 SQLite repositories against a real migrated database.
 """
@@ -11,7 +11,7 @@ import datetime as dt
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from bounty_board.adapters.sqlite.db import make_engine, migrate
@@ -789,3 +789,40 @@ def test_leaving_a_unit_of_work_twice_is_harmless(uow):
     with work:
         pass
     work.__exit__(None, None, None)
+
+
+def _statements(engine, run) -> list[str]:
+    """Every SQL statement ``run`` sends, lower-cased."""
+    seen: list[str] = []
+
+    def record(_conn, _cursor, statement, *_rest):
+        seen.append(statement.lower())
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        run()
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    return seen
+
+
+def test_tags_that_did_not_change_are_not_written_again(uow, engine):
+    """Every sync deleted and re-inserted the tags of every product it matched, some two hundred a day."""
+    tagged = product(tags=("PREMIUM BANDAI", "Official Shops Exclusive"))
+    _product_diff(uow, tagged)
+    same = _statements(engine, lambda: _product_diff(uow, tagged, now=T1))
+    assert not [s for s in same if "product_tag" in s and s.startswith(("delete", "insert"))]
+    changed = _statements(engine, lambda: _product_diff(uow, replace(tagged, tags=("PREMIUM BANDAI",)), now=T1))
+    assert [s for s in changed if "product_tag" in s and s.startswith("delete")]
+    assert _product_diff(uow, replace(tagged, tags=("PREMIUM BANDAI",)), now=T1)[0].product.tags == ("PREMIUM BANDAI",)
+
+
+def test_a_store_with_many_events_is_written_once_per_sync(uow, engine):
+    """Each event merged its store row: one read of the same store per event."""
+    events = [store_event(number) for number in range(1, 9)]  # all at store 7
+    sent = _statements(engine, lambda: _store_diff(uow, *events))
+    store_writes = [s for s in sent if s.startswith("insert into store ") or s.startswith("update store ")]
+    store_reads = [s for s in sent if s.startswith("select") and "from store\n" in s + "\n" and "store_event" not in s]
+    assert len(store_writes) == 1 and len(store_reads) <= 1
+    with uow() as u:
+        assert u.store_events.store_names() == {7: "Dragon Cards"} and len(u.store_events.stored()) == 8

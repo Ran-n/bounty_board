@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 15:48:40.948220
-Revised: 2026/11/09 10:39:33.695372
+Revised: 2026/11/15 02:47:42.107005
 
 One product's page on the Products tab, opened by clicking its tile: a big
 picture with a thumbnail per picture on the product's own page (click one to
 show it big, or go round them with the ‹ › on the big one or the arrow keys,
-"2 / 5" under it; click the big one to zoom, where the same arrows and keys
-go on), and next to it the badges, release
+"2 / 5" under it; click the big one to enlarge it in place, full width, where
+the same arrows and keys go on), and next to it the badges, release
 date, price, the page's description and facts (contents, rarities...), its
 fine print, **Product page** and the change history.
 
@@ -30,12 +30,17 @@ from bounty_board.domain.products import ProductDetails, category_label
 from bounty_board.i18n import format_date, t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import countdown, local_stamp, shorten
+from bounty_board.ui.picture_stage import ARROW_SIZE, enlarged_view, picture_arrow
 from bounty_board.ui.views.event_bits import history_panel
 
 PROBLEM_LENGTH = 200
 """Characters of a failed page read's reason shown under the product."""
 BIG_PICTURE_HEIGHT = 420
 THUMB = 64
+COLUMNS: tuple[ft.ResponsiveNumber, ft.ResponsiveNumber] = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
+"""Grid width of the picture and of the details: side by side on a wide window, stacked on a narrow one."""
+ENLARGED_COLUMNS: tuple[ft.ResponsiveNumber, ft.ResponsiveNumber] = ({"xs": 12}, {"xs": 12})
+"""While the picture is enlarged it takes the page's full width, the details moving under it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +61,10 @@ class ProductPageContext:
     pick: Callable[[str], None]
     step: Callable[[int], bool]
     """Show the picture this many places on, going round; whether there was another to show."""
-    zoom: Callable[[tuple[str, ...], int], None]
-    """Show these pictures zoomed in, from the one at this index."""
+    zoomed: bool
+    """Whether the picture shown big is enlarged in place."""
+    set_zoom: Callable[[bool], None]
+    """Enlarge (True) or make small again (False) the picture shown big."""
     browsers: Browsers
     """Where links and "Open in browser" go."""
 
@@ -106,11 +113,13 @@ def product_page(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
         ],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
+    gallery_col, info_col = ENLARGED_COLUMNS if ctx.zoomed else COLUMNS
+    cells: list[ft.Control] = [
+        ft.Container(_gallery(page, ctx), col=gallery_col),
+        ft.Container(_info(page, ctx), col=info_col),
+    ]
     body = ft.ResponsiveRow(
-        [
-            ft.Container(_gallery(ctx), col={"xs": 12, "md": 5}),
-            ft.Container(_info(page, ctx), col={"xs": 12, "md": 7}),
-        ],
+        cells,
         spacing=20,
         run_spacing=16,
         vertical_alignment=ft.CrossAxisAlignment.START,
@@ -118,7 +127,7 @@ def product_page(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
     return ft.Column([header, body], spacing=12)
 
 
-def _gallery(ctx: ProductPageContext) -> ft.Control:
+def _gallery(page: ft.Page, ctx: ProductPageContext) -> ft.Control:
     pictures = pictures_of(ctx.view, ctx.details)
     frame = {"height": BIG_PICTURE_HEIGHT, "bgcolor": ft.Colors.SURFACE_CONTAINER_HIGHEST, "border_radius": 10}
     if not pictures:
@@ -128,42 +137,70 @@ def _gallery(ctx: ProductPageContext) -> ft.Control:
         return ft.Column([big])
     picked = ctx.picked if ctx.picked in pictures else pictures[0]
     index = pictures.index(picked)
-    big = ft.Container(
-        content=ft.Image(src=ctx.image(picked), fit=ft.BoxFit.CONTAIN, border_radius=8),
-        alignment=ft.Alignment.CENTER,
-        padding=10,
-        tooltip=t("prizes.view_bigger"),
-        on_click=lambda _: ctx.zoom(pictures, index),
-        ink=True,
-        **frame,
+    label = t("picture.product_of", name=ctx.view.product.title)
+    if ctx.zoomed:
+        big = enlarged_view(
+            page,
+            ctx.browsers,
+            label,
+            pictures,
+            index,
+            ctx.image,
+            on_close=lambda: ctx.set_zoom(False),
+            on_step=ctx.step,
+        )
+        return ft.Column(
+            [big, *([_thumbnails(ctx, pictures, picked, label)] if len(pictures) > 1 else [])],
+            spacing=10,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+    big = tk.plain_button(
+        ft.Container(
+            content=ft.Image(src=ctx.image(picked), fit=ft.BoxFit.CONTAIN, border_radius=8, semantics_label=label),
+            alignment=ft.Alignment.CENTER,
+            padding=10,
+            **frame,
+        ),
+        lambda _: ctx.set_zoom(True),
+        t("prizes.view_bigger"),
+        radius=10,
     )
     if len(pictures) == 1:
         return ft.Column([big])
-    top = (BIG_PICTURE_HEIGHT - tk.ARROW_SIZE) / 2
-    framed = ft.Stack(
-        [
-            big,
-            tk.picture_arrow(False, lambda: ctx.step(-1), left=8, top=top),
-            tk.picture_arrow(True, lambda: ctx.step(1), right=8, top=top),
-        ],
-        height=BIG_PICTURE_HEIGHT,
-    )
+    top = (BIG_PICTURE_HEIGHT - ARROW_SIZE) / 2
+    layers: list[ft.Control] = [
+        big,
+        picture_arrow(False, lambda: ctx.step(-1), left=8, top=top),
+        picture_arrow(True, lambda: ctx.step(1), right=8, top=top),
+    ]
+    framed = ft.Stack(layers, height=BIG_PICTURE_HEIGHT)
     counter = ft.Text(t("common.picture_of", n=index + 1, total=len(pictures)), size=12, color=tk.MUTED)
-    thumbs = ft.Row(
+    return ft.Column(
+        [framed, counter, _thumbnails(ctx, pictures, picked, label)],
+        spacing=10,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+
+def _thumbnails(ctx: ProductPageContext, pictures: tuple[str, ...], picked: str, label: str) -> ft.Row:
+    """A thumbnail per picture; the one shown big has a coloured border. Clicking one shows it big."""
+    return ft.Row(
         [
-            ft.Container(
-                content=ft.Image(src=ctx.image(url), fit=ft.BoxFit.CONTAIN, border_radius=4),
-                width=THUMB,
-                height=THUMB,
-                padding=4,
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                border=ft.Border.all(
-                    2 if url == picked else 1, ft.Colors.PRIMARY if url == picked else ft.Colors.OUTLINE_VARIANT
+            tk.plain_button(
+                ft.Container(
+                    content=ft.Image(src=ctx.image(url), fit=ft.BoxFit.CONTAIN, border_radius=4, semantics_label=label),
+                    width=THUMB,
+                    height=THUMB,
+                    padding=4,
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border=ft.Border.all(
+                        2 if url == picked else 1, ft.Colors.PRIMARY if url == picked else ft.Colors.OUTLINE_VARIANT
+                    ),
+                    border_radius=6,
                 ),
-                border_radius=6,
-                tooltip=t("products.show_picture"),
-                on_click=lambda _, url=url: ctx.pick(url),
-                ink=True,
+                lambda _, url=url: ctx.pick(url),
+                t("products.show_picture"),
+                radius=6,
             )
             for url in pictures
         ],
@@ -171,7 +208,6 @@ def _gallery(ctx: ProductPageContext) -> ft.Control:
         run_spacing=6,
         wrap=True,
     )
-    return ft.Column([framed, counter, thumbs], spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
 
 def _info(page: ft.Page, ctx: ProductPageContext) -> ft.Control:

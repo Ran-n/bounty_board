@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:40:50.511845
-Revised: 2026/11/02 13:29:02.679874
+Revised: 2026/11/15 00:18:53.763373
 
 Map, Stores and Settings handlers that write settings survive a failed write with a message; the map follows
 every palette; links are logged by host only.
@@ -41,20 +41,27 @@ def tap(lat=42.43, lon=-8.64):
 
 
 @pytest.mark.regression
-@pytest.mark.parametrize("name", ["_select", "_select_store", "_filters_changed", "_toggle_prizes", "_show_players"])
-def test_map_handlers_survive_a_failed_settings_write(fake_page, services, seeded, monkeypatch, caplog, name):
+@pytest.mark.parametrize(
+    "act",
+    [
+        pytest.param(lambda view: view._select(None), id="select"),
+        pytest.param(lambda view: view._select_store(None), id="select-store"),
+        pytest.param(lambda view: view._filters_changed(), id="filters"),
+        pytest.param(lambda view: view._panels.toggle_prizes(1), id="prizes"),
+        pytest.param(lambda view: view._panels.show_players(1, True), id="players"),
+    ],
+)
+def test_map_handlers_survive_a_failed_settings_write(fake_page, services, seeded, monkeypatch, caplog, act):
     """A failed write raised into Flet with no message for the user."""
     view = MapView(fake_page, services)
     view.refresh()
     monkeypatch.setattr(services.settings, "update", boom)
-    args = {"_select": (None,), "_select_store": (None,), "_filters_changed": (), "_toggle_prizes": (1,)}
     with caplog.at_level(logging.ERROR, logger="bounty_board.ui.toolkit"):
-        getattr(view, name)(*args.get(name, (1, True)))
+        act(view)
     assert shown(fake_page)
     assert any("could not save the settings" in r.message for r in caplog.records)
 
 
-@pytest.mark.regression
 def test_a_failed_home_save_still_ends_picking_and_says_so(fake_page, services, wired, monkeypatch, caplog):
     """The map stayed in picking mode when saving the picked home raised."""
     view = MapView(fake_page, services)
@@ -86,10 +93,10 @@ def test_map_favourite_toggle_failure_is_shown(fake_page, services, seeded, monk
     view = MapView(fake_page, services)
     view.refresh()
     monkeypatch.setattr(services.stores, "toggle_favourite", boom)
-    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.map"):
+    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.store_bits"):
         view._toggle_favourite(7)
     assert shown(fake_page)
-    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.map"]) == 1
+    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.store_bits"]) == 1
 
 
 @pytest.mark.regression
@@ -97,10 +104,10 @@ def test_stores_tab_favourite_failure_is_shown(fake_page, services, monkeypatch,
     """A failed favourite write raised out of the click handler unseen."""
     view = StoresView(fake_page, services)
     monkeypatch.setattr(services.stores, "toggle_favourite", boom)
-    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.stores"):
+    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.store_bits"):
         view._toggle_favourite(7)
     assert shown(fake_page)
-    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.stores"]) == 1
+    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.store_bits"]) == 1
 
 
 def test_stores_tab_favourite_toggle_works(fake_page, services):
@@ -117,16 +124,18 @@ def test_settings_remove_favourite_failure_is_shown_and_keeps_the_chip(fake_page
     section = store_events_section(fake_page, services)
     chip = next(c for c in walk(section) if isinstance(c, ft.Chip))
     monkeypatch.setattr(services.stores, "toggle_favourite", boom)
-    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.settings.stores"):
+    with caplog.at_level(logging.ERROR, logger="bounty_board.ui.views.store_bits"):
         chip.on_delete(None)
     assert shown(fake_page)
     assert services.settings.current.stores.favourite_stores == [7]
-    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.settings.stores"]) == 1
+    assert len([r for r in caplog.records if r.name == "bounty_board.ui.views.store_bits"]) == 1
 
 
 def test_settings_remove_favourite_works(fake_page, services):
     services.stores.toggle_favourite(7)
     section = store_events_section(fake_page, services)
+    for row in (c for c in walk(section) if isinstance(c, ft.Row)):
+        row.update = lambda: None  # not on a real page
     next(c for c in walk(section) if isinstance(c, ft.Chip)).on_delete(None)
     assert services.settings.current.stores.favourite_stores == []
 

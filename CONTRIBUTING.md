@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.778509 )
-[//]: # (+ Revised: 	2026/10/04 15:29:19.778509 )
+[//]: # (+ Revised: 	2026/11/15 11:47:39.455619 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Contributing
@@ -54,7 +54,7 @@ Open an issue and describe:
 
 1. Fork the repository
 2. Create a branch from `main`: `git checkout -b my-change`
-3. Make your changes
+3. Make your changes, with tests, and run `bash scripts/ci.sh` (format, lint, type check, tests with the coverage gate; see [docs/development.md](docs/development.md)) until it passes
 4. Commit following the [Commit Style](#commit-style) below
 5. Push your branch and open a pull request against `main`
 6. Describe what you changed and why in the PR body

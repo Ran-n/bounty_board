@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/13 20:14:02.091190 )
+[//]: # (+ Revised: 	2026/11/14 17:33:22.313749 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -90,6 +90,7 @@ Bounty Board runs on Windows 10 and 11. Download the installer from the [latest 
 | `bounty-board-X.Y.Z-windows-setup.exe` | **The installer.** Pick this one. |
 | `bounty-board-X.Y.Z-windows.zip` | The same app with no installer: unzip it anywhere you can write to, for example in your Documents, and run `bounty-board.exe` inside |
 | `….b3` | Each file's checksum, to check the download with [b3sum](https://github.com/BLAKE3-team/BLAKE3) (`b3sum -c`) |
+| `….sig` | Each file's signature: Bounty Board's Ed25519 signature of its checksum. The app checks it before it installs an update, so an update not made by Bounty Board is refused |
 | `bounty_board-X.Y.Z-py3-none-any.whl`, `bounty_board-X.Y.Z.tar.gz` | The Python package and the source, for developers |
 
 > [!NOTE]
@@ -186,7 +187,8 @@ uv run bounty-board --minimized  # start hidden in the tray
 **Build it** into the Windows installer and zip a release ships (the installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
 
 ```powershell
-uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows-setup.exe, …-windows.zip and their .b3
+$env:BOUNTY_BOARD_SIGNING_KEY = '…'     # the release key: the build stops without it
+uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows-setup.exe, …-windows.zip and their .b3 and .sig
 ```
 
 See [Packaging](docs/development.md#packaging) for what to check in the built app.

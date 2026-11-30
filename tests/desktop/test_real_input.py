@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.190666
-Revised: 2026/10/10 15:10:08.217082
+Revised: 2026/11/30 12:35:47.973126
 
 What only the real mouse and keyboard can show: the window remembers where
 it was dragged to by its title bar (Windows moves it, not the app), and
@@ -16,7 +16,7 @@ import time
 import pytest
 
 from tests.desktop.app_data import wait_until
-from tests.desktop.board import TITLE_BAR, Settings, Tournaments, changed, go
+from tests.desktop.board import TITLE_BAR, Settings, Tournaments, changed, go, settled
 from tests.desktop.real_input import CONTROL, RealInput
 from tests.desktop.window import ENTER
 
@@ -53,7 +53,7 @@ def test_the_wheel_scrolls_settings_to_its_last_section(app, real):
     top = window.shot(settle=0.3)
     real.wheel(*WHEEL_SPOT, 60)
     # The settings cards look alike, so a scroll to the end changes only ~12% of the page.
-    assert changed(window, top, window.shot(settle=0.8)) > 5, "the settings page did not scroll"
+    assert changed(window, top, settled(window)) > 5, "the settings page did not scroll"
     real.click(*Settings.TRAY_SWITCH)  # only where it is once scrolled to the end
     wait_until(lambda: app.data.settings()["close_to_tray"], "the tray switch, reached by the wheel")
     real.click(*Settings.TRAY_SWITCH)  # back off: the module's later tests quit by closing the window

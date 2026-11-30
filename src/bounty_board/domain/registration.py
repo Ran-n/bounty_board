@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.464191
-Revised: 2026/11/11 17:09:35.423616
+Revised: 2026/11/15 00:17:51.425904
 
 Registration-opening notes on Regionals pages.
 
@@ -85,9 +85,10 @@ def parse_registration_opening(note: str, event_start: dt.date | None, today: dt
     found = _find_date(rest)
     if found is None:
         return None
-    month, day, year, date_end = found
-    time_of_day = _find_time(rest[date_end:])
-    offset = _find_offset(rest[date_end:])
+    month, day, year, date_start, date_end = found
+    before, after = rest[:date_start], rest[date_end:]  # "2nd August 9AM (CEST)", else "9AM CEST on 2 August"
+    time_of_day = _find_time(after) or _find_time(before) or dt.time(0, 0)
+    offset = next((o for o in (_find_offset(after), _find_offset(before)) if o is not None), 0)
     try:
         if year is None:
             year = _likely_year(month, day, event_start, today)
@@ -115,7 +116,7 @@ def _valid(year: int, month: int, day: int) -> bool:
     return True
 
 
-def _find_date(text: str) -> tuple[int, int, int | None, int] | None:
+def _find_date(text: str) -> tuple[int, int, int | None, int, int] | None:
     candidates = []
     for pattern, day_first in ((_DATE_DAY_FIRST, True), (_DATE_MONTH_FIRST, False)):
         for m in pattern.finditer(text):
@@ -128,11 +129,11 @@ def _find_date(text: str) -> tuple[int, int, int | None, int] | None:
                 break
     if not candidates:
         return None
-    _, month, day, year, end = min(candidates)
-    return month, day, year, end
+    start, month, day, year, end = min(candidates)
+    return month, day, year, start, end
 
 
-def _find_time(text: str) -> dt.time:
+def _find_time(text: str) -> dt.time | None:
     for m in _TIME.finditer(text):
         hour, minute, meridiem = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower()
         if not meridiem and m.group(2) is None:
@@ -143,11 +144,11 @@ def _find_time(text: str) -> dt.time:
             hour = 0
         if 0 <= hour < 24 and 0 <= minute < 60:
             return dt.time(hour, minute)
-    return dt.time(0, 0)
+    return None
 
 
-def _find_offset(text: str) -> float:
+def _find_offset(text: str) -> float | None:
     for m in _ZONE.finditer(text):
         if m.group(1) in TIMEZONE_OFFSETS:
             return TIMEZONE_OFFSETS[m.group(1)]
-    return 0
+    return None

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 16:17:43.633573
-Revised: 2026/10/08 14:00:59.239610
+Revised: 2026/11/15 21:50:48.113321
 
 Who's going: the read-only line on tournament cards and in the map panel (only
 when someone is going), marking players in the strip the Who's going button
@@ -12,7 +12,7 @@ opens, and the Tournaments tab's who's going filter (remembered between runs).
 import flet as ft
 import pytest
 
-from bounty_board.domain.preferences import GOING_ANYONE
+from bounty_board.domain.view_state import GOING_ANYONE
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.regionals import RegionalsView
 from tests.ui.conftest import texts, walk
@@ -83,7 +83,9 @@ def test_many_players_add_nothing_to_a_card_until_they_go(fake_page, services, s
     view.refresh()
     assert going_line(card(view, "Soon")) is None and going_chips(view.control) == {}
     p7 = next(p for p in services.players.all() if p.handle == "p7")
-    view._set_going(next(v.id for v in services.board.regionals() if v.regional.organizer == "Soon"), p7.id, True)
+    view._panels.set_going(
+        next(v.id for v in services.board.regionals() if v.regional.organizer == "Soon"), p7.id, True
+    )
     assert going_line(card(view, "Soon")) == "p7"
 
 

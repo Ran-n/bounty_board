@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.803674
-Revised: 2026/11/13 19:02:24.314418
+Revised: 2026/11/15 00:17:45.808438
 
 Where the app learns about its own new versions, and how it downloads one and swaps it in.
 """
@@ -39,6 +39,9 @@ class UpdateProblem(StrEnum):
     """The download (or its checksum) couldn't be read: offline, a timeout, an HTTP error, cut short."""
     DAMAGED = "damaged"
     """The zip doesn't match its BLAKE3 checksum (or the checksum file is unreadable)."""
+    UNSIGNED = "unsigned"
+    """The release has no signature, or its signature isn't Bounty Board's (unreadable, or not made with a key the
+    app trusts): refused before the zip is downloaded."""
     UNSAFE = "unsafe"
     """The zip has an entry that would land outside the folder it unpacks into, or an absolute one."""
     NO_EXE = "no_exe"

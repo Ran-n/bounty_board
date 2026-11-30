@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.769596
-Revised: 2026/11/02 08:41:05.458149
+Revised: 2026/11/15 21:50:47.848883
 
 Settings: what to follow (regions, event keywords) and which alerts to get
 (tournament and store event types, switches, timings).
@@ -15,7 +15,7 @@ import flet as ft
 from bounty_board.application.services import AppServices
 from bounty_board.domain.events import TOURNAMENT_TYPES
 from bounty_board.domain.preferences import ALL_REGIONS, KNOWN_REGIONS, Settings
-from bounty_board.domain.store_events import ALL_STORE_EVENT_KINDS
+from bounty_board.domain.store_event_kinds import ALL_STORE_EVENT_KINDS
 from bounty_board.i18n import label, t
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import parse_keywords

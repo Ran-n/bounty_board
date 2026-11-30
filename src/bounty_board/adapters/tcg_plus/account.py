@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.386297
-Revised: 2026/11/11 17:09:34.002028
+Revised: 2026/11/21 18:34:22.547380
 
 ``TcgPlusAccountApi`` for Bandai TCG+: the calls its own website makes for a
 signed-in player, read from that site's code. The user signs in on the TCG+
@@ -41,13 +41,20 @@ the option's text for a choice, the ticked options joined with "," for several, 
 know, or follow-up questions (``sub_questions``, which depend on earlier answers), leave the whole
 questionnaire to the TCG+ site.
 Tokens are never logged; answers are counted, never logged.
+
+Each answer's ``Date`` header and when it arrived are kept per thread (``server_clock``), so the automatic
+entries can send at the opening second by TCG+'s own clock: a thread reading it gets its own last answer's,
+never another thread's.
 """
 
 import base64
 import binascii
+import datetime as dt
+import email.utils
 import json
 import logging
 import re
+import threading
 from collections.abc import Iterator, Sequence
 from typing import Any
 
@@ -150,6 +157,8 @@ class TcgPlusAccounts:
     def __init__(self, http: httpx.Client) -> None:
         self._http = http
         self._app_version = ""
+        self._clock = threading.local()
+        """Per thread, (TCG+'s time, the PC's UTC time on arrival) of its last answer; unset before any."""
 
     def renew(self, token: str) -> str:
         return _field(self._request("GET", "/user/register/refresh_token", token=token), "user_token")
@@ -203,6 +212,9 @@ class TcgPlusAccounts:
 
     def entered(self, token: str) -> set[int]:
         return {i for i in (_event_id(e) for e in self._my_events(token)) if i is not None}
+
+    def server_clock(self) -> tuple[dt.datetime, dt.datetime] | None:
+        return getattr(self._clock, "last", None)
 
     # ------------------------------------------------------------- internals
 
@@ -307,6 +319,7 @@ class TcgPlusAccounts:
         except httpx.HTTPError as ex:
             logger.warning("TCG+ %s %s failed: %s", method, path, one_line(ex))
             raise SourceError(f"TCG+: {one_line(ex)}") from ex
+        self._clock.last = _server_time(response.headers.get("date"))
         if response.status_code == 401:
             raise SignedOutError("TCG+ no longer accepts the session")
         try:
@@ -329,6 +342,22 @@ class TcgPlusAccounts:
         if not isinstance(success, dict):
             raise SiteLayoutError(f"TCG+ {path}: unexpected answer")
         return success
+
+
+def _server_time(header: str | None) -> tuple[dt.datetime, dt.datetime] | None:
+    """An answer's ``Date`` header as TCG+'s time, with the PC's UTC time now; ``None`` without a readable one."""
+    received = dt.datetime.now(dt.UTC)
+    if not header:
+        logger.debug("TCG+ answer without a Date header")
+        return None
+    try:
+        sent = email.utils.parsedate_to_datetime(header)
+    except (TypeError, ValueError):
+        logger.debug("TCG+ answer with an unreadable Date header %r", header)
+        return None
+    if sent.tzinfo is None:  # "-0000": UTC by RFC 5322
+        sent = sent.replace(tzinfo=dt.UTC)
+    return sent, received
 
 
 def account_id(token: str) -> str:

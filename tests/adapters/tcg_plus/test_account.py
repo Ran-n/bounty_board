@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.845641
-Revised: 2026/11/02 08:41:06.570682
+Revised: 2026/11/21 18:34:27.004352
 
 TCG+ account adapter against the API (mocked with respx): signing in,
 renewing the session, entry conditions, entering, withdrawing and the list
@@ -808,3 +808,48 @@ def test_a_renewal_without_a_token_is_a_layout_error(api):
     respx.get(f"{API_BASE_URL}/user/register/refresh_token").mock(return_value=ok({}))
     with pytest.raises(SiteLayoutError, match="no user_token"):
         api.renew(TOKEN)
+
+
+# ---------------------------------------------------------------- TCG+'s clock
+
+
+@respx.mock
+def test_the_server_clock_comes_from_the_last_answer_date_header(api):
+    respx.get(f"{API_BASE_URL}/user/profile").mock(
+        return_value=httpx.Response(
+            200, json={"success": {"player_name": "Ana"}}, headers={"Date": "Sat, 21 Nov 2026 09:00:05 GMT"}
+        )
+    )
+    assert api.server_clock() is None  # no answer yet on this thread
+    before = dt.datetime.now(dt.UTC)
+    api.account("token")
+    server, received = api.server_clock()
+    assert server == dt.datetime(2026, 11, 21, 9, 0, 5, tzinfo=dt.UTC)
+    assert before <= received <= dt.datetime.now(dt.UTC)
+
+
+@respx.mock
+@pytest.mark.parametrize("headers", [{}, {"Date": "not a date"}])
+def test_no_readable_date_gives_no_server_clock(api, headers):
+    respx.get(f"{API_BASE_URL}/user/profile").mock(
+        return_value=httpx.Response(200, json={"success": {"player_name": "Ana"}}, headers=headers)
+    )
+    api.account("token")
+    assert api.server_clock() is None
+
+
+@respx.mock
+def test_each_thread_reads_its_own_answer_clock(api):
+    import threading
+
+    respx.get(f"{API_BASE_URL}/user/profile").mock(
+        return_value=httpx.Response(
+            200, json={"success": {"player_name": "Ana"}}, headers={"Date": "Sat, 21 Nov 2026 09:00:05 GMT"}
+        )
+    )
+    api.account("token")
+    seen = []
+    other = threading.Thread(target=lambda: seen.append(api.server_clock()))
+    other.start()
+    other.join(5)
+    assert seen == [None] and api.server_clock() is not None

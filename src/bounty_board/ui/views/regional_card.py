@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.298388
-Revised: 2026/10/08 14:00:59.088519
+Revised: 2026/11/15 02:47:41.784914
 
 One tournament in the list: date block, place, badges (type first),
 who of the saved players is going (read-only), actions, and panels that expand in place (players: mark who's
@@ -20,19 +20,21 @@ from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import Player
 from bounty_board.i18n import format_date, label, t
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, distance_label, local_stamp
+from bounty_board.ui.formatting import countdown, local_stamp
+from bounty_board.ui.picture_stage import Enlarging
 from bounty_board.ui.views.event_bits import (
-    PictureSource,
-    PictureViewer,
     date_block,
+    distance_badge,
     event_card,
+    event_page_button,
     going_button,
     going_line,
     history_panel,
-    player_strip,
     price_badge,
     prize_table,
+    prizes_button,
 )
+from bounty_board.ui.views.tournament_panels import TournamentPanels, players_strip
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,17 +48,12 @@ class CardContext:
     history: list[tuple[dt.datetime, FieldChange]] | None
     """Change history when expanded, else ``None``."""
     show_on_map: Callable[[RegionalView], None]
-    show_picture: PictureViewer
-    picture_src: PictureSource
-    toggle_prizes: Callable[[int], None]
-    prizes_open: bool
+    pictures: Enlarging
+    """The prize pictures: each enlarges in place."""
+    panels: TournamentPanels
+    """Which panels are open (the prize table, the strip of players) and what changes them."""
     players: list[Player]
     """Every saved player (for the going line, and the strip when open)."""
-    toggle_going: Callable[[int, int, bool], None]
-    """Mark (True) or unmark a player (second) as going to a tournament (first)."""
-    show_players: Callable[[int, bool], None]
-    """Open (True) or close the strip of players to copy into the registration form."""
-    players_open: bool
     copy: Callable[[str, str], None]
     """Copy a value (first) and say what it was (second)."""
 
@@ -71,11 +68,11 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
             ft.Text(f"{r.date_text} · {r.organizer} · {label('region', r.region)}", size=13, color=tk.MUTED),
             ft.Text(r.venue, size=13, color=tk.MUTED, selectable=True),
             *([ft.Text(r.registration_note, size=12, italic=True, color=tk.MUTED)] if r.registration_note else []),
-            ft.Row(_badges(v, ctx, removed), spacing=6, wrap=True),
-            *[x for x in (going_line(ctx.players, v.going),) if x is not None],
+            ft.Row(_badges(v, ctx), spacing=6, wrap=True),
+            *[x for x in (going_line(ctx.players, ctx.panels.going(v)),) if x is not None],
             _actions(v, ctx, removed),
-            *([_players(v, ctx)] if ctx.players_open else []),
-            *([prize_table(v.prizes, v.prize_pictures, ctx.show_picture, ctx.picture_src)] if ctx.prizes_open else []),
+            *([players_strip(v, ctx.players, ctx.panels, ctx.copy)] if ctx.panels.players_open(v.id) else []),
+            *([prize_table(v.prizes, v.prize_pictures, ctx.pictures)] if ctx.panels.prizes_open(v.id) else []),
             *([history_panel(ctx.history)] if ctx.history is not None else []),
         ],
         spacing=3,
@@ -84,35 +81,25 @@ def regional_card(v: RegionalView, ctx: CardContext) -> ft.Container:
     return event_card(_date_block(v), body, faded=removed or past)
 
 
-def _players(v: RegionalView, ctx: CardContext) -> ft.Container:
-    return player_strip(
-        ctx.players,
-        v.going,
-        lambda pid, on: ctx.toggle_going(v.id, pid, on),
-        ctx.copy,
-        lambda: ctx.show_players(v.id, False),
-    )
-
-
 def _date_block(v: RegionalView) -> ft.Container:
     day = str(v.span.start.day) if v.span else "?"
     month = format_date(v.span.start, "month").upper() if v.span else ""
     return date_block(day, month)
 
 
-def _badges(v: RegionalView, ctx: CardContext, removed: bool) -> list[ft.Control]:
+def _badges(v: RegionalView, ctx: CardContext) -> list[ft.Control]:
     out: list[ft.Control] = [tk.tag(v.tournament.upper(), t("badge.tournament_type"))]
-    if removed:
+    if v.removed_at is not None:
         out.append(tk.badge(t("badge.removed"), "removed", t("badge.gone_from_site", when=local_stamp(v.removed_at))))
     if v.is_new(ctx.now):
         out.append(tk.badge(t("badge.new"), "new", t("badge.first_seen", when=local_stamp(v.first_seen))))
-    if v.is_changed(ctx.now):
+    if v.last_changed_at is not None and v.is_changed(ctx.now):
         out.append(tk.badge(t("badge.changed"), "changed", t("badge.changed_at", when=local_stamp(v.last_changed_at))))
     days = v.days_until(ctx.today)
     soon = countdown(days)
     if v.is_ongoing(ctx.today):
         out.append(tk.badge(t("badge.on_now"), "soon"))
-    elif soon:
+    elif days is not None and soon:
         out.append(tk.badge(soon, "soon" if days <= ctx.remind_days else None))
     if v.registration_opens_at is not None:
         opens = v.registration_opens_at
@@ -122,18 +109,19 @@ def _badges(v: RegionalView, ctx: CardContext, removed: bool) -> list[ft.Control
     price = price_badge(v.price)
     if price is not None:
         out.append(price)
-    distance = distance_label(v.distance_km)
-    if distance:
-        out.append(tk.badge(distance, tooltip=t("badge.distance")))
+    distance = distance_badge(v.distance_km)
+    if distance is not None:
+        out.append(distance)
     return out
 
 
 def _actions(v: RegionalView, ctx: CardContext, removed: bool) -> ft.Row:
     r = v.regional
+    players_shown = ctx.panels.players_open(v.id)
 
     def register(_) -> None:
         ctx.open_url(r.link)
-        ctx.show_players(v.id, True)
+        ctx.panels.show_players(v.id, True)
 
     register_button = ft.FilledTonalButton(
         t("card.register"),
@@ -143,20 +131,16 @@ def _actions(v: RegionalView, ctx: CardContext, removed: bool) -> ft.Row:
         on_click=register,
     )
     small = [
-        going_button(ctx.players_open, lambda: ctx.show_players(v.id, not ctx.players_open)),
+        going_button(players_shown, lambda: ctx.panels.show_players(v.id, not players_shown)),
         ft.TextButton(t("card.map"), icon=ft.Icons.MAP_OUTLINED, on_click=lambda _: ctx.show_on_map(v)),
-        ft.TextButton(
-            t("card.hide_prizes") if ctx.prizes_open else t("card.prizes"),
-            icon=ft.Icons.EMOJI_EVENTS_OUTLINED,
-            on_click=lambda _: ctx.toggle_prizes(v.id),
-        ),
+        prizes_button(ctx.panels.prizes_open(v.id), lambda: ctx.panels.toggle_prizes(v.id)),
         ft.TextButton(
             t("card.add_to_calendar"),
             icon=ft.Icons.EVENT_OUTLINED,
             disabled=v.span is None,
             on_click=lambda _: ctx.add_to_calendar(v),
         ),
-        ft.TextButton(t("card.event_page"), icon=ft.Icons.LINK, on_click=lambda _: ctx.open_url(r.page_url)),
+        event_page_button(r.page_url, ctx.open_url),
     ]
     if v.last_changed_at is not None:
         text = t("card.hide_history") if ctx.history is not None else t("card.history")

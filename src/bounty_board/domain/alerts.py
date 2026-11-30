@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.950723
-Revised: 2026/11/02 08:41:01.647767
+Revised: 2026/11/21 18:34:23.391735
 
 Alerts: what the watcher has to tell the user, before any channel formats it.
 Written in the language in use when the alert is made; the notification log
@@ -50,6 +50,7 @@ class AlertKind(StrEnum):
     STORE_EVENT_REMOVED = "store_event_removed"
     STORE_REMINDER = "store_reminder"
     STORE_REGISTRATION_OPENING = "store_registration_opening"
+    AUTO_ENTRY = "auto_entry"
     NEW_PRODUCT = "new_product"
     PRODUCT_CHANGED = "product_changed"
     PRODUCT_RELEASE_SOON = "product_release_soon"
@@ -72,6 +73,8 @@ class Alert:
     image: str = ""
     """URL of a picture of what the alert is about (a product's; a tournament page's prize, filled in by
     ``AlertPictures``); empty when there is none."""
+    player_ids: tuple[int, ...] = ()
+    """Players the alert is about besides the events they're in: those armed for an ``AUTO_ENTRY``. Not logged."""
 
 
 def new_event(page: EventPage, locations: Sequence[str] | None) -> Alert:
@@ -185,6 +188,14 @@ def store_registration_opening(e: StoreEvent) -> Alert:
     else:
         heading = t("alert.label.registration_open")
     return _store_alert(AlertKind.STORE_REGISTRATION_OPENING, heading, e)
+
+
+def auto_entry(e: StoreEvent, lines: Sequence[str], player_ids: Sequence[int], late: bool = False) -> Alert:
+    """How the automatic entry of the armed players went, one line each; ``late`` when the app wasn't running at
+    the opening and entered them when it was back."""
+    alert = _store_alert(AlertKind.AUTO_ENTRY, t("alert.label.auto_entry"), e)
+    said = [*(["  " + t("entry.auto_late")] if late else []), *("  " + line for line in lines)]
+    return replace(alert, detail="\n".join([alert.detail, *said]), player_ids=tuple(player_ids))
 
 
 def new_product(p: Product) -> Alert:

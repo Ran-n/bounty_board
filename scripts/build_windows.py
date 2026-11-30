@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.356753
-Revised: 2026/11/13 19:12:00.910043
+Revised: 2026/11/15 00:17:31.900041
 
 Build the Windows release: ``flet build windows``, the build group taken back
 out of ``.venv``, then ``dist/bounty-board-<version>-windows.zip`` (the build
@@ -10,7 +10,12 @@ folder plus the interpreter the app's second windows and start at logon need
 beside the executable) and ``dist/bounty-board-<version>-windows-setup.exe``
 (the installer: the same files, compiled by Inno Setup from
 ``installer/bounty-board.iss``), each with its BLAKE3 checksum (``.b3``, the
-``b3sum`` format). The zip is also what the app downloads to update itself.
+``b3sum`` format) and that checksum's Ed25519 signature (``.sig``), made with the
+release key in ``BOUNTY_BOARD_SIGNING_KEY``. The build refuses to start without
+that key, and checks every signature against the public key pinned in the app
+(``bounty_board.adapters.release_signing``) before it finishes: a wrong key never
+ships. The zip is also what the app downloads to update itself, and it refuses
+a zip whose ``.sig`` isn't signed that way.
 
 That interpreter goes into the zip and the installer only, never into ``build/windows``: a run from
 source uses the last ``.exe`` it finds there as its Flet window, and a
@@ -39,11 +44,19 @@ import subprocess
 import sys
 import tomllib
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import blake3
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from bounty_board.adapters.ed25519_keys import private_key, public_text
+from bounty_board.adapters.release_signing import (
+    TRUSTED_RELEASE_KEYS,
+    ReleaseVerifier,
+    SignatureError,
+    signature_file,
+)
 from bounty_board.adapters.windows.icon import write_ico
 
 logger = logging.getLogger("build_windows")
@@ -51,6 +64,11 @@ logger = logging.getLogger("build_windows")
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "windows"
 DIST = ROOT / "dist"
+SIGNING_ENV = "BOUNTY_BOARD_SIGNING_KEY"
+LICENCE_FILE = "LICENSE"
+"""Shipped in the zip beside the app (the installer shows it on its own page)."""
+"""The release's Ed25519 private key: raw 32 bytes, URL-safe base64 without padding. Only the build reads it; it is
+never logged, printed or written to disk."""
 LAUNCHER = "pythonw.exe"
 INSTALLER_SCRIPT = Path("installer", "bounty-board.iss")
 ISCC = "ISCC.exe"
@@ -118,6 +136,47 @@ def checksum_of(artifact: Path) -> Path:
     return checksum
 
 
+def signing_key(environ: Mapping[str, str], trusted_keys: Mapping[str, str]) -> Ed25519PrivateKey:
+    """The release key from ``SIGNING_ENV``; ``BuildError`` when it is missing, isn't a key, or isn't the one
+    whose public half is pinned in the app (the message never includes the value)."""
+    text = environ.get(SIGNING_ENV, "").strip()
+    if not text:
+        raise BuildError(f"{SIGNING_ENV} is not set: the release can't be signed without its key")
+    try:
+        key = private_key(text)
+    except ValueError:
+        raise BuildError(
+            f"{SIGNING_ENV} is not an Ed25519 private key (32 bytes, URL-safe base64, no padding)"
+        ) from None
+    if public_text(key.public_key()) not in trusted_keys.values():
+        raise BuildError(f"{SIGNING_ENV} is not the release key: its public half isn't one pinned in the app")
+    return key
+
+
+def signature_of(artifact: Path, checksum: Path, key: Ed25519PrivateKey, verifier: ReleaseVerifier) -> Path:
+    """Write ``artifact``'s ``.sig`` beside its checksum: the signature of the digest its ``.b3`` holds (read back
+    from the file), checked against the pinned keys before it is written, so a key that isn't the release's never
+    ships."""
+    digest = checksum.read_text(encoding="utf-8").split()[0]
+    text = signature_file(key, digest)
+    try:
+        verifier.check(digest, text.encode("ascii"))
+    except SignatureError as ex:
+        raise BuildError(
+            f"the signature of {artifact.name} doesn't verify with the public key pinned in the app ({ex}): "
+            "the signing key is not the release key"
+        ) from ex
+    signature = artifact.with_name(artifact.name + ".sig")
+    signature.write_text(text, encoding="ascii", newline="\n")
+    return signature
+
+
+def child_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment for a build step: the process's, without the signing key (no step needs it, and Flet runs
+    the app's own code), plus ``extra``."""
+    return {name: value for name, value in os.environ.items() if name != SIGNING_ENV} | dict(extra or {})
+
+
 def installer_command(
     compiler: Path, script: Path, build: Path, dist: Path, version: str, launcher: Path, icon: Path
 ) -> list[str]:
@@ -146,7 +205,7 @@ def installer(
     setup = dist / f"bounty-board-{version}-windows-setup.exe"
     setup.unlink(missing_ok=True)  # a failed compile must not leave the last one there to be shipped
     script, out = root / INSTALLER_SCRIPT, root / "build" / "windows"
-    run(installer_command(compiler, script, out, dist, version, launcher, icon), cwd=root, check=True)
+    run(installer_command(compiler, script, out, dist, version, launcher, icon), cwd=root, env=child_env(), check=True)
     if not setup.is_file():
         raise BuildError(f"Inno Setup did not write {setup}")
     return setup, checksum_of(setup)
@@ -172,26 +231,39 @@ def build(
     *,
     flet: bool = True,
     find_compiler: Callable[[], Path] = inno_compiler,
+    environ: Mapping[str, str] | None = None,
+    trusted_keys: Mapping[str, str] = TRUSTED_RELEASE_KEYS,
 ) -> list[Path]:
-    """The zip, the installer and their checksums: ``[zip, zip.b3, setup, setup.b3]``. ``flet=False`` packs the
-    build already in ``build/windows``."""
+    """The zip, the installer and their checksums and signatures: ``[zip, zip.b3, zip.sig, setup, setup.b3,
+    setup.sig]``. ``flet=False`` packs the build already in ``build/windows``. ``environ`` (default: the process's)
+    holds ``SIGNING_ENV``; ``trusted_keys`` are the public keys each signature must verify with."""
     version = project_version(root)
-    compiler = find_compiler()  # before the Flet build, which takes minutes: a missing compiler stops at once
+    # before the Flet build, which takes minutes: a missing compiler, key or licence file stops at once
+    key = signing_key(os.environ if environ is None else environ, trusted_keys)
+    compiler = find_compiler()
+    licence = root / LICENCE_FILE
+    if not licence.is_file():
+        raise BuildError(f"{licence} is missing: the zip ships the licence beside the app")
+    verifier = ReleaseVerifier(trusted_keys)
     logger.info("building Bounty Board %s for Windows", version)
     out = root / "build" / "windows"
     if flet:
-        run(FLET_BUILD, cwd=root, env={**os.environ, **UTF8}, check=True)
         try:
+            run(FLET_BUILD, cwd=root, env=child_env(UTF8), check=True)
             launcher = launcher_for(out, Path(sys.base_prefix), sys.version_info[:2])
-        finally:
-            run(SYNC, cwd=root, check=True)  # the build group made httpx load click, rich and pygments at every start
+        finally:  # also after a failed Flet build, which has installed the build group by then
+            run(
+                SYNC, cwd=root, env=child_env(), check=True
+            )  # the build group made httpx load click, rich and pygments at every start
     else:
         launcher = launcher_for(out, Path(sys.base_prefix), sys.version_info[:2])
     logger.info("shipping %s from %s", LAUNCHER, launcher.parent)
-    archive, checksum = pack(out, root / "dist", version, {LAUNCHER: launcher})
+    archive, checksum = pack(out, root / "dist", version, {LAUNCHER: launcher, LICENCE_FILE: licence})
+    archive_signature = signature_of(archive, checksum, key, verifier)
     logger.info("compiling the installer with %s", compiler)
     setup, setup_checksum = installer(run, compiler, root, version, launcher)
-    return [archive, checksum, setup, setup_checksum]
+    setup_signature = signature_of(setup, setup_checksum, key, verifier)
+    return [archive, checksum, archive_signature, setup, setup_checksum, setup_signature]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -201,11 +273,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
         built = build(flet=not args.installer_only)
-    except (BuildError, subprocess.CalledProcessError) as ex:
+    except (BuildError, subprocess.CalledProcessError, OSError) as ex:  # OSError: no uv, or a file in use
         logger.error("build failed: %s", ex)
         return 1
     for artifact in built:
         logger.info("built %s (%d bytes)", artifact.name, artifact.stat().st_size)
+    signed = sum(1 for artifact in built if artifact.suffix == ".sig")
+    logger.info(
+        "%d files built, %d signed: each .sig verifies with the public key pinned in the app", len(built), signed
+    )
     return 0
 
 

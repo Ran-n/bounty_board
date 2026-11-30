@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:22.609517
-Revised: 2026/11/13 14:04:25.835345
+Revised: 2026/11/15 00:18:15.381992
 
 The scheduler under failure: back-off after a crashed check, the header's error staying until fixed,
 one lookup thread at a time, and the new-version check after the event check, its failures kept out of the
@@ -289,3 +289,67 @@ def test_an_unlicensed_app_still_learns_of_new_versions(wired, with_updates, mon
     monkeypatch.setattr(wired.scheduler, "_allowed", lambda: False)
     wired.scheduler.run_once()
     assert with_updates.status.offered is not None and wired.board.last_run() is None
+
+
+@pytest.mark.regression
+def test_lookups_asked_for_while_a_round_runs_get_a_round_of_their_own(wired, monkeypatch):
+    """A check that ended while the start-up lookups still ran asked for lookups and was ignored: the tournaments
+    it had just stored got no place, price or pictures until the next check, a day later."""
+    release, started, runs = threading.Event(), threading.Event(), []
+
+    def slow(stop):
+        runs.append(1)
+        started.set()
+        release.wait(5)
+        return False
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", slow)
+    wired.scheduler._start_lookups()
+    assert started.wait(5)
+    wired.scheduler._start_lookups()  # as the check does when it ends: the first round is still running
+    wired.scheduler._start_lookups()  # however often it is asked meanwhile, one more round is enough
+    release.set()
+    assert wired.scheduler.wait_for_lookups(5)
+    assert runs == [1, 1]
+    wired.scheduler._start_lookups()  # and with none running, a new round starts as before
+    assert wired.scheduler.wait_for_lookups(5)
+    assert runs == [1, 1, 1]
+
+
+def test_no_second_round_starts_once_the_scheduler_is_stopping(wired, monkeypatch):
+    release, started, runs = threading.Event(), threading.Event(), []
+
+    def slow(stop):
+        runs.append(1)
+        started.set()
+        release.wait(5)
+        return False
+
+    monkeypatch.setattr(wired.geocoding, "fill_missing", slow)
+    wired.scheduler._start_lookups()
+    assert started.wait(5)
+    wired.scheduler._start_lookups()
+    wired.scheduler._stop.set()
+    release.set()
+    assert wired.scheduler.wait_for_lookups(5)
+    assert runs == [1]
+
+
+def test_a_lookup_round_that_crashes_outright_does_not_block_the_next(wired, monkeypatch):
+    from bounty_board.application import scheduler as scheduler_module
+
+    crashed = []
+    monkeypatch.setattr(threading, "excepthook", lambda args: crashed.append(args.exc_type))
+    fan_out = scheduler_module.fan_out
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("no threads left")
+
+    monkeypatch.setattr(scheduler_module, "fan_out", broken)
+    wired.scheduler._start_lookups()
+    assert wired.scheduler.wait_for_lookups(5) and crashed == [RuntimeError]
+    monkeypatch.setattr(scheduler_module, "fan_out", fan_out)
+    first = wired.scheduler._lookup_thread
+    wired.scheduler._start_lookups()
+    assert wired.scheduler._lookup_thread is not first, "a new round starts: the crashed one isn't still counted"
+    assert wired.scheduler.wait_for_lookups(5)

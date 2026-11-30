@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:40:35.240669
-Revised: 2026/11/02 08:41:02.407010
+Revised: 2026/11/15 00:17:51.087876
 
 Products: boosters, decks and other goods listed on the official site's
 product page, with their release date and price.
@@ -153,7 +153,6 @@ def diff_products(stored: list[StoredProduct], fetched: list[Product]) -> Diff[i
     """
     by_key = {s.product.key: s for s in stored}
     result: Diff[int, Product] = Diff()
-    matched_ids: set[int] = set()
     seen: set[tuple[str, str]] = set()
     leftovers: list[Product] = []
     for product in fetched:
@@ -164,7 +163,6 @@ def diff_products(stored: list[StoredProduct], fetched: list[Product]) -> Diff[i
         if old is None:
             leftovers.append(product)
             continue
-        matched_ids.add(old.id)
         result.matched.append(Match(old.id, product, product_changes(old.product, product), False))
     stored_on_link: defaultdict[str, list[StoredProduct]] = defaultdict(list)
     for s in stored:

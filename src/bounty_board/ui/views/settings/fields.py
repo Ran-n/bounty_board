@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.688245
-Revised: 2026/11/02 08:41:05.348636
+Revised: 2026/11/15 02:47:40.454771
 
 Inline-editing building blocks for the Settings tab: text fields that save on
 Enter or when focus leaves, switches that save on toggle. A rejected value
@@ -45,9 +45,7 @@ def saver(settings: SettingsRepository, path: str) -> Callable[[object], None]:
     return save
 
 
-def save_from_event(
-    save: Callable[[object], None], value: object, e, restore: Callable[[], None] | None = None
-) -> None:
+def save_from_event[T](save: Callable[[T], None], value: T, e, restore: Callable[[], None] | None = None) -> None:
     """Run a ``saver`` from a control's event; when the write fails say so and call ``restore`` (put the
     control back to the saved value)."""
     try:
@@ -69,6 +67,21 @@ def text_setting(
     password: bool = False,
     width: int | None = 320,
 ) -> ft.TextField:
+    field, _commit = saving_text_setting(label, value, save, hint=hint, password=password, width=width)
+    return field
+
+
+def saving_text_setting(
+    label: str,
+    value: str,
+    save: Saver,
+    *,
+    hint: str | None = None,
+    password: bool = False,
+    width: int | None = 320,
+) -> tuple[ft.TextField, Callable[[], None]]:
+    """The text field of ``text_setting``, and the function that saves its current text the way a submit or a blur
+    does, for a value put into the field from code (a Detect's result, a picked country)."""
     field = ft.TextField(
         label=label,
         value=value,
@@ -99,7 +112,7 @@ def text_setting(
 
     field.on_blur = commit
     field.on_submit = commit
-    return field
+    return field, lambda: commit(None)
 
 
 def int_setting(
@@ -133,13 +146,14 @@ def switch_setting(label: str, value: bool, save: Callable[[bool], None]) -> ft.
     return ft.Switch(label=label, value=value, on_change=toggled)
 
 
-SWITCH_COLUMNS = {"xs": 12, "md": 6, "xl": 4}
+SWITCH_COLUMNS: ft.ResponsiveNumber = {"xs": 12, "md": 6, "xl": 4}
 """Grid width of each switch in ``switch_grid``: one column on a narrow window, two on a medium one, three wide."""
 
 
 def switch_grid(switches: list[ft.Switch]) -> ft.ResponsiveRow:
     """Switches laid out in as many columns as the window has room for, filled left to right."""
-    return ft.ResponsiveRow([ft.Container(s, col=SWITCH_COLUMNS) for s in switches], spacing=12, run_spacing=4)
+    cells: list[ft.Control] = [ft.Container(s, col=SWITCH_COLUMNS) for s in switches]
+    return ft.ResponsiveRow(cells, spacing=12, run_spacing=4)
 
 
 def section(title: str, *controls: ft.Control, note: str | None = None) -> ft.Container:

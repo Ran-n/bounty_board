@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:15.625867
-Revised: 2026/11/11 17:09:36.030460
+Revised: 2026/11/15 00:18:13.114444
 """
 
 import ctypes
@@ -138,6 +138,28 @@ def test_start_at_logon_when_packaged_starts_the_executable_minimized_without_ar
     assert started == [([str(host)], "1")]
 
 
+@pytest.mark.regression
+def test_start_at_logon_survives_an_apostrophe_in_the_install_path(monkeypatch, tmp_path):
+    """With an apostrophe in the install folder (a user named O'Brien) the launcher's string ended early: a
+    SyntaxError at every logon, while the setting still showed as on."""
+    folder = tmp_path / "O'Brien" / "Bounty Board"
+    folder.mkdir(parents=True)
+    host = packaged_at(folder, monkeypatch)
+    exe, flag, code = command_line_args(launch_command())
+    assert (exe, flag) == (str(folder / "pythonw.exe"), "-c")
+    started = []
+    monkeypatch.setenv("BOUNTY_BOARD_MINIMIZED", "0")
+    monkeypatch.setattr("subprocess.Popen", lambda args: started.append(args))
+    exec(compile(code, "<start at logon>", "exec"), {})
+    assert started == [[str(host)]]
+
+
+def test_the_start_at_logon_command_keeps_its_saved_shape_for_ordinary_paths(monkeypatch, tmp_path):
+    """Run keys saved by earlier versions must still count as enabled."""
+    host = packaged_at(tmp_path, monkeypatch)
+    assert f"subprocess.Popen([r'{host}'])" in launch_command()
+
+
 def test_single_instance_lock_and_show(tmp_path):
     first, second = SingleInstance(tmp_path / "x.lock"), SingleInstance(tmp_path / "x.lock")
     shown = threading.Event()
@@ -213,8 +235,10 @@ def test_icon_is_the_same_on_every_run():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="real registry access")
-def test_registry_autostart_constructs_with_winreg():
-    assert isinstance(RegistryAutostart(command="x").is_enabled(), bool)
+def test_registry_autostart_uses_the_real_registry_unless_given_one():
+    import winreg
+
+    assert RegistryAutostart(command="x")._reg is winreg  # only wired: the user's Run key is never read here
 
 
 class FakeBrowserRegistry:

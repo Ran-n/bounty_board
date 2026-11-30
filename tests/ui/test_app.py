@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.765211
-Revised: 2026/11/13 14:04:26.600780
+Revised: 2026/11/15 02:47:42.918012
 
 The window: close behaviour (quit or hide to the tray), the Hide to tray
 button, and window placement
@@ -21,12 +21,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from bounty_board.i18n import t
 from bounty_board.ui import monitors as monitors_module
 from bounty_board.ui import themes
 from bounty_board.ui.app import MIN_HEIGHT, MIN_WIDTH, DesktopApp
 from bounty_board.ui.monitors import Screen, connected_monitors, is_on_screen, logical
 from bounty_board.ui.shell import Shell
-from tests.ui.conftest import walk
+from tests.ui.conftest import run_now, walk
 
 pytestmark = pytest.mark.ui
 
@@ -60,6 +61,12 @@ def app(services, fake_page, window):
 
 def event(kind):
     return SimpleNamespace(type=kind)
+
+
+def test_the_window_page_is_refused_until_the_window_opens(services):
+    desktop = DesktopApp(services, start_hidden=False)
+    with pytest.raises(RuntimeError, match="not open yet"):
+        desktop._opened_page()
 
 
 def test_close_quits_by_default_and_saves_state(app, window, services):
@@ -621,3 +628,85 @@ def test_a_session_that_ends_with_the_window_is_not_an_error(services, fake_page
         asyncio.run(desktop._quit())
     assert "window closed (Session closed)" in caplog.text
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+@pytest.mark.regression
+def test_quit_asked_before_the_window_opened_closes_it_once_it_has(services, fake_page, window, caplog):
+    """Quit from the tray in the first seconds was dropped without a word: the app stayed running."""
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False)
+    with caplog.at_level("INFO", logger="bounty_board.ui.app"):
+        assert desktop.quit() is False
+    assert "quit asked before the window opened" in caplog.text
+    asyncio.run(desktop.main(fake_page))
+    window.destroy.assert_awaited_once()
+    assert window.prevent_close is False
+
+
+def test_a_window_nobody_asked_to_quit_stays_open(services, fake_page, window):
+    fake_page.window = window
+    desktop = DesktopApp(services, start_hidden=False)
+    asyncio.run(desktop.main(fake_page))
+    window.destroy.assert_not_awaited()
+
+
+@pytest.mark.regression
+def test_a_licence_confirmed_twice_builds_the_tabs_once(app, fake_page, monkeypatch):
+    """An activation answering while the background check reported the same built a second set of tabs and
+    threw the first away."""
+    shell = app._shell
+    resumed = []
+    monkeypatch.setattr(app._s.scheduler, "resume", lambda: resumed.append(True))
+    app._unlock()
+    assert app._shell is shell and resumed == []
+
+
+def _run_on_loop(fake_page):
+    """The page's ``run_task`` runs the coroutine at once, as the window's loop would."""
+    fake_page.run_task = run_now
+
+
+@pytest.mark.parametrize("path", ["window close", "tray quit", "close to tray, then tray quit"])
+def test_every_quit_path_saves_the_window_state_before_the_close_step(services, fake_page, window, path):
+    """Each way of quitting saves the window and tabs first, then runs the close step once (which flushes the
+    settings file and releases the rest); the close step sees what was saved."""
+    _run_on_loop(fake_page)
+    seen = []
+    fake_page.window = window
+    desktop = DesktopApp(
+        services, start_hidden=False, before_close=lambda: seen.append(services.settings.current.view.regionals.query)
+    )
+    desktop._page = fake_page
+    desktop._restore_placement(window)
+    desktop._shell = Shell(fake_page, services)
+    desktop._shell.start()
+    desktop._shell._tabs[0][2]._search.value = "porto"
+    if path == "close to tray, then tray quit":
+        services.settings.update(lambda s: setattr(s, "close_to_tray", True))
+        asyncio.run(desktop._on_window_event(event(ft.WindowEventType.CLOSE)))
+        assert seen == [] and window.visible is False
+        services.settings.update(lambda s: setattr(s, "close_to_tray", False))
+    if path == "window close":
+        asyncio.run(desktop._on_window_event(event(ft.WindowEventType.CLOSE)))
+    else:
+        assert desktop.quit() is True
+    assert seen == ["porto"]
+    window.destroy.assert_awaited_once()
+
+
+def test_a_failed_settings_write_is_told_on_the_loop_in_words(app, fake_page, services):
+    """The change is in place; its file is not. The window says so, with the reason in words, and logs it."""
+    _run_on_loop(fake_page)
+    services.settings.subscribe_write_failed(app._on_write_failed)
+    services.settings.fail_write(PermissionError(13, "Access is denied"))
+    message = fake_page.show_dialog.call_args.args[0]
+    assert message.content.value == t("settings.save_error", error=t("failure.os.denied"))
+
+
+def test_nothing_is_told_once_the_window_is_closing(app, fake_page, window, services):
+    _run_on_loop(fake_page)
+    services.settings.subscribe_write_failed(app._on_write_failed)
+    asyncio.run(app._quit())
+    fake_page.show_dialog.reset_mock()
+    services.settings.fail_write(OSError(28, "disk full"))
+    fake_page.show_dialog.assert_not_called()

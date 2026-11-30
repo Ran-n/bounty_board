@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:51:49.691679
-Revised: 2026/11/08 14:11:52.080973
+Revised: 2026/11/15 00:18:55.923825
 
 A store event's Details on the Stores tab and the Map tab's store panel:
 the button, reading on open (inline here instead of on a thread), what the
@@ -10,7 +10,6 @@ panel shows, failures with a retry, refresh, and the open details saved
 between runs.
 """
 
-import asyncio
 import datetime as dt
 import logging
 import threading
@@ -28,7 +27,7 @@ from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.store_details import LABEL_WIDTH, MAX_OPEN, MAX_READING
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, START, store_event, store_event_details
-from tests.ui.conftest import catalog, needs_windows_fonts, text_width, texts, walk
+from tests.ui.conftest import catalog, needs_windows_fonts, run_now, text_width, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -60,7 +59,7 @@ def stocked(wired, settings):
 @pytest.fixture
 def loop_page(fake_page):
     """A page whose event loop runs what it is handed straight away."""
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     return fake_page
 
 
@@ -186,12 +185,16 @@ def test_more_players_than_places_fills_the_bar_no_further(loop_page, services, 
     assert next(c for c in walk(view.control) if isinstance(c, ft.ProgressBar)).value == 1.0
 
 
-def test_banner_opens_big_in_the_app(view, loop_page):
+def test_banner_enlarges_in_place_and_closes_again(view, loop_page):
     _details_button(view.control).on_click(None)
     _button(view.control, "More details").on_click(None)
-    holder = next(c for c in walk(view.control) if isinstance(c, ft.Container) and isinstance(c.content, ft.Image))
-    holder.on_click(None)
-    loop_page.show_dialog.assert_called_once()
+    small = next(c for c in walk(view.control) if isinstance(c, ft.OutlinedButton) and isinstance(c.content, ft.Image))
+    small.on_click(None)
+    frame = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Show smaller")
+    assert frame.content.src == small.content.src and frame.content.semantics_label.startswith("Banner of")
+    loop_page.show_dialog.assert_not_called()  # no modal dialog: the banner grows where it is
+    frame.on_click(None)
+    assert not any(isinstance(c, ft.Container) and c.tooltip == "Show smaller" for c in walk(view.control))
 
 
 def test_closing_hides_the_details_and_is_saved(view, services, stocked):
@@ -316,9 +319,9 @@ def test_removed_events_cannot_open_details(loop_page, services, stocked, clock)
 
 
 def test_window_closed_while_reading_is_logged(fake_page, services, stocked, caplog, real_delivery):
-    fake_page.run_task.side_effect = RuntimeError("An attempt to fetch destroyed session.")
     view = StoresView(fake_page, services)
     view.refresh()
+    fake_page.run_task.side_effect = RuntimeError("An attempt to fetch destroyed session.")  # the window is gone now
     with caplog.at_level(logging.INFO, "bounty_board.ui.background"):
         _details_button(view.control).on_click(None)
     assert any("window already closed" in r.message for r in caplog.records)
@@ -326,7 +329,7 @@ def test_window_closed_while_reading_is_logged(fake_page, services, stocked, cap
 
 def test_details_on_a_real_thread(fake_page, services, stocked, real_threads):
     shown = threading.Event()
-    fake_page.run_task.side_effect = lambda task: (asyncio.run(task()), shown.set())
+    fake_page.run_task.side_effect = lambda task: (run_now(task), shown.set())
     view = StoresView(fake_page, services)
     view.refresh()
     _details_button(view.control).on_click(None)

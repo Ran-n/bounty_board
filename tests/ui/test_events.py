@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:47:18.977185
-Revised: 2026/11/01 17:05:23.535739
+Revised: 2026/11/15 00:18:32.684217
 
 All events tab: both orders (soon to happen in dated groups, recently published), the level chips, and
 the order and levels remembered between runs.
@@ -58,7 +58,7 @@ def test_recently_published_puts_the_newest_first_seen_first(fake_page, services
     listed.check.run()
     view = EventsView(fake_page, services)
     view.refresh()
-    view.switch_order()
+    view._order.switch()
     groups = _groups(view, clock().date())
     assert [title for title, _ in groups] == ["Recently published"]
     # Then the rest, first seen together, in the order the site lists them.
@@ -100,13 +100,13 @@ def test_level_chips_offer_the_levels_present_and_narrow_the_list(fake_page, ser
 def test_order_and_levels_are_restored(fake_page, services, listed, clock):
     view = EventsView(fake_page, services)
     view.refresh()
-    view.switch_order()
+    view._order.switch()
     view._levels.toggle(ALL)
     view._levels.toggle("major")
     again = EventsView(fake_page, services)
     again.refresh()
-    assert again._order_by == "published" and again._order.content == "Recently published"
-    assert again._order.tooltip == "Click to order by: Soon to happen"
+    assert again._order.order == "published" and again._order.control.content == "Recently published"
+    assert again._order.control.tooltip == "Click to order by: Soon to happen"
     assert _groups(again, clock().date()) == [("Recently published", ["Finals Season 2"])]
 
 

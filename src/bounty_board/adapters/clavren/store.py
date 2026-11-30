@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:57.247928
-Revised: 2026/11/11 17:09:33.781227
+Revised: 2026/11/15 00:17:33.797807
 
 The licence kept on this computer: ``licence.dat`` in the data folder, protected with Windows DPAPI for the
 current user, so a copied file is useless on another computer or account. The product code is added as
@@ -106,7 +106,10 @@ class FileLicenceStore:
         try:
             protected = self._protect(data)
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_bytes(protected)
+            with temporary.open("wb") as f:
+                f.write(protected)
+                f.flush()
+                os.fsync(f.fileno())  # on disk before the swap: a power cut must not leave an empty licence file
             os.replace(temporary, self._path)
         except OSError as ex:
             temporary.unlink(missing_ok=True)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.733994
-Revised: 2026/11/13 14:04:25.036153
+Revised: 2026/11/21 19:17:21.092812
 
 Composition root: the only place that knows every concrete adapter and wires
 them into the use cases.
@@ -34,6 +34,7 @@ from bounty_board.adapters.official_site.client import SiteClient
 from bounty_board.adapters.official_site.source import OfficialSite
 from bounty_board.adapters.page_window import READ_PAGE_FLAG, PageWindow
 from bounty_board.adapters.picture_files import HttpPictureFiles
+from bounty_board.adapters.release_signing import TRUSTED_RELEASE_KEYS
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
@@ -49,6 +50,8 @@ from bounty_board.adapters.windows.browsers import RegistryBrowsers
 from bounty_board.adapters.windows.self_launch import app_argv
 from bounty_board.adapters.windows.update_install import WindowsUpdateInstaller
 from bounty_board.application.alert_pictures import AlertPictures
+from bounty_board.application.auto_entries import AutoEntries
+from bounty_board.application.auto_entry_rules import AutoEntryRules
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
@@ -102,8 +105,10 @@ class Container:
             ("page window", self.page_window.close),  # before the scheduler, so a lookup waiting on it returns
             ("read retries", http_retry.stop_retries),  # before the scheduler: its lookups stop waiting to retry
             ("scheduler", self.services.scheduler.stop),
+            ("auto entries", self.services.auto_entries.stop),  # before the http client its entries go through
             ("licence checks", self.services.licence_checks.stop),  # before the http client its check uses
             ("update download", self.services.installs.stop),  # before the http client it streams through
+            ("settings", self.services.settings.close),  # after every step that may still change them: writes them out
             ("http client", self.http.close),
             ("database", self.engine.dispose),
         ):
@@ -120,10 +125,19 @@ class Container:
 
 def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     engine = make_engine(db_file)
+    http = httpx.Client()
+    try:
+        return _wire(engine, http, data_dir, db_file, settings_file)
+    except BaseException:  # nothing was handed out to close them later: a failed start lets go of both here
+        http.close()
+        engine.dispose()
+        raise
+
+
+def _wire(engine: Engine, http: httpx.Client, data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     migrate(engine)
     uow = SqlUnitOfWorkFactory(engine)
     http_retry.resume_retries()  # a container closed earlier in this process left retries stopped
-    http = httpx.Client()
     settings = JsonSettingsRepository(settings_file)
     _follow_language(settings)
     follow_debug_log(settings)
@@ -162,10 +176,15 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
     pictures = PrizePictures(uow, prize_files)
     product_pictures = ProductPictures(uow, product_files, products)
     licence = build_licence(data_dir, http)
+    auto_entries = AutoEntries(uow, entries, dispatcher, utc_now, allowed=lambda: licence.status().licensed)
+    rules = AutoEntryRules(uow, entries, auto_entries.arm, auto_entries.rules_due, settings, utc_now)
+    auto_entries.follow_rules(rules.apply)
     updates = UpdateChecker(
         GitHubReleases(http, os.environ.get(RELEASES_ENV) or DEFAULT_URL), settings, APP_VERSION, utc_now
     )
-    installs = UpdateInstall(ZipDownloader(http), WindowsUpdateInstaller(), data_dir / paths.UPDATES, APP_VERSION)
+    installs = UpdateInstall(
+        ZipDownloader(http, TRUSTED_RELEASE_KEYS), WindowsUpdateInstaller(), data_dir / paths.UPDATES, APP_VERSION
+    )
     scheduler = Scheduler(
         uow,
         check,
@@ -183,6 +202,7 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         allowed=lambda: licence.status().licensed,
         updates=updates,
     )
+    scheduler.subscribe(auto_entries.rules_due)  # a check may have listed events the rules match
     services = AppServices(
         board=Board(uow, settings, utc_now),
         scheduler=scheduler,
@@ -196,6 +216,8 @@ def build(data_dir: Path, db_file: Path, settings_file: Path) -> Container:
         products=products,
         product_pictures=product_pictures,
         entries=entries,
+        auto_entries=auto_entries,
+        auto_entry_rules=rules,
         notification_setup=NotificationSetup(dispatcher, vault, telegram),
         start_at_logon=StartAtLogon(RegistryAutostart(), settings),
         browsers=Browsers(RegistryBrowsers(), settings),

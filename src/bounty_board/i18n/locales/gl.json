@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Cargando…",
     "yes": "si",
     "no": "non",
     "close": "Pechar",
@@ -13,7 +14,11 @@
     "link_refused": "Non se abriu a ligazón: non é un enderezo web.",
     "copied": "{what}: copiado",
     "copy_what": "Copiar {what_lower}",
-    "labelled": "{label}: {value}"
+    "labelled": "{label}: {value}",
+    "list_separator": ", ",
+    "sentence_separator": "; ",
+    "joined_last": "{head} e {last}",
+    "view_smaller": "Mostrar máis pequena"
   },
   "number": {
     "decimal_separator": ","
@@ -132,7 +137,8 @@
       "new_store_event": "NOVO EVENTO DE TENDA",
       "cancelled": "CANCELADO",
       "changed": "CAMBIADO",
-      "removed": "ELIMINADO"
+      "removed": "ELIMINADO",
+      "auto_entry": "INSCRICIÓN AUTOMÁTICA"
     },
     "line": {
       "sold_at": "Véndese en: {value}",
@@ -221,7 +227,9 @@
     "undated": "Data por confirmar"
   },
   "store": {
-    "free": "De balde"
+    "free": "De balde",
+    "enter_every": "Inscribir a {name} aquí cada {day}",
+    "rule_added": "Regra engadida para {name}: mírala na lapela Xogadores."
   },
   "store_kind": {
     "Other": "Outro"
@@ -250,7 +258,14 @@
       "birth_date": "Usa AAAA-MM-DD, p. ex. 2001-04-23",
       "future": "A data está no futuro",
       "telegram_chat_id": "Un ID de chat só leva díxitos (o dun grupo comeza por -)"
-    }
+    },
+    "auto_rules": "Inscribir automaticamente",
+    "auto_add_rule": "Engadir regra",
+    "auto_favourites": "Tendas favoritas",
+    "auto_radius": "A menos de {km} km",
+    "auto_pick": "Escolle polo menos un día e un tipo",
+    "auto_other_tip": "Tamén programa tipos de evento que a app aínda non coñece",
+    "auto_delete_rule": "Borrar esta regra"
   },
   "tab": {
     "products": "Produtos",
@@ -278,6 +293,10 @@
     "update_downloading": "Descargando… {percent} %",
     "update_downloading_mb": "Descargando… {mb} MB",
     "update_restart": "Reiniciar para actualizar"
+  },
+  "startup": {
+    "database_newer": "Os teus datos abriunos por última vez unha versión máis nova de Bounty Board, que esta versión non pode ler. Instala a versión máis recente desde a páxina de versións de Bounty Board para abrilos de novo.",
+    "failed": "Bounty Board non puido iniciarse. O motivo está no rexistro, en {log}."
   },
   "badge": {
     "today": "HOXE",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "Abrir en TCG+",
     "tcg_plus_tip": "Páxina do evento en Bandai TCG+, onde te inscribes",
     "website": "Web"
+  },
+  "picture": {
+    "prize_of": "Imaxe do premio de {name}",
+    "product_of": "Imaxe do produto {name}",
+    "banner_of": "Banner de {name}",
+    "flag_of": "Bandeira de {name}"
   },
   "prizes": {
     "none": "Aínda non hai lista de premios na páxina oficial.",
@@ -512,7 +537,6 @@
     "phone_country": "País do teléfono",
     "pick_from_list": "Escolle da lista",
     "pick_country": "Escolle o país",
-    "pick_date": "Escoller nun calendario",
     "search_country": "Buscar país ou prefixo",
     "empty_field": "{field} está baleiro",
     "confirm_delete": "Eliminar a {name}?",
@@ -558,6 +582,8 @@
     "send_test": "Enviar notificación de proba",
     "empty": "Aínda non hai avisos.",
     "open_link": "Abrir ligazón",
+    "show_details": "Amosar os detalles",
+    "hide_details": "Ocultar os detalles",
     "marked_read": {"one": "{count} aviso marcado como lido.", "other": "{count} avisos marcados como lidos."},
     "no_channel": "Rexistrado, pero non hai ningunha canle activa. Activa unha en Axustes.",
     "player_number": "xogador #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} está ao día (comprobado {ago})",
       "out": "Xa está a versión {version}",
       "out_skipped": "Xa está a versión {version} (omitida)",
+      "no_build": "Xa está a versión {version}, pero aínda non ten versión para este sistema",
       "skip": "Omitir esta versión",
       "unskip": "Non omitir",
       "notes": "Notas da versión",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "a descarga non chegou. Revisa a conexión a internet e volve intentalo.",
         "damaged": "a descarga está danada (a suma de comprobación non coincide). Volve intentalo.",
+        "unsigned": "esta actualización non está asinada por Bounty Board, así que non se instalou.",
         "unsafe": "a descarga contén ficheiros que irían fóra do cartafol da app, así que non se descomprimiu.",
         "no_exe": "a descarga non contén bounty-board.exe.",
         "disk": "Windows non deixou gardar a descarga (sen espazo ou sen permiso aí).",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} xa está inscrito en {detail}, que comeza a menos de 2 horas de {store}, {when}. TCG+ só admite unha inscrición por franxa horaria: cancela antes esa.",
       "not_entered": "TCG+ non ten ningunha inscrición de {name} en {store}, {when} (xa cancelada, ou nunca feita).",
       "refused": "TCG+ rexeitou a {name}: {detail}",
-      "missing_answers": "Responde todas as preguntas marcadas con * para inscribir a {name}."
-    }
+      "missing_answers": "Responde todas as preguntas marcadas con * para inscribir a {name}.",
+      "arm_needs_answers": "Este evento fai preguntas antes de inscribirse; inscribe a {name} a man cando abra."
+    },
+    "arm_tip": "Inscribir a {name} en canto abra a inscrición ({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "Programado: {name} inscríbese o {when}. Preme para quitalo.",
+    "auto_signed_out": "{name}: sen inscribir, non ten a sesión de TCG+ iniciada.",
+    "auto_late": "Tarde: a app non estaba aberta cando abriu a inscrición.",
+    "auto_entered": "{name}: inscrito.",
+    "auto_waitlisted": "{name}: na lista de espera.",
+    "auto_dropped_started": "{name}: sen inscribir, o evento xa comezou.",
+    "auto_dropped_too_late": "{name}: sen inscribir, a inscrición abriu hai máis dun día coa app pechada.",
+    "auto_dropped_removed": "{name}: sen inscribir, a tenda quitou o evento de TCG+.",
+    "auto_dropped_cancelled": "{name}: sen inscribir, a tenda cancelou o evento."
   },
   "failure": {
     "source": {

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.614382
-Revised: 2026/11/11 17:09:35.328534
+Revised: 2026/11/15 02:47:42.506513
 
 Players whose details get typed into tournament registration forms.
 
@@ -97,6 +97,14 @@ class Player:
     @property
     def full_name(self) -> str:
         return " ".join(p for p in (self.first_name, self.last_name) if p)
+
+    @property
+    def stored_id(self) -> int:
+        """The id the store gave the player. Only a player not yet saved has none, and nothing that reads a saved
+        player (a card, a save, a delete) can be given one: that is raised here, not passed on as ``None``."""
+        if self.id is None:
+            raise ValueError(f"player {self.display_name!r} has no stored id yet")
+        return self.id
 
     @property
     def handle(self) -> str:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.503166
-Revised: 2026/11/13 14:04:26.758154
+Revised: 2026/11/15 00:17:34.453182
 
 The app's latest release, read from GitHub's releases API (``/releases/latest`` already leaves out drafts and
 pre-releases). GitLab and Codeberg carry the same releases, so one source is enough. GitHub refuses requests
@@ -36,6 +36,11 @@ def checksum_name(version: str) -> str:
     return zip_name(version) + ".b3"
 
 
+def signature_name(version: str) -> str:
+    """The signature of the zip's checksum (``.sig``, ``scripts/build_windows.py``): what proves who made the zip."""
+    return zip_name(version) + ".sig"
+
+
 class GitHubReleases:
     def __init__(self, client: httpx.Client, url: str = DEFAULT_URL) -> None:
         self._client = client
@@ -58,6 +63,12 @@ class GitHubReleases:
             }
         except (ValueError, KeyError, TypeError, AttributeError) as ex:
             raise ReleaseFeedLayoutError(f"{where}: unexpected answer ({type(ex).__name__}: {ex})") from ex
-        release = Release(version, page, assets.get(zip_name(str(version))), assets.get(checksum_name(str(version))))
+        release = Release(
+            version,
+            page,
+            assets.get(zip_name(str(version))),
+            assets.get(checksum_name(str(version))),
+            assets.get(signature_name(str(version))),
+        )
         logger.debug("latest release %s (zip: %s)", version, release.zip_url is not None)
         return release

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.221335
-Revised: 2026/11/02 08:41:00.447021
+Revised: 2026/11/15 00:17:43.637859
 
 Use case: record alerts in the notification log and deliver them on every
 enabled channel, batched into one message per channel so a busy check doesn't
@@ -88,7 +88,7 @@ class Dispatcher:
             if outcome.error is not None:  # the others' messages are out already: they still get their delivery rows
                 logger.error("sending alerts on one channel failed", exc_info=outcome.error)
                 continue
-            sent += outcome.value
+            sent += outcome.result()
         return self._keep(ids, sent)
 
     def test_player(self, player_id: int) -> DispatchResult:

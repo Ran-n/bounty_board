@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.960517
-Revised: 2026/11/02 08:41:07.006305
+Revised: 2026/11/15 00:18:08.972907
 
 ``HttpPictureFiles`` against mocked HTTP and a temporary folder.
 """
@@ -22,6 +22,8 @@ from bounty_board.adapters.picture_files import HttpPictureFiles
 from bounty_board.application.ports.pictures import PictureError
 
 URL = "https://img.test/prizes/Playmat.WEBP?v=2"
+SHOWN = "https://img.test/prizes/Playmat.WEBP?…"
+"""``URL`` as log lines and errors show it: without its query."""
 
 
 def _png(size: tuple[int, int] = (4, 3)) -> bytes:
@@ -71,7 +73,7 @@ def test_missing_picture_logs_one_line_with_the_status(files, caplog):
         files.download(URL)
     (record,) = [r for r in caplog.records if r.name == "bounty_board.adapters.picture_files"]
     assert record.levelno == logging.WARNING
-    assert record.getMessage() == f"prize picture {URL} unavailable: HTTP 404 Not Found"
+    assert record.getMessage() == f"prize picture {SHOWN} unavailable: HTTP 404 Not Found"
 
 
 @respx.mock
@@ -104,7 +106,7 @@ def test_the_kind_of_picture_is_named_in_the_log(tmp_path, caplog):
         files = HttpPictureFiles(tmp_path / "products", client, kind="product picture")
         with pytest.raises(PictureError):
             files.download(URL)
-    assert caplog.records[-1].getMessage() == f"product picture {URL} unavailable: HTTP 404 Not Found"
+    assert caplog.records[-1].getMessage() == f"product picture {SHOWN} unavailable: HTTP 404 Not Found"
 
 
 @pytest.mark.regression
@@ -148,3 +150,13 @@ def test_an_address_httpx_cannot_parse_is_a_picture_error(files):
     with pytest.raises(PictureError):
         files.download("https://img.test/a\x00b.png")
     assert not files.has("https://img.test/a\x00b.png")
+
+
+@respx.mock
+def test_a_failed_download_names_the_picture_without_its_query(files, caplog):
+    """Queries can carry tokens: log lines and errors show the address without one."""
+    respx.get(URL).mock(return_value=httpx.Response(404))
+    with caplog.at_level(logging.WARNING), pytest.raises(PictureError) as error:
+        files.download(URL)
+    assert "https://img.test/prizes/Playmat.WEBP?…" in str(error.value) and "v=2" not in str(error.value)
+    assert "v=2" not in caplog.text

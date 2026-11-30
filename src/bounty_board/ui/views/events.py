@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.062215
-Revised: 2026/11/02 08:41:03.616579
+Revised: 2026/11/15 21:50:47.281748
 
 All events tab: every event page from the official list, as cards, in one
 of two orders: soon to happen (coming up, soonest first; then on now, ending
@@ -21,14 +21,17 @@ from bounty_board.application.clock import local_date
 from bounty_board.application.services import AppServices
 from bounty_board.domain.dates import Period, parse_period
 from bounty_board.domain.events import EVENT_LEVELS, event_level
-from bounty_board.domain.preferences import EVENT_ORDERS, Settings
+from bounty_board.domain.preferences import Settings
 from bounty_board.domain.tracking import TrackedPage
+from bounty_board.domain.view_state import EVENT_ORDERS
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import local_stamp
+from bounty_board.ui.loader import ViewLoader
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.list_controls import OrderButton, search_field
 
 ORDER_ICONS = {"soon": ft.Icons.EVENT_OUTLINED, "published": ft.Icons.NEW_RELEASES_OUTLINED}
 
@@ -38,27 +41,17 @@ class EventsView:
         self._page = page
         self._s = services
         self._pages: list[TrackedPage] = []
-        self._cards = CardCache()
+        self._cards: CardCache[ft.Control] = CardCache()
+        self._loader = ViewLoader(page, "the events", self._read, self._show)
         saved = services.settings.current.view.events
-        self._search = ft.TextField(
-            value=saved.query,
-            hint_text=t("events.search"),
-            prefix_icon=ft.Icons.SEARCH,
-            dense=True,
-            expand=True,
-            on_change=self._changed,
-            on_blur=lambda _: self._save(),
-            on_submit=lambda _: self._save(),
-        )
+        self._search = search_field(t("events.search"), saved.query, self._changed, self._save)
         self._removed = ft.Switch(label=t("filter.show_removed"), value=saved.show_removed, on_change=self._toggled)
-        self._order_by = saved.order if saved.order in EVENT_ORDERS else EVENT_ORDERS[0]
-        self._order = ft.OutlinedButton(on_click=lambda _: self.switch_order())
-        self._show_order()
+        self._order = OrderButton("events", EVENT_ORDERS, ORDER_ICONS, saved.order, self._order_changed)
         self._levels = ChipFilter(saved.levels, self._filtered, lambda level: t(f"events.level_{level}"))
-        self._list = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=10)
+        self._list = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=10, controls=[tk.loading_state()])
         self.control = ft.Column(
             [
-                ft.Row([self._search, self._order, self._removed]),
+                ft.Row([self._search, self._order.control, self._removed]),
                 # The chips wrap inside their own row; an expanding child in a wrapping row can't be laid out.
                 ft.Row([ft.Container(self._levels.control, expand=True)]),
                 self._list,
@@ -68,23 +61,22 @@ class EventsView:
         )
 
     def refresh(self) -> None:
-        self._pages = self._s.board.pages()
+        """Read the event pages again on a worker; the list keeps what it shows until they arrive."""
+        self._loader.request(None)
+
+    def _read(self, _: None) -> list[TrackedPage]:
+        return self._s.board.pages()
+
+    def _show(self, pages: list[TrackedPage]) -> None:
+        self._pages = pages
         present = {event_level(p.page) for p in self._pages}
         self._levels.set_options([level for level in EVENT_LEVELS if level in present])
         self._render()
+        self._page.update()
 
-    def switch_order(self) -> None:
-        """The order button: there are two orders, so a click goes to the other one."""
-        self._order_by = EVENT_ORDERS[1 - EVENT_ORDERS.index(self._order_by)]
-        self._show_order()
+    def _order_changed(self) -> None:
         self._save()
         self._changed(None)
-
-    def _show_order(self) -> None:
-        other = EVENT_ORDERS[1 - EVENT_ORDERS.index(self._order_by)]
-        self._order.content = t(f"events.order_{self._order_by}")
-        self._order.icon = ORDER_ICONS[self._order_by]
-        self._order.tooltip = t("events.order_switch", order=t(f"events.order_{other}"))
 
     def visible(self, today: dt.date) -> list[tuple[str, list[TrackedPage]]]:
         """The event pages shown, as titled groups in the order picked; removed ones last, latest gone first."""
@@ -98,14 +90,17 @@ class EventsView:
             and (not needle or needle in f"{p.page.title} {p.page.kind} {p.page.period}".casefold())
         ]
         listed = [p for p in shown if p.removed_at is None]
-        removed = sorted((p for p in shown if p.removed_at is not None), key=lambda p: p.removed_at, reverse=True)
-        if self._order_by == "published":
+        gone = [(p, p.removed_at) for p in shown if p.removed_at is not None]
+        removed = [p for p, _ in sorted(gone, key=lambda pair: pair[1], reverse=True)]
+        if self._order.order == "published":
             # Stable: pages first seen together keep the order the site lists them in.
             newest = sorted(listed, key=lambda p: -p.first_seen.timestamp())
             return [(t("events.recently_published"), newest), (t("events.removed"), removed)]
         return [*_by_date(listed, today), (t("events.removed"), removed)]
 
     def _render(self) -> None:
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
         now = self._s.board.now()
         groups = self.visible(local_date(now))
         if not any(group for _, group in groups):
@@ -129,7 +124,7 @@ class EventsView:
         self._list.controls = controls
         self._cards.done()
 
-    def _card(self, tracked: TrackedPage, now) -> ft.Container:
+    def _card(self, tracked: TrackedPage, now) -> ft.OutlinedButton:
         page = tracked.page
         badges: list[ft.Control] = []
         if tracked.removed_at is not None:
@@ -138,15 +133,15 @@ class EventsView:
             )
         if now - tracked.first_seen <= RECENT:
             badges.append(tk.badge(t("badge.new"), "new", t("badge.first_seen", when=local_stamp(tracked.first_seen))))
-        if _recently_changed(tracked, now):
+        if tracked.last_changed_at is not None and _recently_changed(tracked, now):
             badges.append(
                 tk.badge(
                     t("badge.changed"), "changed", t("badge.changed_at", when=local_stamp(tracked.last_changed_at))
                 )
             )
         badges += [tk.badge(kind.strip()) for kind in page.kind.split(",") if kind.strip()]
-        return ft.Container(
-            content=ft.Column(
+        return tk.plain_button(
+            ft.Column(
                 [
                     ft.Row(badges, spacing=6, wrap=True),
                     ft.Text(page.title, weight=ft.FontWeight.W_600, size=15),
@@ -154,21 +149,20 @@ class EventsView:
                 ],
                 spacing=4,
             ),
-            col={"xs": 12, "md": 6, "xl": 4},
+            lambda _, url=page.url: tk.open_url(self._page, self._s.browsers, url),
+            page.url,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            border_radius=12,
+            side=tk.CARD_EDGE,
+            radius=12,
             padding=14,
+            col={"xs": 12, "md": 6, "xl": 4},
             opacity=0.5 if tracked.removed_at is not None else 1.0,
-            tooltip=page.url,
-            on_click=lambda _, url=page.url: tk.open_url(self._page, self._s.browsers, url),
-            ink=True,
         )
 
     def save_into(self, s: Settings) -> None:
         s.view.events.query = self._search.value or ""
         s.view.events.show_removed = bool(self._removed.value)
-        s.view.events.order = self._order_by
+        s.view.events.order = self._order.order
         s.view.events.levels = self._levels.saved
 
     def _save(self) -> None:

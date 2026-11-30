@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.225799
-Revised: 2026/10/10 15:35:13.225799
+Revised: 2026/11/15 00:17:43.297389
 
 Save diagnostics: one zip to attach to a problem report, holding the log
 files as they are, ``about.txt`` (the run header, a few settings and how much
@@ -33,6 +33,8 @@ MASKED = (
     "home.label",
     "home.latitude",
     "home.longitude",
+    "view.map.center_latitude",  # the map is usually left centred near home
+    "view.map.center_longitude",
 )
 """Settings that say who or where the user is: shown only as ``<set>`` or ``<empty>``."""
 SET, EMPTY = "<set>", "<empty>"

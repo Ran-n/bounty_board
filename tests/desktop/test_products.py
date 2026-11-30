@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.119905
-Revised: 2026/11/08 14:39:28.307848
+Revised: 2026/11/15 00:18:20.293759
 
 The Products tab: category chips, the order and "Upcoming only" change the
 list and are saved; a card opens the product's page (remembered) with its
-picture, and ‹ › or the arrow keys go round its pictures; "Check products"
+picture, a click on the big one enlarges it in place, and ‹ › or the arrow keys go round its pictures; "Check products"
 reads the product list again.
 """
 
@@ -108,6 +108,31 @@ def test_next_and_the_arrow_keys_go_round_the_pictures(tab, data):
         tab.click(*Products.PICTURE_PREVIOUS)
         rest(tab)
         _shows(tab, is_product_picture, "the first picture")
+    finally:
+        tab.click(*Products.PAGE_BACK)
+        wait_until(lambda: _filters(data)["open_product"] is None, "back to the list")
+    assert not data.errors()
+
+
+def test_the_big_picture_enlarges_in_place_and_gets_small_again(tab, data):
+    """A click on the big picture enlarges it on the same product page, full width, and a second click makes it
+    small again: no window of its own, nothing leaves the page."""
+    starter = data.value("SELECT id FROM product WHERE title LIKE 'STARTER DECK%'")
+    tab.click(*Products.FIRST_CARD)
+    wait_until(lambda: _filters(data)["open_product"] == starter, "the starter deck opened")
+    try:
+        small = tab.shot(settle=0.8)
+        tab.click(*Products.BIG_PICTURE_CENTRE)
+        enlarged = tab.shot(settle=0.8)
+        assert changed(tab, small, enlarged, Products.LIST) > 5, "the picture did not enlarge"
+        pictured = tab.box(*Products.LIST)
+        assert enlarged.count(pictured, is_product_picture) > 1.5 * small.count(pictured, is_product_picture), (
+            "the enlarged picture is no bigger"
+        )
+        assert _filters(data)["open_product"] == starter, "the product page was left"
+        tab.click(*Products.BIG_PICTURE_CENTRE)
+        back = tab.shot(settle=0.8)
+        assert changed(tab, enlarged, back, Products.LIST) > 5, "the picture did not get small again"
     finally:
         tab.click(*Products.PAGE_BACK)
         wait_until(lambda: _filters(data)["open_product"] is None, "back to the list")

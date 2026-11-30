@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 14:06:48.045616
-Revised: 2026/11/02 08:41:04.160563
+Revised: 2026/11/15 02:47:41.080661
 
 The TCG+ account controls at the top right of each player's card in the
 Players tab: a pill saying who is signed in (with Sign out), or "Sign in to
@@ -32,11 +32,13 @@ from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.background import run_off_ui
+from bounty_board.ui.background import run_off_ui, unexpected_text
 
 logger = logging.getLogger("bounty_board.ui.views.player_account")
 WINDOW_THREAD = "bounty-board-sign-in-window"
 TOKEN_THREAD = "bounty-board-sign-in-token"
+CLOSE_THREAD = "bounty-board-sign-in-close"
+SIGN_OUT_THREAD = "bounty-board-sign-out"
 
 
 class AccountRows:
@@ -44,14 +46,21 @@ class AccountRows:
         self._page = page
         self._s = services
         self._rerender = rerender
+        self._handles: dict[int, str] = {}
+        """Each saved player's handle, as last read (see ``know``)."""
         self._token_open: set[int] = set()
         """Players whose token field is showing."""
+        self._token_fields: dict[int, ft.TextField] = {}
+        """Each open token field, kept while it shows: the cards are rebuilt when any sign-in starts or ends, and
+        a new field would lose the token typed and the answer of a check still under way."""
         self._waiting: int | None = None
         """The player whose sign-in window is open."""
+        self._closing = False
+        """The sign-in window is being closed (ending its process takes a moment): its Cancel is dimmed."""
 
     def key(self, player: Player, account: TcgPlusAccount | None) -> tuple:
         """Everything the row shows, for the card cache."""
-        return account, player.id in self._token_open, self._waiting
+        return account, player.stored_id in self._token_open, self._waiting, self._closing
 
     def header_controls(self, player: Player, account: TcgPlusAccount | None) -> list[ft.Control]:
         """The account state for the top right of the player's card: a pill and its buttons."""
@@ -62,10 +71,15 @@ class AccountRows:
                     t("players.tcg_plus.sign_out"), icon=ft.Icons.LOGOUT, on_click=lambda _: self._sign_out(player)
                 ),
             ]
-        if self._waiting == player.id:
+        if self._waiting == player.stored_id:
             return [
                 _pill(ft.ProgressRing(width=14, height=14, stroke_width=2), t("players.tcg_plus.waiting")),
-                ft.TextButton(t("common.cancel"), icon=ft.Icons.CLOSE, on_click=lambda _: self._cancel_window()),
+                ft.TextButton(
+                    t("common.cancel"),
+                    icon=ft.Icons.CLOSE,
+                    disabled=self._closing,
+                    on_click=lambda _: self._cancel_window(),
+                ),
             ]
         return [
             ft.FilledTonalButton(
@@ -86,10 +100,13 @@ class AccountRows:
 
     def token_row(self, player: Player, account: TcgPlusAccount | None) -> ft.Control | None:
         """The token field, full width under the card's header, while "Use a token" is open and signed out."""
-        if account is None and player.id in self._token_open:
-            field = self._token_field(player)
-            field.expand = True
+        if account is None and player.stored_id in self._token_open:
+            field = self._token_fields.get(player.stored_id)
+            if field is None:
+                field = self._token_fields[player.stored_id] = self._token_field(player)
+                field.expand = True
             return ft.Row([field])
+        self._token_fields.pop(player.stored_id, None)
         return None
 
     # ------------------------------------------------------------- actions
@@ -97,17 +114,17 @@ class AccountRows:
     def _open_window(self, player: Player) -> None:
         if self._waiting is not None:
             return
-        self._waiting = player.id
-        self._token_open.discard(player.id)
+        self._waiting = player.stored_id
+        self._close_token(player)
         self._rerender()
         over = tk.app_area(self._page)
         run_off_ui(
             self._page,
             WINDOW_THREAD,
-            lambda: self._s.entries.sign_in_with_window(player.id, over),
+            lambda: self._s.entries.sign_in_with_window(player.stored_id, over),
             lambda account, error: self._signed_in(player, account, error),
             expected=(SignInWindowError, SignedOutError, AccountTakenError, SourceError, SecretVaultError),
-            label=f"TCG+ sign-in of player {player.id}",
+            label=f"TCG+ sign-in of player {player.stored_id}",
         )
 
     def _sign_in_problem(self, player: Player, error: Exception) -> str:
@@ -129,7 +146,18 @@ class AccountRows:
         self._rerender()
 
     def _cancel_window(self) -> None:
-        self._s.entries.close_sign_in_window()  # the worker then clears the waiting state
+        """Close the sign-in window off the UI loop (ending its process can take seconds), Cancel dimmed meanwhile.
+        The sign-in's own worker then clears the waiting state."""
+        self._closing = True
+        self._rerender()
+        run_off_ui(self._page, CLOSE_THREAD, self._s.entries.close_sign_in_window, self._closed)
+
+    def _closed(self, _result: None, error: Exception | None) -> None:
+        """On the page's loop: the window is closed (or could not be, which is said), Cancel is back."""
+        self._closing = False
+        if error is not None:
+            tk.show_message(self._page, unexpected_text(error), error=True)
+        self._rerender()
 
     def _token_field(self, player: Player) -> ft.TextField:
         """The token field: the token is checked with TCG+ when Enter is pressed or focus leaves, on a thread of
@@ -154,7 +182,8 @@ class AccountRows:
                 field.error = self._token_problem(player, error)
                 field.update()
                 return
-            self._token_open.discard(player.id)
+            assert account is not None  # run_off_ui gives the account when there is no error
+            self._close_token(player)
             tk.show_message(self._page, _done_text(player, account))
             self._rerender()
 
@@ -168,7 +197,7 @@ class AccountRows:
             run_off_ui(
                 self._page,
                 TOKEN_THREAD,
-                lambda: self._s.entries.sign_in_with_token(player.id, token),
+                lambda: self._s.entries.sign_in_with_token(player.stored_id, token),
                 done,
                 expected=(SignedOutError, AccountTakenError, SourceError, SecretVaultError),
             )
@@ -186,19 +215,40 @@ class AccountRows:
         return t("players.tcg_plus.failed", error=failure_text(error, Source.TCG_PLUS))
 
     def _toggle_token(self, player: Player) -> None:
-        self._token_open ^= {player.id}
+        if player.stored_id in self._token_open:
+            self._close_token(player)
+        else:
+            self._token_open.add(player.stored_id)
         self._rerender()
 
+    def _close_token(self, player: Player) -> None:
+        self._token_open.discard(player.stored_id)
+        self._token_fields.pop(player.stored_id, None)
+
+    def know(self, players: list[Player]) -> None:
+        """The saved players as last read: who a taken account belongs to is named from them."""
+        self._handles = {p.stored_id: p.handle for p in players}
+
     def _sign_out(self, player: Player) -> None:
-        try:
-            self._s.entries.sign_out(player.id)
-        except SecretVaultError as ex:
-            logger.error("signing player %d out of TCG+ failed: %s", player.id, ex)
+        """Forget the player's TCG+ session on a worker (the credential store is slow to answer); the card is built
+        again when it is done, signed out or not."""
+        run_off_ui(
+            self._page,
+            SIGN_OUT_THREAD,
+            lambda: self._s.entries.sign_out(player.stored_id),
+            lambda _, error: self._signed_out(player, error),
+            expected=(SecretVaultError,),
+        )
+
+    def _signed_out(self, player: Player, error: Exception | None) -> None:
+        if isinstance(error, SecretVaultError):
             tk.show_message(self._page, t("settings.secret.save_failed"), error=True)
+        elif error is not None:
+            tk.show_message(self._page, unexpected_text(error), error=True)
         self._rerender()
 
     def _taken_text(self, player: Player, ex: AccountTakenError) -> str:
-        other = next((p.handle for p in self._s.players.all() if p.id == ex.player_id), "?")
+        other = self._handles.get(ex.player_id, "?")
         return t("players.tcg_plus.taken", other=other, player=player.handle)
 
 

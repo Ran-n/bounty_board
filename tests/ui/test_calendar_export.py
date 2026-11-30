@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 14:35:46.013341
-Revised: 2026/10/19 17:03:33.452428
+Revised: 2026/11/15 00:18:31.543503
 
 Saving Regionals as an .ics file: nothing dated, the save dialog dismissed,
 a file written (always with the .ics extension) and a folder that can't be
@@ -62,7 +62,22 @@ def test_a_dismissed_dialog_writes_nothing(fake_page, seeded, monkeypatch, tmp_p
 
 
 def test_a_folder_that_cannot_be_written_shows_and_logs(fake_page, seeded, monkeypatch, tmp_path, caplog):
-    with caplog.at_level(logging.ERROR, "bounty_board.ui.calendar_export"):
+    """The worker logs the failed write as a warning (its label names the file); the window says why."""
+    with caplog.at_level(logging.WARNING):
         _export(fake_page, seeded.board, seeded.board.regionals(), monkeypatch, str(tmp_path / "missing" / "r.ics"))
     assert _shown(fake_page).startswith("Could not save r.ics:")
-    assert any("writing" in r.message for r in caplog.records)
+    assert any("writing" in r.getMessage() and "failed" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.regression
+def test_the_file_is_written_off_the_ui_loop(fake_page, seeded, monkeypatch, tmp_path, held_work):
+    """The file (and the calendar) were written inside the page's coroutine, so a slow disk froze the window until
+    the write was done. The write now waits in a worker; the window says it is saved once the worker is done."""
+    SavePicker.answer, SavePicker.asked = str(tmp_path / "later.txt"), []
+    monkeypatch.setattr(calendar_export.ft, "FilePicker", SavePicker)
+    export_calendar(fake_page, seeded.board, seeded.board.regionals(), "regionals.ics")
+    asyncio.run(fake_page.run_task.call_args.args[0]())
+    assert len(held_work) == 1 and not (tmp_path / "later.ics").exists()
+    held_work.run()
+    assert (tmp_path / "later.ics").read_text(encoding="utf-8").count("BEGIN:VEVENT") == 3
+    assert _shown(fake_page) == "Saved 3 events to later.ics. Open it to add them to your calendar."

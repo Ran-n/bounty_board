@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 19:11:45.249331
-Revised: 2026/11/13 19:12:00.691523
+Revised: 2026/11/15 00:18:11.693812
 
 What the app shares with its installer: the mutex Setup looks for while the app runs, and the installed
 version kept true in the registry after an update from inside the app, only for the installer's own copy.

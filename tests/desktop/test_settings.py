@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.269302
-Revised: 2026/11/13 14:04:26.219934
+Revised: 2026/11/15 00:18:20.652276
 
 The Settings tab: each kind of control saves as it is changed (a region
 chip, a switch, the home's Clear and Pick on map, the Detailed log switch),

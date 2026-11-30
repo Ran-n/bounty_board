@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.740753
-Revised: 2026/11/02 08:40:58.802027
+Revised: 2026/11/30 12:15:11.111619
 
 SQLite engine creation and schema migration.
 
@@ -11,7 +11,10 @@ shipped inside the package. A database already at the newest revision is told
 apart without Alembic: its version table is compared with the revision ids
 read from the migration files, and Alembic (with Mako and its plugins, a few
 hundred modules) is only imported when there is something to upgrade. That
-import took seconds of a cold start from a spinning disk.
+import took seconds of a cold start from a spinning disk. A database at a
+revision the files don't have was upgraded by a newer version of the app: it is
+refused untouched, so going back to an older version says why instead of
+failing inside Alembic.
 
 Foreign keys are on for the app (every connection) and off while a migration runs: SQLite can only change a
 table's columns by rebuilding it, which breaks references to it for the moment. ``migration_connection`` turns
@@ -48,28 +51,51 @@ def make_engine(db_file: Path) -> Engine:
     return engine
 
 
+class DatabaseTooNewError(RuntimeError):
+    """The database was upgraded by a newer version of the app, at revisions this one doesn't have."""
+
+    def __init__(self, unknown: set[str]) -> None:
+        super().__init__(f"the database is at revision(s) {', '.join(sorted(unknown))}, newer than this app knows")
+        self.unknown = unknown
+
+
 def migrate(engine: Engine) -> None:
-    head = head_revisions()
-    if head and _stored_revisions(engine) == head:
-        logger.info("database schema up to date")
-        return
+    """Bring the database to the newest revision. Raises ``DatabaseTooNewError`` (before touching anything) when a
+    newer version of the app already upgraded it past what this one knows."""
+    graph = _revision_graph()
+    stored = _stored_revisions(engine)
+    if graph is not None:
+        revisions, parents = graph
+        unknown = stored - revisions
+        if unknown:
+            logger.error("database is newer than this app: revision(s) %s unknown", ", ".join(sorted(unknown)))
+            raise DatabaseTooNewError(unknown)
+        if stored == revisions - parents:
+            logger.info("database schema up to date")
+            return
     _upgrade(engine)
     logger.info("database schema upgraded")
 
 
 def head_revisions() -> set[str]:
     """Revisions no other migration builds on, read from the files; empty when one can't be read (Alembic decides)."""
+    graph = _revision_graph()
+    return set() if graph is None else graph[0] - graph[1]
+
+
+def _revision_graph() -> tuple[set[str], set[str]] | None:
+    """Every revision id and every one built on, read from the files; ``None`` when one can't be read."""
     revisions: set[str] = set()
     parents: set[str] = set()
     for script in (MIGRATIONS_DIR / "versions").glob("*.py"):
         found = {name: value for name, value in _REVISION_LINE.findall(script.read_text(encoding="utf-8"))}
         if not found.get("revision"):
             logger.warning("no revision id found in migration %s; leaving the check to Alembic", script.name)
-            return set()
+            return None
         revisions.add(found["revision"])
         if found.get("down_revision"):
             parents.add(found["down_revision"])
-    return revisions - parents
+    return revisions, parents
 
 
 def _stored_revisions(engine: Engine) -> set[str]:

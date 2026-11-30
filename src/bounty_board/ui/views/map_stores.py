@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.355715
-Revised: 2026/11/08 14:11:50.854944
+Revised: 2026/11/21 19:17:22.699163
 
 Store events on the Map tab: one pin per store (its upcoming events
 together), its label and tooltip text, and the side panel listing them. Store
@@ -131,4 +131,4 @@ def _event_block(
             wrap=True,
         )
     )
-    return block + details.panel(v)
+    return block + details.panel(v, entry.habits(v))

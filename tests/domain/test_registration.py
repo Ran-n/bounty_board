@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.195463
-Revised: 2026/11/01 17:05:22.630784
+Revised: 2026/11/15 00:18:23.442156
 """
 
 import datetime as dt
@@ -38,6 +38,22 @@ def utc(*args) -> dt.datetime:
     ],
 )
 def test_parses_opening_moment(note, expected):
+    assert parse_registration_opening(note, EVENT, TODAY) == expected
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("note", "expected"),
+    [
+        ("Registration opens at 9AM CEST on 2 August 2026", utc(2026, 8, 2, 7)),
+        ("Registration opens at 18:30 (BST), August 2", utc(2026, 8, 2, 17, 30)),
+        ("Registration opens 9AM on 2 August (CEST)", utc(2026, 8, 2, 7)),
+        ("Registration opens 2 August 9AM, not 8PM JST as said before", utc(2026, 8, 2, 0)),
+    ],
+)
+def test_a_time_or_zone_written_before_the_date_counts_too(note, expected):
+    """Only the text after the date was searched: "9AM CEST on 2 August" opened at midnight UTC. What follows
+    the date still wins when both sides name one."""
     assert parse_registration_opening(note, EVENT, TODAY) == expected
 
 

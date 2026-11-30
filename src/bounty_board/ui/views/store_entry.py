@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.538978
-Revised: 2026/11/08 14:11:51.255217
+Revised: 2026/11/21 19:17:22.122064
 
 Entering store events from the app, shared by the Stores tab and the Map
 tab's store panel: a "Register on TCG+:" label, then one chip per player
@@ -10,6 +10,13 @@ signed in to TCG+ (Players tab). A player not yet in reads as a button in the
 accent colour ("+ name"); a registered one turns green ("✓ name registered"),
 so you can see at a glance who is in. Clicking a chip registers the player;
 clicking a registered one asks in place before withdrawing their entry.
+
+Before registration opens, each player's chip is an alarm ("⏰ name"): a
+click arms them, so the app enters them by itself the second registration
+opens (``AutoEntries``), and the chip then shows when ("⏰ name · Sat
+10:00"); one more click disarms them, at once. An event the app couldn't
+enter them in at the opening (a questionnaire, entries at the store) is
+refused when arming, with the reason.
 
 When the event asks a questionnaire first, the chip row turns into it, in
 place: TCG+'s intro, then one question at a time under "Question n of N"
@@ -36,31 +43,26 @@ froze the whole window until TCG+ answered. The chip shows "name…" meanwhile.
 import datetime as dt
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import flet as ft
 
 from bounty_board.application.board import StoreEventView
+from bounty_board.application.entry_text import outcome_text, problem_text
 from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.ports.store_entries import SignedOutError, SignInWindowError
 from bounty_board.application.services import AppServices
 from bounty_board.domain.players import Player
-from bounty_board.domain.store_entries import (
-    Answer,
-    EntryOutcome,
-    EntryResult,
-    Question,
-    QuestionKind,
-    Questionnaire,
-    answered,
-    missing_answers,
-)
+from bounty_board.domain.store_entries import EntryOutcome, EntryResult, Questionnaire
 from bounty_board.i18n import format_date, t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui
+from bounty_board.ui.views.entry_chips import arm_look, chip, entry_look
+from bounty_board.ui.views.entry_habits import HabitButtons
+from bounty_board.ui.views.entry_questionnaire import Form, question_field
 
 logger = logging.getLogger("bounty_board.ui.views.store_entry")
 
@@ -87,72 +89,61 @@ KEEP_ANSWERS = {
 }
 """Outcomes of sending a questionnaire after which it stays on screen: the user can fix something and send again."""
 
-TEXT_WIDTH = 520
-NUMBER_WIDTH = 160
-"""Answer fields' widths in pixels: room for a sentence or two, and for a number."""
-
 type Slot = tuple[int, int]
 """(event ID, player ID)."""
 type Action = Callable[[int, int], EntryResult | Questionnaire]
 """A TCG+ request for (player ID, event ID)."""
 
 
-@dataclass
-class _Form:
-    """A questionnaire being answered for one player's entry."""
+@dataclass(frozen=True)
+class EntryPlayers:
+    """Who is signed in to TCG+ (the saved players, in the Players tab's order), and the credential store's error
+    when the sessions could not be read (then nobody is shown as signed in)."""
 
-    questionnaire: Questionnaire
-    values: dict[int, list[str]] = field(default_factory=dict)
-    """Per question ID, what the user gave so far (the ticked options in the order ticked, for several)."""
-    step: int = 0
-    """Index of the question shown."""
+    players: list[Player]
+    vault_error: SecretVaultError | None
 
-    def move(self, by: int) -> bool:
-        """Show the question ``by`` places on, kept within the questionnaire; whether another one is shown."""
-        step = min(max(self.step + by, 0), len(self.questionnaire.questions) - 1)
-        moved, self.step = step != self.step, step
-        return moved
 
-    def at_last(self) -> bool:
-        return self.step >= len(self.questionnaire.questions) - 1
-
-    def answers(self) -> tuple[Answer, ...]:
-        """What was given, blank answers left out (an optional question left blank is not answered)."""
-        given = ((q, self.values.get(q.id, [])) for q in self.questionnaire.questions)
-        return tuple(Answer(q, tuple(values)) for q, values in given if any(v.strip() for v in values))
-
-    def ready(self) -> bool:
-        """Every required question answered, and every answer given a usable one: an optional number question
-        holding text would otherwise be dropped on the way to TCG+."""
-        given = self.answers()
-        return not missing_answers(self.questionnaire.questions, given) and all(answered(a) for a in given)
+def read_entry_players(services: AppServices) -> EntryPlayers:
+    """Read who is signed in to TCG+: the credential store and the database, so it runs on a worker."""
+    try:
+        accounts = services.entries.accounts()
+    except SecretVaultError as ex:
+        logger.error("TCG+ sessions unreadable: %s", ex)
+        return EntryPlayers([], ex)
+    return EntryPlayers([p for p in services.players.all() if p.stored_id in accounts], None)
 
 
 class EntryActions:
-    def __init__(self, page: ft.Page, services: AppServices, rerender: Callable[[], None]) -> None:
+    def __init__(
+        self, page: ft.Page, services: AppServices, rerender: Callable[[], None], reread: Callable[[], None]
+    ) -> None:
         self._page = page
         self._s = services
         self._rerender = rerender
+        self._reread = reread
+        """Reads the owning view's data again (who is signed in changed): the view's ``refresh``."""
         self._players: list[Player] = []
         """Saved players signed in to TCG+, in the Players tab's order."""
         self._confirming: set[Slot] = set()
         """Entries whose chip was clicked once: the next click withdraws."""
-        self._answering: dict[Slot, _Form] = {}
+        self._answering: dict[Slot, Form] = {}
         """Entries waiting for the event's questionnaire to be answered; at most one per event."""
         self._busy: set[Slot] = set()
         self._vault_notice = tk.FailureNotice(page)
+        self._habits = HabitButtons(page, services, rerender)
 
-    def refresh(self) -> None:
-        """Re-read who is signed in; call before building cards."""
-        try:
-            accounts = self._s.entries.accounts()
-        except SecretVaultError as ex:
-            logger.error("TCG+ sessions unreadable: %s", ex)
-            self._vault_notice.failed(failure_text(ex, Source.TCG_PLUS))
-            accounts = {}
-        else:
+    def habits(self, v: StoreEventView) -> list[ft.Control]:
+        """ "Enter *name* here every *weekday*" per signed-in player, for the event's open details."""
+        return self._habits.buttons(v, self._players)
+
+    def apply(self, found: EntryPlayers) -> None:
+        """Show who is signed in, as the owning view read it (before its cards are built)."""
+        if found.vault_error is None:
             self._vault_notice.succeeded()
-        self._players = [p for p in self._s.players.all() if p.id in accounts]
+        else:
+            self._vault_notice.failed(failure_text(found.vault_error, Source.TCG_PLUS))
+        self._players = found.players
 
     @property
     def players(self) -> list[Player]:
@@ -164,18 +155,24 @@ class EntryActions:
         return any(self._s.entries.entered(player_id, event_id) is True for player_id in player_ids)
 
     def key(self, v: StoreEventView) -> tuple:
-        """Everything the entry row of a card shows, for the card cache."""
+        """Everything the entry row (and the weekly shortcuts in its details) of a card shows, for the card cache."""
         i = v.event.id
-        return tuple(
-            (
-                p.id,
-                p.handle,
-                self._s.entries.entered(p.id, i),
-                (i, p.id) in self._confirming,
-                self._answering[i, p.id].step if (i, p.id) in self._answering else None,  # a new step redraws
-                (i, p.id) in self._busy,
-            )
-            for p in self._players
+        return (
+            self._habits.key(i),
+            *(
+                (
+                    p.stored_id,
+                    p.handle,
+                    self._s.entries.entered(p.stored_id, i),
+                    (i, p.stored_id) in self._confirming,
+                    self._answering[i, p.stored_id].step
+                    if (i, p.stored_id) in self._answering
+                    else None,  # a new step redraws
+                    (i, p.stored_id) in self._busy,
+                    p.stored_id in self._s.auto_entries.armed(i),
+                )
+                for p in self._players
+            ),
         )
 
     def row(self, v: StoreEventView, now: dt.datetime) -> list[ft.Control]:
@@ -194,38 +191,42 @@ class EntryActions:
                     )
                 ])
             ]
-        confirming = next((p for p in self._players if (e.id, p.id) in self._confirming), None)
+        confirming = next((p for p in self._players if (e.id, p.stored_id) in self._confirming), None)
         if confirming is not None:
             return [self._confirm(v, confirming)]
-        answering = next((p for p in self._players if (e.id, p.id) in self._answering), None)
+        answering = next((p for p in self._players if (e.id, p.stored_id) in self._answering), None)
         if answering is not None:
             return [self._questionnaire(v, answering)]
         chips: list[ft.Control] = [
             ft.Text(t("entry.row_label"), size=12, color=tk.MUTED, tooltip=t("entry.row_tip")),
-            *(self._chip(v, p) for p in self._players),
+            *(self._chip(v, p, now) for p in self._players),
         ]
         return [ft.Row(chips, spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
 
-    def _chip(self, v: StoreEventView, player: Player) -> ft.Chip:
-        slot = (v.event.id, player.id)
-        entered = bool(self._s.entries.entered(player.id, v.event.id))  # not read yet looks like not entered
+    def _chip(self, v: StoreEventView, player: Player, now: dt.datetime) -> ft.Chip:
+        slot = (v.event.id, player.stored_id)
+        entered = bool(self._s.entries.entered(player.stored_id, v.event.id))  # not read yet looks like not entered
         busy = slot in self._busy
-        leading, text, colour, bgcolor, border = _chip_style(player, entered, busy)
-        return ft.Chip(
-            label=ft.Text(text, size=13, weight=ft.FontWeight.W_600, color=colour),
-            leading=leading,
-            bgcolor=bgcolor,
-            selected_color=bgcolor,
-            border_side=border,
-            selected=entered,
-            show_checkmark=False,
-            disabled=busy,
-            tooltip=t("entry.cancel_tip" if entered else "entry.register_player", name=player.handle),
-            on_select=lambda _: self._ask(slot) if entered else self._run(v, player, self._s.entries.enter),
+        opens = v.event.registration_opens_at
+        if not entered and opens is not None and opens > now:
+            return self._arm_chip(v, player, opens, busy)
+        return chip(
+            entry_look(player, entered, busy),
+            entered,
+            busy,
+            t("entry.cancel_tip" if entered else "entry.register_player", name=player.handle),
+            lambda _: self._ask(slot) if entered else self._run(v, player, self._s.entries.enter),
         )
 
+    def _arm_chip(self, v: StoreEventView, player: Player, opens: dt.datetime, busy: bool) -> ft.Chip:
+        """Before registration opens: arm the player to be entered at the opening, or disarm them."""
+        armed = player.stored_id in self._s.auto_entries.armed(v.event.id)
+        when = format_date(opens.astimezone(), "weekday_day_month_time")
+        tip = t("entry.armed_tip" if armed else "entry.arm_tip", name=player.handle, when=when)
+        return chip(arm_look(player, armed, busy, when), armed, busy, tip, lambda _: self._toggle_arm(v, player, armed))
+
     def _confirm(self, v: StoreEventView, player: Player) -> ft.Row:
-        slot = (v.event.id, player.id)
+        slot = (v.event.id, player.stored_id)
         busy = slot in self._busy
         palette = themes.active()
         danger = palette.role("danger")
@@ -249,7 +250,7 @@ class EntryActions:
     def _questionnaire(self, v: StoreEventView, player: Player) -> ft.Column:
         """The event's questionnaire in place of the chips: intro, the question shown with Previous and Next
         (when there are several), Register and Back."""
-        slot = (v.event.id, player.id)
+        slot = (v.event.id, player.stored_id)
         form = self._answering[slot]
         busy = slot in self._busy
         submit = ft.FilledButton(
@@ -278,7 +279,7 @@ class EntryActions:
                 ft.Text(t("entry.questionnaire_title", name=player.handle), size=13, weight=ft.FontWeight.W_600),
                 *([ft.Text(q.intro, size=12, color=tk.MUTED)] if q.intro else []),
                 *([ft.Text(step, size=12, color=tk.MUTED)] if several else []),
-                _field(question, form.values.get(question.id, []), busy, changed, lambda: self._step(slot, 1)),
+                question_field(question, form.values.get(question.id, []), busy, changed, lambda: self._step(slot, 1)),
                 *([self._steps(slot, form, busy)] if several else []),
                 ft.Row(
                     [
@@ -294,7 +295,7 @@ class EntryActions:
             tight=True,
         )
 
-    def _steps(self, slot: Slot, form: _Form, busy: bool) -> ft.Row:
+    def _steps(self, slot: Slot, form: Form, busy: bool) -> ft.Row:
         """Previous and Next, each dimmed where there is no question that way."""
         return ft.Row(
             [
@@ -324,7 +325,7 @@ class EntryActions:
     def _answer(self, slot: Slot, questionnaire: Questionnaire) -> None:
         """Show the questionnaire in place of the event's chips."""
         self._confirming = {s for s in self._confirming if s[0] != slot[0]}
-        self._answering = {s: f for s, f in self._answering.items() if s[0] != slot[0]} | {slot: _Form(questionnaire)}
+        self._answering = {s: f for s, f in self._answering.items() if s[0] != slot[0]} | {slot: Form(questionnaire)}
 
     def _step(self, slot: Slot, by: int) -> None:
         """Show another question of the open questionnaire; nothing while it is being sent or past its ends."""
@@ -345,7 +346,7 @@ class EntryActions:
         self._rerender()
 
     def _submit(self, v: StoreEventView, player: Player) -> None:
-        slot = (v.event.id, player.id)
+        slot = (v.event.id, player.stored_id)
         answers = self._answering[slot].answers()
 
         def then(result: EntryResult) -> None:
@@ -359,13 +360,42 @@ class EntryActions:
         self._rerender()
 
     def _withdraw(self, v: StoreEventView, player: Player) -> None:
-        self._confirming.discard((v.event.id, player.id))
+        self._confirming.discard((v.event.id, player.stored_id))
 
         def then(result: EntryResult) -> None:
             if result.outcome is EntryOutcome.CANCEL_ON_SITE:
                 self._open_window(v, player)
 
         self._run(v, player, self._s.entries.cancel, then)
+
+    def _toggle_arm(self, v: StoreEventView, player: Player, armed: bool) -> None:
+        """Arm or disarm the player away from the UI (arming reads the event from TCG+ first), the chip busy."""
+        slot = (v.event.id, player.stored_id)
+        self._busy.add(slot)
+        self._rerender()
+        auto = self._s.auto_entries
+
+        def work() -> EntryResult | Questionnaire | None:
+            if armed:
+                auto.disarm(player.stored_id, v.event.id)
+                return None
+            return auto.arm(player.stored_id, v.event.id)
+
+        def done(result: EntryResult | Questionnaire | None, error: Exception | None) -> None:
+            if error is None and result is None:  # armed or disarmed: the chip shows it
+                self._busy.discard(slot)
+                self._rerender()
+            else:
+                self._answered(v, player, result, error, None)
+
+        run_off_ui(
+            self._page,
+            REQUEST_THREAD,
+            work,
+            done,
+            expected=ASKING_FAILURES,
+            label=f"{'disarming' if armed else 'arming'} player {player.stored_id}, TCG+ event {v.event.id}",
+        )
 
     def _run(
         self,
@@ -377,23 +407,20 @@ class EntryActions:
         """Run ``action`` for the player away from the UI, the chip busy meanwhile; then report its outcome and
         hand it to ``then`` (not called when it failed, which is reported too), or show the questionnaire it
         handed back."""
-        self._busy.add((v.event.id, player.id))
+        self._busy.add((v.event.id, player.stored_id))
         self._rerender()
         e = v.event
         run_off_ui(
             self._page,
             REQUEST_THREAD,
-            lambda: action(player.id, e.id),
+            lambda: action(player.stored_id, e.id),
             lambda result, error: self._answered(v, player, result, error, then),
             expected=ASKING_FAILURES,
-            label=f"TCG+ request for player {player.id}, event {e.id}",
+            label=f"TCG+ request for player {player.stored_id}, event {e.id}",
         )
 
     def _problem(self, player: Player, error: Exception) -> str:
-        """A failed TCG+ request in words: signed out names the player, anything else is the source's failure."""
-        if isinstance(error, SignedOutError):
-            return t("entry.signed_out", name=player.handle)
-        return failure_text(error, Source.TCG_PLUS)
+        return problem_text(error, player.handle)
 
     def _answered(
         self,
@@ -404,13 +431,13 @@ class EntryActions:
         then: Callable[[EntryResult], None] | None,
     ) -> None:
         """On the page's loop: report what TCG+ answered, or why it did not."""
-        self._busy.discard((v.event.id, player.id))
+        self._busy.discard((v.event.id, player.stored_id))
         if error is not None or result is None:
             tk.show_message(self._page, self._problem(player, error or RuntimeError("no answer")), error=True)
             if isinstance(error, SignedOutError):
-                self.refresh()
+                self._reread()
         elif isinstance(result, Questionnaire):
-            self._answer((v.event.id, player.id), result)
+            self._answer((v.event.id, player.stored_id), result)
         else:
             self._report(v, player, result)
             if then is not None:
@@ -419,16 +446,16 @@ class EntryActions:
 
     def _open_window(self, v: StoreEventView, player: Player) -> None:
         """Cancel on the event's TCG+ page, in the TCG+ window; the chip waits until that window closes."""
-        self._busy.add((v.event.id, player.id))
+        self._busy.add((v.event.id, player.stored_id))
         over = tk.app_area(self._page)
         e = v.event
         run_off_ui(
             self._page,
             WINDOW_THREAD,
-            lambda: self._s.entries.cancel_on_site(player.id, e.id, e.link, over),
+            lambda: self._s.entries.cancel_on_site(player.stored_id, e.id, e.link, over),
             lambda result, error: self._cancelled(v, player, result, error),
             expected=(SignInWindowError, *ASKING_FAILURES),
-            label=f"TCG+ cancel of player {player.id}, event {e.id} on the site",
+            label=f"TCG+ cancel of player {player.stored_id}, event {e.id} on the site",
         )
 
     def _cancelled(
@@ -436,7 +463,7 @@ class EntryActions:
     ) -> None:
         """On the page's loop: report the cancel done in the TCG+ window, or why it could not be."""
         e = v.event
-        self._busy.discard((e.id, player.id))
+        self._busy.discard((e.id, player.stored_id))
         if error is None and result is not None:
             self._report(v, player, result)
         else:
@@ -446,143 +473,11 @@ class EntryActions:
             if in_browser:
                 tk.open_url(self._page, self._s.browsers, e.link)
             if isinstance(error, SignedOutError):
-                self.refresh()
+                self._reread()
         self._rerender()
 
     def _report(self, v: StoreEventView, player: Player, result: EntryResult) -> None:
         e = v.event
-        named = result.outcome is EntryOutcome.TIME_CLASH and result.detail
-        text = t(
-            f"entry.outcome.{result.outcome}{'_named' if named else ''}",
-            name=player.handle,
-            store=e.store_name,
-            when=format_date(e.starts_at, "weekday_day_month_time"),
-            detail=result.detail,
-        )
-        tk.show_message(self._page, text, error=result.outcome not in GOOD)
+        tk.show_message(self._page, outcome_text(result, player.handle, e), error=result.outcome not in GOOD)
         if result.outcome in FINISH_ON_SITE:
             tk.open_url(self._page, self._s.browsers, e.link)
-
-
-def _field(
-    question: Question,
-    values: list[str],
-    busy: bool,
-    changed: Callable[[int, list[str]], None],
-    advance: Callable[[], None],
-) -> ft.Control:
-    """One question as a form field under its title, filled with ``values``; every change goes to ``changed``.
-
-    The title sits above every kind of field alike: as a text field's label, a long question wrapped inside
-    the box. ``advance`` moves on to the next question: once a choice is picked, the one kind where a click is
-    a whole answer, and on Enter in a number field holding a number or nothing; a text field takes Enter as a
-    new line.
-    """
-    qid = question.id
-    title = ft.Text(f"{question.title} *" if question.required else question.title, size=13)
-    if question.kind in (QuestionKind.TEXT, QuestionKind.NUMBER):
-        number = question.kind is QuestionKind.NUMBER
-
-        def typed(e: ft.Event[ft.TextField]) -> None:
-            value = e.control.value or ""
-            if number:
-                e.control.error = _number_error(question, value)
-                e.control.update()
-            changed(qid, [value] if value else [])
-
-        def submitted(e: ft.Event[ft.TextField]) -> None:
-            if _number_error(question, e.control.value or "") is None:
-                advance()
-
-        field_ = ft.TextField(
-            value=values[0] if values else "",
-            error=_number_error(question, values[0]) if number and values else None,
-            multiline=not number,
-            min_lines=1,
-            max_lines=1 if number else 4,
-            keyboard_type=ft.KeyboardType.NUMBER if number else ft.KeyboardType.MULTILINE,
-            width=NUMBER_WIDTH if number else TEXT_WIDTH,
-            disabled=busy,
-            dense=True,
-            autofocus=True,
-            on_change=typed,
-            on_submit=submitted if number else None,
-        )
-        return ft.Column([title, field_], spacing=4, tight=True)
-    if question.kind is QuestionKind.SINGLE:
-        choices = [
-            ft.Radio(value=o, label=o, disabled=busy, visual_density=ft.VisualDensity.COMPACT) for o in question.options
-        ]
-
-        def picked(e: ft.Event[ft.RadioGroup]) -> None:
-            value = e.control.value
-            changed(qid, [value] if value else [])
-            if value:
-                advance()
-
-        return ft.Column(
-            [
-                title,
-                ft.RadioGroup(
-                    ft.Column(choices, spacing=0, tight=True),
-                    value=values[0] if values else None,
-                    on_change=picked,
-                ),
-            ],
-            spacing=2,
-            tight=True,
-        )
-    ticked = list(values)
-
-    def tick(option: str, on: bool) -> None:
-        ticked[:] = [o for o in ticked if o != option] + ([option] if on else [])
-        changed(qid, list(ticked))
-
-    return ft.Column(
-        [
-            title,
-            *(
-                ft.Checkbox(
-                    label=o,
-                    value=o in values,
-                    disabled=busy,
-                    visual_density=ft.VisualDensity.COMPACT,
-                    on_change=lambda e, o=o: tick(o, bool(e.control.value)),
-                )
-                for o in question.options
-            ),
-        ],
-        spacing=0,
-        tight=True,
-    )
-
-
-def _number_error(question: Question, value: str) -> str | None:
-    """Under a number field: "enter a number" while it holds something else; nothing while blank."""
-    if not value.strip() or answered(Answer(question, (value,))):
-        return None
-    return t("entry.questionnaire_number")
-
-
-def _chip_style(
-    player: Player, entered: bool, busy: bool
-) -> tuple[ft.Control, str, str | None, str | None, ft.BorderSide]:
-    """How a player's chip looks: leading control, label, label colour, background and border.
-
-    Not entered reads as a button in the accent colour; entered is the theme's green status role (the NEW
-    badge's), readable in every theme. A running request keeps the look, with a progress ring and "name…".
-    """
-    if entered:
-        palette = themes.active()
-        ink = palette.ink("new")
-        leading: ft.Control = ft.Icon(ft.Icons.CHECK_CIRCLE, size=16, color=ink)
-        text, colour, bgcolor = t("entry.registered_chip", name=player.handle), ink, palette.tint("new")
-        border = ft.BorderSide(0, ft.Colors.TRANSPARENT, style=ft.BorderStyle.NONE)
-    else:
-        leading = ft.Icon(ft.Icons.PERSON_ADD_ALT_1, size=16, color=ft.Colors.PRIMARY)
-        text, colour, bgcolor = player.handle, None, None
-        border = ft.BorderSide(1, ft.Colors.PRIMARY)
-    if busy:
-        leading = ft.ProgressRing(width=12, height=12, stroke_width=2)
-        text = t("entry.working", name=player.handle)
-    return leading, text, colour, bgcolor, border

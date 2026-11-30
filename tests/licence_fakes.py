@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:58.118340
-Revised: 2026/11/11 17:09:36.308922
+Revised: 2026/11/15 00:18:24.819952
 
 A Clavren server in memory, signing real Ed25519 tokens, and a licence wired to it: what the use case, the UI
 and the window tests run against.

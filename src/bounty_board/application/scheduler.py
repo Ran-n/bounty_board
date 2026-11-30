@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.442000
-Revised: 2026/11/13 14:04:24.836498
+Revised: 2026/11/15 00:17:46.115009
 
 Background worker: checks the site every N hours (sooner after a failure, and
 at start-up when an upgrade left something never read: prizes, products),
@@ -50,8 +50,9 @@ TICK_SECONDS = 60.0
 ITERATION, CHECK, STORES, PRODUCTS = "iteration", "check", "stores", "products"
 """The things whose failure the header shows (``Scheduler.last_error``), each until it works again."""
 
-type Lookup = tuple[str, Callable[[threading.Event], bool]]
-"""A named background lookup: called with the stop flag, returns whether data changed."""
+type Lookup = tuple[str, Callable[[threading.Event], int]]
+"""A named background lookup: called with the stop flag, returns how many things changed (zero: nothing to
+refresh). A ``bool`` answer is an ``int`` too."""
 
 
 class Scheduler:
@@ -116,6 +117,10 @@ class Scheduler:
         run as failed (``CheckSite._abort``), which backs off too; this only matters when closing it failed."""
         self._lookups_lock = threading.Lock()
         """Lookups are started from the main thread and the worker's: one at most (Nominatim allows 1 request/s)."""
+        self._lookups_running = False
+        self._lookups_again = False
+        """Asked for while a round was running: one more round follows it (a check stores new tournaments after
+        the running round listed its work)."""
 
     def subscribe(self, listener: Callable[[], None]) -> None:
         with self._listeners_lock:
@@ -157,7 +162,7 @@ class Scheduler:
         self._stop.set()
         self._wake.set()
         for thread in (self._thread, self._lookup_thread):
-            if not self._join(thread, timeout):
+            if thread is not None and not self._join(thread, timeout):
                 logger.error("thread %s did not stop within %.0fs", thread.name, timeout)
         logger.info("scheduler stopped")
 
@@ -300,8 +305,10 @@ class Scheduler:
         if not self._allowed():
             return
         with self._lookups_lock:  # check and start as one step: two lookup threads would break Nominatim's 1 req/s
-            if self._lookup_thread is not None and self._lookup_thread.is_alive():
+            if self._lookups_running:
+                self._lookups_again = True
                 return
+            self._lookups_running = True
             self._lookup_thread = self._new_lookup_thread()
             self._lookup_thread.start()
 
@@ -324,8 +331,19 @@ class Scheduler:
                 logger.exception("%s failed", name)
 
         def work() -> None:
-            for _ in fan_out(lookups, one, len(lookups), "bounty-board-lookup", self._stop):
-                pass
+            try:
+                while True:
+                    for _ in fan_out(lookups, one, len(lookups), "bounty-board-lookup", self._stop):
+                        pass
+                    with self._lookups_lock:  # asked again and ending are one step: no request falls between
+                        if not self._lookups_again or self._stop.is_set():
+                            self._lookups_running = False
+                            return
+                        self._lookups_again = False
+            except BaseException:
+                with self._lookups_lock:
+                    self._lookups_running = False
+                raise
 
         return threading.Thread(target=work, name="bounty-board-lookups", daemon=True)
 

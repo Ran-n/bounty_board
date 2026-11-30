@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:44.764768
-Revised: 2026/11/13 14:04:26.292052
+Revised: 2026/11/23 08:02:40.589224
 
 The app's services for desktop tests: the same wiring as
 ``bootstrap.container`` but with every network port replaced by the test
@@ -30,7 +30,8 @@ already activated, unless ``UNLICENSED_ENV`` is set: then the window opens on
 the licence screen and ``licence_fakes.KEY`` activates it.
 
 The release feed says the running version is the latest, unless
-``UPDATE_ENV`` is set: then version ``UPDATE_VERSION`` is out.
+``UPDATE_ENV`` is set: then version ``UPDATE_VERSION`` is out. Its download checks the release's signature
+with the test key the harness passes to ``build`` (never the app's pinned release key), as the real one does.
 """
 
 import datetime as dt
@@ -39,18 +40,25 @@ import json
 import logging
 import os
 import threading
-from dataclasses import asdict, dataclass
+import time
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+import blake3
 import httpx
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PIL import Image
 from sqlalchemy import Engine
 
 from bounty_board.adapters.app_version import app_version
+from bounty_board.adapters.ed25519_keys import public_text
 from bounty_board.adapters.picture_files import HttpPictureFiles
+from bounty_board.adapters.release_signing import ReleaseVerifier, SignatureError, signature_file
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.adapters.sqlite.db import make_engine, migrate
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory
+from bounty_board.application.auto_entries import AutoEntries
+from bounty_board.application.auto_entry_rules import AutoEntryRules
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.check_site import CheckSite
@@ -63,6 +71,7 @@ from bounty_board.application.players import Players
 from bounty_board.application.ports.notify import Message
 from bounty_board.application.ports.settings import tcg_plus_account, tcg_plus_token
 from bounty_board.application.ports.site import RegionalsPage
+from bounty_board.application.ports.updates import UpdateError, UpdateProblem
 from bounty_board.application.prize_pictures import PrizePictures
 from bounty_board.application.product_pictures import ProductPictures
 from bounty_board.application.products import Products
@@ -138,10 +147,16 @@ BACK_COLOUR = (200, 60, 150)
 """The starter deck's second picture, the one product picture not in ``PRODUCT_COLOUR``."""
 QUESTIONNAIRE_ENV = "BOUNTY_BOARD_TEST_QUESTIONNAIRE"
 CLASH_ENV = "BOUNTY_BOARD_TEST_CLASH"
+AUTO_ENTRY_ENV = "BOUNTY_BOARD_TEST_AUTO_ENTRY"
+"""Set: the world's clock runs from ``START`` as real time passes, and Dragon Cards' event opens for registration
+``AUTO_ENTRY_OPENS_AFTER`` into each run, with Ran signed in to arm for it."""
+AUTO_ENTRY_OPENS_AFTER = dt.timedelta(seconds=150)
 UNLICENSED_ENV = "BOUNTY_BOARD_TEST_UNLICENSED"
 LANGUAGE_ENV = "BOUNTY_BOARD_TEST_LANGUAGE"
 UPDATE_ENV = "BOUNTY_BOARD_TEST_UPDATE"
 UPDATE_VERSION = "99.0.0"
+UNSIGNED_ENV = "BOUNTY_BOARD_TEST_UNSIGNED"
+"""With it (and ``UPDATE_ENV``), version ``UPDATE_VERSION`` is out with no signature: never offered."""
 INSTALL_ENV = "BOUNTY_BOARD_TEST_INSTALL"
 """With it (and ``UPDATE_ENV``), the app counts as packaged in ``INSTALLED_APP``: the new version can be installed
 (downloaded by a fake that writes ``bounty-board.exe``; Restart to update records the helper's start in
@@ -271,14 +286,32 @@ class StagedSource(FakeSource):
         return found
 
 
-class HeldDownloader(FakeUpdateDownloader):
-    """Reports 0 to 50% at once, then waits for ``DOWNLOAD_FLAG`` before the rest (and unpacking)."""
+TEST_KEY_ID = "test"
+"""The key id the harness's test release key is trusted under (the app's pinned keys are not used here)."""
+FAKE_DIGEST = blake3.blake3(b"bounty-board fake release").hexdigest()
+"""The checksum the fake release is signed over, as its ``.b3`` would hold it."""
 
-    def __init__(self, home: Path) -> None:
+
+def fake_signature(key: Ed25519PrivateKey) -> bytes:
+    """The fake release's ``.sig``, signed with the test key the harness passes in."""
+    return signature_file(key, FAKE_DIGEST).encode("ascii")
+
+
+class HeldDownloader(FakeUpdateDownloader):
+    """Checks the fake release's signature the way the real downloader does, then reports 0 to 50% at once and
+    waits for ``DOWNLOAD_FLAG`` before the rest (and unpacking)."""
+
+    def __init__(self, home: Path, verifier: ReleaseVerifier, signature: bytes) -> None:
         super().__init__(total=1000, steps=())
         self._flag = home / DOWNLOAD_FLAG
+        self._verifier = verifier
+        self._signature = signature
 
     def download(self, release, target_dir, progress, stop):
+        try:
+            self._verifier.check(FAKE_DIGEST, self._signature)
+        except SignatureError as ex:
+            raise UpdateError(UpdateProblem.UNSIGNED, f"version {release.version}: {ex}") from ex
         for done in (0, 250, 500):
             progress(done, 1000)
         while not self._flag.exists() and not stop.wait(0.1):
@@ -343,16 +376,19 @@ class World:
 
     def close(self) -> None:
         self.services.scheduler.stop()
+        self.services.auto_entries.stop()
         for client in self.clients:
             client.close()
         self.engine.dispose()
 
 
-def build(home: Path) -> World:
+def build(home: Path, signing_key: Ed25519PrivateKey) -> World:
+    """The offline world in ``home``; ``signing_key`` (a test key the harness made) signs the fake release that the
+    update tests install."""
     engine = make_engine(home / "bounty_board.db")
     migrate(engine)
     uow = SqlUnitOfWorkFactory(engine)
-    clock = FakeClock(START)
+    clock = RunningClock(START) if os.environ.get(AUTO_ENTRY_ENV) else FakeClock(START)
     settings = JsonSettingsRepository(home / "settings.json")
     source = StagedSource(home)
     store_source = FakeStoreSource()
@@ -366,6 +402,8 @@ def build(home: Path) -> World:
     if os.environ.get(CLASH_ENV):
         _clash(tcg_plus, vault)
         store_source.returns(*STORE_EVENTS, CLASH_OTHER)
+    if os.environ.get(AUTO_ENTRY_ENV):
+        _open_soon(tcg_plus, vault, store_source, clock)
     entries = StoreEntries(tcg_plus, FakeSignInWindow(), vault, uow, clock)
     stores = StoreEvents(uow, store_source, settings, clock, entries)
     products = Products(uow, product_source, settings, clock)
@@ -385,10 +423,13 @@ def build(home: Path) -> World:
     store_details.pages = {p.event_id: p for p in STORE_EVENT_PAGES}
     licence = make_licence(clock) if os.environ.get(UNLICENSED_ENV) else licensed(clock)
     running = app_version()
-    feed = FakeReleaseFeed(release(UPDATE_VERSION if os.environ.get(UPDATE_ENV) else running))
+    signed = not os.environ.get(UNSIGNED_ENV)
+    feed = FakeReleaseFeed(release(UPDATE_VERSION if os.environ.get(UPDATE_ENV) else running, signed=signed))
     updates = UpdateChecker(feed, settings, running, clock)
     installer = RecordingInstaller(home)
-    downloader = HeldDownloader(home)
+    downloader = HeldDownloader(
+        home, ReleaseVerifier({TEST_KEY_ID: public_text(signing_key.public_key())}), fake_signature(signing_key)
+    )
     installs = UpdateInstall(downloader, installer, home / "updates", running)
     scheduler = Scheduler(
         uow,
@@ -408,6 +449,10 @@ def build(home: Path) -> World:
         allowed=lambda: licence.status().licensed,
         updates=updates,
     )
+    auto_entries = AutoEntries(uow, entries, dispatcher, clock, allowed=lambda: licence.status().licensed)
+    rules = AutoEntryRules(uow, entries, auto_entries.arm, auto_entries.rules_due, settings, clock)
+    auto_entries.follow_rules(rules.apply)
+    scheduler.subscribe(auto_entries.rules_due)
     services = AppServices(
         board=Board(uow, settings, clock),
         scheduler=scheduler,
@@ -421,6 +466,8 @@ def build(home: Path) -> World:
         products=products,
         product_pictures=product_pictures,
         entries=entries,
+        auto_entries=auto_entries,
+        auto_entry_rules=rules,
         notification_setup=NotificationSetup(dispatcher, FakeVault(), FakeChatFinder("5")),
         start_at_logon=StartAtLogon(FakeAutostart(), settings),
         browsers=Browsers(FakeBrowserCatalog(), settings),
@@ -448,6 +495,31 @@ def _clash(tcg_plus: FakeTcgPlusApi, vault: FakeVault) -> None:
     _sign_in_first_player(tcg_plus, vault)
     tcg_plus.entries = {tcg_plus.accounts["token-1"].account_id: {CLASH_OTHER.id}}
     tcg_plus.answer = EntryResult(EntryOutcome.TIME_CLASH)
+
+
+class RunningClock:
+    """``start`` when made, then on as real time passes: what an opening a few minutes away needs."""
+
+    def __init__(self, start: dt.datetime) -> None:
+        self._start, self._began = start, time.monotonic()
+
+    def __call__(self) -> dt.datetime:
+        return self._start + dt.timedelta(seconds=time.monotonic() - self._began)
+
+
+def _open_soon(tcg_plus: FakeTcgPlusApi, vault: FakeVault, store_source: FakeStoreSource, clock: RunningClock) -> None:
+    """Ran signed in; Dragon Cards' event opens ``AUTO_ENTRY_OPENS_AFTER`` into the run, by the fake TCG+ too."""
+    _sign_in_first_player(tcg_plus, vault)
+    opens = START + AUTO_ENTRY_OPENS_AFTER
+    first, *others = STORE_EVENTS
+    store_source.returns(replace(first, registration_opens_at=opens), *others)
+    tcg_plus.conditions_for = {first.id: EntryConditions(opens_at=opens)}
+
+    def server_clock() -> tuple[dt.datetime, dt.datetime]:
+        now = clock()
+        return now.replace(microsecond=0), now  # a Date header counts whole seconds
+
+    tcg_plus.server_clock = server_clock
 
 
 def _ask_questionnaire(tcg_plus: FakeTcgPlusApi, vault: FakeVault) -> None:

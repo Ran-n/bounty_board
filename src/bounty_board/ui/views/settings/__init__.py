@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.917188
-Revised: 2026/11/13 14:04:25.542532
+Revised: 2026/11/15 00:18:00.746171
 
 Settings tab: every preference, edited in place. Sections run from where
 you are and what you follow, to what alerts and how it reaches you, to the

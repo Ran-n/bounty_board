@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 19:11:45.071041
-Revised: 2026/11/13 19:12:00.611204
+Revised: 2026/11/15 00:18:25.840120
 
 ``installer/bounty-board.iss``: its names are the app's own, it speaks every language the app does, and,
 compiled for real under test-only names (so no real install is touched), it installs for the current user
@@ -142,10 +142,11 @@ def uninstall(folder: Path) -> None:
     """Run the uninstaller and wait for the folder to go: it finishes from a copy of itself in the temp folder."""
     uninstaller = folder / "unins000.exe"
     if uninstaller.is_file():
-        subprocess.run([str(uninstaller), *SILENT], timeout=TIMEOUT_S)
+        code = subprocess.run([str(uninstaller), *SILENT], timeout=TIMEOUT_S).returncode
         deadline = time.monotonic() + 30
         while folder.exists() and time.monotonic() < deadline:
             time.sleep(0.2)
+        assert code == 0 and not folder.exists(), f"the uninstaller left {folder} behind (exit code {code})"
 
 
 @pytest.fixture

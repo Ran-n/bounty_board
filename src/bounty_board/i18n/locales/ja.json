@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "読み込み中…",
     "yes": "はい",
     "no": "いいえ",
     "close": "閉じる",
@@ -13,7 +14,11 @@
     "link_refused": "このリンクは開きませんでした。ウェブアドレスではありません。",
     "copied": "{what}をコピーしました",
     "copy_what": "{what}をコピー",
-    "labelled": "{label}: {value}"
+    "labelled": "{label}: {value}",
+    "list_separator": "、",
+    "sentence_separator": "；",
+    "joined_last": "{head}と{last}",
+    "view_smaller": "縮小表示"
   },
   "number": {
     "decimal_separator": "."
@@ -132,7 +137,8 @@
       "new_store_event": "新規店舗イベント",
       "cancelled": "中止",
       "changed": "変更",
-      "removed": "削除"
+      "removed": "削除",
+      "auto_entry": "自動エントリー"
     },
     "line": {
       "sold_at": "販売: {value}",
@@ -221,7 +227,9 @@
     "undated": "日付未定"
   },
   "store": {
-    "free": "無料"
+    "free": "無料",
+    "enter_every": "毎週{day}にここで {name} をエントリー",
+    "rule_added": "{name} のルールを追加しました。プレイヤータブで確認できます。"
   },
   "store_kind": {
     "Other": "その他"
@@ -250,7 +258,14 @@
       "birth_date": "YYYY-MM-DD 形式で入力してください (例: 2001-04-23)",
       "future": "未来の日付です",
       "telegram_chat_id": "チャット ID は数字のみです (グループは - で始まります)"
-    }
+    },
+    "auto_rules": "自動エントリー",
+    "auto_add_rule": "ルールを追加",
+    "auto_favourites": "お気に入りの店舗",
+    "auto_radius": "{km} km 以内",
+    "auto_pick": "曜日と種類を1つ以上選んでください",
+    "auto_other_tip": "アプリがまだ知らない種類のイベントも予約します",
+    "auto_delete_rule": "このルールを削除"
   },
   "tab": {
     "products": "商品",
@@ -278,6 +293,10 @@
     "update_downloading": "ダウンロード中… {percent}%",
     "update_downloading_mb": "ダウンロード中… {mb} MB",
     "update_restart": "再起動して更新"
+  },
+  "startup": {
+    "database_newer": "データは新しいバージョンの Bounty Board で最後に開かれたため、このバージョンでは読み込めません。Bounty Board のリリースページから最新バージョンをインストールすると、もう一度開けます。",
+    "failed": "Bounty Board を起動できませんでした。理由はログ ({log}) に記録されています。"
   },
   "badge": {
     "today": "今日",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "TCG+ で開く",
     "tcg_plus_tip": "Bandai TCG+ のイベントページ (ここで申し込みます)",
     "website": "ウェブサイト"
+  },
+  "picture": {
+    "prize_of": "{name}の賞品の画像",
+    "product_of": "{name}の商品画像",
+    "banner_of": "{name}のバナー",
+    "flag_of": "{name}の国旗"
   },
   "prizes": {
     "none": "公式ページにはまだ賞品リストがありません。",
@@ -512,7 +537,6 @@
     "phone_country": "電話番号の国",
     "pick_from_list": "一覧から選択",
     "pick_country": "国を選択",
-    "pick_date": "カレンダーから選択",
     "search_country": "国または国番号を検索",
     "empty_field": "{field}が空です",
     "confirm_delete": "{name} を削除しますか?",
@@ -558,6 +582,8 @@
     "send_test": "テスト通知を送信",
     "empty": "まだ通知はありません。",
     "open_link": "リンクを開く",
+    "show_details": "詳細を表示",
+    "hide_details": "詳細を隠す",
     "marked_read": {"one": "{count}件の通知を既読にしました。", "other": "{count}件の通知を既読にしました。"},
     "no_channel": "記録しましたが、有効な通知チャネルがありません。設定で有効にしてください。",
     "player_number": "プレイヤー #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} は最新です ({ago}に確認)",
       "out": "バージョン {version} が公開されました",
       "out_skipped": "バージョン {version} が公開されました (スキップ済み)",
+      "no_build": "バージョン {version} が公開されましたが、このシステム用のビルドはまだありません",
       "skip": "このバージョンをスキップ",
       "unskip": "スキップを取り消す",
       "notes": "リリースノート",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "ダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。",
         "damaged": "ダウンロードが壊れています (チェックサムが一致しません)。もう一度お試しください。",
+        "unsigned": "この更新はBounty Boardの署名がないため、インストールされませんでした。",
         "unsafe": "アプリのフォルダーの外に置かれるファイルが含まれているため、展開しませんでした。",
         "no_exe": "ダウンロードに bounty-board.exe が含まれていません。",
         "disk": "Windows がダウンロードの保存を拒否しました (空き容量がないか、そこへの権限がありません)。",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} は {store}（{when}）の前後 2 時間以内に始まる {detail} にすでにエントリーしています。TCG+ では同じ時間帯にエントリーできるのは 1 つだけです。先にそちらをキャンセルしてください。",
       "not_entered": "TCG+ には {store}（{when}）への {name} のエントリーがありません（キャンセル済み、またはエントリーしていません）。",
       "refused": "TCG+ に {name} のエントリーを拒否されました: {detail}",
-      "missing_answers": "{name} をエントリーするには * の付いた質問すべてに答えてください。"
-    }
+      "missing_answers": "{name} をエントリーするには * の付いた質問すべてに答えてください。",
+      "arm_needs_answers": "このイベントはエントリー前に質問があります。受付開始後に {name} を手動でエントリーしてください。"
+    },
+    "arm_tip": "受付開始と同時に {name} をエントリー({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "予約済み:{when} に {name} をエントリーします。クリックで解除",
+    "auto_signed_out": "{name}:TCG+ にログインしていないため、エントリーしませんでした。",
+    "auto_late": "遅延:受付開始時にアプリが起動していませんでした。",
+    "auto_entered": "{name}:エントリーしました。",
+    "auto_waitlisted": "{name}:キャンセル待ちに登録されました。",
+    "auto_dropped_started": "{name}:イベントが始まったため、エントリーしませんでした。",
+    "auto_dropped_too_late": "{name}:アプリが起動していない間に受付開始から1日以上たったため、エントリーしませんでした。",
+    "auto_dropped_removed": "{name}:店舗がイベントを TCG+ から削除したため、エントリーしませんでした。",
+    "auto_dropped_cancelled": "{name}:店舗がイベントを中止したため、エントリーしませんでした。"
   },
   "failure": {
     "source": {

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.325518
-Revised: 2026/11/02 08:41:09.852386
+Revised: 2026/11/15 21:50:48.519990
 
 Store events: identity by TCG+ ID, change detection in display form, which
 ones may be reported removed, and the alerts they produce.
@@ -17,17 +17,21 @@ from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.preferences import StoreEventSettings, from_dict, to_dict
 from bounty_board.domain.pricing import Money
-from bounty_board.domain.store_events import (
+from bounty_board.domain.store_event_kinds import (
     ALL_STORE_EVENT_KINDS,
+    KINDS_KNOWN_UNTIL_0_18,
     OTHER_KIND,
+    alert_kind,
+    store_event_kind,
+    store_event_kinds,
+    upgrade_alert_kinds,
+)
+from bounty_board.domain.store_events import (
     STORE_EVENT_FIELDS,
     StoredStoreEvent,
-    alert_kind,
     diff_store_events,
     fee_text,
     store_event_changes,
-    store_event_kind,
-    store_event_kinds,
 )
 from tests.fakes import MADRID, store_event
 
@@ -123,7 +127,8 @@ def test_store_settings_survive_a_round_trip():
 
 
 def test_alert_types_survive_a_round_trip():
-    data = to_dict(from_dict({"stores": {"alert_kinds": ["Pirates Party", OTHER_KIND]}}))
+    saved = {"alert_kinds": ["Pirates Party", OTHER_KIND], "known_kinds": list(ALL_STORE_EVENT_KINDS)}
+    data = to_dict(from_dict({"stores": saved}))
     assert data["stores"]["alert_kinds"] == ["Pirates Party", OTHER_KIND]
 
 
@@ -173,6 +178,7 @@ def test_removed_and_registration_alerts():
         ("[October 2026] OP Store Tournament Event", "Store Tournament"),
         ("CS26-27 Store Championship October (Season 2) [EU]", "Store Championship"),
         ("Pirates Party 2026 Vol.3", "Pirates Party"),
+        ("[Europe] Heroines Battle Vol.2 [EB-05]", "Heroines Battle"),
         ("ONE PIECE CARD GAME Extra Grand Battle for Stores 2026 September-October", "Extra Grand Battle"),
         ("OP-14 Pre-Release Event", "Pre-release"),
         ("OP14 Prerelease", "Pre-release"),
@@ -246,3 +252,41 @@ def test_the_opening_is_shown_on_this_pcs_clock_as_in_the_alert_and_the_start_on
 
 def test_no_opening_has_no_shown_time():
     assert STORE_EVENT_FIELDS["registration_opens_at"](store_event()) == ""
+
+
+def test_heroines_battle_is_a_type_of_its_own_in_alerts():
+    assert alert_kind("Heroines Battle") == "Heroines Battle"
+    assert "Heroines Battle" in ALL_STORE_EVENT_KINDS and "Heroines Battle" not in KINDS_KNOWN_UNTIL_0_18
+
+
+def test_a_type_learnt_since_saving_follows_other():
+    assert "Heroines Battle" in upgrade_alert_kinds([ST, OTHER_KIND], KINDS_KNOWN_UNTIL_0_18)
+    assert upgrade_alert_kinds([ST], KINDS_KNOWN_UNTIL_0_18) == [ST]
+
+
+def test_a_type_already_known_when_saving_is_left_as_chosen():
+    assert upgrade_alert_kinds([ST, OTHER_KIND], ALL_STORE_EVENT_KINDS) == [ST, OTHER_KIND]
+
+
+def test_upgraded_types_keep_display_order_and_unknown_names():
+    kinds = upgrade_alert_kinds([OTHER_KIND, "Gone Cup", ST], KINDS_KNOWN_UNTIL_0_18)
+    assert kinds == [ST, "Heroines Battle", OTHER_KIND, "Gone Cup"]
+
+
+def test_settings_saved_before_known_kinds_existed_tick_the_new_type_with_other():
+    old = from_dict({"stores": {"alert_kinds": [ST, OTHER_KIND]}})
+    assert old.stores.kind_alerts("Heroines Battle") and old.stores.known_kinds == list(ALL_STORE_EVENT_KINDS)
+    without_other = from_dict({"stores": {"alert_kinds": [ST]}})
+    assert not without_other.stores.kind_alerts("Heroines Battle")
+
+
+def test_a_type_unticked_after_it_was_known_stays_unticked():
+    saved = to_dict(
+        from_dict({"stores": {"alert_kinds": [ST, OTHER_KIND], "known_kinds": list(ALL_STORE_EVENT_KINDS)}})
+    )
+    assert not from_dict(saved).stores.kind_alerts("Heroines Battle")
+
+
+def test_settings_without_store_types_get_every_type():
+    assert from_dict({}).stores.alert_kinds == list(ALL_STORE_EVENT_KINDS)
+    assert from_dict({"stores": {"radius_km": 5}}).stores.alert_kinds == list(ALL_STORE_EVENT_KINDS)

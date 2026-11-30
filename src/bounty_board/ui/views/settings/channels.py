@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:13.371864
-Revised: 2026/10/28 10:35:14.089803
+Revised: 2026/11/15 02:47:41.392304
 
 Settings: notification channels (Windows toast, email, Telegram).
 
@@ -22,11 +22,12 @@ from bounty_board.ui.views.settings.fields import (
     Saver,
     int_setting,
     saver,
+    saving_text_setting,
     section,
     switch_setting,
     text_setting,
 )
-from bounty_board.ui.views.telegram_chat import detect_into
+from bounty_board.ui.views.telegram_chat import detect_into, saving_into
 
 logger = logging.getLogger("bounty_board.ui.views.settings.channels")
 
@@ -109,8 +110,12 @@ def _ok(save: Callable[[object], None]) -> Saver:
 
 def _chat_row(page: ft.Page, label: str, value: str, save: Saver, find: Callable[[], str]) -> ft.Row:
     """A chat ID field and a Detect button that fills it with the chat of the last message to the bot (and saves)."""
-    field = text_setting(label, value, save, width=260)
-    detect = ft.TextButton(t("settings.channels.detect"), icon=ft.Icons.SEARCH, on_click=detect_into(page, field, find))
+    field, commit = saving_text_setting(label, value, save, width=260)
+    detect = ft.TextButton(
+        t("settings.channels.detect"),
+        icon=ft.Icons.SEARCH,
+        on_click=detect_into(page, find, saving_into(field, commit)),
+    )
     return ft.Row([field, detect])
 
 

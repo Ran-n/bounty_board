@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.316273
-Revised: 2026/11/11 17:09:35.949507
+Revised: 2026/11/15 00:18:12.701125
 
 A window's second process (``window_process``): starting it with its settings,
 reading them back there, the one message it answers with (secret checked,
@@ -143,6 +143,19 @@ def _listen(script, stop=lambda: False):
         starter = FakeStarter(ENV, script)
         starter(["app"], {ENV: json.dumps({"port": server.getsockname()[1], "secret": "right"})})
         return listen(server, starter.process, "right", stop, "test window"), starter
+
+
+@pytest.mark.regression
+def test_a_secret_outside_ascii_is_ignored_not_a_crash(caplog):
+    """``hmac.compare_digest`` raises TypeError on non-ASCII text: any local process could end the listener."""
+
+    def script(starter):
+        starter.send({"token": "planted"}, secret="clé")
+        starter.send({"token": "real"})
+
+    outcome, _ = _listen(script)
+    assert outcome == Outcome(message={"secret": "right", "token": "real"})
+    assert "without the window's secret" in caplog.text and "planted" not in caplog.text
 
 
 def test_listen_returns_the_message_with_the_secret(caplog):

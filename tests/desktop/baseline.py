@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:21:55.958406
-Revised: 2026/11/13 14:04:27.697149
+Revised: 2026/11/15 00:18:18.959765
 
 Reviewed screenshots: a part of the window compared with a checked-in PNG in ``tests/desktop/baselines/``.
 

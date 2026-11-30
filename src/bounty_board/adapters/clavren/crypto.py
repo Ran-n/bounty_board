@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:56.875569
-Revised: 2026/11/13 19:02:24.448391
+Revised: 2026/11/15 00:17:33.183930
 
 Ed25519 for the device key and Clavren's tokens (JWTs signed ``EdDSA``), BLAKE3 for the device hash.
 
@@ -20,6 +20,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from bounty_board.adapters.ed25519_keys import public_keys
 from bounty_board.application.ports.licence import TokenError
 from bounty_board.domain.licence import Claims, b64decode, b64encode, unverified_claims
 
@@ -33,12 +34,7 @@ TRUSTED_KEYS = {
 class Ed25519Crypto:
     def __init__(self, trusted_keys: Mapping[str, str] = TRUSTED_KEYS) -> None:
         """``trusted_keys``: base64url public keys by ``kid``; raises ``ValueError`` when one isn't a key."""
-        self._trusted: dict[str, Ed25519PublicKey] = {}
-        for kid, text in trusted_keys.items():
-            raw = b64decode(text)
-            if raw is None or len(raw) != 32:
-                raise ValueError(f"trusted key {kid} is not a 32-byte base64url Ed25519 key")
-            self._trusted[kid] = Ed25519PublicKey.from_public_bytes(raw)
+        self._trusted: dict[str, Ed25519PublicKey] = public_keys(trusted_keys)
 
     def new_device_key(self) -> bytes:
         return secrets.token_bytes(32)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/10/09 15:48:41.610418
+Revised: 2026/11/15 00:17:36.021429
 
 ``EventSource`` and ``ProductSource`` for the official English site: download
 with ``SiteClient``, parse with ``parser`` (events) and ``products``.
@@ -28,6 +28,7 @@ from bounty_board.adapters.official_site.products import (
     parse_product_page,
     parse_products,
 )
+from bounty_board.application.fan_out import fan_out
 from bounty_board.application.ports.site import RegionalsPage, SiteLayoutError
 from bounty_board.domain.events import EventPage
 from bounty_board.domain.products import Product, ProductDetails
@@ -36,6 +37,8 @@ logger = logging.getLogger("bounty_board.adapters.official_site.source")
 
 MAX_PRODUCT_PAGES = 60
 """Pages of the product list read at most (it had 18 in October 2026), so a broken pager can't loop for long."""
+PRODUCT_PAGES_AT_ONCE = 6
+"""Pages of the product list read side by side: the same cap a check keeps for the site's event pages."""
 
 
 class OfficialSite:
@@ -76,8 +79,9 @@ class OfficialSite:
             logger.warning("the product list has %d pages; reading the first %d", pages, MAX_PRODUCT_PAGES)
             pages = MAX_PRODUCT_PAGES
         products = parse_products(first)
-        for number in range(2, pages + 1):
-            products += parse_products(self._client.fetch(page_url(number)))
+        rest = [page_url(number) for number in range(2, pages + 1)]
+        for outcome in fan_out(rest, self._client.fetch, PRODUCT_PAGES_AT_ONCE, "product-list"):
+            products += parse_products(outcome.result())  # in the site's order; one page failing fails the read
         if not products:
             raise SiteLayoutError(f"no products found on {PRODUCTS_URL}; the site layout may have changed")
         logger.info("found %d products on %d pages", len(products), pages)

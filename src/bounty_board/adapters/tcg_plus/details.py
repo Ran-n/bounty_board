@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:41:14.517620
-Revised: 2026/11/02 08:40:59.346906
+Revised: 2026/11/15 00:17:38.391052
 
 ``StoreEventDetailSource`` for Bandai TCG+: the event page its own app and
 site show, read without an account.
@@ -94,20 +94,17 @@ class TcgPlusEventDetails:
             with self._lock:
                 if not self._unknown(ids) or self._backing_off():
                     return
-                reading = self._reading
-                mine = reading is None
-                if mine:
+                if self._reading is None:
                     reading = self._reading = threading.Event()
-            if not mine:
-                reading.wait()
-                continue  # its answer, or its failure's back-off, decides whether there is more to read
-            try:
-                self._read_formats(ids)
-            finally:  # also on a bug: the waiting ones must not wait for ever
-                with self._lock:
-                    self._reading = None
-                reading.set()
-            return
+                    break
+                other = self._reading
+            other.wait()  # its answer, or its failure's back-off, decides whether there is more to read
+        try:
+            self._read_formats(ids)
+        finally:  # also on a bug: the waiting ones must not wait for ever
+            with self._lock:
+                self._reading = None
+            reading.set()
 
     def _unknown(self, ids: list[int]) -> bool:
         return any(i not in self._formats and i not in self._unnamed for i in ids)

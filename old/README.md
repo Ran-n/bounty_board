@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/04 15:29:19.592314 )
-[//]: # (+ Revised: 	2026/10/05 09:21:13.596942 )
+[//]: # (+ Revised: 	2026/11/14 16:44:11.337741 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # OPTCG Event Watch
@@ -104,4 +104,4 @@ It runs from the Windows Task Scheduler task **"OnePieceTCG Event Watch"**: dail
 
 ## License
 
-[PayBack License (PBL)](LICENSE)
+[PayBack License (PBL)](../LICENSE)

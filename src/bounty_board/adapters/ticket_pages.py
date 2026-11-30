@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.060205
-Revised: 2026/11/11 17:09:34.210914
+Revised: 2026/11/15 00:17:38.993334
 
 ``TicketPages`` over plain HTTP: downloads an organizer's registration page
 and returns its visible text plus the currency the shop declares.
@@ -89,24 +89,33 @@ class HttpTicketPages:
                 logger.warning("ticket page %s unavailable: %s", shown, reason)
                 raise TicketPageError(f"{shown}: {reason}") from ex
             logger.info("ticket page %s refuses scripted visitors (%s bot wall): %s", shown, wall, reason)
-            if self._browser is None:
+            browser = self._browser
+            if browser is None:
                 raise TicketPageError(f"{shown}: {reason}") from ex
-            return self._in_browser(url)
+            return self._in_browser(browser, url)
         return response.text
 
-    def _in_browser(self, url: str) -> str:
+    def _in_browser(self, browser: Browser, url: str) -> str:
+        shown = safe_url(url)
         try:
-            return self._browser.read(url)
+            return browser.read(url)
         except PageWindowError as ex:
-            logger.warning("ticket page %s unavailable in the page window: %s", url, ex)
-            raise TicketPageError(f"{url}: {ex}") from ex
+            logger.warning("ticket page %s unavailable in the page window: %s", shown, ex)
+            raise TicketPageError(f"{shown}: {ex}") from ex
 
 
-def _bot_wall(ex: httpx.HTTPError) -> str:
+def _bot_wall(ex: httpx.HTTPError | httpx.InvalidURL) -> str:
     """Name of the bot protection that refused the request, or ``""`` for an ordinary failure."""
     if not isinstance(ex, httpx.HTTPStatusError) or ex.response.status_code != 403:
         return ""
     return next((name for header, name in _BOT_WALL_HEADERS.items() if header in ex.response.headers), "")
+
+
+def _types(kind: object) -> set[str]:
+    """The schema.org types an ``@type`` names: one string, or a list of them (anything else names none)."""
+    if isinstance(kind, str):
+        return {kind}
+    return {k for k in kind if isinstance(k, str)} if isinstance(kind, list) else set()
 
 
 def offer_lines(page: str) -> list[str]:
@@ -132,10 +141,10 @@ def _offers(node: object, name: str) -> Iterator[tuple[str, dict]]:
         for child in node:
             yield from _offers(child, name)
     elif isinstance(node, dict):
-        kind = node.get("@type")
-        if kind in _OFFER_TYPES or (isinstance(kind, list) and _OFFER_TYPES & set(kind)):
+        if _OFFER_TYPES & _types(node.get("@type")):
             yield name, node
             return
-        here = node.get("name") if isinstance(node.get("name"), str) else name
+        label = node.get("name")
+        here = label if isinstance(label, str) else name
         for value in node.values():
             yield from _offers(value, here)

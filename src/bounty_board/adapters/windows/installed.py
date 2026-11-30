@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 19:11:44.896685
-Revised: 2026/11/13 19:12:00.529638
+Revised: 2026/11/15 00:17:40.069467
 
 What the app shares with its Windows installer (``installer/bounty-board.iss``, Inno Setup), which
 ``tests/test_installer.py`` holds to the names here.

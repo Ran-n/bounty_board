@@ -2,14 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.222719
-Revised: 2026/11/08 14:11:52.220625
+Revised: 2026/11/21 19:17:23.171753
 
 Tournament type chips (list, map, alert settings), prize pictures, the
 Players tab, and copying a player's details while registering.
 """
 
 import asyncio
-import datetime as dt
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -19,13 +18,15 @@ import pytest
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.domain.players import Player, player_field_label
 from bounty_board.domain.prizes import PrizePicture, PrizeTier
+from bounty_board.ui.picture_stage import EnlargedPicture, Enlarging
 from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views import phone_country
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
 from bounty_board.ui.views.event_bits import prize_table
 from bounty_board.ui.views.map import MapView
 from bounty_board.ui.views.phone_country import flag_image
-from bounty_board.ui.views.players import CHANNEL_COLUMNS, FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials, picked_day
+from bounty_board.ui.views.player_alerts_row import CHANNEL_COLUMNS
+from bounty_board.ui.views.players import FIELD_COLUMNS, FIELD_ROWS, PlayersView, initials
 from bounty_board.ui.views.regionals import RegionalsView
 from bounty_board.ui.views.settings import SettingsView
 from tests.fakes import REG_URL, page, regional
@@ -101,59 +102,60 @@ def test_tournaments_type_chips_filter_and_are_remembered(fake_page, services, w
     assert "Vigo, Spain" not in texts(again.control) and "Porto, Portugal" in texts(again.control)
 
 
-def shown_picture(fake_page) -> ft.AlertDialog:
-    dialog = fake_page.show_dialog.call_args.args[0]
-    assert isinstance(dialog, ft.AlertDialog)
-    return dialog
+def thumbnail(control) -> ft.OutlinedButton:
+    """The first prize picture's thumbnail (a button whose tooltip is "View bigger")."""
+    return next(c for c in walk(control) if isinstance(c, ft.OutlinedButton) and c.tooltip == "View bigger")
 
 
-def test_card_prizes_show_pictures_that_open_big_in_app(fake_page, services, with_cup):
+def enlarged_picture(control) -> ft.Image | None:
+    """The picture shown enlarged in place (its frame's tooltip is "Show smaller"); ``None`` when none is."""
+    frame = next((c for c in walk(control) if isinstance(c, ft.Container) and c.tooltip == "Show smaller"), None)
+    return None if frame is None else frame.content
+
+
+def test_card_prizes_enlarge_the_picture_in_place(fake_page, services, with_cup):
     view = RegionalsView(fake_page, services)
     view.refresh()
     first(view.control, ft.TextButton, content="Prizes").on_click(None)
-    images = all_of(view.control, ft.Image)
-    assert "https://img.test/playmat.webp" in [i.src for i in images]  # matched to "Promotion Playmat x1"
+    assert "https://img.test/playmat.webp" in [i.src for i in all_of(view.control, ft.Image)]
     assert "More pictures" in texts(view.control)  # the pack nobody's item names
-    thumb = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger")
+    thumb = thumbnail(view.control)
+    assert enlarged_picture(view.control) is None
     thumb.on_click(None)
-    dialog = shown_picture(fake_page)
-    assert first(dialog.content, ft.Image).src == thumb.content.src
-    assert dialog.title.value  # captioned with the prize item
-    fake_page.run_task.assert_not_called()  # stays in the app, no browser
+    big = enlarged_picture(view.control)
+    assert big.src == thumb.content.src and big.semantics_label.startswith("Prize picture of")
+    assert "1 / 1" not in texts(view.control)  # one picture: no counter
+    fake_page.show_dialog.assert_not_called()  # no modal dialogs: the picture is enlarged in place
+    fake_page.run_task.assert_not_called()  # and nothing went to the browser
 
 
-def test_picture_viewer_opens_in_browser_and_closes(fake_page, services, with_cup):
+def test_an_enlarged_picture_gets_small_again_by_its_close_button_or_a_click(fake_page, services, with_cup):
     view = RegionalsView(fake_page, services)
     view.refresh()
     first(view.control, ft.TextButton, content="Prizes").on_click(None)
-    next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger").on_click(None)
-    dialog = shown_picture(fake_page)
-    assert isinstance(dialog.content, ft.InteractiveViewer)  # zoom and pan
-    browser, close = dialog.actions
-    browser.on_click(None)
-    fake_page.run_task.assert_called_once()
+    thumbnail(view.control).on_click(None)
+    close = next(c for c in walk(view.control) if isinstance(c, ft.IconButton) and c.icon == ft.Icons.CLOSE)
+    assert close.tooltip == "Close"
     close.on_click(None)
-    fake_page.pop_dialog.assert_called_once()
+    assert enlarged_picture(view.control) is None and thumbnail(view.control)  # back to the thumbnails
+    thumbnail(view.control).on_click(None)
+    frame = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Show smaller")
+    frame.on_click(None)
+    assert enlarged_picture(view.control) is None
 
 
-def test_picture_viewer_fits_the_window(fake_page, services, with_cup):
-    fake_page.width, fake_page.height = 1200, 900
+def test_a_single_enlarged_picture_has_no_navigation(fake_page, services, with_cup):
+    """Prize pictures enlarge one at a time: no ‹ ›, no "1 / 1" counter."""
     view = RegionalsView(fake_page, services)
     view.refresh()
     first(view.control, ft.TextButton, content="Prizes").on_click(None)
-    next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger").on_click(None)
-    image = first(shown_picture(fake_page).content, ft.Image)
-    assert image.width < 1200 and image.height < 900 and image.fit == ft.BoxFit.CONTAIN
-
-
-def test_a_single_picture_dialog_has_no_navigation(fake_page, services, with_cup):
-    """Prize pictures open one at a time: no ‹ ›, no "1 / 1" in the caption."""
-    view = RegionalsView(fake_page, services)
-    view.refresh()
-    first(view.control, ft.TextButton, content="Prizes").on_click(None)
-    next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger").on_click(None)
-    dialog = shown_picture(fake_page)
-    assert not all_of(dialog.content, ft.IconButton) and " / " not in dialog.title.value
+    thumbnail(view.control).on_click(None)
+    arrows = [
+        c
+        for c in walk(view.control)
+        if isinstance(c, ft.IconButton) and c.tooltip in ("Previous picture", "Next picture")
+    ]
+    assert arrows == [] and "1 / 1" not in texts(view.control)
 
 
 def test_register_shows_saved_players_to_copy(fake_page, services, with_cup):
@@ -200,14 +202,15 @@ def test_map_panel_register_shows_players(fake_page, services, with_cup):
     assert STRIP_TITLE in texts(view._panel) and "Unnamed player" in texts(view._panel)
 
 
-def test_map_panel_prize_pictures_open_big_in_app(fake_page, services, with_cup):
+def test_map_panel_prize_pictures_enlarge_in_place(fake_page, services, with_cup):
     view = MapView(fake_page, services)
     view.refresh()
     view._markers.markers[0].content.on_tap(None)
     first(view._panel, ft.TextButton, content="Prizes").on_click(None)
-    thumb = next(c for c in walk(view._panel) if isinstance(c, ft.Container) and c.tooltip == "View bigger")
+    thumb = thumbnail(view._panel)
     thumb.on_click(None)
-    assert first(shown_picture(fake_page).content, ft.Image).src == thumb.content.src
+    assert enlarged_picture(view._panel).src == thumb.content.src
+    fake_page.show_dialog.assert_not_called()
 
 
 # ------------------------------------------------------------ players tab
@@ -443,10 +446,7 @@ def test_copy_button_is_inside_each_detail_field(fake_page, services):
     details = {player_field_label(n) for names in FIELD_ROWS for n in names}
     for field in (f for f in all_of(card, ft.TextField) if f.label in details):
         suffix = field.suffix_icon
-        if field.label == "Date of birth":
-            assert [b.icon for b in suffix.controls] == [ft.Icons.CALENDAR_MONTH, ft.Icons.CONTENT_COPY]
-        else:
-            assert suffix.icon == ft.Icons.CONTENT_COPY and suffix.tooltip.startswith("Copy ")
+        assert suffix.icon == ft.Icons.CONTENT_COPY and suffix.tooltip.startswith("Copy ")
 
 
 def test_background_refresh_leaves_the_players_tab_alone(fake_page, services):
@@ -486,7 +486,7 @@ def test_shared_pin_names_every_type_there(fake_page, services, wired, uow, cloc
     view = MapView(fake_page, services)
     view.refresh()
     zoom_map(view, 6)  # one pin: its tooltip names both types, its label counts the second event
-    assert view._markers.markers[0].content.content.tooltip == "Porto · Regional + EGB · 07 NOV · 2 events"
+    assert view._markers.markers[0].content.content.tooltip == "Porto · Regional and EGB · 07 NOV · 2 events"
     assert texts(view._markers.markers[0].content) == ["Porto · 07 NOV +1"]
 
 
@@ -497,12 +497,11 @@ def test_saved_prize_pictures_show_from_disk_and_still_open_online(fake_page, se
     view = RegionalsView(fake_page, services)
     view.refresh()
     first(view.control, ft.TextButton, content="Prizes").on_click(None)
-    thumb = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "View bigger")
+    thumb = thumbnail(view.control)
     assert thumb.content.src.startswith("C:/saved/")  # the saved file, by path
     thumb.on_click(None)
-    dialog = shown_picture(fake_page)
-    assert first(dialog.content, ft.Image).src == thumb.content.src
-    dialog.actions[0].on_click(None)
+    assert enlarged_picture(view.control).src == thumb.content.src
+    first(view.control, ft.TextButton, content="Open in browser").on_click(None)
     fake_page.run_task.assert_called_once()  # "Open in browser" still uses the online URL
 
 
@@ -693,64 +692,28 @@ def test_unknown_country_cannot_be_saved(services):
 
 
 def _birth_date(view):
-    field = first(view.control, ft.TextField, label="Date of birth")
+    return first(view.control, ft.TextField, label="Date of birth")
+
+
+def test_birth_date_is_typed_with_its_format_as_the_hint(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field = _birth_date(view)
+    assert field.hint_text == "YYYY-MM-DD" and not field.read_only
+    assert field.suffix_icon.icon == ft.Icons.CONTENT_COPY  # the copy button is the only control at the end
+
+
+def test_birth_date_typed_is_saved_without_a_calendar_popup(fake_page, services):
+    view = PlayersView(fake_page, services)
+    services.players.add()
+    view.refresh()
+    field = _birth_date(view)
     field.update = lambda: None
-    return field, field.suffix_icon.controls[0]
-
-
-def test_birth_date_calendar_saves_the_picked_day(fake_page, services):
-    view = PlayersView(fake_page, services)
-    services.players.add()
-    view.refresh()
-    field, button = _birth_date(view)
-    assert button.tooltip == "Pick from a calendar" and not field.read_only  # typing still works
-    button.on_click(None)
-    picker = fake_page.show_dialog.call_args.args[0]
-    assert isinstance(picker, ft.DatePicker) and picker.value is None
-    assert picker.date_picker_mode == ft.DatePickerMode.YEAR and picker.last_date == services.board.today()
-    picker.value = dt.datetime(2001, 4, 23)
-    picker.on_change(SimpleNamespace(control=picker))
-    assert services.players.all()[0].birth_date == "2001-04-23" and field.value == "2001-04-23"
-
-
-def test_birth_date_calendar_opens_on_the_saved_day(fake_page, services):
-    ana = services.players.add()
-    services.players.set_field(ana.id, "birth_date", "2001-04-23")
-    view = PlayersView(fake_page, services)
-    view.refresh()
-    _, button = _birth_date(view)
-    button.on_click(None)
-    picker = fake_page.show_dialog.call_args.args[0]
-    assert picker.value == dt.date(2001, 4, 23) and picker.date_picker_mode == ft.DatePickerMode.DAY
-
-
-def test_birth_date_calendar_ignores_a_bad_typed_date(fake_page, services):
-    view = PlayersView(fake_page, services)
-    services.players.add()
-    view.refresh()
-    field, button = _birth_date(view)
-    field.value = "23/04/2001"
-    button.on_click(None)
-    assert fake_page.show_dialog.call_args.args[0].value is None
-
-
-def test_birth_date_calendar_dismissed_saves_nothing(fake_page, services):
-    view = PlayersView(fake_page, services)
-    services.players.add()
-    view.refresh()
-    _, button = _birth_date(view)
-    button.on_click(None)
-    picker = fake_page.show_dialog.call_args.args[0]
-    picker.on_change(SimpleNamespace(control=picker))
-    assert services.players.all()[0].birth_date == ""
-
-
-def test_picked_day_undoes_the_utc_shift():
-    local_midnight = dt.datetime(2001, 4, 23).astimezone()
-    assert picked_day(local_midnight.astimezone(dt.UTC)) == dt.date(2001, 4, 23)
-    assert picked_day(dt.datetime(2001, 4, 23, 0, 0)) == dt.date(2001, 4, 23)
-    assert picked_day(dt.date(2001, 4, 23)) == dt.date(2001, 4, 23)
-    assert picked_day(None) is None
+    field.value = "2001-04-23"
+    field.on_submit(None)
+    assert services.players.all()[0].birth_date == "2001-04-23"
+    fake_page.show_dialog.assert_not_called()  # no modal dialogs in the app
 
 
 def test_confirming_a_delete_hides_the_tcg_plus_controls(fake_page, services):
@@ -762,28 +725,18 @@ def test_confirming_a_delete_hides_the_tcg_plus_controls(fake_page, services):
     assert all_of(header, ft.FilledTonalButton, content="Delete")
 
 
-def test_a_prize_panel_with_every_picture_claimed_has_no_more_pictures_section():
+def test_a_prize_panel_with_every_picture_claimed_has_no_more_pictures_section(fake_page, services):
     table = (PrizeTier("Champion", ("Promotion Playmat x1",)),)
     gallery = (PrizePicture("Promotion Playmat", ("https://img.test/playmat.webp",)),)
-    panel = prize_table(table, gallery, lambda url, caption: None, lambda url: url)
+    pictures = Enlarging(fake_page, services.browsers, lambda url: url, EnlargedPicture(lambda: None))
+    panel = prize_table(table, gallery, pictures)
     assert "More pictures" not in texts(panel) and "Champion" in texts(panel)
-
-
-@pytest.mark.parametrize("typed", ["1800-01-01", "2999-01-01"])
-def test_birth_date_calendar_opens_empty_on_a_day_outside_the_allowed_range(fake_page, services, typed):
-    view = PlayersView(fake_page, services)
-    services.players.add()
-    view.refresh()
-    field, button = _birth_date(view)
-    field.value = typed
-    button.on_click(None)
-    assert fake_page.show_dialog.call_args.args[0].value is None
 
 
 def test_a_phone_country_the_player_cannot_have_shows_the_refusal_and_keeps_the_old_code(
     fake_page, services, monkeypatch
 ):
-    from bounty_board.application.players import InvalidPlayerField
+    from bounty_board.ui.views import players as players_module
 
     view = PlayersView(fake_page, services)
     services.players.add()
@@ -794,10 +747,8 @@ def test_a_phone_country_the_player_cannot_have_shows_the_refusal_and_keeps_the_
     search.value = "canad"
     search.on_change(SimpleNamespace(control=search))
 
-    def refuse(player_id, name, text):
-        raise InvalidPlayerField("not a country we know")
-
-    monkeypatch.setattr(services.players, "set_field", refuse)
+    # The value is checked on the loop before anything is written: a refusal is the check's reason, shown at once.
+    monkeypatch.setattr(players_module, "field_error", lambda name, value, today: "not a country we know")
     before = phone.prefix
     rows.controls[0].on_click(None)
     assert phone.error == "not a country we know" and phone.prefix == before

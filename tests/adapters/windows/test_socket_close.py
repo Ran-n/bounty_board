@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:50:52.799786
-Revised: 2026/11/11 17:09:35.872776
+Revised: 2026/11/15 00:18:12.037488
 
 The proactor transport patch: a peer reset during the socket shutdown still
 detaches the transport from its server, so ``wait_closed()`` returns and the app
@@ -104,6 +104,18 @@ def test_other_socket_errors_are_not_swallowed():
     transport, _ = fake_transport(OSError(10022, "invalid argument"))
     with pytest.raises(OSError, match="invalid argument"):
         socket_close._call_connection_lost(transport, None)
+
+
+@pytest.mark.regression
+def test_another_socket_error_still_finishes_the_clean_up():
+    """Any error but a reset skipped the close and the detach: the server kept waiting for that connection."""
+    transport, sock = fake_transport(OSError(10022, "invalid argument"))
+    server = transport._server
+    with pytest.raises(OSError, match="invalid argument"):
+        socket_close._call_connection_lost(transport, None)
+    sock.close.assert_called_once()
+    assert_detached(server, transport)
+    assert (transport._sock, transport._server, transport._called_connection_lost) == (None, None, True)
 
 
 def test_a_second_call_does_nothing():

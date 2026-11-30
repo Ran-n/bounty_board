@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 12:00:00.000000
-Revised: 2026/11/02 08:41:02.963198
+Revised: 2026/11/15 00:17:52.367591
 
 Slow work (the network, SMTP) away from the UI. Flet runs a sync event handler on the UI loop, so a handler
 that waits for a server freezes the whole window: it hands the wait to ``run_off_ui``, which runs it on a
@@ -19,6 +19,14 @@ from bounty_board.application.failures import unexpected_failure_text
 
 logger = logging.getLogger("bounty_board.ui.background")
 
+_closing: list[ft.Page] = []
+"""Windows that are closing: nothing more is shown in them (their session ends with the window)."""
+
+
+def window_closing(page: ft.Page) -> None:
+    """Called once the window starts to close: outcomes that arrive after this are logged and dropped."""
+    _closing.append(page)
+
 
 def _start(name: str, target: Callable[[], None]) -> None:
     threading.Thread(target=target, name=name, daemon=True).start()
@@ -26,6 +34,9 @@ def _start(name: str, target: Callable[[], None]) -> None:
 
 def _deliver(page: ft.Page, name: str, show: Callable[[], None]) -> None:
     async def run() -> None:
+        if any(p is page for p in _closing):
+            logger.info("outcome of %s not shown: the window is closing", name)
+            return
         show()
 
     try:

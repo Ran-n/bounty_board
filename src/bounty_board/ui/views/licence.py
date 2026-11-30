@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:57.830075
-Revised: 2026/11/11 09:18:57.830075
+Revised: 2026/11/15 02:47:41.983906
 
 The licence screen, shown in place of the tabs until Bounty Board is licensed: the key field, what the licence
 server said in the app's own words, a Check now button when the saved licence needs confirming online, and
@@ -148,10 +148,11 @@ class LicenceScreen:
                 expected = isinstance(error, LicenceCheckFailed | LicenceStoreError)
                 self._message.value = failed_text if expected else unexpected_text(error)
                 self._message.color = tk.color("danger")
-            elif status.licensed:
-                self._on_licensed()
-                return
             else:
+                assert status is not None  # run_off_ui gives the status when there is no error
+                if status.licensed:
+                    self._on_licensed()
+                    return
                 self._show(status)
             self._page.update()
             self._refocus()

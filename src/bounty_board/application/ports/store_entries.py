@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.225502
-Revised: 2026/10/28 09:29:19.377394
+Revised: 2026/11/21 18:34:23.120185
 
 Port: the user's own Bandai TCG+ account (sign-in, entering store events).
 
@@ -14,6 +14,7 @@ window can show a TCG+ page signed in with it, for what TCG+ only takes from
 its own site.
 """
 
+import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -89,4 +90,9 @@ class TcgPlusAccountApi(Protocol):
 
     def entered(self, token: str) -> set[int]:
         """IDs of the upcoming events the user has entered."""
+        ...
+
+    def server_clock(self) -> tuple[dt.datetime, dt.datetime] | None:
+        """TCG+'s time by its last answer on this thread (its ``Date`` header, whole seconds), and the PC's UTC time
+        when that answer arrived; ``None`` before any answer, or when it had no readable ``Date``."""
         ...

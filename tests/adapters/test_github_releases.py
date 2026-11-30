@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.322932
-Revised: 2026/11/13 14:04:27.379992
+Revised: 2026/11/23 08:01:44.757142
 
-``GitHubReleases``: the latest release read from GitHub's API, its Windows zip and checksum picked by name, and
-every way the read can fail turned into a ``ReleaseFeedError`` with a readable text.
+``GitHubReleases``: the latest release read from GitHub's API, its Windows zip, checksum and signature picked by
+name, and every way the read can fail turned into a ``ReleaseFeedError`` with a readable text.
 """
 
 import logging
@@ -15,14 +15,14 @@ import pytest
 import respx
 
 from bounty_board.adapters.app_version import app_version
-from bounty_board.adapters.github_releases import DEFAULT_URL, RELEASES_ENV, GitHubReleases
+from bounty_board.adapters.github_releases import DEFAULT_URL, RELEASES_ENV, GitHubReleases, signature_name
 from bounty_board.application.ports.site import SiteLayoutError
 from bounty_board.application.ports.updates import ReleaseFeedError, ReleaseFeedLayoutError
 from bounty_board.domain.updates import Version
 
 URL = "https://api.test/repos/me/app/releases/latest"
 DOWNLOAD = "https://github.com/Ran-n/bounty_board/releases/download/v0.17.0/"
-FILES = ["bounty-board-0.17.0-windows.zip", "bounty-board-0.17.0-windows.zip.b3"]
+FILES = ["bounty-board-0.17.0-windows.zip", "bounty-board-0.17.0-windows.zip.b3", "bounty-board-0.17.0-windows.zip.sig"]
 
 
 def answer(tag: str = "v0.17.0", assets: list[str] | None = None) -> dict:
@@ -55,6 +55,7 @@ def test_a_real_shaped_answer_gives_the_version_page_and_both_files(feed):
     assert release.page_url == "https://github.com/Ran-n/bounty_board/releases/tag/v0.17.0"
     assert release.zip_url == DOWNLOAD + FILES[0]
     assert release.checksum_url == DOWNLOAD + FILES[1]
+    assert release.signature_url == DOWNLOAD + FILES[2]
     assert release.installable
 
 
@@ -62,13 +63,33 @@ def test_a_real_shaped_answer_gives_the_version_page_and_both_files(feed):
 def test_a_release_without_the_windows_zip_has_no_files(feed):
     respx.get(URL).respond(200, json=answer(assets=[]))
     release = feed.latest()
-    assert release.zip_url is None and release.checksum_url is None and not release.installable
+    assert release.zip_url is None and release.checksum_url is None and release.signature_url is None
+    assert not release.installable
+
+
+@respx.mock
+def test_a_release_without_its_signature_is_listed_but_not_installable(feed):
+    """A release nobody signed is never offered: the feed lists it, the checker says it has no build yet."""
+    respx.get(URL).respond(200, json=answer(assets=FILES[:2]))
+    release = feed.latest()
+    assert release.signature_url is None and release.zip_url is not None and not release.installable
+
+
+@respx.mock
+def test_the_signature_is_the_zips_own_and_only_its_version_is_taken(feed):
+    respx.get(URL).respond(200, json=answer(assets=["bounty-board-0.16.1-windows.zip.sig"]))
+    release = feed.latest()
+    assert release.zip_url is None and release.signature_url is None
 
 
 @respx.mock
 def test_assets_of_another_version_are_not_taken(feed):
     respx.get(URL).respond(200, json=answer(assets=["bounty-board-0.16.1-windows.zip"]))
     assert feed.latest().zip_url is None
+
+
+def test_the_signature_asset_is_named_after_the_zip():
+    assert signature_name("0.17.0") == "bounty-board-0.17.0-windows.zip.sig"
 
 
 @respx.mock

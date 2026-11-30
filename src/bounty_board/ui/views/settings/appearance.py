@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.607620
-Revised: 2026/11/02 08:41:05.237419
+Revised: 2026/11/15 02:47:41.464855
 
 Settings: language (with flags) and colour theme, picked from swatches. Applies immediately.
 """
@@ -13,6 +13,7 @@ from bounty_board import i18n
 from bounty_board.application.services import AppServices
 from bounty_board.i18n import t
 from bounty_board.ui import themes
+from bounty_board.ui import toolkit as tk
 from bounty_board.ui.themes import Palette, Theme
 from bounty_board.ui.views.phone_country import flag_image
 from bounty_board.ui.views.settings.fields import save_from_event, saver, section
@@ -24,7 +25,7 @@ SYSTEM_KEY = "system"
 def appearance_section(services: AppServices) -> ft.Container:
     selected = themes.get(services.settings.current.theme).id
     save = saver(services.settings, "theme")
-    swatches = [
+    swatches: list[ft.Control] = [
         _swatch(theme, theme.id == selected, lambda e, theme_id=theme.id: save_from_event(save, theme_id, e))
         for theme in themes.THEMES.values()
     ]
@@ -74,10 +75,11 @@ def _language_flag(code: str) -> ft.Control:
     return flag_image(i18n.FLAGS.get(code, ""))
 
 
-def _swatch(theme: Theme, selected: bool, on_click) -> ft.Container:
+def _swatch(theme: Theme, selected: bool, on_click) -> ft.OutlinedButton:
+    """One theme's choice: a button (the keyboard reaches it), outlined in the primary colour when chosen."""
     previews = [p for p in (theme.dark, theme.light) if p is not None]
-    return ft.Container(
-        content=ft.Column(
+    return tk.plain_button(
+        ft.Column(
             [
                 ft.Row([_preview(p) for p in previews], spacing=4, alignment=ft.MainAxisAlignment.CENTER),
                 ft.Text(theme.label, size=12, text_align=ft.TextAlign.CENTER),
@@ -85,27 +87,25 @@ def _swatch(theme: Theme, selected: bool, on_click) -> ft.Container:
             spacing=6,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         ),
-        width=170,
+        on_click,
+        t("settings.theme.selected", theme=theme.label) if selected else t("settings.theme.use", theme=theme.label),
+        side=ft.BorderSide(2, ft.Colors.PRIMARY) if selected else tk.CARD_EDGE,
+        radius=10,
         padding=8,
-        border_radius=10,
-        border=ft.Border.all(2 if selected else 1, ft.Colors.PRIMARY if selected else ft.Colors.OUTLINE_VARIANT),
-        tooltip=t("settings.theme.selected", theme=theme.label)
-        if selected
-        else t("settings.theme.use", theme=theme.label),
-        on_click=on_click,
-        ink=True,
+        width=170,
     )
 
 
 def _preview(p: Palette) -> ft.Container:
-    dots = [
+    dots: list[ft.Control] = [
         ft.Container(width=10, height=10, border_radius=5, bgcolor=c) for c in (p.primary, p.green, p.yellow, p.red)
     ]
+    parts: list[ft.Control] = [
+        ft.Container(height=6, width=44, border_radius=3, bgcolor=p.fg_dim),
+        ft.Row(dots, spacing=2),
+    ]
     return ft.Container(
-        content=ft.Column(
-            [ft.Container(height=6, width=44, border_radius=3, bgcolor=p.fg_dim), ft.Row(dots, spacing=2)],
-            spacing=6,
-        ),
+        content=ft.Column(parts, spacing=6),
         bgcolor=p.bg,
         border=ft.Border.all(1, p.outline),
         border_radius=6,

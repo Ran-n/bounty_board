@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.718345
-Revised: 2026/11/13 19:12:00.836493
+Revised: 2026/11/15 00:36:50.630611
 
 Swapping the packaged app's folder for a new version's, which Windows can't do while the app runs: its
 executable and DLLs are locked. So the running app starts a helper and quits; the helper waits for it to be
@@ -123,9 +123,9 @@ def start_helper(prepared: Path, target: Path, pid: int, old_version: str, popen
 _SYNCHRONIZE, _WAIT_OBJECT_0, _INVALID_PARAMETER = 0x00100000, 0, 87
 
 
-def wait_for_exit(pid: int, timeout_s: float) -> bool:
-    """Whether process ``pid`` is gone, waiting up to ``timeout_s`` seconds for it."""
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+def wait_for_exit(pid: int, timeout_s: float, load: Callable[..., Any] = ctypes.WinDLL) -> bool:
+    """Whether process ``pid`` is gone, waiting up to ``timeout_s`` seconds for it. ``load`` opens kernel32."""
+    kernel32 = load("kernel32", use_last_error=True)
     kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
     kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)

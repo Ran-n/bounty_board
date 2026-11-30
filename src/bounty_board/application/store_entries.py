@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.309621
-Revised: 2026/11/02 08:41:01.001201
+Revised: 2026/11/21 19:17:20.457388
 
 Use case: enter store events on Bandai TCG+, each saved player with their
 own TCG+ account.
@@ -23,7 +23,10 @@ kept twice.
 
 Before registering, the event's entry conditions are read from TCG+ and
 anything the app can't do (``domain.store_entries.entry_blocker``) is
-answered without trying. Nothing is ever entered unless the user asks.
+answered without trying. Nothing is ever entered unless the user asks: by
+clicking a player's chip, or by arming it ahead of time, which asks for the
+entry the moment registration opens (``application.auto_entries``, through
+``warm_up`` and ``fire``).
 When the event asks a questionnaire, the first try (``enter``) hands the
 questions back instead; ``register`` then sends the user's answers, after
 reading the conditions again, so answers are never sent to a questionnaire
@@ -60,7 +63,9 @@ from bounty_board.application.ports.store_entries import (
     TcgPlusAccountApi,
 )
 from bounty_board.domain.store_entries import (
+    CLASH_WINDOW,
     Answer,
+    EntryConditions,
     EntryOutcome,
     EntryResult,
     Questionnaire,
@@ -72,9 +77,6 @@ from bounty_board.domain.store_entries import (
 from bounty_board.i18n import format_date, t
 
 logger = logging.getLogger("bounty_board.application.store_entries")
-
-CLASH_WINDOW = dt.timedelta(hours=2)
-"""How close two events' starts are when TCG+ takes only one of them (its ``EVEventAppliedUser002``)."""
 
 
 class AccountTakenError(Exception):
@@ -214,7 +216,8 @@ class StoreEntries:
         if isinstance(ready, EntryResult):
             return ready
         asked = {q.id: q for q in ready.questions}
-        given = tuple(Answer(asked[a.question.id], a.values) for a in answers if a.question.id in asked and answered(a))
+        fresh = (Answer(asked[a.question.id], a.values) for a in answers if a.question.id in asked)
+        given = tuple(a for a in fresh if answered(a))  # against the question as asked now: its options may differ
         missing = missing_answers(ready.questions, given)
         if missing:
             logger.info(
@@ -225,6 +228,24 @@ class StoreEntries:
             )
             return EntryResult(EntryOutcome.MISSING_ANSWERS)
         return self._send(player_id, event_id, given)
+
+    def warm_up(self, player_id: int, event_id: int) -> EntryConditions:
+        """Read the event's entry conditions with the player's session, renewing it now if TCG+ turned it down, so
+        no renewal is left for the opening second. Raises ``SignedOutError`` / ``SourceError``."""
+        return self._call(player_id, lambda token: self._api.conditions(token, event_id))
+
+    def server_clock(self) -> tuple[dt.datetime, dt.datetime] | None:
+        """TCG+'s time by its last answer on this thread, and the PC's UTC time when it arrived."""
+        return self._api.server_clock()
+
+    def fire(self, player_id: int, event_id: int) -> EntryResult:
+        """Send the entry and nothing else: the conditions were read at ``warm_up``, and every call saved at the
+        opening second is time won. ``ALREADY_ENTERED`` without a call when TCG+ already lists the entry.
+
+        Raises ``SignedOutError`` / ``SourceError``."""
+        if self.entered(player_id, event_id) is True:
+            return EntryResult(EntryOutcome.ALREADY_ENTERED)
+        return self._send(player_id, event_id, ())
 
     def cancel(self, player_id: int, event_id: int) -> EntryResult:
         """Withdraw the player from the event. Raises ``SignedOutError`` / ``SourceError``."""
@@ -388,7 +409,10 @@ class StoreEntries:
         self._vault.set(tcg_plus_account(player_id), stored)
         self.accounts()  # loaded, so the new account joins the others
         with self._lock:
-            self._accounts[player_id] = account  # in place: a sign-out meanwhile on another thread stays done
+            if (
+                self._accounts is not None
+            ):  # loaded just above; in place: a sign-out meanwhile on another thread stays done
+                self._accounts[player_id] = account
             self._entered.pop(player_id, None)
         logger.info("player %d signed in to TCG+", player_id)
 

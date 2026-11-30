@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:45:35.789179
-Revised: 2026/11/01 17:05:18.496632
+Revised: 2026/11/15 02:47:41.318286
 
 Detecting a Telegram chat ID: fills a chat ID field with the chat of the last
 message sent to the app's bot and saves it through the field, for your own
@@ -22,8 +22,11 @@ from bounty_board.ui.background import run_off_ui, unexpected_text
 DETECT_THREAD = "bounty-board-telegram-detect"
 
 
-def detect_into(page: ft.Page, field: ft.TextField, find: Callable[[], str]) -> Callable[[object], None]:
-    """Click handler: ask ``find`` for the last chat, put it in ``field`` and save it, or say why it can't."""
+def detect_into(page: ft.Page, find: Callable[[], str], receive: Callable[[str], bool]) -> Callable[[object], None]:
+    """Click handler: ask ``find`` for the last chat and hand it to ``receive``, which puts it in the field on screen
+    and saves it and says whether it was saved (else its field shows why). ``receive`` is looked up when the answer
+    comes, not when the button is pressed: a card can be built again while Telegram answers, and the field of the
+    press is then no longer shown."""
 
     def detect(e) -> None:
         button = getattr(e, "control", None)  # dimmed while Telegram answers
@@ -40,13 +43,22 @@ def detect_into(page: ft.Page, field: ft.TextField, find: Callable[[], str]) -> 
                 tk.show_message(page, unexpected_text(error), error=True)
             elif not found:
                 tk.show_message(page, t("settings.channels.no_messages"), error=True)
-            else:
-                field.value = found
-                field.on_submit(None)
-                if field.error is None:
-                    tk.show_message(page, t("settings.channels.chat_found"))
+            elif receive(found):
+                tk.show_message(page, t("settings.channels.chat_found"))
             page.update()
 
         run_off_ui(page, DETECT_THREAD, find, done, expected=(NotifyError,))
 
     return detect
+
+
+def saving_into(field: ft.TextField, commit: Callable[[], None]) -> Callable[[str], bool]:
+    """A receiver for a field that saves on submit (``saving_text_setting``, with its ``commit``): puts the chat in
+    it and saves it as typing would; whether it was saved."""
+
+    def receive(found: str) -> bool:
+        field.value = found
+        commit()
+        return field.error is None
+
+    return receive

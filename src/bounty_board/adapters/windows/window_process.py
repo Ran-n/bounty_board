@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 14:02:37.117836
-Revised: 2026/11/11 17:09:34.805732
+Revised: 2026/11/15 00:17:42.022827
 
 A pywebview window (the Edge WebView2 engine that comes with Windows) in a
 second copy of the app.
@@ -117,7 +117,7 @@ def _answer(server: socket.socket, secret: str, what: str, limit: int, *, wait: 
     finally:
         server.settimeout(timeout)
     message = receive(conn, what, limit)
-    if message is None or not hmac.compare_digest(str(message.get("secret", "")), secret):
+    if message is None or not hmac.compare_digest(str(message.get("secret", "")).encode(), secret.encode()):
         logger.warning("ignored a connection to the %s port without the window's secret", what)
         return None
     return message

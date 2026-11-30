@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.266550
-Revised: 2026/11/01 17:05:19.094121
+Revised: 2026/11/15 00:18:05.483840
 
 The official product list: parsing one page, and reading every page.
 """
 
 import datetime as dt
+import threading
 
 import httpx
 import pytest
@@ -232,3 +233,21 @@ def test_facts_with_an_empty_label_or_value_are_left_out():
         "</section></main>"
     )
     assert parse_product_page(page, OP18_PAGE).facts == (("MSRP", "USD $4.99"),)
+
+
+@respx.mock
+def test_the_pages_after_the_first_are_read_side_by_side(site, fixture_html):
+    """They were read one at a time, eighteen requests in a row; the order of the products is still the site's."""
+    three_pages = fixture_html("products.html").replace('class="pageMax">18<', 'class="pageMax">3<')
+    together = threading.Barrier(2)
+
+    def page(request):
+        together.wait(timeout=5)  # fails unless pages 2 and 3 are asked for at the same time
+        last = request.url.params["page"] == "3"
+        return httpx.Response(200, text=fixture_html("products_last.html") if last else three_pages)
+
+    respx.get(PRODUCTS_URL, params__contains={"page": "2"}).mock(side_effect=page)
+    respx.get(PRODUCTS_URL, params__contains={"page": "3"}).mock(side_effect=page)
+    respx.get(PRODUCTS_URL).respond(200, text=three_pages)
+    products = site.fetch_products()
+    assert len(products) == 2 * 12 + 4 and products[-1].title == "Playmat and Card Case set -25th Edition-"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.542042
-Revised: 2026/11/02 08:41:11.257878
+Revised: 2026/11/15 00:19:00.193400
 
 Stores tab and the Store events settings section, built on real data.
 """
@@ -17,6 +17,7 @@ import pytest
 from bounty_board import i18n
 from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.pricing import Money
+from bounty_board.i18n import t
 from bounty_board.ui.views.alerts import ICONS
 from bounty_board.ui.views.radius_filter import LABEL_WIDTH, RADIUS_STEPS_KM
 from bounty_board.ui.views.settings import SettingsView
@@ -53,11 +54,11 @@ def _button(view, text):
 
 def _store_links(view):
     """Clickable store names, in card order."""
-    return [c for c in walk(view.control) if isinstance(c, ft.GestureDetector) and c.on_tap is not None]
+    return [c for c in walk(view.control) if isinstance(c, ft.OutlinedButton) and c.tooltip == t("stores.details_tip")]
 
 
 def _open_store(view, name):
-    next(link for link in _store_links(view) if name in texts(link)).on_tap(None)
+    next(link for link in _store_links(view) if name in texts(link)).on_click(None)
 
 
 def _favourite_button(view):
@@ -394,6 +395,8 @@ def test_settings_section_saves_radii_and_lists_favourites(fake_page, services, 
     fields["Alert within"].value = "0"
     fields["Alert within"].on_blur(None)
     assert services.settings.current.stores.alert_radius_km == 0
+    for row in (c for c in walk(view.control) if isinstance(c, ft.Row)):
+        row.update = lambda: None  # not on a real page
     chip = next(c for c in walk(view.control) if isinstance(c, ft.Chip) and c.label == "Hobby Port")
     chip.on_delete(None)
     assert services.settings.current.stores.favourite_stores == []

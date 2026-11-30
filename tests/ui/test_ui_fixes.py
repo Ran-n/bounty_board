@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:23.091007
-Revised: 2026/11/02 08:41:15.597491
+Revised: 2026/11/15 00:19:02.771008
 
 Regression tests for UI defects: a settings write that fails is shown (not silently kept on screen), Settings'
 home triggers a store search, diagnostics build off the UI, links that are not web addresses open nothing, and a
@@ -290,3 +290,13 @@ def test_a_failed_save_restores_the_control_and_says_nothing_when_it_is_off_the_
     save_from_event(_failing_save, "x", event, restore=lambda: restored.append(True))
     assert restored == [True]
     fake_page.show_dialog.assert_not_called()
+
+
+@pytest.mark.parametrize(("language", "expected"), [("en", "Standard, Extra"), ("ja", "Standard、Extra")])
+def test_lists_are_joined_the_way_each_language_writes_them(language, expected):
+    """An ASCII ", " was written into the code: a Japanese window listed things the English way."""
+    from bounty_board import i18n
+    from bounty_board.ui.formatting import listed
+
+    i18n.choose(language)
+    assert listed(["Standard", "Extra"]) == expected

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.220277
-Revised: 2026/11/02 08:41:05.120165
+Revised: 2026/11/15 02:47:40.833933
 
 Tournaments tab (Regionals, Treasure Cups, Extra Grand Battles): filter bar
 (search, distance, who's going, tournament types, regions, past/removed) and
@@ -11,6 +11,7 @@ the month-grouped list of cards. Filters are remembered between runs.
 
 import datetime as dt
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import flet as ft
 
@@ -25,13 +26,26 @@ from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.calendar_export import export_calendar
 from bounty_board.ui.formatting import remembered
+from bounty_board.ui.loader import ViewLoader
+from bounty_board.ui.picture_stage import EnlargedPicture, Enlarging
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ALL, ChipFilter
-from bounty_board.ui.views.event_bits import picture_viewer
+from bounty_board.ui.views.list_controls import search_field
 from bounty_board.ui.views.player_filter import PlayerFilter
 from bounty_board.ui.views.regional_card import CardContext, regional_card
+from bounty_board.ui.views.tournament_panels import TournamentPanels
 
 DISTANCES = (0, 100, 250, 500, 1000, 2000)
+
+
+@dataclass(frozen=True)
+class _Tournaments:
+    """What the tab shows, read from the database: the tournaments, the saved players, and the history of each card
+    that was open when the read started."""
+
+    views: list[RegionalView]
+    players: list[Player]
+    history: dict[int, list[tuple[dt.datetime, FieldChange]]]
 
 
 class RegionalsView:
@@ -44,23 +58,19 @@ class RegionalsView:
         saved = services.settings.current.view.regionals
         self._views: list[RegionalView] = []
         self._regions: list[str] = []
+        self._history: dict[int, list[tuple[dt.datetime, FieldChange]]] = {}
         self._selected: set[str] | None = set(saved.regions) if saved.regions is not None else None
-        self._loaded = False
-        """Whether the tournaments were read: until then the open cards saved last time are kept as they were."""
         self._expanded = set(saved.expanded)
-        self._cards = CardCache()
-        self._prizes_open = set(saved.prizes_open)
-        self._players_open = set(saved.players_open)
+        self._cards: CardCache[ft.Control] = CardCache()
+        self._loader = ViewLoader(page, "the tournaments", self._read, self._show)
+        self._panels = TournamentPanels(
+            page, services, set(saved.prizes_open), set(saved.players_open), self._changed, self.refresh
+        )
+        self._zoom = EnlargedPicture(self._render_and_update)
+        self._pictures = Enlarging(page, services.browsers, services.pictures.image, self._zoom)
         self._types = ChipFilter(saved.types, self._changed)
-        self._search = ft.TextField(
-            value=saved.query,
-            hint_text=t("tournaments.search"),
-            prefix_icon=ft.Icons.SEARCH,
-            dense=True,
-            expand=True,
-            on_change=lambda _: self._render_and_update(),
-            on_blur=lambda _: self._save(),
-            on_submit=lambda _: self._save(),
+        self._search = search_field(
+            t("tournaments.search"), saved.query, lambda _: self._render_and_update(), self._save
         )
         self._past = ft.Switch(label=t("filter.show_past"), value=saved.show_past, on_change=lambda _: self._changed())
         self._removed = ft.Switch(
@@ -93,7 +103,9 @@ class RegionalsView:
         )
         self._chips = ft.Row(spacing=6, wrap=True)
         self._count = ft.Text(size=12, color=tk.MUTED)
-        self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
+        self._list = ft.ListView(
+            expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20), controls=[tk.loading_state()]
+        )
         export = ft.TextButton(
             t("tournaments.export"), icon=ft.Icons.CALENDAR_MONTH, on_click=lambda _: self._export(self._filtered())
         )
@@ -110,14 +122,23 @@ class RegionalsView:
         )
 
     def refresh(self) -> None:
-        self._views = self._s.board.regionals()
-        self._loaded = True
-        self._players = self._s.players.all()
+        """Read the tournaments again on a worker; the list keeps what it shows until they arrive."""
+        self._loader.request(frozenset(self._expanded))
+
+    def _read(self, expanded: frozenset[int]) -> _Tournaments:
+        board = self._s.board
+        views = board.regionals()
+        history = {v.id: board.changes(v.id) for v in views if v.id in expanded}
+        return _Tournaments(views, self._s.players.all(), history)
+
+    def _show(self, data: _Tournaments) -> None:
+        self._views, self._players, self._history = data.views, data.players, data.history
         self._regions = self._s.board.regions(self._views)
         if self._selected is None:
             followed = self._s.settings.current.regions
             self._selected = set(self._regions) if ALL_REGIONS in followed else set(followed) & set(self._regions)
         self._render()
+        self._page.update()
 
     def save_into(self, s: Settings) -> None:
         """Copy the current filters into ``s`` (they are restored on the next start)."""
@@ -129,10 +150,10 @@ class RegionalsView:
         f.max_distance_km = int(self._distance.value or 0)  # kept while it is greyed out for want of a home
         f.types = self._types.saved
         f.going = self._going.value or ""
-        existing = [v.id for v in self._views] if self._loaded else None
+        existing = [v.id for v in self._views] if self._loader.loaded else None
         f.expanded = remembered(self._expanded, existing)
-        f.prizes_open = remembered(self._prizes_open, existing)
-        f.players_open = remembered(self._players_open, existing)
+        f.prizes_open = remembered(self._panels.prizes, existing)
+        f.players_open = remembered(self._panels.players, existing)
 
     def _save(self) -> None:
         tk.save_settings(self._page, self._s.settings, self.save_into)
@@ -156,14 +177,18 @@ class RegionalsView:
         return filter_regionals(self._views, f, self._s.board.today()) if self._selected else []
 
     def _render(self) -> None:
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
         home_set = self._s.settings.current.home.is_set
         self._distance.disabled = not home_set
         self._distance.tooltip = None if home_set else t("tournaments.distance_needs_home")
         self._going_filter.set_players(self._players)  # a filter on a deleted player falls back to everything
         self._types.set_options(self._s.board.tournament_types(self._views))
-        self._chips.controls = [self._chip(ALL, set(self._regions) == self._selected)] + [
-            self._chip(r, r in (self._selected or ())) for r in self._regions
+        chips: list[ft.Control] = [
+            self._chip(ALL, set(self._regions) == self._selected),
+            *(self._chip(r, r in (self._selected or ())) for r in self._regions),
         ]
+        self._chips.controls = chips
         shown = self._filtered()
         self._count.value = t("count.of", shown=len(shown), total=tn("count.tournaments", len(self._views)))
         self._list.controls = self._items(shown) or [tk.empty_state(self._empty_text())]
@@ -182,8 +207,7 @@ class RegionalsView:
                 )
             )
             for v in views:
-                history = board.changes(v.id) if v.id in self._expanded else None
-                players_open = v.id in self._players_open
+                history = self._history.get(v.id) if v.id in self._expanded else None
                 opens = v.registration_opens_at
                 key = (
                     v,
@@ -195,9 +219,10 @@ class RegionalsView:
                     opens is not None and opens <= now,
                     tuple(history) if history is not None else None,
                     # Open prizes are rebuilt each time: their pictures switch to saved copies as they download.
-                    object() if v.id in self._prizes_open else None,
-                    players_open,
+                    object() if self._panels.prizes_open(v.id) else None,
+                    self._panels.players_open(v.id),
                     tuple(players),
+                    self._panels.going(v),
                 )
                 items.append(self._cards.get(key, lambda v=v, h=history: self._card(v, now, today, h, players)))
         self._cards.done()
@@ -220,14 +245,9 @@ class RegionalsView:
             toggle_history=lambda rid: self._toggle(self._expanded, rid),
             history=history,
             show_on_map=self._show_on_map,
-            show_picture=picture_viewer(self._page, self._s.browsers, self._s.pictures.image),
-            picture_src=self._s.pictures.image,
-            toggle_prizes=lambda rid: self._toggle(self._prizes_open, rid),
-            prizes_open=v.id in self._prizes_open,
+            pictures=self._pictures,
+            panels=self._panels,
             players=players,
-            toggle_going=self._set_going,
-            show_players=self._show_players,
-            players_open=v.id in self._players_open,
             copy=lambda value, what: tk.copy_to_clipboard(self._page, value, what),
         )
         return regional_card(v, ctx)
@@ -252,18 +272,7 @@ class RegionalsView:
     def _toggle(self, expanded: set[int], regional_id: int) -> None:
         expanded ^= {regional_id}
         self._changed()
-
-    def _show_players(self, regional_id: int, show: bool) -> None:
-        if show:
-            self._players_open.add(regional_id)
-        else:
-            self._players_open.discard(regional_id)
-        self._changed()
-
-    def _set_going(self, regional_id: int, player_id: int, going: bool) -> None:
-        self._s.players.set_going(regional_id, player_id, going)
-        self.refresh()
-        self._page.update()
+        self.refresh()  # the card's history is read for it, once it is shown open
 
     def _export(self, views: list[RegionalView]) -> None:
         name = "tournament.ics" if len(views) == 1 else "tournaments.ics"

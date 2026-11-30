@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.063056
-Revised: 2026/11/13 14:04:27.235560
+Revised: 2026/11/23 08:01:43.521815
 
 Settings → Updates: the running version, the Check for new versions switch, what the last check found (up to
 date, a new version out, skipped, or why it couldn't check), and Check now, Release notes, Skip this version
@@ -220,6 +220,8 @@ class UpdatesSection:
             return t("settings.updates.failed", error=failure_text(status.error, Source.RELEASES)), tk.color("danger")
         if status.offered is not None:
             return t("settings.updates.out", version=str(status.offered.version)), tk.color("accent")
+        if status.no_build is not None:
+            return t("settings.updates.no_build", version=str(status.no_build.version)), tk.MUTED
         if status.skipped and status.latest is not None:
             return t("settings.updates.out_skipped", version=str(status.latest.version)), tk.MUTED
         if status.checked_at is None:

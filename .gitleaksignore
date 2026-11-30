@@ -1,0 +1,20 @@
+# gitleaks false positives (checked by hand 2026-11-15): public keys, made-up test values and links, none a secret.
+# The global leak-scan hook runs gitleaks on every commit and push; add a fingerprint here only after checking it.
+
+# public key names and keys the app ships (Clavren token keys, the release-signing key)
+tests/adapters/test_clavren.py:generic-api-key:20
+tests/adapters/test_release_signing.py:generic-api-key:35
+tests/adapters/test_update_download.py:generic-api-key:54
+# made-up licence values: Clavren's published test-vector key, a fake token, a fake device seed
+tests/licence_fakes.py:generic-api-key:28
+tests/licence_fakes.py:generic-api-key:173
+tests/domain/golden/licence_state.json:generic-api-key:1
+tests/domain/test_licence.py:generic-api-key:251
+# a registration link in a saved page of the official events site
+tests/fixtures/regional.html:generic-api-key:390
+
+# the same lines in history
+67c63a5e154b0667323f77bdce7a19219d6827b4:tests/licence_fakes.py:generic-api-key:28
+67c63a5e154b0667323f77bdce7a19219d6827b4:tests/licence_fakes.py:generic-api-key:173
+67c63a5e154b0667323f77bdce7a19219d6827b4:tests/adapters/test_clavren.py:generic-api-key:19
+87f410d5354c2f1497f158f25a4acca35fa25b2a:tests/fixtures/regional.html:generic-api-key:390

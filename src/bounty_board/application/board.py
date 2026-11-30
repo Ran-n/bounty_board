@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.927969
-Revised: 2026/11/02 08:41:00.221684
+Revised: 2026/11/15 00:17:42.435298
 
 Read side for the UI: Regionals and event pages enriched with what the UI
 shows (parsed dates, registration opening, coordinates, distance from home,
@@ -78,7 +78,8 @@ class RegionalView(Recency):
         return None if self.span is None else (self.span.start - today).days
 
     def is_ongoing(self, today: dt.date) -> bool:
-        return self.span is not None and self.span.start < today <= self.span.end
+        """From its first day to its last, both included."""
+        return self.span is not None and self.span.start <= today <= self.span.end
 
     def is_past(self, today: dt.date) -> bool:
         return self.span is not None and self.span.end < today

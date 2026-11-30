@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.043161
-Revised: 2026/11/01 17:05:21.448556
+Revised: 2026/11/15 00:18:15.990277
 
 Geocoding, notification setup, start at logon and the scheduler.
 """
@@ -484,3 +484,14 @@ def test_a_listener_that_fails_does_not_stop_the_others(wired, caplog):
     with caplog.at_level(logging.ERROR, "bounty_board.application.scheduler"):
         wired.scheduler._notify()
     assert heard == [1] and "scheduler listener failed" in caplog.text
+
+
+@pytest.mark.regression
+def test_the_home_address_never_reaches_the_log(wired, caplog):
+    """The typed address was logged, and the log goes into the diagnostics file as it is, while the same file
+    masks the address in the settings."""
+    wired.geocoder.places = {"Rúa do Príncipe 1, Vigo": (42.24, -8.72)}
+    with caplog.at_level(logging.DEBUG):
+        wired.geocoding.set_home("Rúa do Príncipe 1, Vigo")
+    assert "home location set" in caplog.text
+    assert "Príncipe" not in caplog.text and "42.24" not in caplog.text

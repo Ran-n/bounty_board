@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.263374
-Revised: 2026/11/13 14:04:26.368326
+Revised: 2026/11/21 18:34:26.029761
 
 Test doubles for the application ports.
 """
@@ -70,7 +70,9 @@ class FakeSettings:
     def __init__(self, settings: Settings | None = None) -> None:
         self._settings = settings or Settings(toast_enabled=False)
         self.load_error = ""
+        self.closed = False
         self._listeners: list[Callable[[Settings], None]] = []
+        self._failure_listeners: list[Callable[[Exception], None]] = []
 
     @property
     def current(self) -> Settings:
@@ -86,6 +88,17 @@ class FakeSettings:
 
     def subscribe(self, listener: Callable[[Settings], None]) -> None:
         self._listeners.append(listener)
+
+    def subscribe_write_failed(self, listener: Callable[[Exception], None]) -> None:
+        self._failure_listeners.append(listener)
+
+    def fail_write(self, ex: Exception) -> None:
+        """Pretend the file write of the latest change failed (what the real writer reports on its thread)."""
+        for listener in self._failure_listeners:
+            listener(ex)
+
+    def close(self) -> None:
+        self.closed = True
 
 
 class FakeNotifier:
@@ -278,6 +291,12 @@ class FakeTcgPlusApi:
         """(action, account name, event ID)."""
         self.answers_for: dict[int, tuple[Answer, ...]] = {}
         """The answers sent with each event's latest register."""
+        self.answers: list[EntryResult] = []
+        """Answers to the next registers, one per call, before ``answer`` (which answers once these run out)."""
+        self.clock: tuple[dt.datetime, dt.datetime] | None = None
+        """What ``server_clock`` gives."""
+        self.reads: list[tuple[str, str, int]] = []
+        """(read, account name, event ID; 0 for the entry list): the conditions and entry-list calls."""
 
     def renew(self, token: str) -> str:
         self._reachable()
@@ -292,16 +311,17 @@ class FakeTcgPlusApi:
         return self._check(token)
 
     def conditions(self, token: str, event_id: int) -> EntryConditions:
-        self._check(token)
+        self.reads.append(("conditions", self._check(token).player_name, event_id))
         return self.conditions_for.get(event_id, EntryConditions())
 
     def register(self, token: str, event_id: int, answers: Sequence[Answer] = ()) -> EntryResult:
         account = self._check(token)
         self.calls.append(("register", account.player_name, event_id))
         self.answers_for[event_id] = tuple(answers)
-        if self.answer.outcome.entered:
+        answer = self.answers.pop(0) if self.answers else self.answer
+        if answer.outcome.entered:
             self.entries.setdefault(account.account_id, set()).add(event_id)
-        return self.answer
+        return answer
 
     def cancel(self, token: str, event_id: int) -> EntryResult:
         account = self._check(token)
@@ -311,7 +331,12 @@ class FakeTcgPlusApi:
         return self.cancel_answer
 
     def entered(self, token: str) -> set[int]:
-        return set(self.entries.get(self._check(token).account_id, set()))
+        account = self._check(token)
+        self.reads.append(("entered", account.player_name, 0))
+        return set(self.entries.get(account.account_id, set()))
+
+    def server_clock(self) -> tuple[dt.datetime, dt.datetime] | None:
+        return self.clock
 
     def _reachable(self) -> None:
         if self.down is not None:
@@ -431,14 +456,16 @@ RELEASE_PAGE = "https://example.test/releases/v{version}"
 RELEASE_FILES = "https://example.test/download/v{version}/bounty-board-{version}-windows.zip"
 
 
-def release(version: str = "99.0.0", installable: bool = True) -> Release:
-    """A published release; ``installable`` gives it the Windows zip and its ``.b3``."""
+def release(version: str = "99.0.0", installable: bool = True, signed: bool = True) -> Release:
+    """A published release; ``installable`` gives it the Windows zip, its ``.b3`` and (unless ``signed`` is off) its
+    ``.sig``."""
     zip_url = RELEASE_FILES.format(version=version)
     return Release(
         parse_version(version),
         RELEASE_PAGE.format(version=version),
         zip_url if installable else None,
         zip_url + ".b3" if installable else None,
+        zip_url + ".sig" if installable and signed else None,
     )
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.815000
-Revised: 2026/11/02 08:40:59.128443
+Revised: 2026/11/21 19:17:20.040561
 
 ORM tables. Alembic (adapters/sqlite/migrations) owns the schema; these mirror it.
 
@@ -26,6 +26,11 @@ BCNF notes (see the "BCNF" paragraph of docs/architecture.md):
   ``starts_at`` is UTC; ``timezone`` is the store's, to show local times: an IANA name, or a fixed offset
   ("+05:30") when the event's clock had no name.
 - ``attendance`` is all key: a row says that player is going to that tournament.
+- ``auto_entry`` (a player armed for a store event) keeps only when it was armed: the opening time is the event's
+  ``registration_opens_at``, never copied.
+- A player's automatic entry rules keep their weekdays and event types as rows of ``auto_entry_rule_day`` and
+  ``auto_entry_rule_kind``, not lists in one column; a CHECK ties ``store_id`` to the "store" scope.
+  ``auto_entry_skip`` is all key: that player was disarmed by hand for that event.
 - Products have no ID on the site; ``id`` is ours and (``link``, ``title``) is the
   other candidate key. Their shop tags are rows of ``product_tag`` (site order
   in ``position``), not a list in one column. ``announced`` records whether the
@@ -249,6 +254,65 @@ class AttendanceRow(Base):
 
     regional_id: Mapped[int] = mapped_column(ForeignKey("regional.id", ondelete="CASCADE"), primary_key=True)
     player_id: Mapped[int] = mapped_column(ForeignKey("player.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class AutoEntryRow(Base):
+    """A player armed to be entered in a store event the moment its registration opens."""
+
+    __tablename__ = "auto_entry"
+
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id", ondelete="CASCADE"), primary_key=True)
+    store_event_id: Mapped[int] = mapped_column(
+        ForeignKey("store_event.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    armed_at: Mapped[dt.datetime] = mapped_column(UtcDateTime, nullable=False)
+    """Orders who is entered first."""
+
+
+class AutoEntryRuleRow(Base):
+    """One of a player's automatic entry rules: a place (one store, favourites, the alert radius)."""
+
+    __tablename__ = "auto_entry_rule"
+    __table_args__ = (
+        CheckConstraint("scope IN ('store', 'favourites', 'radius')", name="ck_auto_entry_rule_scope"),
+        CheckConstraint("(scope = 'store') = (store_id IS NOT NULL)", name="ck_auto_entry_rule_store"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id", ondelete="CASCADE"), nullable=False, index=True)
+    scope: Mapped[str] = mapped_column(String, nullable=False)
+    store_id: Mapped[int | None] = mapped_column(ForeignKey("store.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class AutoEntryRuleDayRow(Base):
+    """A weekday a rule covers (0 = Monday)."""
+
+    __tablename__ = "auto_entry_rule_day"
+    __table_args__ = (CheckConstraint("weekday BETWEEN 0 AND 6", name="ck_auto_entry_rule_day_weekday"),)
+
+    rule_id: Mapped[int] = mapped_column(ForeignKey("auto_entry_rule.id", ondelete="CASCADE"), primary_key=True)
+    weekday: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class AutoEntryRuleKindRow(Base):
+    """An event type a rule covers, as the alert settings name it."""
+
+    __tablename__ = "auto_entry_rule_kind"
+
+    rule_id: Mapped[int] = mapped_column(ForeignKey("auto_entry_rule.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+
+
+class AutoEntrySkipRow(Base):
+    """A store event the user disarmed by hand for a player: no rule arms it again."""
+
+    __tablename__ = "auto_entry_skip"
+
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id", ondelete="CASCADE"), primary_key=True)
+    store_event_id: Mapped[int] = mapped_column(
+        ForeignKey("store_event.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
 
 
 class TicketPriceRow(Base):

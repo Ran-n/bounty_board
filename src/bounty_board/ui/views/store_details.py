@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:45:12.928785
-Revised: 2026/11/08 14:11:51.176477
+Revised: 2026/11/21 19:17:22.275623
 
 A store event's full TCG+ page inside its card, shared by the Stores tab
 and the Map tab's store panel, unfolding in two steps:
@@ -42,6 +42,8 @@ from bounty_board.domain.store_event_details import EventStatus, StoreEventDetai
 from bounty_board.i18n import format_date, t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui
+from bounty_board.ui.formatting import listed
+from bounty_board.ui.picture_stage import EnlargedPicture, enlarged_view
 from bounty_board.ui.views.event_bits import history_panel
 
 logger = logging.getLogger("bounty_board.ui.views.store_details")
@@ -76,6 +78,8 @@ class EventDetails:
         """Why the last read of an event failed, until it is read again."""
         self._failed_at: dict[int, dt.datetime] = {}
         """When it failed: a card's count is tried again ``COUNT_FRESH_FOR`` later."""
+        self._banner_zoom = EnlargedPicture(rerender)
+        """The banner enlarged in place, if one is (keyed by its event)."""
 
     def is_open(self, event_id: int) -> bool:
         return event_id in self._s.settings.current.view.stores.open_details
@@ -126,7 +130,14 @@ class EventDetails:
         i = v.event.id
         if not self.is_open(i):
             return (False,)
-        return (True, self.shows_more(i), i in self._loading, self._failed.get(i), self._s.store_pages.last_read(i))
+        return (
+            True,
+            self.shows_more(i),
+            i in self._loading,
+            self._failed.get(i),
+            self._s.store_pages.last_read(i),
+            self._banner_zoom.showing(i),
+        )
 
     def button(self, v: StoreEventView) -> ft.TextButton:
         shown = self.is_open(v.event.id)
@@ -138,14 +149,14 @@ class EventDetails:
             on_click=lambda _: self.toggle(v.event.id),
         )
 
-    def panel(self, v: StoreEventView) -> list[ft.Control]:
-        """The open details of a card; nothing when they are closed."""
+    def panel(self, v: StoreEventView, first: list[ft.Control] | None = None) -> list[ft.Control]:
+        """The open details of a card, ``first`` at their top; nothing when they are closed."""
         i = v.event.id
         if not self.is_open(i):
             return []
         details = self._s.store_pages.last_read(i)
         loading, problem = i in self._loading, self._failed.get(i)
-        body: list[ft.Control] = []
+        body: list[ft.Control] = list(first or [])
         if problem is not None:
             body.append(self._problem(i, problem))
         if details is not None:
@@ -157,7 +168,7 @@ class EventDetails:
             body.append(_working(t("details.loading")))
         return [
             ft.Container(
-                content=ft.Column(body, spacing=8),
+                content=ft.Column(body, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
                 bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                 border_radius=8,
                 padding=10,
@@ -223,7 +234,7 @@ class EventDetails:
         """The second step: everything else TCG+ shows."""
         out: list[ft.Control] = [ft.Divider(height=1)]
         if d.banner_url:
-            out.append(self._banner(d.banner_url, v.event.series))
+            out.append(self._banner(v.event.id, d.banner_url, v.event.series))
         rows = [
             (t("details.team"), t("details.team_of", count=d.team_size) if d.team_size > 1 else ""),
             (t("details.identity"), t("details.identity_needed") if d.identity_check else ""),
@@ -242,14 +253,24 @@ class EventDetails:
             out.append(ft.Column([_heading(t("details.changes")), history_panel(logged)], spacing=0))
         return out
 
-    def _banner(self, url: str, caption: str) -> ft.Control:
-        return ft.Container(
-            content=ft.Image(src=url, height=BANNER_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=6),
-            tooltip=t("prizes.view_bigger"),
-            on_click=lambda _: tk.show_picture(self._page, self._s.browsers, url, caption, url),
-            ink=True,
-            border_radius=6,
-            alignment=ft.Alignment.CENTER_LEFT,
+    def _banner(self, event_id: int, url: str, series: str) -> ft.Control:
+        """The event's banner: small, and enlarged in place on a click (a click on it makes it small again)."""
+        label = t("picture.banner_of", name=series)
+        if self._banner_zoom.showing(event_id) is not None:
+            return enlarged_view(
+                self._page,
+                self._s.browsers,
+                label,
+                (url,),
+                0,
+                lambda picture: picture,
+                on_close=self._banner_zoom.close,
+            )
+        return tk.plain_button(
+            ft.Image(src=url, height=BANNER_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=6, semantics_label=label),
+            lambda _: self._banner_zoom.open(event_id, (url,)),
+            t("prizes.view_bigger"),
+            radius=6,
         )
 
     def _problem(self, event_id: int, problem: str) -> ft.Row:
@@ -312,7 +333,7 @@ def _summary(d: StoreEventDetails) -> list[ft.Control]:
     rows = [
         (t("details.entry_method"), _entry_method(d)),
         (t("details.registration"), _registration(d)),
-        (t("details.format"), ", ".join(d.formats)),
+        (t("details.format"), listed(d.formats)),
     ]
     return [head, *(_fact(name, value) for name, value in rows if value)]
 

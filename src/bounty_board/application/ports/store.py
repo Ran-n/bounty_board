@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.709137
-Revised: 2026/10/10 15:35:14.373897
+Revised: 2026/11/21 19:17:20.183884
 
 Ports: persistence, as repositories grouped in one unit of work.
 
@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from types import TracebackType
 from typing import Protocol, Self
 
+from bounty_board.domain.auto_entries import Armed
+from bounty_board.domain.auto_entry_rules import AutoEntryRule
 from bounty_board.domain.diff import Diff, StoredPage, StoredRegional
 from bounty_board.domain.events import EventPage, FieldChange, Regional
 from bounty_board.domain.geo import Coordinates, Place
@@ -192,6 +194,39 @@ class AttendanceStore(Protocol):
     def set(self, regional_id: int, player_id: int, going: bool) -> None: ...
 
 
+class AutoEntryStore(Protocol):
+    def armed(self) -> list[Armed]:
+        """Every arm, in the order armed (who is entered first)."""
+        ...
+
+    def arm(self, player_id: int, event_id: int, at: dt.datetime) -> None:
+        """Arm the player for the store event; an arm already there keeps its place."""
+        ...
+
+    def disarm(self, player_id: int, event_id: int) -> None: ...
+
+
+class AutoEntryRuleStore(Protocol):
+    def all(self) -> list[AutoEntryRule]:
+        """Every player's rules, each player's in their card's order."""
+        ...
+
+    def save(self, rule: AutoEntryRule) -> AutoEntryRule:
+        """Add the rule (no ``id``) or replace the stored one; returns it as stored. Raises ``KeyError`` when the
+        rule to replace is gone."""
+        ...
+
+    def delete(self, rule_id: int) -> None: ...
+
+    def skip(self, player_id: int, event_id: int) -> None:
+        """The player was disarmed for the event by hand: no rule arms it again."""
+        ...
+
+    def skipped(self) -> set[tuple[int, int]]:
+        """(player ID, store event ID) of every event a player was disarmed for by hand."""
+        ...
+
+
 class ProductStore(Protocol):
     def stored(self) -> list[StoredProduct]: ...
 
@@ -228,17 +263,46 @@ class StatsStore(Protocol):
 
 
 class UnitOfWork(Protocol):
-    events: EventStore
-    store_events: StoreEventStore
-    notifications: NotificationLog
-    runs: RunLog
-    venues: VenueCache
-    prizes: PrizeStore
-    prices: TicketPriceStore
-    players: PlayerStore
-    attendance: AttendanceStore
-    products: ProductStore
-    stats: StatsStore
+    # Read-only members: a mutable protocol attribute is invariant, so an implementation
+    # that exposes a concrete store (SqlEventStore for EventStore) would not conform.
+    @property
+    def events(self) -> EventStore: ...
+
+    @property
+    def store_events(self) -> StoreEventStore: ...
+
+    @property
+    def notifications(self) -> NotificationLog: ...
+
+    @property
+    def runs(self) -> RunLog: ...
+
+    @property
+    def venues(self) -> VenueCache: ...
+
+    @property
+    def prizes(self) -> PrizeStore: ...
+
+    @property
+    def prices(self) -> TicketPriceStore: ...
+
+    @property
+    def players(self) -> PlayerStore: ...
+
+    @property
+    def attendance(self) -> AttendanceStore: ...
+
+    @property
+    def auto_entries(self) -> AutoEntryStore: ...
+
+    @property
+    def auto_entry_rules(self) -> AutoEntryRuleStore: ...
+
+    @property
+    def products(self) -> ProductStore: ...
+
+    @property
+    def stats(self) -> StatsStore: ...
 
     def __enter__(self) -> Self: ...
 

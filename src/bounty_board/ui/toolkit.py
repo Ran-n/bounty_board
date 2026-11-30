@@ -2,19 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.749231
-Revised: 2026/11/13 14:04:25.469226
+Revised: 2026/11/15 02:47:40.083975
 
 Small shared widgets and helpers used across views.
 """
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import flet as ft
 
 from bounty_board.application.browsers import Browsers
-from bounty_board.application.failures import os_failure_text
+from bounty_board.application.failures import os_failure_text, unexpected_failure_text
 from bounty_board.application.ports.browsers import BrowserLaunchError
 from bounty_board.application.ports.settings import SettingsRepository
 from bounty_board.application.ports.store_entries import Area
@@ -48,6 +48,41 @@ def coloured_button(background: str, foreground: str) -> ft.ButtonStyle:
             ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE),
             ft.ControlState.DEFAULT: foreground,
         },
+    )
+
+
+CARD_EDGE = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+"""The outline of a card, tile or swatch."""
+
+
+def plain_button(
+    content: ft.Control,
+    on_click: Callable[[ft.Event[ft.OutlinedButton]], None],
+    tooltip: str | None = None,
+    *,
+    bgcolor: str | None = None,
+    side: ft.BorderSide | None = None,
+    radius: float = 0,
+    padding: float = 0,
+    **layout: object,
+) -> ft.OutlinedButton:
+    """A control that is a real button, so the keyboard reaches it (Tab, then Enter or Space), looking like the box
+    around it: ``bgcolor`` its fill, ``side`` its outline (none by default), ``radius`` its corners, ``padding`` its
+    inset. ``layout`` is what any control takes (``col``, ``height``, ``opacity``...)."""
+    outline = side or ft.BorderSide(0, ft.Colors.TRANSPARENT)
+    return ft.OutlinedButton(
+        content=content,
+        on_click=on_click,
+        tooltip=tooltip,
+        style=ft.ButtonStyle(
+            bgcolor=bgcolor,
+            color=ft.Colors.ON_SURFACE,
+            side=outline,
+            padding=padding,
+            shape=ft.RoundedRectangleBorder(radius=radius),
+            alignment=ft.Alignment.TOP_LEFT,
+        ),
+        **layout,  # pyright: ignore[reportArgumentType]  # caller's Flet layout kwargs, forwarded as-is
     )
 
 
@@ -96,6 +131,11 @@ def empty_state(text: str, icon: ft.IconData = ft.Icons.INBOX_OUTLINED) -> ft.Co
     )
 
 
+def loading_state() -> ft.Container:
+    """What a view shows until its first data is read: the empty state's look, saying it is being read."""
+    return empty_state(t("common.loading"), ft.Icons.HOURGLASS_EMPTY)
+
+
 def show_message(page: ft.Page, text: str, error: bool = False) -> None:
     """Fresh SnackBar every time: an already-shown one stops repainting after a while (Flet 0.85).
 
@@ -127,19 +167,27 @@ class SaveFailed(Exception):
         self.text = text
 
 
+def save_failure_text(error: Exception) -> str:
+    """The settings file could not be written, in words for the user (the details are logged where they happen)."""
+    reason = os_failure_text(error) if isinstance(error, OSError) else unexpected_failure_text(error)
+    return t("settings.save_error", error=reason)
+
+
 def update_settings(settings: SettingsRepository, change: Callable[[Settings], None]) -> None:
-    """Save a settings change; a failed write is logged and raised as ``SaveFailed`` with its translated text."""
+    """Apply a settings change. The file is written in the background, so only a refusal is raised here: the
+    file locked at start-up, raised as ``SaveFailed`` with its translated text (a later failed write is told
+    through the window's ``subscribe_write_failed`` listener)."""
     try:
         settings.update(change)
     except OSError as ex:
         logger.error("could not save the settings: %s", ex)
-        raise SaveFailed(t("settings.save_error", error=os_failure_text(ex))) from ex
+        raise SaveFailed(save_failure_text(ex)) from ex
 
 
 def save_settings(page: ft.Page, settings: SettingsRepository, change: Callable[[Settings], None]) -> bool:
-    """``update_settings`` for a handler with no field to show the error on: a failure is shown as a message.
+    """``update_settings`` for a handler with no field to show the error on: a refusal is shown as a message.
 
-    Returns whether it was saved, so the handler can put its control back to the saved value.
+    Returns whether it was applied, so the handler can put its control back to the saved value.
     """
     try:
         update_settings(settings, change)
@@ -169,9 +217,10 @@ class FailureNotice:
 def app_area(page: ft.Page) -> Area | None:
     """Where the app's window is, to open a window of the app's own over it; ``None`` when Flet doesn't say."""
     w = page.window
-    if None in (w.left, w.top, w.width, w.height):
+    left, top, width, height = w.left, w.top, w.width, w.height
+    if left is None or top is None or width is None or height is None:
         return None
-    return Area(int(w.left), int(w.top), int(w.width), int(w.height))
+    return Area(int(left), int(top), int(width), int(height))
 
 
 def link_origin(url: str) -> str:
@@ -204,127 +253,6 @@ def open_url(page: ft.Page, browsers: Browsers, url: str) -> None:
         logger.error("could not open a link on %s in the chosen browser: %s", link_origin(url), ex)
         show_message(page, t("common.browser_failed", browser=ex.browser), error=True)
     page.run_task(launch)
-
-
-ARROW_SIZE = 40
-"""Width and height of a ‹ or › button over a picture."""
-
-
-def show_picture(page: ft.Page, browsers: Browsers, url: str, caption: str, src: str) -> None:
-    """Big in-app view of one picture (``src``: its saved copy or ``url``): scroll or pinch to zoom, drag to pan."""
-    PictureViewer(page, browsers, caption, [(url, src)]).show()
-
-
-def picture_arrow(forward: bool, on_click: Callable[[], None], **place: float) -> ft.IconButton:
-    """‹ or › over a picture, on a see-through round of the surface colour so it shows on light and dark
-    pictures alike; ``place`` positions it in a ``Stack`` (``left``/``right``, ``top``)."""
-    return ft.IconButton(
-        ft.Icons.CHEVRON_RIGHT if forward else ft.Icons.CHEVRON_LEFT,
-        tooltip=t("common.next_picture" if forward else "common.previous_picture"),
-        bgcolor=ft.Colors.with_opacity(0.7, ft.Colors.SURFACE),
-        width=ARROW_SIZE,
-        height=ARROW_SIZE,
-        on_click=lambda _: on_click(),
-        **place,
-    )
-
-
-class PictureViewer:
-    """Big in-app view of pictures, one at a time: scroll or pinch to zoom, drag to pan. Each picture is
-    ``(url, src)``: its address (for "Open in browser") and what to show (its saved copy, or the address).
-
-    With several, ‹ and › on the picture's edges, and ``move`` (the arrow keys), go round them, the caption
-    saying which one of how many is shown; ``on_move`` hears which one is shown after each move. Each move
-    starts at fit again: a zoom meant for one picture rarely suits the next.
-    """
-
-    def __init__(
-        self,
-        page: ft.Page,
-        browsers: Browsers,
-        caption: str,
-        pictures: Sequence[tuple[str, str]],
-        index: int = 0,
-        on_move: Callable[[int], None] | None = None,
-    ) -> None:
-        self._page = page
-        self._caption = caption
-        self._pictures = tuple(pictures)
-        self._index = index % len(self._pictures)
-        self._on_move = on_move
-        self._open = False
-        self._title = ft.Text(size=14, weight=ft.FontWeight.W_600)
-        self._dialog = ft.AlertDialog(
-            title=self._title,
-            actions=[
-                ft.TextButton(
-                    t("common.open_in_browser"),
-                    icon=ft.Icons.OPEN_IN_NEW,
-                    on_click=lambda _: open_url(page, browsers, self.url),
-                ),
-                ft.FilledTonalButton(t("common.close"), on_click=lambda _: self._close()),
-            ],
-            inset_padding=24,
-            on_dismiss=lambda _: self._closed(),
-        )
-
-    @property
-    def is_open(self) -> bool:
-        return self._open
-
-    @property
-    def url(self) -> str:
-        """The address of the picture shown."""
-        return self._pictures[self._index][0]
-
-    def show(self) -> None:
-        self._fill()
-        self._open = True
-        self._page.show_dialog(self._dialog)
-
-    def move(self, by: int) -> None:
-        """Show the picture ``by`` places on, going round; nothing with a single picture."""
-        if len(self._pictures) < 2:
-            return
-        self._index = (self._index + by) % len(self._pictures)
-        self._fill()
-        if self._on_move is not None:
-            self._on_move(self._index)
-        self._page.update()
-
-    def _fill(self) -> None:
-        """The dialog's title and content for the picture shown."""
-        width = (getattr(self._page, "width", None) or 1000) * 0.85
-        height = (getattr(self._page, "height", None) or 800) * 0.75
-        logger.debug("showing picture %s", self.url)
-        viewer = ft.InteractiveViewer(
-            content=ft.Image(src=self._pictures[self._index][1], width=width, height=height, fit=ft.BoxFit.CONTAIN),
-            max_scale=5,
-            min_scale=1,
-        )
-        count = len(self._pictures)
-        if count < 2:
-            self._title.value = self._caption
-            self._dialog.content = viewer
-            return
-        self._title.value = f"{self._caption} · {t('common.picture_of', n=self._index + 1, total=count)}"
-        top = (height - ARROW_SIZE) / 2
-        self._dialog.content = ft.Stack(
-            [
-                viewer,
-                picture_arrow(False, lambda: self.move(-1), left=8, top=top),
-                picture_arrow(True, lambda: self.move(1), right=8, top=top),
-            ],
-            width=width,
-            height=height,
-        )
-
-    def _close(self) -> None:
-        self._closed()
-        self._page.pop_dialog()
-
-    def _closed(self) -> None:
-        self._open = False
 
 
 def copy_to_clipboard(page: ft.Page, text: str, what: str) -> None:

@@ -2,19 +2,36 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 08:42:49.524702
-Revised: 2026/11/08 14:11:51.088603
+Revised: 2026/11/15 00:18:03.013265
 
 Pieces shared by the Stores tab and the Map tab's store panel.
 """
 
+import logging
 from collections.abc import Callable
 
 import flet as ft
 
+from bounty_board.application.failures import os_failure_text
+from bounty_board.application.services import AppServices
 from bounty_board.domain.store_event_details import StoreEventDetails
 from bounty_board.domain.store_events import StoreEvent, fee_text
 from bounty_board.i18n import format_date, t, tn
 from bounty_board.ui import toolkit as tk
+
+logger = logging.getLogger("bounty_board.ui.views.store_bits")
+
+
+def toggle_favourite_store(page: ft.Page, services: AppServices, store_id: int) -> bool:
+    """Add the store to the favourites, or take it out; ``False``, with the reason shown, when the settings
+    couldn't be saved."""
+    try:
+        services.stores.toggle_favourite(store_id)
+    except OSError as ex:
+        logger.error("toggling favourite store %d failed: %s", store_id, ex)
+        tk.show_message(page, t("settings.save_error", error=os_failure_text(ex)), error=True)
+        return False
+    return True
 
 
 def favourite_store_button(favourite: bool, on_click: Callable[[], None]) -> ft.Control:

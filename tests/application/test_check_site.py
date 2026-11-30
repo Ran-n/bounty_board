@@ -2,12 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.629256
-Revised: 2026/11/02 08:41:07.785028
+Revised: 2026/11/15 00:18:13.500952
 """
 
 import logging
 import threading
-import time
 
 import pytest
 
@@ -261,10 +260,16 @@ def test_unreadable_tournament_pages_are_reported_in_the_sites_order(wired, monk
     first_run(wired)
     wired.source.regionals = {REG_URL: SourceError("timeout"), OTHER: SourceError("timeout")}
     original = wired.source.fetch_regionals
+    first, other_done = wired.source.tournament_pages(wired.source.pages)[0], threading.Event()
 
     def first_page_slowest(url):
-        time.sleep(0.1 if url == wired.source.tournament_pages(wired.source.pages)[0] else 0)
-        return original(url)
+        if url == first:
+            assert other_done.wait(5)  # ends last for certain, not just usually
+        try:
+            return original(url)
+        finally:
+            if url != first:
+                other_done.set()
 
     monkeypatch.setattr(wired.source, "fetch_regionals", first_page_slowest)
     error = wired.check.run().outcome.error
@@ -463,3 +468,20 @@ def test_alerts_that_cannot_be_sent_after_a_crash_are_logged_and_the_run_still_e
     assert run.finished_at is not None and not run.outcome.ok and run.outcome.error == BUG
     [record] = [r for r in caplog.records if "could not send the alerts found before" in r.getMessage()]
     assert record.name == CHECK_LOGGER and record.levelno == logging.ERROR and record.exc_info
+
+
+@pytest.mark.regression
+def test_a_bug_reading_one_new_pages_location_still_alerts_every_new_page(wired, caplog):
+    """Anything but a ``SourceError`` ended the check after the new pages were stored: their alerts were never
+    sent, and the next check no longer saw them as new."""
+    first_run(wired)
+    fest, cup = "https://example.test/events/fest.html", "https://example.test/events/cup.html"
+    wired.source.pages += [page(fest, title="Fest", kind="Convention Event"), page(cup, title="Cup", kind="Cup")]
+    wired.source.locations[fest] = TypeError("a page layout the parser didn't expect")
+    wired.source.locations[cup] = ["Messe Essen, Germany"]
+    with caplog.at_level(logging.ERROR):
+        report = wired.check.run()
+    assert report.outcome.ok
+    new = [n for n in wired.board.notifications() if n.kind == "new_event"]
+    assert len(new) == 2, "the page whose location failed is announced too"
+    assert f"reading the location of {fest} failed" in caplog.text

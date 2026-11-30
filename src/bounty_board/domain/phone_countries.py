@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.144597
-Revised: 2026/11/02 08:41:02.077385
+Revised: 2026/11/15 00:17:50.416060
 
 Countries a phone number can belong to, with their dialling codes.
 
@@ -273,7 +273,7 @@ PHONE_COUNTRIES: tuple[PhoneCountry, ...] = (
     PhoneCountry("ZW", "Zimbabwe", 263),
     PhoneCountry("AX", "Åland Islands", 358),
 )
-"""Sorted by name."""
+"""Sorted by name (Åland Islands last: Å sorts after Z)."""
 
 _BY_CODE = {c.code: c for c in PHONE_COUNTRIES}
 

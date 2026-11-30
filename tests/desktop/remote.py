@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.610716
-Revised: 2026/11/13 14:04:26.134668
+Revised: 2026/11/15 00:18:19.993927
 
 The one thing desktop tests ask of the harness instead of doing it as a
 person would: scrolling. Flutter places a wheel turn at the real cursor's

@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.301642
-Revised: 2026/11/02 08:41:09.197296
+Revised: 2026/11/15 00:18:22.128364
 """
 
 import datetime as dt
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -97,3 +98,37 @@ def test_a_calendar_of_any_text_has_only_crlf_line_ends_and_no_injected_lines(te
     lines = out.replace("\r\n ", "").split("\r\n")
     assert lines[-1] == "" and all("\r" not in line and "\n" not in line for line in lines)
     assert [line.split(":")[0].split(";")[0] for line in lines[:-1]].count("BEGIN") == 2
+
+
+GOLDEN = Path(__file__).parent / "golden" / "calendar.ics"
+
+
+def golden_entries() -> list[CalendarEntry]:
+    """Fixed entries covering what the file format has to carry: escapes, a folded UTF-8 line, a one-day event."""
+    return [
+        entry(),
+        entry(
+            uid="regional-2@bounty_board",
+            start=dt.date(2027, 1, 9),
+            end=dt.date(2027, 1, 9),
+            summary="Treasure Cup - Alfândega do Porto; Centro de Congressos, Porto, Portugal (second weekend)",
+            location="Rua Nova da Alfândega, 4050-430 Porto",
+            description="",
+            url="https://x.test/a b",
+        ),
+    ]
+
+
+def test_the_exported_file_is_the_checked_in_one():
+    """Calendar apps keep what they imported: the file's shape must not drift between versions unnoticed."""
+    assert build_calendar(golden_entries(), STAMP).encode("utf-8") == GOLDEN.read_bytes()
+
+
+def test_the_checked_in_file_is_a_well_formed_calendar():
+    lines = GOLDEN.read_bytes().decode("utf-8").split("\r\n")
+    assert lines[0] == "BEGIN:VCALENDAR" and lines[-2:] == ["END:VCALENDAR", ""]
+    assert all(len(line.encode("utf-8")) <= 75 for line in lines)
+    unfolded = "\r\n".join(lines).replace("\r\n ", "").split("\r\n")
+    assert unfolded.count("BEGIN:VEVENT") == unfolded.count("END:VEVENT") == 2
+    assert "DTSTART;VALUE=DATE:20270109" in unfolded and "DTEND;VALUE=DATE:20270110" in unfolded
+    assert "URL:https://x.test/a%20b" in unfolded

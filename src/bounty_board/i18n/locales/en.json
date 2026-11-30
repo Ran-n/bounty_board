@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Loading…",
     "yes": "yes",
     "no": "no",
     "close": "Close",
@@ -13,7 +14,11 @@
     "link_refused": "This link was not opened: it is not a web address.",
     "copied": "{what} copied",
     "copy_what": "Copy {what_lower}",
-    "labelled": "{label}: {value}"
+    "labelled": "{label}: {value}",
+    "list_separator": ", ",
+    "sentence_separator": "; ",
+    "joined_last": "{head} and {last}",
+    "view_smaller": "Show smaller"
   },
   "number": {
     "decimal_separator": "."
@@ -132,7 +137,8 @@
       "new_store_event": "NEW STORE EVENT",
       "cancelled": "CANCELLED",
       "changed": "CHANGED",
-      "removed": "REMOVED"
+      "removed": "REMOVED",
+      "auto_entry": "AUTO-ENTRY"
     },
     "line": {
       "sold_at": "Sold at: {value}",
@@ -221,7 +227,9 @@
     "undated": "Date TBA"
   },
   "store": {
-    "free": "Free"
+    "free": "Free",
+    "enter_every": "Enter {name} here every {day}",
+    "rule_added": "Rule added for {name}: see the Players tab."
   },
   "store_kind": {
     "Other": "Other"
@@ -250,7 +258,14 @@
       "birth_date": "Use YYYY-MM-DD, e.g. 2001-04-23",
       "future": "The date is in the future",
       "telegram_chat_id": "A chat ID is digits only (a group's starts with -)"
-    }
+    },
+    "auto_rules": "Enter automatically",
+    "auto_add_rule": "Add rule",
+    "auto_favourites": "Favourite stores",
+    "auto_radius": "Within {km} km",
+    "auto_pick": "Pick at least one day and one type",
+    "auto_other_tip": "Also arms kinds of events the app doesn't know yet",
+    "auto_delete_rule": "Delete this rule"
   },
   "tab": {
     "products": "Products",
@@ -278,6 +293,10 @@
     "update_downloading": "Downloading… {percent}%",
     "update_downloading_mb": "Downloading… {mb} MB",
     "update_restart": "Restart to update"
+  },
+  "startup": {
+    "database_newer": "Your data was last opened by a newer version of Bounty Board, which this version can't read. Install the newest version from the Bounty Board releases page to open it again.",
+    "failed": "Bounty Board couldn't start. The reason is in the log, in {log}."
   },
   "badge": {
     "today": "TODAY",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "Open in TCG+",
     "tcg_plus_tip": "Event page on Bandai TCG+, where you register",
     "website": "Website"
+  },
+  "picture": {
+    "prize_of": "Prize picture of {name}",
+    "product_of": "Product picture of {name}",
+    "banner_of": "Banner of {name}",
+    "flag_of": "Flag of {name}"
   },
   "prizes": {
     "none": "No prize list on the official page yet.",
@@ -512,7 +537,6 @@
     "phone_country": "Phone's country",
     "pick_from_list": "Pick from the list",
     "pick_country": "Pick the country",
-    "pick_date": "Pick from a calendar",
     "search_country": "Search country or code",
     "empty_field": "{field} is empty",
     "confirm_delete": "Delete {name}?",
@@ -558,6 +582,8 @@
     "send_test": "Send test notification",
     "empty": "No alerts yet.",
     "open_link": "Open link",
+    "show_details": "Show details",
+    "hide_details": "Hide details",
     "marked_read": {"one": "Marked {count} alert as read.", "other": "Marked {count} alerts as read."},
     "no_channel": "Logged, but no channel is enabled. Turn one on in Settings.",
     "player_number": "player #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} is up to date (checked {ago})",
       "out": "Version {version} is out",
       "out_skipped": "Version {version} is out (skipped)",
+      "no_build": "Version {version} is out, but has no build for this system yet",
       "skip": "Skip this version",
       "unskip": "Don't skip",
       "notes": "Release notes",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "the download didn't come through. Check the internet connection and try again.",
         "damaged": "the download is damaged (checksum mismatch). Try again.",
+        "unsigned": "this update isn't signed by Bounty Board, so it wasn't installed.",
         "unsafe": "the download holds files that would land outside the app folder, so it wasn't unpacked.",
         "no_exe": "the download doesn't contain bounty-board.exe.",
         "disk": "Windows refused to save the download (no space, or no permission there).",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} is already entered at {detail}, which starts within 2 hours of {store}, {when}. TCG+ takes one entry per time slot: cancel that one first.",
       "not_entered": "TCG+ has no entry of {name}'s at {store}, {when} (already cancelled, or never made).",
       "refused": "TCG+ refused {name}: {detail}",
-      "missing_answers": "Answer every question marked * to register {name}."
-    }
+      "missing_answers": "Answer every question marked * to register {name}.",
+      "arm_needs_answers": "This event asks questions before entering; register {name} by hand when it opens."
+    },
+    "arm_tip": "Enter {name} the moment registration opens ({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "Armed: {name} is entered at {when}. Click to disarm.",
+    "auto_signed_out": "{name}: not entered, they aren't signed in to TCG+.",
+    "auto_late": "Late: the app wasn't running when registration opened.",
+    "auto_entered": "{name}: entered.",
+    "auto_waitlisted": "{name}: on the waiting list.",
+    "auto_dropped_started": "{name}: not entered, the event has started.",
+    "auto_dropped_too_late": "{name}: not entered, registration opened over a day ago while the app wasn't running.",
+    "auto_dropped_removed": "{name}: not entered, the store took the event off TCG+.",
+    "auto_dropped_cancelled": "{name}: not entered, the store cancelled the event."
   },
   "failure": {
     "source": {

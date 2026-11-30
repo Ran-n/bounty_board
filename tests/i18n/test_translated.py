@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/07 10:03:58.089341
-Revised: 2026/11/01 17:05:22.984480
+Revised: 2026/11/15 00:18:24.478944
 
 The app in another language: alerts, store event history, labels built by
 the application, and the saved choice (the window itself: tests/ui/test_language.py).
@@ -151,11 +151,14 @@ def test_the_language_is_saved_and_applied_on_every_change(tmp_path, monkeypatch
     container._follow_language(repo)
     assert i18n.language() == "es"
     repo.update(lambda s: setattr(s, "language", "de"))
-    assert i18n.language() == "de" and json.loads(path.read_text(encoding="utf-8"))["language"] == "de"
+    assert i18n.language() == "de"
+    assert repo.flush()  # the file is written in the background: wait for it before the next start reads it
+    assert json.loads(path.read_text(encoding="utf-8"))["language"] == "de"
     container._follow_language(JsonSettingsRepository(path))  # the next start
     assert i18n.language() == "de"
     repo.update(lambda s: setattr(s, "language", i18n.SYSTEM))
     assert i18n.language() == "es"
+    repo.close()
 
 
 def test_a_reset_settings_file_is_reported_in_the_language_in_use(tmp_path):

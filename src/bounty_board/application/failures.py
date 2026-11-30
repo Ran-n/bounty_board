@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.189785
-Revised: 2026/11/13 14:04:24.750858
+Revised: 2026/11/15 00:17:43.972594
 
 What to tell the user when reading a source failed, in the language in use.
 An exception's own text is for the log (URLs, HTTP internals, Python type

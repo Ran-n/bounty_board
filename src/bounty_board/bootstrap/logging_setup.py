@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.806332
-Revised: 2026/10/10 15:35:14.628131
+Revised: 2026/11/15 00:17:48.821873
 
 Logging setup: console + rotating file (everything) + rotating file (WARNING
 and up), all in the shared format with milliseconds and the thread name.
@@ -16,6 +16,7 @@ on, or whatever ``LOG_LEVEL`` in the environment says (that always wins).
 import logging
 import logging.handlers
 import os
+import re
 from pathlib import Path
 
 ROOT_LOGGER = "bounty_board"
@@ -40,9 +41,28 @@ logger = logging.getLogger("bounty_board.logging")
 
 
 def level_from_env() -> str | None:
-    """The level ``LOG_LEVEL`` asks for, upper-cased; ``None`` when it isn't set."""
-    value = os.environ.get(LEVEL_ENV, "").strip()
-    return value.upper() or None
+    """The level ``LOG_LEVEL`` asks for, upper-cased; ``None`` when it isn't set or names no level."""
+    value = _asked_level()
+    return value if value in logging.getLevelNamesMapping() else None
+
+
+def _asked_level() -> str:
+    return os.environ.get(LEVEL_ENV, "").strip().upper()
+
+
+class HomeAsTilde(logging.Formatter):
+    """Writes the user's home folder as ``~`` in every line and traceback, so a shared log doesn't carry the
+    Windows user name (paths are logged all over: the database, the settings file, the update folders)."""
+
+    def __init__(self, fmt: str, datefmt: str, home: Path | None = None) -> None:
+        super().__init__(fmt, datefmt=datefmt)
+        parts = [re.escape(part.rstrip("\\/")) for part in (home or Path.home()).parts]
+        # either slash, single or doubled (a repr): C:\Users\me, C:/Users/me and C:\\Users\\me are one folder
+        self._home = re.compile(r"[\\/]+".join(parts), re.IGNORECASE) if len(parts) > 1 else None
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        return self._home.sub("~", text) if self._home is not None else text
 
 
 def setup_logging(log_dir: Path, level: str | None = None) -> logging.Logger:
@@ -53,7 +73,7 @@ def setup_logging(log_dir: Path, level: str | None = None) -> logging.Logger:
         handler.close()
     root.setLevel(logging.WARNING)
 
-    formatter = logging.Formatter(LOG_FORMAT, datefmt=DATE_FORMAT)
+    formatter = HomeAsTilde(LOG_FORMAT, datefmt=DATE_FORMAT)
     console = logging.StreamHandler()
     main_file = _rotating(log_dir / MAIN_LOG)
     errors_file = _rotating(log_dir / ERRORS_LOG)
@@ -69,6 +89,8 @@ def setup_logging(log_dir: Path, level: str | None = None) -> logging.Logger:
     for name, quiet in _QUIET.items():
         logging.getLogger(name).setLevel(quiet)
     logging.captureWarnings(True)  # shown warnings go to the files, not to a stderr nobody sees
+    if level is None and _asked_level() and level_from_env() is None:
+        logger.warning("%s=%s names no log level; using INFO", LEVEL_ENV, _asked_level())
     return app
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.596642
-Revised: 2026/10/19 17:03:34.151825
+Revised: 2026/11/15 00:18:46.908496
 
 One tournament card: its badges (removed, new, changed, on now, countdown,
 registration opening, distance), its buttons (Register disabled once gone,
@@ -45,7 +45,10 @@ def _view(**changes) -> RegionalView:
     return RegionalView(**(fields | changes))
 
 
-def _ctx(**changes) -> CardContext:
+def _ctx(prizes_open: bool = False, players_open: bool = False, **changes) -> CardContext:
+    panels = MagicMock()  # the tournament's open panels and their handlers
+    panels.prizes_open.return_value = prizes_open
+    panels.players_open.return_value = players_open
     fields = {
         "now": NOW,
         "today": TODAY,
@@ -55,14 +58,9 @@ def _ctx(**changes) -> CardContext:
         "toggle_history": MagicMock(),
         "history": None,
         "show_on_map": MagicMock(),
-        "show_picture": MagicMock(),
-        "picture_src": lambda url: url,
-        "toggle_prizes": MagicMock(),
-        "prizes_open": False,
+        "pictures": MagicMock(),
+        "panels": panels,
         "players": [],
-        "toggle_going": MagicMock(),
-        "show_players": MagicMock(),
-        "players_open": False,
         "copy": MagicMock(),
     }
     return CardContext(**(fields | changes))
@@ -96,6 +94,16 @@ def test_on_now_instead_of_a_countdown():
     assert "ON NOW" in shown and not any(s.startswith("in ") for s in shown)
 
 
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("starts", "ends", "on_now"), [(0, 1, True), (0, 0, True), (-1, 0, True), (1, 2, False), (-2, -1, False)]
+)
+def test_a_tournament_is_on_now_from_its_first_day_to_its_last(starts, ends, on_now):
+    """The first day was left out: a two-day tournament said TODAY on day one and ON NOW only on day two."""
+    v = _view(span=DateRange(TODAY + dt.timedelta(days=starts), TODAY + dt.timedelta(days=ends)))
+    assert ("ON NOW" in texts(regional_card(v, _ctx()))) is on_now
+
+
 def test_registration_opening_says_opens_or_opened():
     soon = texts(regional_card(_view(registration_opens_at=NOW + dt.timedelta(days=1)), _ctx()))
     assert any(s.startswith("Registration opens ") for s in soon)
@@ -126,7 +134,7 @@ def test_register_opens_the_form_and_the_players_strip():
     ctx = _ctx()
     _button(regional_card(_view(), ctx), "Register").on_click(None)
     ctx.open_url.assert_called_once_with("https://reg.test/1")
-    ctx.show_players.assert_called_once_with(7, True)
+    ctx.panels.show_players.assert_called_once_with(7, True)
 
 
 def test_other_buttons():
@@ -138,7 +146,7 @@ def test_other_buttons():
     _button(card, "Add to calendar").on_click(None)
     _button(card, "Event page").on_click(None)
     ctx.show_on_map.assert_called_once_with(v)
-    ctx.toggle_prizes.assert_called_once_with(7)
+    ctx.panels.toggle_prizes.assert_called_once_with(7)
     ctx.add_to_calendar.assert_called_once_with(v)
     ctx.open_url.assert_called_once_with(v.regional.page_url)
     assert _button(regional_card(v, _ctx(prizes_open=True)), "Hide prizes")

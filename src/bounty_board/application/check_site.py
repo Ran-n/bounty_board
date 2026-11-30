@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.074870
-Revised: 2026/11/11 17:09:34.875686
+Revised: 2026/11/15 00:17:42.855381
 
 Use case: check the site, record what changed, and alert about it.
 
@@ -134,7 +134,7 @@ class CheckSite:
             return self._finish(run_id, outcome, first_run, stores.problem, products.problem)
 
         try:
-            pages = pages_job.result()
+            pages = _event_pages(pages_job.result())
         except SiteLayoutError as ex:
             logger.error("site check failed: %s", ex)
             problem = failure_text(ex, Source.OFFICIAL_SITE)
@@ -253,6 +253,9 @@ class CheckSite:
             if isinstance(outcome.error, SourceError):
                 logger.warning("could not read the location of %s: %s", outcome.item, outcome.error)
                 continue
+            if outcome.error is not None:  # a bug on one page: the pages are stored already, their alerts must go
+                logger.error("reading the location of %s failed", outcome.item, exc_info=outcome.error)
+                continue
             found[outcome.item] = outcome.result()
         return found
 
@@ -287,6 +290,14 @@ class CheckSite:
             outcome.alerts,
         )
         return CheckReport(outcome, first_run, stores_problem, products_problem)
+
+
+def _event_pages(value: object) -> list[EventPage]:
+    """The pages of the fan-out's third job: the fan-out types the three jobs' results together, so this narrows
+    them back. Any other answer is a bug, raised into the run's own failure handling."""
+    if not isinstance(value, list):
+        raise TypeError(f"the event page read gave {type(value).__name__}")
+    return value
 
 
 def _or_failed[U: (StoreUpdate, ProductUpdate)](outcome: Outcome, empty: type[U], key: str, source: Source) -> U:

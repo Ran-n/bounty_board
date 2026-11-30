@@ -31,6 +31,8 @@ dev = [
     "respx>=0.22",
     "hypothesis>=6.100",
     "ruff>=0.17.3",
+    "msgpack>=1.2.3",
+    "pyright>=1.1.414",
 ]
 build = [
     "flet-cli==0.85.3",
@@ -65,6 +67,25 @@ markers = [
     "live: reads the real official site; deselected unless run with -m live",
     "desktop: opens the real window and drives it with posted messages (your mouse and keyboard are left alone); deselected unless run with -m desktop",
     "desktop_real: opens the real window and takes over the mouse and keyboard; deselected unless run with -m desktop_real",
+]
+
+[tool.pyright]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
+include = [
+    "src/bounty_board/domain",
+    "src/bounty_board/application",
+    "src/bounty_board/adapters",
+    "src/bounty_board/bootstrap",
+    "src/bounty_board/i18n",
+    "src/bounty_board/ui",
+    "src/bounty_board/__main__.py",
+    "src/bounty_board/__init__.py",
+    "src/main.py",
+    "scripts",
 ]
 
 [tool.coverage.run]

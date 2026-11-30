@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.563122
-Revised: 2026/11/02 08:41:11.365605
+Revised: 2026/11/15 02:47:42.840214
 """
 
 from types import SimpleNamespace
@@ -23,6 +23,13 @@ def test_default_is_gruvbox_following_system():
 
 def test_unknown_theme_falls_back_to_default():
     assert themes.get("nope").id == themes.DEFAULT_THEME
+
+
+def test_a_theme_without_any_palette_is_refused():
+    with pytest.raises(ValueError, match="no palette"):
+        themes.resolve(themes.Theme("empty", "Empty", None, None), system_dark=False)
+    dark_only = themes.Theme("dark_only", "Dark", themes.GRUVBOX_DARK, None)
+    assert themes.resolve(dark_only, system_dark=False) is themes.GRUVBOX_DARK
 
 
 @pytest.mark.parametrize(("old", "new"), list(themes.RENAMED.items()))

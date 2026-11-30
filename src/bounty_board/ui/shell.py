@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.603426
-Revised: 2026/11/13 14:04:25.395960
+Revised: 2026/11/15 02:47:42.308444
 
 App frame: navigation rail, header with check status, "Check now" and
 "Hide to tray" (plus "Version X is out" while a new version is offered: it
@@ -20,18 +20,22 @@ tab shown, when it takes keys (``TakesKeys``): a tab setting the page's
 handler itself would silently replace another's.
 """
 
+import datetime as dt
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 import flet as ft
 
 from bounty_board.application.board import RegionalView, StoreEventView
+from bounty_board.application.ports.store import RunRecord
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import Settings
 from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.formatting import maps_link, relative_time, shorten
+from bounty_board.ui.loader import ViewLoader
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.events import EventsView
 from bounty_board.ui.views.map import MapView
@@ -65,6 +69,15 @@ STATUS_LENGTH = 120
 """Characters of a failed check's error the header shows."""
 EDITED_IN_PLACE = {TAB_IDS.index("players"), SETTINGS_TAB}
 """Tabs left alone by background refreshes, so a field being typed in is never replaced."""
+
+
+@dataclass(frozen=True)
+class _Log:
+    """What the header reads from the database: the last check and how many alerts are unread."""
+
+    last_run: RunRecord | None
+    unread: int
+    now: dt.datetime
 
 
 class Shell:
@@ -120,6 +133,9 @@ class Shell:
         self._update = ft.TextButton(icon=ft.Icons.SYSTEM_UPDATE, visible=False, on_click=self._on_update_click)
         self._content = ft.Column(expand=True, spacing=0)
         self._mounted: dict[int, ft.Container] = {}
+        self._log: _Log | None = None
+        """The header's database figures, as last read; ``None`` until the first read has been shown."""
+        self._log_loader = ViewLoader(page, "the check log", self._read_log, self._show_log)
         hide: list[ft.Control] = []
         if on_hide is not None:  # icon-only and muted: a secondary action beside the primary Check now
             hide.append(
@@ -226,7 +242,22 @@ class Shell:
         self._show_tab(self._index)
 
     def refresh_status(self) -> None:
-        scheduler, board = self._s.scheduler, self._s.board
+        """The header's status, badge and update notice: the scheduler's state as it is now, the check log's figures
+        as last read, which are read again on a worker and shown when they arrive."""
+        self._apply_status()
+        self._log_loader.request(None)
+
+    def _read_log(self, _: None) -> _Log:
+        board = self._s.board
+        return _Log(board.last_run(), board.unread_count(), board.now())
+
+    def _show_log(self, log: _Log) -> None:
+        self._log = log
+        self._apply_status()
+        self._page.update()
+
+    def _apply_status(self) -> None:
+        scheduler = self._s.scheduler
         self._spinner.visible = scheduler.checking or scheduler.checking_products or scheduler.checking_stores
         self._check.disabled = scheduler.checking
         self._status.color = tk.MUTED
@@ -242,7 +273,7 @@ class Shell:
         else:
             self._status.value, self._status.color = self._last_run_text()
         self._refresh_update_notice()
-        unread = board.unread_count()
+        unread = self._log.unread if self._log is not None else 0
         self._rail.destinations[ALERTS_TAB].icon = ft.Icon(
             ft.Icons.NOTIFICATIONS_OUTLINED, badge=ft.Badge(label=str(unread)) if unread else None
         )
@@ -259,10 +290,12 @@ class Shell:
         self._settings_view.refresh_updates()
 
     def _last_run_text(self) -> tuple[str, str]:
-        run = self._s.board.last_run()
+        if self._log is None:  # not read yet: nothing to say
+            return "", tk.MUTED
+        run = self._log.last_run
         if run is None or run.outcome is None:
             return t("shell.not_checked"), tk.MUTED
-        ago = relative_time(run.started_at, self._s.board.now())
+        ago = relative_time(run.started_at, self._log.now)
         if not run.outcome.ok:
             return t("shell.check_failed", ago=ago, error=shorten(run.outcome.error, STATUS_LENGTH)), tk.color("danger")
         parts = [
@@ -301,5 +334,6 @@ class Shell:
             holder.visible = i == index
             # Flet diffs the whole page on every update; an isolated holder is skipped, so hidden tabs cost
             # nothing. What changes in one meanwhile is still tracked and goes out once it is shown again.
-            holder._isolated = i != index
+            # Flet has no public setter for the flag; its own is_isolated() reads the private one set here.
+            holder._isolated = i != index  # pyright: ignore[reportAttributeAccessIssue]  # Flet's own flag
         self.refresh_status()

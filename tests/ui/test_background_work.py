@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 12:00:00.000000
-Revised: 2026/11/01 17:05:27.106666
+Revised: 2026/11/15 00:18:28.151362
 
 Slow work kept off the UI: the helper that runs it on a named thread, and the buttons that used to wait for the
 network inside their click handler (Set home, Detect chat, Send test, a pasted TCG+ token), each dimmed while
@@ -17,6 +17,7 @@ import logging
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
@@ -30,6 +31,7 @@ from bounty_board.application.ports.store_entries import SignedOutError
 from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.ui import background
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.loader import LOAD_THREAD
 from bounty_board.ui.shell import Shell
 from bounty_board.ui.views.alerts import AlertsView
 from bounty_board.ui.views.players import PlayersView
@@ -38,7 +40,7 @@ from bounty_board.ui.views.settings.channels import channels_section
 from bounty_board.ui.views.settings.place_system import GEOCODE_THREAD, home_section
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import FakeChatFinder, FakeVault
-from tests.ui.conftest import walk
+from tests.ui.conftest import run_off_loop, walk
 
 pytestmark = pytest.mark.ui
 
@@ -53,7 +55,7 @@ class Held(list):
 
     def run(self) -> None:
         while self:
-            self.pop(0)[1]()
+            run_off_loop(self.pop(0)[1])
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +68,11 @@ def unmounted_controls(monkeypatch):
 @pytest.fixture
 def held(monkeypatch):
     queue = Held()
-    monkeypatch.setattr(background, "_start", lambda name, target: queue.append((name, target)))
+    monkeypatch.setattr(
+        background,
+        "_start",
+        lambda name, target: queue.append((name, target)) if name != LOAD_THREAD else run_off_loop(target),
+    )
     return queue
 
 
@@ -432,3 +438,64 @@ def test_the_products_check_sets_checking_before_it_asks_the_scheduler(fake_page
     )
     ProductsView(fake_page, services).check_now()
     assert seen == [True]
+
+
+# ---------------------------------------------- Detect into a card rebuilt meanwhile, and cancelling a sign-in
+
+
+@pytest.mark.regression
+def test_a_chat_detected_for_a_player_lands_in_the_card_on_screen(fake_page, services, held, monkeypatch):
+    """A card is built again while Telegram answers (every sign-in starts or ends). The chat was saved into the card
+    that was pressed, so the card on screen showed an empty field and never the "Chat found" confirmation."""
+    monkeypatch.setattr(services.notification_setup, "find_telegram_chat", lambda: "4242")
+    ana = services.players.add()
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    pressed = next(c for c in walk(view.control) if isinstance(c, ft.TextField) and c.label == "Telegram chat ID")
+    button = pressed.suffix_icon
+    button.update = pressed.update = lambda: None
+    button.on_click(SimpleNamespace(control=button))
+    view._ask(ana.id)  # the card is built again while Telegram answers
+    view._ask(None)
+    held.run()
+    shown = next(c for c in walk(view.control) if isinstance(c, ft.TextField) and c.label == "Telegram chat ID")
+    assert shown is not pressed and shown.value == "4242"
+    assert services.players.all()[0].telegram_chat_id == "4242"
+    assert _shown(fake_page) == "Chat found and saved."
+
+
+@pytest.mark.regression
+def test_a_chat_detected_for_a_player_deleted_meanwhile_is_not_announced(fake_page, services, held, monkeypatch):
+    """The player is gone when Telegram answers: nothing is saved and nothing is announced as found."""
+    monkeypatch.setattr(services.notification_setup, "find_telegram_chat", lambda: "4242")
+    ana = services.players.add()
+    view = PlayersView(fake_page, services)
+    view.refresh()
+    button = next(c for c in walk(view.control) if isinstance(c, ft.TextField) and c.label == "Telegram chat ID")
+    button = button.suffix_icon
+    button.update = lambda: None
+    button.on_click(SimpleNamespace(control=button))
+    services.players.delete(ana.id)
+    view.refresh()
+    fake_page.show_dialog.reset_mock()
+    held.run()
+    fake_page.show_dialog.assert_not_called()
+    assert services.players.all() == []
+
+
+@pytest.mark.regression
+def test_cancelling_the_sign_in_window_closes_it_off_the_ui_with_cancel_dimmed(fake_page, services, held, monkeypatch):
+    """Cancel closed the TCG+ window on the UI loop, which blocked the window for up to 5 s while its process ended."""
+    ana = services.players.add()
+    close = MagicMock()
+    monkeypatch.setattr(services.entries, "close_sign_in_window", close)
+    view = PlayersView(fake_page, services)
+    view._accounts._waiting = ana.id  # the sign-in window is open for this player
+    view.refresh()
+    cancel = next(c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == "Cancel")
+    cancel.on_click(None)
+    close.assert_not_called()
+    assert next(c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == "Cancel").disabled
+    held.run()
+    close.assert_called_once_with()
+    assert not next(c for c in walk(view.control) if isinstance(c, ft.TextButton) and c.content == "Cancel").disabled

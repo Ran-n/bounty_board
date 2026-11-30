@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:58.733165
-Revised: 2026/11/11 10:21:03.748894
+Revised: 2026/11/15 00:18:14.655466
 
 The licence use case against an in-memory Clavren that signs real tokens: activating, running offline, the
 daily check, every refusal, a clock set back, and saved state that is damaged or can't be written. Then the
@@ -627,3 +627,21 @@ def test_a_checker_that_wont_stop_is_logged(licence, caplog):
         checks.stop(timeout=0.01)
     hold.set()
     assert "did not stop" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_failed_check_is_not_tried_again_before_its_wait_is_over(licence, clock, server):
+    """The checker wakes every ten minutes to save the time seen, and each wake asked the server again: the
+    one-hour backoff and the server's own Retry-After were cut to ten minutes."""
+    licence.activate(KEY)
+    clock.advance(days=1)
+    server.answers.append((429, {"error": "rate_limited"}, 3600))
+    asked = []
+    check = licence.check
+    licence.check = lambda: (asked.append(1), check())[1]
+    waits = Waits(rounds=6)
+    checks = LicenceChecks(licence, wait=waits)
+    waits.checks = checks
+    checks._loop()
+    assert asked == [1], "one request in the hour the server asked for"
+    assert list(waits) == [600.0] * 6

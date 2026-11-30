@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.529346
-Revised: 2026/11/02 08:41:03.074021
+Revised: 2026/11/15 02:47:41.242380
 
 Text formatting for the UI. Pure functions, no Flet.
 """
@@ -16,6 +16,18 @@ from bounty_board.application.player_alerts import DELIVERY_ARROW, RECIPIENT_SEP
 from bounty_board.domain.players import Player
 from bounty_board.domain.pricing import TicketPrice
 from bounty_board.i18n import decimal, format_date, label, t
+
+
+def listed(items: Iterable[str]) -> str:
+    """``items`` as one list within a sentence, with the language's own separator (", ", "、")."""
+    return t("common.list_separator").join(items)
+
+
+def listed_and(items: list[str]) -> str:
+    """``items`` as a list ending in the language's "and": "A, B and C" (``common.joined_last`` joins the last)."""
+    if len(items) < 2:
+        return "".join(items)
+    return t("common.joined_last", head=listed(items[:-1]), last=items[-1])
 
 
 def countdown(days: int | None) -> str | None:
@@ -63,7 +75,7 @@ PLAYER_TOKEN = re.compile(r"#(\d+)")
 
 def player_names(players: Iterable[Player]) -> dict[int, str]:
     """Player ID -> the name shown for them, for ``channel_label``."""
-    return {p.id: p.handle for p in players}
+    return {p.stored_id: p.handle for p in players}
 
 
 def channel_label(channel: str, names: Mapping[int, str] | None = None) -> str:

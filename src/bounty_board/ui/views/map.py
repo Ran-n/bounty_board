@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.137488
-Revised: 2026/11/08 14:11:50.782745
+Revised: 2026/11/15 21:50:47.357369
 
 Map tab: upcoming tournaments (Regionals, Treasure Cups, Extra Grand Battles)
 on a quiet basemap that follows the theme (Esri light or dark gray canvas, no
@@ -46,20 +46,26 @@ from bounty_board.application.board_filters import RegionalFilter, filter_region
 from bounty_board.application.failures import os_failure_text
 from bounty_board.application.services import AppServices
 from bounty_board.domain.geo import Coordinates
+from bounty_board.domain.players import Player
 from bounty_board.domain.preferences import Settings
+from bounty_board.domain.view_state import MapFilters
 from bounty_board.i18n import format_date, label, t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import countdown, distance_label, maps_link, price_label, remembered
+from bounty_board.ui.formatting import listed_and, maps_link, price_label, remembered
+from bounty_board.ui.loader import ViewLoader
+from bounty_board.ui.picture_stage import EnlargedPicture, Enlarging
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
 from bounty_board.ui.views.event_bits import (
+    countdown_badge,
+    distance_badge,
+    event_page_button,
     going_button,
     going_line,
-    picture_viewer,
-    player_strip,
     price_badge,
     prize_table,
+    prizes_button,
 )
 from bounty_board.ui.views.map_clusters import (
     Side,
@@ -73,8 +79,10 @@ from bounty_board.ui.views.map_clusters import (
 )
 from bounty_board.ui.views.map_dots import DOT, LABEL_GAP, LABEL_HEIGHT, dot_size, label_width, venue_pin
 from bounty_board.ui.views.map_stores import StorePlace, store_label, store_panel, store_places, store_summary
+from bounty_board.ui.views.store_bits import toggle_favourite_store
 from bounty_board.ui.views.store_details import EventDetails
-from bounty_board.ui.views.store_entry import EntryActions
+from bounty_board.ui.views.store_entry import EntryActions, EntryPlayers, read_entry_players
+from bounty_board.ui.views.tournament_panels import TournamentPanels, players_strip
 
 logger = logging.getLogger("bounty_board.ui.views.map")
 
@@ -106,6 +114,17 @@ PIN_TYPE_NAMES = {"Extra Grand Battle": "EGB"}
 PANEL_WIDTH = 360
 
 
+@dataclass(frozen=True)
+class _MapData:
+    """What the tab reads from the database: the tournaments, the store events (``None`` when they were not asked
+    for: the chip is off and no store is focused), the saved players and who is signed in to TCG+."""
+
+    views: list[RegionalView]
+    store_views: list[StoreEventView] | None
+    players: list[Player]
+    entry: EntryPlayers
+
+
 @dataclass(frozen=True, slots=True)
 class _Entry:
     """One venue: its cache key, where it is, its label and tooltip line, and how its pin looks and acts."""
@@ -134,13 +153,16 @@ class MapView:
     def __init__(self, page: ft.Page, services: AppServices) -> None:
         self._page = page
         self._s = services
-        self._entry = EntryActions(page, services, self._refresh_and_update)
-        self._details = EventDetails(page, services, self._refresh_and_update)
+        self._entry = EntryActions(page, services, self._render_and_update, self.refresh)
+        self._details = EventDetails(page, services, self._render_and_update)
+        self._loader = ViewLoader(page, "the map", self._read, self._show)
         saved = services.settings.current.view.map
         self._types = ChipFilter(saved.types, self._filters_changed)
         self._regions = ChipFilter(saved.regions, self._filters_changed, lambda r: label("region", r))
         self._views: list[RegionalView] = []
         """Every tracked Regional as last read, whatever the chips say."""
+        self._players: list[Player] = []
+        """The saved players as last read (the strips and the going lines of the venue panels)."""
         self._store_views: list[StoreEventView] | None = None
         """Store events as last read; ``None`` while no read was needed (store events hidden, none focused)."""
         self._places: list[list[RegionalView]] = []
@@ -156,8 +178,6 @@ class MapView:
         self._focus_id: int | None = None
         self._selected: int | None = saved.selected
         """ID of the first Regional at the pin whose panel is open."""
-        self._loaded = False
-        """Whether the pins were read: until then the open panels saved last time are kept as they were."""
         self._stores_chip = ft.Chip(
             label=t("map.store_events"),
             leading=ft.Icon(ft.Icons.STOREFRONT_OUTLINED),
@@ -170,14 +190,13 @@ class MapView:
         """TCG+ ID of the store whose panel is open."""
         self._move_pending = False
         """Move the camera to the focused event on the next refresh (when the map already exists)."""
-        self._pin_cache = CardCache()
-        self._prizes_open = set(saved.prizes_open)
-        self._players_open = set(saved.players_open)
-        self._camera_at: tuple[float, float, float] | None = (
-            (saved.center_latitude, saved.center_longitude, saved.zoom)
-            if None not in (saved.center_latitude, saved.center_longitude, saved.zoom)
-            else None
+        self._pin_cache: CardCache[fm.Marker] = CardCache()
+        self._panels = TournamentPanels(
+            page, services, set(saved.prizes_open), set(saved.players_open), self._redraw_panel, self.refresh
         )
+        self._enlarged = EnlargedPicture(self._redraw_panel)
+        self._pictures = Enlarging(page, services.browsers, services.pictures.image, self._enlarged)
+        self._camera_at: tuple[float, float, float] | None = _saved_camera(saved)
         """(latitude, longitude, zoom) the camera was left at: the next map is built there, not framed on every pin."""
         self._map: fm.Map | None = None
         self._markers = fm.MarkerLayer(markers=[])
@@ -192,7 +211,7 @@ class MapView:
         """Camera zoom the pins are clustered for."""
         self._view_size: tuple[float, float] = GUESS_VIEW
         """The map's size on screen, for framing pins."""
-        self._status = ft.Text(size=12, color=tk.MUTED)
+        self._status = ft.Text(t("common.loading"), size=12, color=tk.MUTED)
         self._tiles_note = ft.Text(t("map.tiles_unavailable"), size=12, color=tk.MUTED, visible=False)
         self._holder = ft.Container(expand=True, border_radius=12, clip_behavior=ft.ClipBehavior.ANTI_ALIAS)
         self._panel = ft.Container(visible=False, width=PANEL_WIDTH)
@@ -218,18 +237,34 @@ class MapView:
     # ------------------------------------------------------------ public
 
     def refresh(self) -> None:
-        """Read the tournaments and store events again, then lay the map out."""
+        """Read the tournaments, the store events (when shown or focused) and who is signed in, on a worker; the map
+        keeps what it shows until they arrive."""
+        self._request()
+
+    def _request(self) -> None:
+        self._loader.request(self._stores_wanted())
+
+    def _stores_wanted(self) -> bool:
+        return bool(self._stores_chip.selected) or self._focus_store is not None
+
+    def _read(self, stores_wanted: bool) -> _MapData:
         board = self._s.board
-        views = self._views = board.regionals()
-        self._loaded = True
-        self._store_views = None
-        self._entry.refresh()
-        self._types.set_options(board.tournament_types(views))
-        self._regions.set_options(board.regions(views))
+        store_views = board.store_events() if stores_wanted else None
+        return _MapData(board.regionals(), store_views, self._s.players.all(), read_entry_players(self._s))
+
+    def _show(self, data: _MapData) -> None:
+        self._views, self._store_views, self._players = data.views, data.store_views, data.players
+        self._entry.apply(data.entry)
+        board = self._s.board
+        self._types.set_options(board.tournament_types(self._views))
+        self._regions.set_options(board.regions(self._views))
         self._render()
+        self._page.update()
 
     def _render(self) -> None:
         """Lay the map and panel out from the data last read: a selection, chip or cancel needs no new read."""
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
         board, views = self._s.board, self._views
         types, regions = self._types.selected, self._regions.selected
         wanted = RegionalFilter(regions=regions, types=types)
@@ -239,8 +274,8 @@ class MapView:
             upcoming.append(focused)
         self._places = group_by_place(upcoming)
         stores_on = bool(self._stores_chip.selected)
-        if self._store_views is None and (stores_on or self._focus_store is not None):
-            self._store_views = board.store_events()
+        if self._store_views is None and self._stores_wanted():
+            self._request()  # drawn with the store events, once they are read (they are not yet, so none for now)
         store_views = self._store_views or []
         self._entries_cache = None
         self._store_places = [
@@ -292,9 +327,9 @@ class MapView:
         chooser = self._chooser or []
         f.shared_events = [i for kind, i in chooser if kind == "event"]
         f.shared_stores = [i for kind, i in chooser if kind == "store"]
-        existing = [v.id for v in self._views] if self._loaded else None
-        f.prizes_open = remembered(self._prizes_open, existing)
-        f.players_open = remembered(self._players_open, existing)
+        existing = [v.id for v in self._views] if self._loader.loaded else None
+        f.prizes_open = remembered(self._panels.prizes, existing)
+        f.players_open = remembered(self._panels.players, existing)
 
     # --------------------------------------------------------------- map
 
@@ -356,10 +391,10 @@ class MapView:
 
     def _all_points(self) -> list[fm.MapLatitudeLongitude]:
         """Every pin on the map, home included."""
-        home = self._s.settings.current.home
+        point = self._s.settings.current.home.point
         points = [_coordinates(p[0]) for p in self._places] + [_store_coordinates(p) for p in self._store_places]
-        if home.is_set:
-            points.append(fm.MapLatitudeLongitude(home.latitude, home.longitude))
+        if point is not None:
+            points.append(fm.MapLatitudeLongitude(point[0], point[1]))
         return points
 
     def _framing(self) -> tuple[fm.MapLatitudeLongitude, float]:
@@ -438,8 +473,8 @@ class MapView:
         groups.sort(key=lambda g: (not any(m.selected for m in g), _ordinal(g)))
         labels = [_group_label(g) for g in groups]
         centres = [centroid([Spot(m.latitude, m.longitude, 0, 0) for m in g]) for g in groups]
-        home = self._s.settings.current.home
-        blocks = [(home.latitude, home.longitude, HOME_ICON)] if home.is_set else []
+        point = self._s.settings.current.home.point
+        blocks = [(point[0], point[1], HOME_ICON)] if point is not None else []
         view = view_box(*self._camera_at[:2], self._zoom, *self._view_size) if self._camera_at else None
         sides = place_labels(
             [Spot(*c, label_width(text), LABEL_HEIGHT) for c, text in zip(centres, labels, strict=True)],
@@ -463,13 +498,14 @@ class MapView:
 
     def _home_pin(self) -> list[fm.Marker]:
         home = self._s.settings.current.home
-        if not home.is_set:
+        point = home.point
+        if point is None:
             return []
         palette = themes.active()
         key = ("home", home.label, home.latitude, home.longitude, palette)
-        return [self._pin_cache.get(key, lambda: self._build_home_pin(palette))]
+        return [self._pin_cache.get(key, lambda: self._build_home_pin(palette, point))]
 
-    def _build_home_pin(self, palette: themes.Palette) -> fm.Marker:
+    def _build_home_pin(self, palette: themes.Palette, point: tuple[float, float]) -> fm.Marker:
         home = self._s.settings.current.home
         return fm.Marker(
             content=ft.Container(
@@ -481,7 +517,7 @@ class MapView:
                 tooltip=t("map.home", place=home.label),
                 shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK)),
             ),
-            coordinates=fm.MapLatitudeLongitude(home.latitude, home.longitude),
+            coordinates=fm.MapLatitudeLongitude(point[0], point[1]),
             width=HOME_SIZE,
             height=HOME_SIZE,
         )
@@ -522,8 +558,8 @@ class MapView:
             _Entry(
                 key=token(("event", tuple(place), self._is_selected(place), self._role(place[0]), theme)),
                 ident=("event", place[0].id),
-                latitude=place[0].coordinates.latitude,
-                longitude=place[0].coordinates.longitude,
+                latitude=_located(place[0].coordinates).latitude,
+                longitude=_located(place[0].coordinates).longitude,
                 label=f"{_town(place[0])} · {_day(place[0])}",
                 day=place[0].span.start if place[0].span else None,
                 events=len(place),
@@ -541,8 +577,8 @@ class MapView:
                 _Entry(
                     key=token(("store", place, selected, theme)),
                     ident=("store", first.store_id),
-                    latitude=first.coordinates.latitude,
-                    longitude=first.coordinates.longitude,
+                    latitude=_located(first.coordinates).latitude,
+                    longitude=_located(first.coordinates).longitude,
                     label=store_label(place),
                     day=first.starts_at.date(),
                     events=len(place),
@@ -663,7 +699,7 @@ class MapView:
         wanted = set(self._chooser or ())
         venues = [e for e in self._entries() if e.ident in wanted]
         if len(venues) < 2:
-            if self._loaded:  # a list saved last time waits for the pins to be read
+            if self._loader.loaded:  # a list saved last time waits for the pins to be read
                 self._chooser = None
             return False
         header = ft.Row([
@@ -731,9 +767,11 @@ class MapView:
 
     def _event_block(self, v: RegionalView, today: dt.date) -> list[ft.Control]:
         r = v.regional
-        badges = [b for b in (price_badge(v.price),) if b is not None]
-        badges += [tk.badge(x) for x in (countdown(v.days_until(today)), distance_label(v.distance_km)) if x]
-        prizes_open = v.id in self._prizes_open
+        badges: list[ft.Control] = [
+            b
+            for b in (price_badge(v.price), countdown_badge(v.days_until(today)), distance_badge(v.distance_km))
+            if b is not None
+        ]
         block: list[ft.Control] = [
             ft.Row([tk.tag(v.tournament.upper(), t("badge.tournament_type"))]),
             ft.Text(f"{r.date_text} · {label('region', r.region)}", size=14, weight=ft.FontWeight.W_600),
@@ -742,11 +780,11 @@ class MapView:
         ]
         if badges:
             block.append(ft.Row(badges, spacing=6, wrap=True))
-        players = self._s.players.all()
+        players = self._players
         going = going_line(players, v.going)
         if going is not None:
             block.append(going)
-        players_open = v.id in self._players_open
+        players_shown = self._panels.players_open(v.id)
         block += [
             ft.FilledButton(
                 t("card.register"),
@@ -756,59 +794,37 @@ class MapView:
             ),
             ft.Row(
                 [
-                    going_button(players_open, lambda: self._show_players(v.id, not players_open)),
-                    ft.TextButton(
-                        t("card.hide_prizes") if prizes_open else t("card.prizes"),
-                        icon=ft.Icons.EMOJI_EVENTS_OUTLINED,
-                        on_click=lambda _: self._toggle_prizes(v.id),
-                    ),
+                    going_button(players_shown, lambda: self._panels.show_players(v.id, not players_shown)),
+                    prizes_button(self._panels.prizes_open(v.id), lambda: self._panels.toggle_prizes(v.id)),
                     ft.TextButton(
                         t("card.directions"),
                         icon=ft.Icons.DIRECTIONS,
                         on_click=lambda _: self._open(maps_link(r.venue)),
                     ),
-                    ft.TextButton(t("card.event_page"), icon=ft.Icons.LINK, on_click=lambda _: self._open(r.page_url)),
+                    event_page_button(r.page_url, self._open),
                 ],
                 spacing=0,
                 wrap=True,
             ),
         ]
-        if players_open:
+        if players_shown:
             block.append(
-                player_strip(
-                    players,
-                    v.going,
-                    lambda pid, on: self._set_going(v.id, pid, on),
-                    lambda value, what: tk.copy_to_clipboard(self._page, value, what),
-                    lambda: self._show_players(v.id, False),
+                players_strip(
+                    v, players, self._panels, lambda value, what: tk.copy_to_clipboard(self._page, value, what)
                 )
             )
-        if prizes_open:
-            block.append(
-                prize_table(
-                    v.prizes,
-                    v.prize_pictures,
-                    picture_viewer(self._page, self._s.browsers, self._s.pictures.image),
-                    self._s.pictures.image,
-                )
-            )
+        if self._panels.prizes_open(v.id):
+            block.append(prize_table(v.prizes, v.prize_pictures, self._pictures))
         return block
 
     # ----------------------------------------------------------- actions
 
     def _register(self, v: RegionalView) -> None:
         self._open(v.regional.link)
-        self._show_players(v.id, True)
+        self._panels.show_players(v.id, True)
 
-    def _set_going(self, regional_id: int, player_id: int, going: bool) -> None:
-        self._s.players.set_going(regional_id, player_id, going)
-        self._refresh_and_update()
-
-    def _show_players(self, regional_id: int, show: bool) -> None:
-        if show:
-            self._players_open.add(regional_id)
-        else:
-            self._players_open.discard(regional_id)
+    def _redraw_panel(self) -> None:
+        """What the panels' changes (a strip or the prize table opened or closed, a picture enlarged) redraw."""
         tk.save_settings(self._page, self._s.settings, self.save_into)
         self._render_panel()
         self._page.update()
@@ -830,19 +846,8 @@ class MapView:
         self._render_and_update()
 
     def _toggle_favourite(self, store_id: int) -> None:
-        try:
-            self._s.stores.toggle_favourite(store_id)
-        except OSError as ex:
-            logger.error("toggling favourite store %d failed: %s", store_id, ex)
-            tk.show_message(self._page, t("settings.save_error", error=os_failure_text(ex)), error=True)
-            return
-        self._refresh_and_update()
-
-    def _toggle_prizes(self, regional_id: int) -> None:
-        self._prizes_open ^= {regional_id}
-        tk.save_settings(self._page, self._s.settings, self.save_into)
-        self._render_panel()
-        self._page.update()
+        if toggle_favourite_store(self._page, self._s, store_id):
+            self.refresh()
 
     def _fit_all(self) -> None:
         """Move the camera to frame every pin; the window ignores a rebuilt map's initial camera, so it has to move."""
@@ -862,21 +867,33 @@ class MapView:
     def _open(self, url: str) -> None:
         tk.open_url(self._page, self._s.browsers, url)
 
-    def _refresh_and_update(self) -> None:
-        self.refresh()
-        self._page.update()
-
     def _render_and_update(self) -> None:
         self._render()
         self._page.update()
 
 
+def _saved_camera(saved: MapFilters) -> tuple[float, float, float] | None:
+    """Where the camera was left, when all of its saved values are there (``None`` until the map has been moved)."""
+    if saved.center_latitude is None or saved.center_longitude is None or saved.zoom is None:
+        return None
+    return saved.center_latitude, saved.center_longitude, saved.zoom
+
+
+def _located(coordinates: Coordinates | None) -> Coordinates:
+    """A venue's position on the map. Only located venues get here: ``group_by_place`` and ``store_places`` leave the
+    others out, so a missing position is a bug in the filtering, not something the map can show."""
+    if coordinates is None:
+        raise ValueError("a venue without coordinates reached the map")
+    return coordinates
+
+
 def _coordinates(v: RegionalView) -> fm.MapLatitudeLongitude:
-    return fm.MapLatitudeLongitude(v.coordinates.latitude, v.coordinates.longitude)
+    where = _located(v.coordinates)
+    return fm.MapLatitudeLongitude(where.latitude, where.longitude)
 
 
 def _store_coordinates(place: StorePlace) -> fm.MapLatitudeLongitude:
-    where = place[0].event.coordinates
+    where = _located(place[0].event.coordinates)
     return fm.MapLatitudeLongitude(where.latitude, where.longitude)
 
 
@@ -892,7 +909,7 @@ def _day(v: RegionalView) -> str:
 def _summary(place: list[RegionalView]) -> str:
     """A tournament venue's tooltip line: city, type(s), first day, then the entry price or how many events."""
     first = place[0]
-    kinds = " + ".join(dict.fromkeys(PIN_TYPE_NAMES.get(v.tournament, v.tournament) for v in place))
+    kinds = listed_and(list(dict.fromkeys(PIN_TYPE_NAMES.get(v.tournament, v.tournament) for v in place)))
     parts = [_town(first), kinds, _day(first)]
     if len(place) > 1:
         parts.append(tn("count.events", len(place)))

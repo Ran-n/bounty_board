@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:03:55.474813
-Revised: 2026/10/10 15:35:15.741479
+Revised: 2026/11/21 18:34:26.692315
 
 The real window for desktop tests: the app's own UI, scheduler and tray icon
 over the offline world of ``tests.desktop.world`` in a throwaway data folder
@@ -20,6 +20,7 @@ import logging
 import os
 
 import flet as ft
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from bounty_board import i18n
 from bounty_board.adapters.system_locale import system_locale_tag
@@ -28,7 +29,8 @@ from bounty_board.adapters.windows.tray import TrayIcon
 from bounty_board.bootstrap import container, crash_hooks, paths
 from bounty_board.bootstrap.logging_setup import level_from_env, setup_logging
 from bounty_board.bootstrap.run_header import log_run_header
-from bounty_board.domain.preferences import Settings, WindowPlacement
+from bounty_board.domain.preferences import Settings
+from bounty_board.domain.view_state import WindowPlacement
 from bounty_board.ui import app
 from tests.desktop import remote, world
 
@@ -49,7 +51,7 @@ def run() -> None:
     crash_hooks.install()
     log_run_header(logger, home, level_from_env())
     first_start = not (home / "settings.json").exists()
-    built = world.build(home)
+    built = world.build(home, Ed25519PrivateKey.generate())  # the fake update's signing key: made here, never stored
     tray = None
     try:
         services = built.services
@@ -67,6 +69,7 @@ def run() -> None:
         services.settings.subscribe(lambda _: tray.relabel())
         tray.start()
         services.scheduler.start()
+        services.auto_entries.start()
         logger.info("harness ready (first start: %s)", first_start)
         ft.run(_with_remote(desktop, home), view=ft.AppView.FLET_APP)
     except Exception:

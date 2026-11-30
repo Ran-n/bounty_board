@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:21:56.037979
-Revised: 2026/11/13 14:04:27.885763
+Revised: 2026/11/15 00:18:21.285526
 
 The new-version notice in the real window, run from source (the world's feed offers ``UPDATE_VERSION``): the
 header says so, a real posted click opens Settings at Updates, Skip this version hides the notice for good

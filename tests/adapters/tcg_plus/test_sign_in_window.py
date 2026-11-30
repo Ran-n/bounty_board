@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.246602
-Revised: 2026/11/01 17:05:19.568768
+Revised: 2026/11/15 00:18:06.966789
 
 The TCG+ window: the app's side of it (starting the window's process, the
 one-time secret, what comes back on the socket, closing; signing in and
@@ -318,7 +318,7 @@ CLEAN_START = ["dress", f"load {sign_in_window.CLEAN_URL}", "clean?", "clean?", 
 
 def test_the_window_starts_clean_then_sends_the_token_once_the_session_is_gone(quick):
     view, sent = FakeWebView([None, RuntimeError("navigating"), " tok "], clean=(None, True)), []
-    sign_in_window._watch(view, threading.Event(), sent.append, "dress")
+    sign_in_window._watch(view, threading.Event(), threading.Event(), sent.append, "dress")
     assert view.calls[:7] == [*CLEAN_START, f"load {sign_in_window.SITE_URL}"]
     assert view.calls[7:] == ["read", "read", "read", "cookies", "forget", "destroy"]
     assert sent == [{"token": "tok"}]
@@ -328,7 +328,7 @@ def test_the_window_stops_reading_once_closed(quick):
     closed = threading.Event()
     closed.set()
     view, sent = FakeWebView(["tok"]), []
-    sign_in_window._watch(view, closed, sent.append, "dress")
+    sign_in_window._watch(view, closed, threading.Event(), sent.append, "dress")
     assert "read" not in view.calls and "forget" not in view.calls and sent == []
 
 
@@ -421,14 +421,14 @@ def test_a_token_with_quotes_cannot_break_out_of_the_sign_in_script():
 
 def test_a_session_that_will_not_clear_is_logged(quick, caplog):
     view, sent = FakeWebView(["tok"], forget=["forgotten"] + ["kept"] * 5), []  # clears at the start, not after
-    sign_in_window._watch(view, threading.Event(), sent.append, "dress")
+    sign_in_window._watch(view, threading.Event(), threading.Event(), sent.append, "dress")
     assert view.calls.count("forget") == 6 and "could not clear the TCG+ session" in caplog.text
     assert sent == [{"token": "tok"}]  # the player is still signed in; the leftover is in the log
 
 
 def test_a_leftover_session_stops_the_sign_in_before_the_site_opens(quick, caplog):
     view, sent = FakeWebView(["someone-elses"], forget="kept"), []
-    sign_in_window._watch(view, threading.Event(), sent.append, "dress")
+    sign_in_window._watch(view, threading.Event(), threading.Event(), sent.append, "dress")
     assert sent == [{"error": "could not clear an earlier TCG+ session from the window's profile"}]
     assert "read" not in view.calls and view.calls[-1] == "destroy"
 
@@ -467,7 +467,9 @@ class _FakeEngine:
     def create_window(self, title, **options):
         self.created = {"title": title, **options}
         self.window = type("Window", (), {})()
-        self.window.events = type("WindowEvents", (), {"loaded": _Events(), "closed": _Events()})()
+        self.window.events = type(
+            "WindowEvents", (), {"loaded": _Events(), "closed": _Events(), "closing": _Events()}
+        )()
         self.window.destroyed = False
         self.window.destroy = lambda: setattr(self.window, "destroyed", True)
         return self.window
@@ -523,8 +525,8 @@ def test_the_window_process_opens_the_window_over_the_app(monkeypatch):
     assert func is sign_in_window._watch and args[0] is engine.window
     assert options == {"private_mode": False, "storage_path": "C:/profile"}
     assert engine.window.events.loaded.handlers and engine.window.events.closed.handlers
-    created["js_api"].close()  # the title bar's close button
-    assert engine.window.destroyed
+    created["js_api"].close()  # the title bar's close button: the worker clears the session, then closes
+    assert args[2].is_set() and not engine.window.destroyed
     assert SIGN_IN_ENV not in __import__("os").environ  # the secret doesn't linger in the environment
 
 
@@ -564,7 +566,7 @@ def test_the_title_bars_close_button_does_nothing_before_the_window_is_attached(
 def test_the_window_ends_its_watch_when_closed_while_reading(quick):
     closed, sent = threading.Event(), []
     view = FakeWebView([None, None], on_read=closed.set)
-    sign_in_window._watch(view, closed, sent.append, "dress")
+    sign_in_window._watch(view, closed, threading.Event(), sent.append, "dress")
     assert view.calls.count("read") == 1 and sent == [] and "destroy" not in view.calls
 
 
@@ -573,3 +575,38 @@ def test_a_record_of_calls_that_are_not_calls_logs_nothing(recorded, caplog):
     with caplog.at_level(logging.DEBUG, logger="bounty_board.adapters.tcg_plus.sign_in_window"):
         sign_in_window._log_calls(recorded)
     assert "TCG+ site called" not in caplog.text and "unreadable" not in caplog.text
+
+
+@pytest.mark.regression
+def test_a_sign_in_window_asked_to_close_leaves_no_session_behind(quick):
+    """Only a token read ended with the session cleared: closing the window while signed in to the site (but
+    before the next read) left that player's session in the window's profile."""
+    asked = threading.Event()
+    view, sent = FakeWebView([None], on_read=asked.set), []
+    sign_in_window._watch(view, threading.Event(), asked, sent.append, "dress")
+    assert view.calls[-4:] == ["read", "cookies", "forget", "destroy"] and sent == []
+
+
+@pytest.mark.regression
+def test_alt_f4_is_held_until_the_session_is_cleared_then_let_through():
+    """Alt+F4 closed the window at once, skipping the clean-up the title bar's button runs."""
+    asked = threading.Event()
+    closing = sign_in_window._ask_first(asked)
+    assert closing() is False and asked.is_set(), "the first try only asks: the worker clears the session"
+    assert closing() is True, "the worker's own close, or a second try, goes through"
+
+
+def test_the_workers_own_close_is_never_held_back():
+    asked, view = threading.Event(), FakeWebView([])
+    closing = sign_in_window._ask_first(asked)
+    sign_in_window._leave(view, asked)
+    assert view.calls == ["destroy"] and closing() is True
+
+
+def test_the_window_process_holds_every_close_until_the_session_is_cleared(monkeypatch):
+    engine = _FakeEngine()
+    _run_window(monkeypatch, engine)
+    [closing] = engine.window.events.closing.handlers
+    assert closing() is False and closing() is True
+    asked = engine.started[1][2]
+    assert asked.is_set()

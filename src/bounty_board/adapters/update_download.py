@@ -2,17 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:51.593085
-Revised: 2026/11/13 19:02:24.250407
+Revised: 2026/11/15 00:17:39.326798
 
 Download a release's Windows zip, check it, unpack it: in that order, each step only once the one before it
 worked, with nothing partial left behind when one fails.
 
 1. The ``.b3`` file (``b3sum`` format: ``<64 hex digits>  <name>``) is read first, so a release without a
    readable checksum is refused before anything big is downloaded.
-2. The zip streams to ``bounty-board-<version>-windows.zip`` in 64 KiB chunks, hashed on the way; quitting
+2. The ``.sig`` file must be a signature of that checksum's digest by a trusted release key
+   (``adapters.release_signing``). A release without one, an unreadable one, or one that doesn't verify is
+   refused (``UpdateProblem.UNSIGNED``) before the zip is requested at all.
+3. The zip streams to ``bounty-board-<version>-windows.zip`` in 64 KiB chunks, hashed on the way; quitting
    the app stops it (the stop event) and the partial file is deleted.
-3. Its BLAKE3 hash must match; a mismatch deletes it.
-4. It unpacks into ``app.partial`` and becomes ``app`` only when every entry stayed inside it (no ``..``, no
+4. Its BLAKE3 hash must match; a mismatch deletes it.
+5. It unpacks into ``app.partial`` and becomes ``app`` only when every entry stayed inside it (no ``..``, no
    absolute names: zip slip) and ``bounty-board.exe`` is at its top. The zip is deleted afterwards.
 """
 
@@ -21,7 +24,9 @@ import shutil
 import threading
 import zipfile
 import zlib
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import NoReturn
 
 import blake3
 import httpx
@@ -29,6 +34,7 @@ import httpx
 from bounty_board.adapters import http_retry
 from bounty_board.adapters.github_releases import zip_name
 from bounty_board.adapters.http_errors import one_line, safe_url
+from bounty_board.adapters.release_signing import ReleaseVerifier, SignatureError
 from bounty_board.adapters.windows.packaged import EXECUTABLE
 from bounty_board.application.ports.updates import Progress, UpdateError, UpdateProblem
 from bounty_board.domain.updates import Release
@@ -36,6 +42,10 @@ from bounty_board.domain.updates import Release
 logger = logging.getLogger("bounty_board.adapters.update_download")
 
 CHUNK = 64 * 1024
+MAX_ZIP_BYTES = 1024 * 1024 * 1024
+"""No release comes near this: a download that goes past it is stopped before it fills the disk."""
+MAX_SMALL_BYTES = 4096
+"""A ``.b3`` or ``.sig`` is a line of text: an answer longer than this is not one, and is read no further."""
 APP_FOLDER = "app"
 TIMEOUT = httpx.Timeout(30.0, read=60.0)
 HEX = frozenset("0123456789abcdef")
@@ -45,14 +55,17 @@ method or an encryption it doesn't support."""
 
 
 class ZipDownloader:
-    def __init__(self, client: httpx.Client) -> None:
+    def __init__(self, client: httpx.Client, trusted_keys: Mapping[str, str]) -> None:
+        """``trusted_keys``: the public release keys by key id (the app passes ``TRUSTED_RELEASE_KEYS``)."""
         self._client = client
+        self._verifier = ReleaseVerifier(trusted_keys)
 
     def download(self, release: Release, target_dir: Path, progress: Progress, stop: threading.Event) -> Path:
         if release.zip_url is None or release.checksum_url is None:
             raise UpdateError(UpdateProblem.UNREACHABLE, f"release {release.version} has no Windows zip or checksum")
         version = str(release.version)
         expected = self._expected_hash(release.checksum_url)
+        self._check_signature(release, expected)
         try:
             target_dir.mkdir(parents=True, exist_ok=True)
         except OSError as ex:
@@ -68,18 +81,42 @@ class ZipDownloader:
         finally:
             _remove(archive)
 
+    def _check_signature(self, release: Release, digest: str) -> None:
+        """Refuse ``release`` unless its ``.sig`` signs ``digest`` with a trusted key; the zip is not requested."""
+        if release.signature_url is None:
+            self._refuse(release, "it has no .sig file")
+        data = self._read_small(release.signature_url)
+        try:
+            self._verifier.check(digest, data)
+        except SignatureError as ex:
+            self._refuse(release, str(ex))
+
+    def _refuse(self, release: Release, why: str) -> NoReturn:
+        logger.warning("refusing version %s: it isn't signed by Bounty Board (%s)", release.version, why)
+        raise UpdateError(UpdateProblem.UNSIGNED, f"version {release.version}: {why}")
+
     def _expected_hash(self, url: str) -> str:
-        text = self._read_text(url)
-        digest = text.split()[0].lower() if text.split() else ""
-        if len(digest) != 64 or not set(digest) <= HEX:
+        data = self._read_small(url)
+        words = data.decode("utf-8", errors="replace").split()
+        digest = words[0].lower() if words else ""
+        if len(data) > MAX_SMALL_BYTES or len(digest) != 64 or not set(digest) <= HEX:
             raise UpdateError(UpdateProblem.DAMAGED, f"{safe_url(url)} holds no BLAKE3 hash")
         return digest
 
-    def _read_text(self, url: str) -> str:
+    def _read_small(self, url: str) -> bytes:
+        """A small file's bytes (a checksum or a signature), read only to ``MAX_SMALL_BYTES`` and a chunk past it."""
         try:
-            response = http_retry.send(self._client, "GET", url, follow_redirects=True, timeout=TIMEOUT)
-            response.raise_for_status()
-            return response.text
+            response = http_retry.send(self._client, "GET", url, stream=True, follow_redirects=True, timeout=TIMEOUT)
+            try:
+                response.raise_for_status()
+                data = b""
+                for chunk in response.iter_bytes(MAX_SMALL_BYTES + 1):
+                    data += chunk
+                    if len(data) > MAX_SMALL_BYTES:
+                        break
+                return data
+            finally:
+                response.close()
         except httpx.HTTPError as ex:
             raise UpdateError(UpdateProblem.UNREACHABLE, f"{safe_url(url)}: {one_line(ex)}") from ex
 
@@ -96,9 +133,11 @@ class ZipDownloader:
                     for chunk in response.iter_bytes(CHUNK):
                         if stop.is_set():
                             raise UpdateError(UpdateProblem.CANCELLED, f"{archive.name}: stopped at {done} bytes")
+                        done += len(chunk)
+                        if done > MAX_ZIP_BYTES:
+                            raise UpdateError(UpdateProblem.DAMAGED, f"{archive.name}: over {MAX_ZIP_BYTES} bytes")
                         out.write(chunk)
                         hasher.update(chunk)
-                        done += len(chunk)
                         progress(done, total)
             finally:
                 response.close()

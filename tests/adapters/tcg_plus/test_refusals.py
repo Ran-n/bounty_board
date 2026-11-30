@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.316830
-Revised: 2026/10/28 10:35:15.154315
+Revised: 2026/11/15 00:18:06.507624
 
 TCG+ refusal codes in words: the app's own texts, TCG+'s catalog in the
 language in use or in English, and never a bare code; plus the script that
@@ -15,6 +15,7 @@ import logging
 from pathlib import Path
 
 import pytest
+import respx
 
 from bounty_board import i18n
 from bounty_board.adapters.tcg_plus import refusals
@@ -136,3 +137,26 @@ def test_every_code_with_the_apps_words_reads_in_every_language(language, caplog
     for code, name in refusals.OWN.items():
         assert refusals.describe(code) == i18n.t(f"tcg_plus_refusal.{name}") and "{" not in refusals.describe(code)
     assert "translation" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ('AlertMessage:{A:"one",B:"two"', "never closes"),
+        ('AlertMessage:{A:"one', "never closes"),
+        ('AlertMessage:{A:"bad \\x escape"}', "JSON can't read"),
+    ],
+)
+def test_a_catalog_the_script_cannot_read_is_named_not_a_traceback(script, caplog, text, said):
+    """A changed site script ended the refresh with an IndexError, AttributeError or JSONDecodeError."""
+    with caplog.at_level("ERROR", logger="tcg_plus_messages"):
+        assert script._catalog(text, len("AlertMessage:{")) == {}
+    assert said in caplog.text
+
+
+@respx.mock
+def test_a_site_that_cannot_be_reached_ends_the_refresh_with_a_reason(script, tmp_path, caplog):
+    respx.get(script.SITE).respond(503)
+    with caplog.at_level("ERROR", logger="tcg_plus_messages"):
+        assert script.refresh(tmp_path) == 1
+    assert "could not read" in caplog.text and not list(tmp_path.iterdir())

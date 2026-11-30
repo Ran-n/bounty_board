@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.293342
-Revised: 2026/11/01 17:05:14.968176
+Revised: 2026/11/15 00:17:44.287783
 
 Use case: locate venues (cached, with their country) and the user's home location.
 """
@@ -63,7 +63,7 @@ class GeocodeVenues:
         if found is None:
             return None
         self._save_home(place, found.coordinates)
-        logger.info("home location set to %r", place)
+        logger.info("home location set")  # never the address: the logs go into the diagnostics file
         return found.coordinates
 
     def set_home_at(self, where: Coordinates) -> None:

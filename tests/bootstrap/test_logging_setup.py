@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.377161
-Revised: 2026/10/10 15:35:13.377161
+Revised: 2026/11/15 00:18:17.835242
 
 Logging setup: what reaches the main and errors files, at which level, from
 the app and from third parties, and that a second setup leaves foreign
@@ -142,3 +142,55 @@ def test_level_from_env(monkeypatch):
     assert logging_setup.level_from_env() is None
     monkeypatch.setenv("LOG_LEVEL", " debug ")
     assert logging_setup.level_from_env() == "DEBUG"
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("asked", ["VERBOSE", "trace", "7"])
+def test_a_log_level_that_names_none_falls_back_to_info_and_says_so(logs, monkeypatch, asked):
+    """``setLevel`` raised ValueError before any log or crash hook existed: under pythonw the app just didn't
+    start, with nothing shown or written."""
+    monkeypatch.setenv("LOG_LEVEL", asked)
+    assert logging_setup.level_from_env() is None
+    app = setup_logging(logs)
+    assert app.level == logging.INFO
+    assert f"LOG_LEVEL={asked.upper()} names no log level; using INFO" in _read(logs, MAIN_LOG)
+
+
+def test_a_log_level_from_the_environment_is_taken_in_any_case(logs, monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", " debug ")
+    assert logging_setup.level_from_env() == "DEBUG" and setup_logging(logs).level == logging.DEBUG
+    assert "names no log level" not in _read(logs, MAIN_LOG)
+
+
+@pytest.mark.regression
+def test_the_home_folder_is_written_as_a_tilde_in_lines_and_tracebacks(logs, monkeypatch, tmp_path):
+    """Only the run header hid the home folder: the database, settings and update paths logged elsewhere, and
+    every traceback, still carried the Windows user name into a shared log."""
+    home = tmp_path / "Users" / "Somebody"
+    monkeypatch.setattr(logging_setup.Path, "home", classmethod(lambda cls: home))
+    setup_logging(logs)
+    log = logging.getLogger("bounty_board.x")
+    log.info("database %s", home / "AppData" / "bounty_board.db")
+    log.info("as a repr %r and with slashes %s", str(home / "a"), (home / "b").as_posix())
+    log.info("in other letters %s", str(home / "c").upper())
+    try:
+        raise OSError(f"can't open {home / 'settings.json'}")
+    except OSError:
+        log.exception("saving failed")
+    written = _read(logs, MAIN_LOG) + _read(logs, ERRORS_LOG)
+    assert "Somebody" not in written and "SOMEBODY" not in written
+    assert "database ~\\AppData\\bounty_board.db" in written and "with slashes ~/b" in written
+    assert "can't open ~\\settings.json" in written
+
+
+def test_the_main_log_rotates_and_keeps_a_few_old_files(logs, monkeypatch):
+    monkeypatch.setattr(logging_setup, "_MAX_BYTES", 400)
+    setup_logging(logs)
+    for number in range(60):
+        logging.getLogger("bounty_board.x").info("line %03d %s", number, "x" * 40)
+    for handler in _own():
+        handler.flush()
+    names = sorted(p.name for p in logs.glob(f"{MAIN_LOG}*"))
+    assert names == [MAIN_LOG, *(f"{MAIN_LOG}.{n}" for n in range(1, logging_setup._BACKUPS + 1))]
+    assert all((logs / name).stat().st_size <= 400 for name in names)
+    assert "line 059" in _read(logs, MAIN_LOG)

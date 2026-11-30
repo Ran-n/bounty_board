@@ -1,2 +1,4 @@
 # Shell scripts keep LF everywhere: bash on a Windows CI runner fails on CRLF line endings.
 *.sh text eol=lf
+# Golden calendar files are compared byte for byte: their CRLF line ends are part of the format.
+*.ics -text

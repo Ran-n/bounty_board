@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:03.889936
-Revised: 2026/11/11 17:09:35.568945
+Revised: 2026/11/21 19:17:21.977802
 
 Players tab: the people you register for tournaments. Each card opens with a
 header (initials, name, and a muted line with username and player ID; then
@@ -17,33 +17,31 @@ date of birth from a calendar (or typed). Signing a player in to their own
 TCG+ account lets the Stores tab and the map register them for store events.
 """
 
-import datetime as dt
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Self
 
 import flet as ft
 
-from bounty_board.application.dispatch import DispatchResult
 from bounty_board.application.failures import Source, failure_text
-from bounty_board.application.players import InvalidPlayerField
 from bounty_board.application.ports.settings import SecretVaultError
 from bounty_board.application.services import AppServices
+from bounty_board.domain.auto_entry_rules import AutoEntryRule
 from bounty_board.domain.phone_countries import PhoneCountry, country_named
-from bounty_board.domain.players import Player, player_field_label
+from bounty_board.domain.players import Player, field_error, player_field_label
 from bounty_board.domain.store_entries import TcgPlusAccount
 from bounty_board.i18n import t
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui, unexpected_text
-from bounty_board.ui.formatting import player_names
+from bounty_board.ui.loader import ViewLoader
+from bounty_board.ui.views.auto_entry_rules import RuleEditor
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.phone_country import CountryPicker, dial_prefix
 from bounty_board.ui.views.player_account import AccountRows
-from bounty_board.ui.views.settings.fields import text_setting
-from bounty_board.ui.views.telegram_chat import detect_into
-from bounty_board.ui.views.test_result import show_test_result
+from bounty_board.ui.views.player_alerts_row import AlertsRow
+from bounty_board.ui.views.settings.fields import saving_text_setting
 
 logger = logging.getLogger("bounty_board.ui.views.players")
 
@@ -52,33 +50,31 @@ HINTS = {"birth_date": "players.hint.birth_date", "bandai_id": "players.hint.ban
 FIELD_ROWS = (("first_name", "last_name", "username", "bandai_id"), ("email", "phone", "country", "birth_date"))
 """The card's two rows of fields: who the player is at a tournament (names, then the two handles), then how to
 reach them and their personal details. The dialling code has no field: it comes from the phone's country picker."""
-FIELD_COLUMNS = {"xs": 12, "sm": 6, "md": 3}
+FIELD_COLUMNS: ft.ResponsiveNumber = {"xs": 12, "sm": 6, "md": 3}
 """Grid width of each field: four per row on a normal window, two on a narrow one, one on a very narrow one."""
-CHANNEL_COLUMNS = {"xs": 12, "md": 6}
-"""Grid width of each alerts channel (its switch, then its field): email on the left half, Telegram on the right, so
-neither moves when the other's field shows or hides; one under the other on a narrow window."""
-HEADER_COLUMNS = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
+HEADER_COLUMNS: tuple[ft.ResponsiveNumber, ft.ResponsiveNumber] = ({"xs": 12, "md": 5}, {"xs": 12, "md": 7})
 """Grid width of the header's identity and its controls: side by side on a normal window; on a narrow one the
 controls drop under the name instead of squeezing it."""
-TEST_THREAD = "bounty-board-player-test"
+SAVE_THREAD = "bounty-board-player-save"
+ADD_THREAD = "bounty-board-player-add"
+DELETE_THREAD = "bounty-board-player-delete"
+"""Thread names of the Players tab's writes: each runs on a worker and hands its outcome back to the loop."""
+
+
+@dataclass(frozen=True)
+class _Players:
+    """The saved players, and who is signed in to TCG+ (``vault_error`` when the sessions could not be read)."""
+
+    players: list[Player]
+    accounts: dict[int, TcgPlusAccount]
+    vault_error: SecretVaultError | None
+    rules: dict[int, list[AutoEntryRule]] = field(default_factory=dict)
+    """Each player's automatic entry rules, in their card's order."""
+    stores: dict[int, str] = field(default_factory=dict)
+    """Every store the app knows, which a rule can name."""
+
+
 AVATAR_RADIUS = 18
-OLDEST_BIRTH_DATE = dt.date(1900, 1, 1)
-
-
-def picked_day(value: dt.date | None) -> dt.date | None:
-    """The calendar day a DatePicker returned.
-
-    Flet can send the picked local midnight back as a UTC datetime, which
-    falls on the previous day east of Greenwich; converting it back to local
-    time recovers the day that was clicked.
-    """
-    if isinstance(value, dt.datetime):
-        return (value.astimezone() if value.tzinfo else value).date()
-    return value
-
-
-def _same_email(a: str, b: str) -> bool:
-    return bool(b) and a.strip().casefold() == b.strip().casefold()
 
 
 def _first_letter(text: str) -> str:
@@ -137,145 +133,30 @@ class _Identity:
         )
 
 
-class _AlertsRow:
-    """Where a player gets the alerts about their own events: an email switch and the address, a Telegram switch
-    and the chat ID (its search button detects it from the last message to the app's bot), then Send test and a
-    warning naming a switched-on channel with nowhere to send. Each field shows only while its switch is on. The
-    address starts as the player's Email and follows it until another one is typed; typing their Email back makes
-    it follow again."""
-
-    def __init__(
-        self, page: ft.Page, services: AppServices, player: Player, save: Callable[[str, str], str | None]
-    ) -> None:
-        self._page = page
-        self._s = services
-        self._player = player
-        """As last saved from this card (the card keeps the player it was built with)."""
-        self._save = save
-        self._address = text_setting(
-            player_field_label("alert_email"),
-            player.alert_address,
-            self._save_address,
-            hint=t("players.hint.alert_email"),
-            width=None,
-        )
-        self._chat = text_setting(
-            player_field_label("telegram_chat_id"),
-            player.telegram_chat_id,
-            lambda text: self._saved(self._save("telegram_chat_id", text)),
-            hint=t("players.hint.telegram_chat_id"),
-            width=None,
-        )
-        self._chat.suffix_icon = ft.IconButton(
-            ft.Icons.SEARCH,
-            tooltip=t("settings.channels.detect"),
-            icon_size=18,
-            on_click=detect_into(page, self._chat, services.notification_setup.find_telegram_chat),
-        )
-        self._test = ft.TextButton(t("players.send_test"), icon=ft.Icons.SEND, on_click=self._send_test)
-        self._warning = ft.Text(size=12, color=tk.color("danger"))
-        self._footer = ft.Container(
-            ft.Row([self._test, self._warning], spacing=12, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            col=12,
-        )
-        halves: list[ft.Control] = []
-        self._cells: dict[str, ft.Container] = {}
-        for name, field in (("email_alerts", self._address), ("telegram_alerts", self._chat)):
-            on = getattr(player, name)
-            cell = self._cells[name] = ft.Container(field, expand=True, visible=on)
-            switch = ft.Switch(
-                label=t(f"players.{name}"),
-                value=on,
-                on_change=lambda e, name=name: self._toggle(name, bool(e.control.value)),
-            )
-            row = ft.Row([switch, cell], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-            halves.append(ft.Container(row, col=CHANNEL_COLUMNS))
-        self._check()
-        self.control = ft.ResponsiveRow(
-            [*halves, self._footer], spacing=12, run_spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER
-        )
-
-    def follow_email(self, saved: Player) -> None:
-        """Their Email was saved: an address that follows it shows the new one."""
-        self._player = saved
-        if not saved.alert_email:
-            self._address.value = saved.email
-        if saved.email_alerts:  # hidden, the field goes out with its value when its switch shows it
-            self._address.update()
-        self._check(update=True)
-
-    def _save_address(self, text: str) -> str | None:
-        own = self._player.email
-        return self._saved(self._save("alert_email", "" if _same_email(text, own) else text))
-
-    def _saved(self, error: str | None) -> str | None:
-        """After a field saved (or was turned down): reload the player and say again what's missing."""
-        if error is None:
-            self._reload()
-            self._check(update=True)
-        return error
-
-    def _toggle(self, name: str, on: bool) -> None:
-        """Save an alerts switch and show or hide its field."""
-        self._player = self._s.players.set_switch(self._player.id, name, on)
-        self._cells[name].visible = on
-        self._cells[name].update()
-        self._check(update=True)
-
-    def _check(self, update: bool = False) -> None:
-        """Show Send test while a channel is on, and name each switched-on channel with nowhere to send."""
-        p = self._player
-        missing = [
-            t(key)
-            for on, address, key in (
-                (p.email_alerts, p.alert_address, "players.no_alert_email"),
-                (p.telegram_alerts, p.telegram_chat_id, "players.no_chat_id"),
-            )
-            if on and not address
-        ]
-        was_shown = self._footer.visible
-        self._footer.visible = p.email_alerts or p.telegram_alerts
-        self._warning.value = " · ".join(missing)
-        self._warning.visible = bool(missing)
-        if update and (was_shown or self._footer.visible):  # hidden both times: nothing to redraw
-            self._footer.update()
-
-    def _reload(self) -> None:
-        self._player = next((p for p in self._s.players.all() if p.id == self._player.id), self._player)
-
-    def _send_test(self, _) -> None:
-        """Send the test away from the UI (SMTP and Telegram can take a while); Send test is dimmed meanwhile."""
-        self._test.disabled = True
-        self._test.update()
-        player_id = self._player.id
-
-        def work() -> tuple[DispatchResult, dict[int, str]]:
-            return self._s.notification_setup.send_player_test(player_id), player_names(self._s.players.all())
-
-        def done(outcome: tuple[DispatchResult, dict[int, str]] | None, error: Exception | None) -> None:
-            self._test.disabled = False
-            if outcome is None:
-                tk.show_message(self._page, unexpected_text(error), error=True)
-            else:
-                result, names = outcome
-                show_test_result(self._page, result, t("players.test_nowhere"), names)
-            self._page.update()
-
-        run_off_ui(self._page, TEST_THREAD, work, done)
-
-
 class PlayersView:
     def __init__(self, page: ft.Page, services: AppServices) -> None:
         self._page = page
         self._s = services
         self._confirm_delete: int | None = None
-        self._cards = CardCache()
+        self._cards: CardCache[ft.Control] = CardCache()
+        self._loader = ViewLoader(page, "the players", self._read, self._show)
+        self._players: list[Player] = []
+        self._accounts_now: dict[int, TcgPlusAccount] = {}
+        self._generation = 0
+        """Counts the failed saves: each one builds the cards again from what is stored, so no typed value stays."""
         self._accounts = AccountRows(page, services, self._rerender)
+        self._rules = RuleEditor(page, services, self.refresh)
+        self._rules_now: dict[int, list[AutoEntryRule]] = {}
+        self._stores_now: dict[int, str] = {}
         self._vault_notice = tk.FailureNotice(page)
-        self._email_followers: dict[int, Callable[[Player], None]] = {}
-        """Per player, what their card's Alert email does when their Email is saved."""
-        self._list = ft.ListView(expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20))
-        add = ft.FilledTonalButton(t("players.add"), icon=ft.Icons.PERSON_ADD_ALT_1, on_click=lambda _: self._add())
+        self._alerts_rows: dict[int, AlertsRow] = {}
+        """Per player, the alerts row of the card on screen: its Alert email follows their Email when that is saved,
+        and a chat Detect found goes into it (the cards are built again while a sign-in or a Detect is under way)."""
+        self._list = ft.ListView(
+            expand=True, spacing=10, padding=ft.Padding.only(right=12, bottom=20), controls=[tk.loading_state()]
+        )
+        self._add_button = ft.FilledTonalButton(t("players.add"), icon=ft.Icons.PERSON_ADD_ALT_1, on_click=self._add)
+        add = self._add_button
         note = ft.Text(
             t("players.note"),
             size=12,
@@ -284,23 +165,56 @@ class PlayersView:
         self.control = ft.Column([ft.Row([add, note], spacing=12, wrap=True), self._list], expand=True, spacing=10)
 
     def refresh(self) -> None:
+        """Read the players and who is signed in to TCG+, on a worker; the cards stay until they arrive."""
+        self._loader.request(None)
+
+    def _read(self, _: None) -> _Players:
         players = self._s.players.all()
-        theme = themes.active()
+        rules: dict[int, list[AutoEntryRule]] = {}
+        for rule in self._s.auto_entry_rules.all():
+            rules.setdefault(rule.player_id, []).append(rule)
+        stores = self._s.auto_entry_rules.stores()
         try:
-            accounts = self._s.entries.accounts()
-        except SecretVaultError as ex:
+            return _Players(players, self._s.entries.accounts(), None, rules, stores)
+        except SecretVaultError as ex:  # the sessions can't be read: the players are shown as signed out
             logger.error("TCG+ sessions unreadable: %s", ex)
-            self._vault_notice.failed(failure_text(ex, Source.TCG_PLUS))
-            accounts = {}
-        else:
+            return _Players(players, {}, ex, rules, stores)
+
+    def _show(self, data: _Players) -> None:
+        self._players, self._accounts_now = data.players, data.accounts
+        self._rules_now, self._stores_now = data.rules, data.stores
+        self._accounts.know(data.players)
+        if data.vault_error is None:
             self._vault_notice.succeeded()
+        else:
+            self._vault_notice.failed(failure_text(data.vault_error, Source.TCG_PLUS))
+        self._render()
+        self._page.update()
+
+    def _render(self) -> None:
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
+        theme, accounts = themes.active(), self._accounts_now
+
+        def account_of(p: Player) -> TcgPlusAccount | None:
+            return accounts.get(p.stored_id)
+
         self._list.controls = [
             self._cards.get(
-                (p, self._confirm_delete == p.id, theme, self._accounts.key(p, accounts.get(p.id))),
-                lambda p=p: self._card(p, accounts.get(p.id)),
+                (
+                    p,
+                    self._confirm_delete == p.id,
+                    theme,
+                    self._accounts.key(p, account_of(p)),
+                    self._rules.key(self._rules_now.get(p.stored_id, [])),
+                    self._generation,
+                ),
+                lambda p=p: self._card(p, account_of(p)),
             )
-            for p in players
+            for p in self._players
         ] or [tk.empty_state(t("players.empty"), ft.Icons.GROUP_OUTLINED)]
+        listed = {p.id for p in self._players}
+        self._alerts_rows = {pid: row for pid, row in self._alerts_rows.items() if pid in listed}  # the gone, dropped
         self._cards.done()
 
     def _card(self, player: Player, account: TcgPlusAccount | None) -> ft.Container:
@@ -309,15 +223,15 @@ class PlayersView:
         token = self._accounts.token_row(player, account)
         if token is not None:
             rows.append(token)
-        rows += [
-            ft.ResponsiveRow(
-                [ft.Container(self._field(player, name, identity), col=FIELD_COLUMNS) for name in names],
-                spacing=12,
-                run_spacing=8,
-            )
-            for names in FIELD_ROWS
-        ]
+        for names in FIELD_ROWS:
+            cells: list[ft.Control] = [
+                ft.Container(self._field(player, name, identity), col=FIELD_COLUMNS) for name in names
+            ]
+            rows.append(ft.ResponsiveRow(cells, spacing=12, run_spacing=8))
         rows.append(self._alerts_row(player, identity))
+        radius = self._s.settings.current.stores.alert_radius_km
+        own = self._rules_now.get(player.stored_id, [])
+        rows.append(self._rules.section(player.stored_id, own, self._stores_now, radius))
         return ft.Container(
             content=ft.Column(rows, spacing=12),
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -338,26 +252,49 @@ class PlayersView:
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
         identity_col, actions_col = HEADER_COLUMNS
+        cells: list[ft.Control] = [
+            ft.Container(identity.control, col=identity_col),
+            ft.Container(actions, col=actions_col),
+        ]
         return ft.ResponsiveRow(
-            [ft.Container(identity.control, col=identity_col), ft.Container(actions, col=actions_col)],
+            cells,
             spacing=12,
             run_spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
     def _save(self, player: Player, name: str, text: str, identity: _Identity) -> str | None:
-        try:
-            saved = self._s.players.set_field(player.id, name, text)
-        except InvalidPlayerField as ex:
-            return str(ex)
-        identity.show(saved)
-        if name == "email" and player.id in self._email_followers:
-            self._email_followers[player.id](saved)
+        """Check the value on the loop (the reason is returned for the field), then save it on a worker."""
+        problem = field_error(name, text, self._s.board.today())
+        if problem is not None:
+            return problem
+        run_off_ui(
+            self._page,
+            SAVE_THREAD,
+            lambda: self._s.players.set_field(player.stored_id, name, text),
+            lambda saved, error: self._saved(player.stored_id, name, identity, saved, error),
+        )
         return None
+
+    def _saved(
+        self, player_id: int, name: str, identity: _Identity, saved: Player | None, error: Exception | None
+    ) -> None:
+        """On the loop: the field is saved (the card shows the player as saved), or it is not: the cards are built
+        again from what is stored, and the reason is shown."""
+        if saved is None:
+            self._generation += 1
+            tk.show_message(self._page, unexpected_text(error), error=True)
+            self.refresh()
+            return
+        identity.show(saved)
+        row = self._alerts_rows.get(player_id)
+        if row is not None:
+            row.adopt(saved, name)
+        self._page.update()
 
     def _field(self, player: Player, name: str, identity: _Identity) -> ft.TextField:
         label = player_field_label(name)
-        field = text_setting(
+        field, commit = saving_text_setting(
             label,
             getattr(player, name),
             lambda text: self._save(player, name, text, identity),
@@ -368,15 +305,31 @@ class PlayersView:
         if name == "phone":
             self._add_phone_country(player, field, identity)
         elif name == "country":
-            self._add_country(player, field)
-        elif name == "birth_date":
-            self._add_calendar(field)
+            self._add_country(player, field, commit)
         return field
 
     def _alerts_row(self, player: Player, identity: _Identity) -> ft.ResponsiveRow:
-        row = _AlertsRow(self._page, self._s, player, lambda name, text: self._save(player, name, text, identity))
-        self._email_followers[player.id] = row.follow_email
+        row = AlertsRow(
+            self._page,
+            self._s,
+            player,
+            lambda name, text: self._save(player, name, text, identity),
+            self._chat_receiver(player.stored_id),
+        )
+        self._alerts_rows[player.stored_id] = row
         return row.control
+
+    def _chat_receiver(self, player_id: int) -> Callable[[str], bool]:
+        """Where a Detect for this player's chat goes: the card on screen when Telegram answers, not the one pressed."""
+
+        def receive(found: str) -> bool:
+            row = self._alerts_rows.get(player_id)
+            if row is None:  # the player was deleted while Telegram answered
+                logger.info("a chat found for player %d, who is gone: nothing saved", player_id)
+                return False
+            return row.receive_chat(found)
+
+        return receive
 
     def _add_phone_country(self, player: Player, phone: ft.TextField, identity: _Identity) -> None:
         """Put the country picker inside the phone field, in front of the dialling code."""
@@ -390,12 +343,12 @@ class PlayersView:
         phone.prefix = dial_prefix(player.phone_country)
         phone.prefix_icon = CountryPicker(player.phone_country, pick, tooltip=t("players.phone_country")).control
 
-    def _add_country(self, player: Player, field: ft.TextField) -> None:
+    def _add_country(self, player: Player, field: ft.TextField, commit: Callable[[], None]) -> None:
         """Country is picked from the flag menu inside the field, never typed, so it always matches the list."""
 
         def pick(country: PhoneCountry) -> None:
             field.value = country.name
-            field.on_submit(None)
+            commit()
 
         known = country_named(player.country)
         field.read_only = True
@@ -403,42 +356,6 @@ class PlayersView:
         field.prefix_icon = CountryPicker(
             known.code if known else "", pick, tooltip=t("players.pick_country"), dial_codes=False
         ).control
-
-    def _add_calendar(self, field: ft.TextField) -> None:
-        """A calendar button at the end of the date of birth field, before its copy button; typing still works."""
-
-        def pick(e: ft.Event[ft.DatePicker]) -> None:
-            day = picked_day(e.control.value)
-            if day is not None:
-                field.value = day.isoformat()
-                field.on_submit(None)
-
-        def open_calendar(_) -> None:
-            today = self._s.board.today()
-            try:
-                current: dt.date | None = dt.date.fromisoformat((field.value or "").strip())
-            except ValueError:
-                current = None
-            if current is not None and not OLDEST_BIRTH_DATE <= current <= today:
-                current = None
-            self._page.show_dialog(
-                ft.DatePicker(
-                    value=current,
-                    first_date=OLDEST_BIRTH_DATE,
-                    last_date=today,
-                    current_date=today,
-                    entry_mode=ft.DatePickerEntryMode.CALENDAR,
-                    # A birth date is usually decades back: start on the years, not this month.
-                    date_picker_mode=ft.DatePickerMode.DAY if current else ft.DatePickerMode.YEAR,
-                    help_text=t("player.field.birth_date"),
-                    on_change=pick,
-                )
-            )
-
-        calendar = ft.IconButton(
-            ft.Icons.CALENDAR_MONTH, tooltip=t("players.pick_date"), icon_size=18, on_click=open_calendar
-        )
-        field.suffix_icon = ft.Row([calendar, field.suffix_icon], spacing=0, tight=True)
 
     def _copy_button(self, field: ft.TextField, label: str) -> ft.IconButton:
         def copy(_) -> None:
@@ -474,29 +391,52 @@ class PlayersView:
             ]
         return [
             ft.Text(t("players.confirm_delete", name=player.display_name), size=13),
-            ft.FilledTonalButton(t("common.delete"), icon=ft.Icons.DELETE, on_click=lambda _: self._delete(player.id)),
+            ft.FilledTonalButton(
+                t("common.delete"), icon=ft.Icons.DELETE, on_click=lambda _: self._delete(player.stored_id)
+            ),
             ft.TextButton(t("players.keep"), on_click=lambda _: self._ask(None)),
         ]
 
-    def _add(self) -> None:
-        self._s.players.add()
-        self._rerender()
+    def _add(self, _) -> None:
+        """A new player to fill in, written on a worker (the button is dimmed meanwhile)."""
+        self._add_button.disabled = True
+        self._page.update()
+        run_off_ui(self._page, ADD_THREAD, self._s.players.add, lambda _player, error: self._added(error))
+
+    def _added(self, error: Exception | None) -> None:
+        self._add_button.disabled = False
+        if error is not None:
+            tk.show_message(self._page, unexpected_text(error), error=True)
+        self.refresh()
+        self._page.update()
 
     def _ask(self, player_id: int | None) -> None:
         self._confirm_delete = player_id
         self._rerender()
 
     def _delete(self, player_id: int) -> None:
-        try:
-            self._s.entries.sign_out(player_id)  # its TCG+ session must not outlive it
-        except SecretVaultError as ex:
-            logger.error("player %d's TCG+ session not forgotten, player kept: %s", player_id, ex)
-            tk.show_message(self._page, t("settings.secret.save_failed"), error=True)
-            return
+        """Forget the player's TCG+ session and delete the player, on a worker; the player is kept if the session
+        can't be forgotten."""
+        run_off_ui(
+            self._page,
+            DELETE_THREAD,
+            lambda: self._forget(player_id),
+            lambda _, error: self._deleted(error),
+            expected=(SecretVaultError,),
+        )
+
+    def _forget(self, player_id: int) -> None:
+        self._s.entries.sign_out(player_id)  # its TCG+ session must not outlive it
         self._s.players.delete(player_id)
-        self._confirm_delete = None
+
+    def _deleted(self, error: Exception | None) -> None:
+        if isinstance(error, SecretVaultError):
+            tk.show_message(self._page, t("settings.secret.save_failed"), error=True)
+        elif error is not None:
+            tk.show_message(self._page, unexpected_text(error), error=True)
+        else:
+            self._confirm_delete = None
         self._rerender()
 
     def _rerender(self) -> None:
         self.refresh()
-        self._page.update()

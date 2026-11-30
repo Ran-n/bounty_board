@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 01:54:49.093232
-Revised: 2026/11/01 17:05:14.271176
+Revised: 2026/11/15 00:17:38.691812
 
 ``SignInWindow`` as a window of the app's own: the TCG+ site in a frameless
 pywebview window (the Edge WebView2 engine that comes with Windows) under a
@@ -322,7 +322,10 @@ def run_window() -> int:
         api = _Api()
         screens = [Area(s.x, s.y, s.width, s.height) for s in webview.screens]
         x, y, width, height = place(WINDOW_SIZE, over, screens)
-        window = webview.create_window(
+        # pywebview types create_window as ``Window | None``: None only when an ``initialized`` handler cancels, and
+        # this code registers none, so the window is never None here. Any at this boundary keeps that claim out of
+        # every line below.
+        window: Any = webview.create_window(
             look["visit_title"] if visit else look["title"],
             html=LOADING.format(h=BAR_HEIGHT, **_escaped(look)),
             js_api=api,
@@ -336,14 +339,14 @@ def run_window() -> int:
         )
         dress = _dress(look)
         window.events.loaded += lambda: evaluate(window, dress)
-        closed = threading.Event()
+        closed, asked = threading.Event(), threading.Event()
         window.events.closed += closed.set
-        if visit is None:
-            api.attach(window.destroy)
-            webview.start(_watch, (window, closed, send, dress), private_mode=False, storage_path=storage)
-            return 0
-        asked = threading.Event()
+        window.events.closed += asked.set  # wakes the worker at once
+        window.events.closing += _ask_first(asked)  # Alt+F4 and the taskbar close like the title bar's button
         api.attach(asked.set)  # the window clears the session before it closes
+        if visit is None:
+            webview.start(_watch, (window, closed, asked, send, dress), private_mode=False, storage_path=storage)
+            return 0
         held = {"token": visit[0]}
         webview.start(_visit, (window, closed, asked, held, dress, *visit), private_mode=False, storage_path=storage)
     except Exception as ex:  # any failure of the engine goes back to the app instead of dying here unseen
@@ -373,22 +376,55 @@ def place(size: tuple[int, int], over: Area | None, screens: list[Area]) -> tupl
     return x, y, width, height
 
 
-def _watch(window: Any, closed: threading.Event, send: Callable[[dict[str, Any]], None], dress: str) -> None:
-    """pywebview's worker thread: start clean, open TCG+, read the token once a second until it appears."""
+def _ask_first(asked: threading.Event) -> Callable[[], bool]:
+    """Handler for the window's ``closing`` event: the first try to close only asks (and is refused), so the
+    worker clears the session before the window goes; the worker's own close, which follows, passes."""
+
+    def closing() -> bool:
+        if asked.is_set():
+            return True
+        asked.set()
+        return False
+
+    return closing
+
+
+def _leave(window: Any, asked: threading.Event) -> None:
+    """Close the window from the worker: marked as asked for, so ``_ask_first`` lets it through."""
+    asked.set()
+    window.destroy()
+
+
+def _watch(
+    window: Any,
+    closed: threading.Event,
+    asked: threading.Event,
+    send: Callable[[dict[str, Any]], None],
+    dress: str,
+) -> None:
+    """pywebview's worker thread: start clean, open TCG+, read the token once a second until it appears; asked
+    to close meanwhile (the title bar's button, Alt+F4), it leaves no session behind first."""
     try:
         if not _start_clean(window, closed, dress):
             return
     except _LeftoverSession as ex:
         send({"error": str(ex)})
-        window.destroy()
+        _leave(window, asked)
         return
     window.load_url(SITE_URL)
-    while not closed.wait(READ_SECONDS):
+    while True:
+        asked.wait(READ_SECONDS)
+        if closed.is_set():
+            return
+        if asked.is_set():
+            _forget(window)
+            _leave(window, asked)
+            return
         token = evaluate(window, READ)
         if isinstance(token, str) and token.strip():
             _forget(window)
             send({"token": token.strip()})
-            window.destroy()
+            _leave(window, asked)
             return
 
 
@@ -409,20 +445,23 @@ def _visit(
             return
     except _LeftoverSession as ex:
         held["error"] = str(ex)
-        window.destroy()
+        _leave(window, asked)
         return
     signed = evaluate(window, SIGNED_IN_AS.format(key=json.dumps(TOKEN_KEY), token=json.dumps(token)))
     if signed != "signed in":
         logger.error("could not sign the TCG+ window in (%r); the page opens signed out", signed)
     window.load_url(url)
-    while not closed.wait(READ_SECONDS):
+    while True:
+        asked.wait(READ_SECONDS)
+        if closed.is_set():
+            return
         current = evaluate(window, READ)
         if isinstance(current, str) and current.strip():
             held["token"] = current.strip()
         _log_calls(evaluate(window, RECORD))
         if asked.is_set():
             _forget(window)
-            window.destroy()
+            _leave(window, asked)
             return
 
 

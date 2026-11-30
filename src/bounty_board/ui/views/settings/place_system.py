@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.842154
-Revised: 2026/11/02 08:41:05.566877
+Revised: 2026/11/15 02:47:41.665198
 
 Settings: home location (for distances and the map; typed, or picked on the
 Map tab) and system integration: tray, start at logon, browser, the data
@@ -30,6 +30,7 @@ logger = logging.getLogger("bounty_board.ui.views.settings.place_system")
 
 GEOCODE_THREAD = "bounty-board-geocode-home"
 DIAGNOSTICS_THREAD = "bounty-board-diagnostics"
+LOGON_THREAD = "bounty-board-start-at-logon"
 DEFAULT_KEY = "default"
 """The browser list's option for the Windows default browser (saved as an empty string)."""
 
@@ -103,13 +104,30 @@ def home_section(page: ft.Page, services: AppServices, pick_on_map: Callable[[],
 
 def system_section(page: ft.Page, services: AppServices) -> ft.Container:
     def toggle_logon(e) -> None:
-        try:
-            services.start_at_logon.set(bool(e.control.value))
-        except OSError as ex:
-            logger.error("changing start at logon failed: %s", ex)
-            e.control.value = not e.control.value
-            tk.show_message(page, t("settings.system.logon_failed", error=os_failure_text(ex)), error=True)
-            page.update()
+        """Write the logon entry (the registry) on a worker; the switch is dimmed meanwhile and put back if it fails."""
+        wanted = bool(e.control.value)
+        e.control.disabled = True
+        page.update()
+        run_off_ui(
+            page,
+            LOGON_THREAD,
+            lambda: services.start_at_logon.set(wanted),
+            lambda _, error: logon_done(e.control, wanted, error),
+            expected=(OSError,),
+        )
+
+    def logon_done(control: ft.Switch, wanted: bool, error: Exception | None) -> None:
+        control.disabled = False
+        if error is not None:
+            logger.error("changing start at logon failed: %s", error)
+            control.value = not wanted
+            text = (
+                t("settings.system.logon_failed", error=os_failure_text(error))
+                if isinstance(error, OSError)
+                else unexpected_text(error)
+            )
+            tk.show_message(page, text, error=True)
+        page.update()
 
     return section(
         t("settings.system.title"),
@@ -244,6 +262,7 @@ def browser_picker(page: ft.Page, services: AppServices) -> list[ft.Control]:
 
 def _where(services: AppServices) -> str:
     home = services.settings.current.home
-    if not home.is_set:
+    point = home.point
+    if point is None:
         return t("settings.home.not_set")
-    return f"{home.label} ({decimal(home.latitude, 4)}; {decimal(home.longitude, 4)})"
+    return f"{home.label} ({decimal(point[0], 4)}; {decimal(point[1], 4)})"

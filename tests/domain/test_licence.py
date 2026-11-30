@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:58.416486
-Revised: 2026/11/11 10:21:03.821625
+Revised: 2026/11/15 00:18:22.808115
 
 The licence rules, pinned by Clavren's own test vectors (``../clavren/docs/api.md``, "Test vectors").
 """
 
 import datetime as dt
 import json
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -16,6 +17,7 @@ from hypothesis import strategies as st
 
 from bounty_board.domain.licence import (
     CROCKFORD,
+    KEY_PREFIX,
     LicenceKind,
     LicenceState,
     LicenceStatus,
@@ -23,7 +25,6 @@ from bounty_board.domain.licence import (
     b64decode,
     b64encode,
     check_message,
-    format_key,
     normalize_key,
     unverified_claims,
 )
@@ -58,6 +59,12 @@ def test_i_and_l_read_as_one():
 )
 def test_malformed_keys_are_refused(typed):
     assert normalize_key(typed) is None
+
+
+def format_key(canonical: str) -> str:
+    """A canonical key the way it is printed: the prefix, then its body in dashed groups of four."""
+    body = canonical[len(KEY_PREFIX) :]
+    return "-".join([KEY_PREFIX, *(body[at : at + 4] for at in range(0, len(body), 4))])
 
 
 @pytest.mark.property
@@ -232,3 +239,32 @@ def test_a_copy_is_independent():
 def test_only_licensed_runs():
     assert LicenceStatus(LicenceKind.LICENSED).licensed
     assert not any(LicenceStatus(kind).licensed for kind in LicenceKind if kind is not LicenceKind.LICENSED)
+
+
+GOLDEN_STATE = Path(__file__).parent / "golden" / "licence_state.json"
+
+
+def golden_state() -> LicenceState:
+    """A fixed state with every field set, built by hand: no real key, activation or token."""
+    at = dt.datetime(2026, 11, 14, 12, 0, tzinfo=dt.UTC)
+    return LicenceState(
+        device_key="c2VlZC1mb3ItYS1nb2xkZW4tZmlsZS1vbmx5LTMyYg",
+        activation="act_golden",
+        token="header.claims.signature",
+        latest_seen=at,
+        last_seen=at - dt.timedelta(minutes=5),
+        rewound_seconds=300,
+        clock_offset_seconds=-42,
+        last_check=at - dt.timedelta(hours=3),
+        refusal=Refusal.EXPIRED,
+        refusal_at=at - dt.timedelta(days=1),
+    )
+
+
+def test_the_saved_licence_is_the_checked_in_one():
+    """The licence file outlives every update: its shape must not change unnoticed."""
+    assert golden_state().to_json() == GOLDEN_STATE.read_bytes()
+
+
+def test_the_checked_in_licence_still_reads():
+    assert LicenceState.from_json(GOLDEN_STATE.read_bytes()) == golden_state()

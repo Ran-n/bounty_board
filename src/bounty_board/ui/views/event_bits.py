@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.375914
-Revised: 2026/10/10 00:27:08.367822
+Revised: 2026/11/15 02:47:41.165718
 
 Pieces of a tournament shared by the list card and the map panel: the price
 badge, the prize table with its pictures, the
@@ -17,7 +17,6 @@ from collections.abc import Callable
 
 import flet as ft
 
-from bounty_board.application.browsers import Browsers
 from bounty_board.domain.alerts import change_line
 from bounty_board.domain.events import FieldChange
 from bounty_board.domain.players import PLAYER_FIELDS, Player, player_field_label
@@ -25,7 +24,8 @@ from bounty_board.domain.pricing import TicketPrice
 from bounty_board.domain.prizes import PrizeGallery, PrizeTable, pictures_for, unmatched
 from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
-from bounty_board.ui.formatting import local_stamp, price_label, price_note
+from bounty_board.ui.formatting import countdown, distance_label, listed, local_stamp, price_label, price_note
+from bounty_board.ui.picture_stage import Enlarging, enlarged_view
 
 THUMB_HEIGHT = 84
 
@@ -37,22 +37,34 @@ def price_badge(price: TicketPrice | None) -> ft.Container | None:
     return tk.badge(t("badge.entry", price=label), tooltip=price_note(price))
 
 
-type PictureViewer = Callable[[str, str], None]
-"""Shows one picture (URL first) big inside the app, under a caption (second)."""
-
-type PictureSource = Callable[[str], str]
-"""What an ``ft.Image`` shows for a picture URL: its saved copy, or the URL itself."""
-
-
-def picture_viewer(page: ft.Page, browsers: Browsers, image: PictureSource) -> PictureViewer:
-    """A ``PictureViewer`` that opens the saved copy when there is one."""
-    return lambda url, caption: tk.show_picture(page, browsers, url, caption, image(url))
+def countdown_badge(days: int | None) -> ft.Container | None:
+    """TODAY, TOMORROW or in Nd, neutral; ``None`` when the tournament is past or undated."""
+    text = countdown(days)
+    return tk.badge(text) if text else None
 
 
-def prize_table(
-    table: PrizeTable, gallery: PrizeGallery, show_picture: PictureViewer, image: PictureSource
-) -> ft.Container:
-    """Champion first; each item with its pictures (click one to view it big), then any pictures left over."""
+def distance_badge(km: float | None) -> ft.Container | None:
+    """The distance from home; ``None`` when no home is set."""
+    text = distance_label(km)
+    return tk.badge(text, tooltip=t("badge.distance")) if text else None
+
+
+def prizes_button(shown: bool, toggle: Callable[[], None]) -> ft.TextButton:
+    """Opens (or hides) the tournament's prize table."""
+    return ft.TextButton(
+        t("card.hide_prizes") if shown else t("card.prizes"),
+        icon=ft.Icons.EMOJI_EVENTS_OUTLINED,
+        on_click=lambda _: toggle(),
+    )
+
+
+def event_page_button(url: str, open_url: Callable[[str], None]) -> ft.TextButton:
+    """Opens the tournament's page on the official site (through ``open_url``, the app's own link handling)."""
+    return ft.TextButton(t("card.event_page"), icon=ft.Icons.LINK, on_click=lambda _: open_url(url))
+
+
+def prize_table(table: PrizeTable, gallery: PrizeGallery, pictures: Enlarging) -> ft.Container:
+    """Champion first; each item with its pictures (click one to enlarge it in place), then any pictures left over."""
     if not table:
         body: list[ft.Control] = [ft.Text(t("prizes.none"), size=12)]
     else:
@@ -61,7 +73,10 @@ def prize_table(
                 [
                     ft.Text(tier.label, size=12, weight=ft.FontWeight.W_600, width=96),
                     ft.Column(
-                        [_prize_item(item, gallery, show_picture, image) for item in tier.items], spacing=4, expand=True
+                        [_prize_item(item, gallery, pictures) for item in tier.items],
+                        spacing=4,
+                        expand=True,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.START,
@@ -72,11 +87,11 @@ def prize_table(
         if extra:
             body.append(ft.Text(t("prizes.more_pictures"), size=12, weight=ft.FontWeight.W_600))
             body += [
-                ft.Column([ft.Text(p.caption, size=12), _thumbnails(p.urls, p.caption, show_picture, image)], spacing=2)
+                ft.Column([ft.Text(p.caption, size=12), *_thumbnails(p.urls, p.caption, pictures)], spacing=2)
                 for p in extra
             ]
     return ft.Container(
-        content=ft.Column(body, spacing=6),
+        content=ft.Column(body, spacing=6, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border_radius=8,
         padding=10,
@@ -84,27 +99,56 @@ def prize_table(
     )
 
 
-def _prize_item(item: str, gallery: PrizeGallery, show_picture: PictureViewer, image: PictureSource) -> ft.Control:
+def _prize_item(item: str, gallery: PrizeGallery, pictures: Enlarging) -> ft.Control:
     text = ft.Text(item, size=12, selectable=True)
     urls = pictures_for(item, gallery)
-    return ft.Column([text, _thumbnails(urls, item, show_picture, image)], spacing=2) if urls else text
+    if not urls:
+        return text
+    return ft.Column(
+        [text, *_thumbnails(urls, item, pictures)],
+        spacing=2,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
 
 
-def _thumbnails(urls: tuple[str, ...], caption: str, show_picture: PictureViewer, image: PictureSource) -> ft.Row:
-    return ft.Row(
+def _thumbnails(urls: tuple[str, ...], caption: str, pictures: Enlarging) -> list[ft.Control]:
+    """The item's pictures as thumbnails; when one of them is enlarged, that picture is shown big above them."""
+    key = (caption, urls)
+    label = t("picture.prize_of", name=caption)
+    row = ft.Row(
         [
-            ft.Container(
-                content=ft.Image(src=image(url), height=THUMB_HEIGHT, fit=ft.BoxFit.CONTAIN, border_radius=4),
-                tooltip=t("prizes.view_bigger"),
-                on_click=lambda _, url=url: show_picture(url, caption),
-                ink=True,
-                border_radius=4,
+            tk.plain_button(
+                ft.Image(
+                    src=pictures.image(url),
+                    height=THUMB_HEIGHT,
+                    fit=ft.BoxFit.CONTAIN,
+                    border_radius=4,
+                    semantics_label=label,
+                ),
+                lambda _, i=i: pictures.zoom.open(key, urls, i),
+                t("prizes.view_bigger"),
+                radius=4,
             )
-            for url in urls
+            for i, url in enumerate(urls)
         ],
         spacing=6,
         wrap=True,
     )
+    shown = pictures.zoom.showing(key)
+    if shown is None:
+        return [row]
+    enlarged_urls, index = shown
+    big = enlarged_view(
+        pictures.page,
+        pictures.browsers,
+        label,
+        enlarged_urls,
+        index,
+        pictures.image,
+        on_close=pictures.zoom.close,
+        on_step=pictures.zoom.step,
+    )
+    return [big, row]
 
 
 def player_strip(
@@ -141,7 +185,7 @@ def going_line(players: list[Player], going: frozenset[int]) -> ft.Row | None:
         [
             ft.Icon(ft.Icons.CONFIRMATION_NUMBER_OUTLINED, size=16, color=tk.MUTED),
             ft.Text(t("going.label"), size=12),
-            ft.Text(", ".join(handles), size=12, weight=ft.FontWeight.W_600, expand=True),
+            ft.Text(listed(handles), size=12, weight=ft.FontWeight.W_600, expand=True),
         ],
         spacing=4,
     )
@@ -176,7 +220,7 @@ def _player_row(
         selected=going,
         show_checkmark=False,
         tooltip=t("going.unmark" if going else "going.mark", name=player.handle),
-        on_select=lambda _, pid=player.id: toggle_going(pid, not going),
+        on_select=lambda _, pid=player.stored_id: toggle_going(pid, not going),
     )
     name = ft.Text(player.display_name, size=13, weight=ft.FontWeight.W_600)
     return ft.Column(
@@ -223,7 +267,7 @@ def date_block(day: str, below: str) -> ft.Container:
 
 
 def history_panel(history: list[tuple[dt.datetime, FieldChange]]) -> ft.Container:
-    rows = [
+    rows: list[ft.Control] = [
         ft.Text(
             f"{local_stamp(at)}  {change_line(c)}",
             size=12,

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:12.997886
-Revised: 2026/10/10 15:35:12.997886
+Revised: 2026/11/15 21:50:47.548808
 
 Filtering a tab by player: a dropdown with "everything", "anyone" and one
 entry per player, shared by the Tournaments tab (who's going) and the Stores
@@ -13,7 +13,7 @@ everything; with no players to pick, the dropdown is greyed out and says why.
 import flet as ft
 
 from bounty_board.domain.players import Player
-from bounty_board.domain.preferences import GOING_ANYONE
+from bounty_board.domain.view_state import GOING_ANYONE
 
 
 class PlayerFilter:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.960807
-Revised: 2026/11/11 17:09:34.519077
+Revised: 2026/11/15 00:17:39.735299
 
 ``Autostart`` through the per-user Run key (no admin rights needed).
 """
@@ -31,8 +31,18 @@ def launch_command() -> str:
 def packaged_launch_command(host: Path) -> str:
     """The built executable reads arguments as a Flet server's address, so the shipped interpreter starts it
     with ``MINIMIZED_ENV`` set instead of ``--minimized``."""
-    code = f"import os,subprocess;os.environ['{MINIMIZED_ENV}']='1';subprocess.Popen([r'{host}'])"
+    code = f"import os,subprocess;os.environ['{MINIMIZED_ENV}']='1';subprocess.Popen([{_literal(host)}])"
     return f'"{python_launcher(host)}" -c "{code}"'
+
+
+def _literal(path: Path) -> str:
+    """``path`` as a Python string literal for the launcher's code: raw (the shape already saved in Run keys),
+    escaped only when an apostrophe (as in ``O'Brien``) would end a raw one."""
+    text = str(path)
+    if "'" not in text:
+        return f"r'{text}'"
+    escaped = text.replace("\\", "\\\\").replace("'", "\\'")
+    return f"'{escaped}'"
 
 
 class RegistryAutostart:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.089701
-Revised: 2026/11/02 08:41:08.110678
+Revised: 2026/11/15 00:18:15.006043
 
 Saved players: add, edit field by field (validated), delete.
 """

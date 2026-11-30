@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 14:30:45.295082
-Revised: 2026/10/08 13:03:55.729723
+Revised: 2026/11/15 00:17:57.552223
 
 Country picker, built into a text field like a standard phone input: a
 flag and an arrow in front of the value open a menu of countries with a
@@ -37,12 +37,18 @@ CLOSE_GRACE = 0.5
 
 
 def flag_picture(code: str, width: float = FLAG_WIDTH) -> ft.Image | None:
-    """The country's flag at ``width`` (4:3), or ``None`` when there is none."""
+    """The country's flag at ``width`` (4:3), or ``None`` when there is none; it is labelled with the country."""
     src = flag(code)
     if src is None:
         return None
+    country = phone_country(code)
     return ft.Image(
-        src=src, width=width, height=width * FLAG_HEIGHT / FLAG_WIDTH, fit=ft.BoxFit.CONTAIN, border_radius=2
+        src=src,
+        width=width,
+        height=width * FLAG_HEIGHT / FLAG_WIDTH,
+        fit=ft.BoxFit.CONTAIN,
+        border_radius=2,
+        semantics_label=t("picture.flag_of", name=country.name) if country else None,
     )
 
 

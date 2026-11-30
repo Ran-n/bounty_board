@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.411849
-Revised: 2026/11/01 17:06:07.323778
+Revised: 2026/11/30 12:15:11.191822
 
 The schema migrations as a whole: upgrade an empty database, downgrade it
 to nothing and upgrade again; walk every revision up and down one at a time
@@ -318,3 +318,15 @@ def test_references_broken_before_a_migration_are_logged_not_fatal(engine, caplo
         conn.exec_driver_sql("CREATE INDEX ix_scratch ON delivery (channel)")
     assert "database already had 1 broken reference(s) in ['delivery']" in caplog.text
     assert "ix_scratch" in {i["name"] for i in inspect(engine).get_indexes("delivery")}
+
+
+@pytest.mark.regression
+def test_a_database_a_newer_version_upgraded_is_refused_untouched(engine, monkeypatch):
+    """0.18.0 met a database 0.19.0 had taken to 0015 and died inside Alembic: "Can't locate revision '0015'"."""
+    migrate(engine)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = '9999'"))
+    monkeypatch.setattr(db, "_upgrade", lambda _engine: pytest.fail("Alembic ran on a newer database"))
+    with pytest.raises(db.DatabaseTooNewError) as refused:
+        migrate(engine)
+    assert refused.value.unknown == {"9999"} and _current(engine) == "9999"

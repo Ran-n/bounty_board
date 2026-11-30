@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.753159
-Revised: 2026/11/02 08:41:01.215314
+Revised: 2026/11/15 00:17:47.055510
 
 Use case: keep the store events near home up to date, and say which of
 them are worth an alert.
@@ -63,7 +63,9 @@ class StoreUpdate:
 
 def home_of(settings: Settings) -> Coordinates | None:
     home = settings.home
-    return Coordinates(home.latitude, home.longitude) if home.is_set else None
+    if home.latitude is None or home.longitude is None:
+        return None
+    return Coordinates(home.latitude, home.longitude)
 
 
 def distance_from(origin: Coordinates | None, event: StoreEvent) -> float | None:

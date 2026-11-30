@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:26:29.218598
-Revised: 2026/11/13 14:04:25.616555
+Revised: 2026/11/15 00:18:08.315148
 
 ``http_identity``: the User-Agents, the geocoder's and the licence server's carrying the running version.
 """

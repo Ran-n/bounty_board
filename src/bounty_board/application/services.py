@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.514286
-Revised: 2026/11/13 14:04:24.954696
+Revised: 2026/11/21 19:17:21.539883
 
 Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 """
@@ -10,6 +10,8 @@ Everything the UI may use, in one bundle. Built by ``bootstrap.container``.
 from dataclasses import dataclass
 from pathlib import Path
 
+from bounty_board.application.auto_entries import AutoEntries
+from bounty_board.application.auto_entry_rules import AutoEntryRules
 from bounty_board.application.board import Board
 from bounty_board.application.browsers import Browsers
 from bounty_board.application.diagnostics import Diagnostics
@@ -44,6 +46,8 @@ class AppServices:
     products: Products
     product_pictures: ProductPictures
     entries: StoreEntries
+    auto_entries: AutoEntries
+    auto_entry_rules: AutoEntryRules
     notification_setup: NotificationSetup
     start_at_logon: StartAtLogon
     browsers: Browsers

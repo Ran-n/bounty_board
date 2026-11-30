@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.144140
-Revised: 2026/11/02 08:41:09.087506
+Revised: 2026/11/21 18:34:27.469870
 """
 
 import datetime as dt
@@ -15,7 +15,7 @@ from bounty_board.domain import alerts
 from bounty_board.domain.alerts import AlertKind
 from bounty_board.domain.dates import parse_period
 from bounty_board.domain.events import FieldChange
-from tests.fakes import page, product, regional
+from tests.fakes import page, product, regional, store_event
 
 
 def test_new_regional_headline_uses_city():
@@ -215,3 +215,14 @@ def test_gone_events_with_an_impossible_year_do_not_crash_and_are_said_removed(t
     assert alerts.ended_on(text, today) is None
     assert alerts.event_removed(page(period=text), today).headline.startswith("REMOVED")
     assert alerts.regional_removed(4, regional(date_text=text), today).headline.startswith("REGIONAL REMOVED")
+
+
+def test_an_automatic_entry_alert_lists_each_player_and_says_when_late():
+    e = store_event(5)
+    alert = alerts.auto_entry(e, ["Alba: entered.", "Lago: on the waiting list."], [1, 2])
+    assert alert.kind is alerts.AlertKind.AUTO_ENTRY and alert.store_event_id == 5 and alert.player_ids == (1, 2)
+    assert alert.headline.startswith("AUTO-ENTRY: Dragon Cards") and alert.link == e.link
+    assert alert.detail.endswith("  Alba: entered.\n  Lago: on the waiting list.")
+    assert "Late" not in alert.detail
+    late = alerts.auto_entry(e, ["Alba: entered."], [1], late=True)
+    assert "  Late: the app wasn't running when registration opened.\n  Alba: entered." in late.detail

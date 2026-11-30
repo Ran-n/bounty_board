@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:21.771653
-Revised: 2026/11/13 14:04:25.688243
+Revised: 2026/11/15 00:18:08.640023
 
 The bounded retry of reads that failed for a moment, and the URLs it logs.
 """

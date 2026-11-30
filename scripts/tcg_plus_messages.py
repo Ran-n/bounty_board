@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.712648
-Revised: 2026/10/28 09:29:56.712648
+Revised: 2026/11/15 00:17:32.252471
 
 Refresh TCG+'s refusal texts (``src/bounty_board/adapters/tcg_plus/messages``)
 from the script its website ships: the ``AlertMessage`` catalog of each
@@ -40,13 +40,17 @@ def main() -> int:
 
 def refresh(out: Path) -> int:
     """Write the catalogs read from the live site into ``out``; 0 when done, 1 when the site changed shape."""
-    with httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": "Mozilla/5.0"}) as http:
-        page = http.get(SITE).raise_for_status().text
-        found = re.search(r'src="(/dist/js/bundle\.js[^"]*)"', page)
-        if found is None:
-            logger.error("no bundle.js on %s; the site changed", SITE)
-            return 1
-        script = http.get(SITE.rstrip("/") + found.group(1)).raise_for_status().text
+    try:
+        with httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": "Mozilla/5.0"}) as http:
+            page = http.get(SITE).raise_for_status().text
+            found = re.search(r'src="(/dist/js/bundle\.js[^"]*)"', page)
+            if found is None:
+                logger.error("no bundle.js on %s; the site changed", SITE)
+                return 1
+            script = http.get(SITE.rstrip("/") + found.group(1)).raise_for_status().text
+    except httpx.HTTPError as ex:
+        logger.error("could not read %s: %s: %s", SITE, type(ex).__name__, ex)
+        return 1
     catalogs = [c for c in (_catalog(script, m.end()) for m in re.finditer(r"AlertMessage:\{", script)) if c]
     if len(catalogs) != len(SITE_LANGUAGES):
         logger.error("found %d message catalogs, expected %d; check SITE_LANGUAGES", len(catalogs), len(SITE_LANGUAGES))
@@ -63,15 +67,23 @@ def _catalog(script: str, start: int) -> dict[str, str]:
     """The flat ``code: "text"`` object starting at ``start``; empty when it holds anything else."""
     depth, i = 1, start
     while depth:
-        if script[i] == '"':
-            i = _STRING.match(script, i).end()
+        string = _STRING.match(script, i) if script[i : i + 1] == '"' else None
+        if i >= len(script) or (string is None and script[i] == '"'):
+            logger.error("a message catalog never closes; the site's script changed")
+            return {}
+        if string is not None:
+            i = string.end()
             continue
         depth += {"{": 1, "}": -1}.get(script[i], 0)
         i += 1
     body = script[start : i - 1]
     if "{" in _STRING.sub("", body):
         return {}
-    texts = {code: json.loads(f'"{raw}"'.replace("\\'", "'")).strip() for code, raw in _PAIR.findall(body)}
+    try:
+        texts = {code: json.loads(f'"{raw}"'.replace("\\'", "'")).strip() for code, raw in _PAIR.findall(body)}
+    except ValueError as ex:
+        logger.error("a message catalog holds a text JSON can't read (%s); the site's script changed", ex)
+        return {}
     return {code: text for code, text in sorted(texts.items()) if text}
 
 

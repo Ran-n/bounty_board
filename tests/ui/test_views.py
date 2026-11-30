@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:18.709697
-Revised: 2026/11/01 17:05:24.601728
+Revised: 2026/11/15 00:19:06.047107
 """
 
 import asyncio
@@ -126,7 +126,7 @@ def test_alerts_entry_expands_in_place(fake_page, services, seeded):
 def test_settings_theme_swatch_and_switch_save(fake_page, services):
     view = SettingsView(fake_page, services)
     view.refresh()
-    nord = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.tooltip == "Use Nord")
+    nord = next(c for c in walk(view.control) if isinstance(c, ft.OutlinedButton) and c.tooltip == "Use Nord")
     nord.on_click(None)
     assert services.settings.current.theme == "nord"
     toggle = next(

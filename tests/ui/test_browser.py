@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 00:26:30.971863
-Revised: 2026/10/28 10:35:15.589435
+Revised: 2026/11/15 00:18:28.994259
 
 Settings → System "Open links in": the browser list, saving the pick, the note
 when the saved browser is gone, and links opening in the picked browser (or
@@ -17,6 +17,7 @@ import pytest
 
 from bounty_board.application.ports.browsers import BrowserLaunchError, InstalledBrowser
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.picture_stage import enlarged_view
 from bounty_board.ui.views.settings import SettingsView
 from tests.ui.conftest import texts, walk
 
@@ -98,9 +99,17 @@ def test_a_launch_failure_says_so_and_opens_in_the_default(fake_page, services, 
     fake_page.run_task.assert_called_once()
 
 
-def test_open_in_browser_on_a_picture_uses_the_chosen_browser(fake_page, services, installed):
+def test_open_in_browser_on_an_enlarged_picture_uses_the_chosen_browser(fake_page, services, installed):
     services.browsers.choose("Brave")
-    tk.show_picture(fake_page, services.browsers, "https://x.test/p.png", "Playmat", "https://x.test/p.png")
-    dialog = fake_page.show_dialog.call_args.args[0]
-    next(a for a in dialog.actions if isinstance(a, ft.TextButton)).on_click(None)
+    view = enlarged_view(
+        fake_page,
+        services.browsers,
+        "Playmat",
+        ("https://x.test/p.png",),
+        0,
+        lambda url: url,
+        on_close=lambda: None,
+    )
+    open_in_browser = next(c for c in walk(view) if isinstance(c, ft.TextButton))
+    open_in_browser.on_click(None)
     assert installed.launched == [("Brave", "https://x.test/p.png")]

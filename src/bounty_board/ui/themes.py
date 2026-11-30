@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.676350
-Revised: 2026/11/02 08:41:03.293585
+Revised: 2026/11/15 02:47:42.413639
 
 Colour themes. A theme has a dark palette, a light one, or both; with both it
 follows the system light/dark setting. Gruvbox is the default.
@@ -52,8 +52,8 @@ def mix(color: str, other: str, amount: float) -> str:
 
 def _luminance(color: str) -> float:
     def channel(c: int) -> float:
-        c /= 255
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        v = c / 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
 
     r, g, b = (channel(c) for c in _rgb(color))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -234,10 +234,18 @@ def get(theme_id: str) -> Theme:
     return THEMES.get(RENAMED.get(theme_id, theme_id), THEMES[DEFAULT_THEME])
 
 
+def _first_palette(*candidates: Palette | None) -> Palette:
+    """The first palette given; a theme with none is a bug in the catalogue, so it is refused here."""
+    for palette in candidates:
+        if palette is not None:
+            return palette
+    raise ValueError("a theme has no palette")
+
+
 def resolve(theme: Theme, system_dark: bool) -> Palette:
     if theme.dark is not None and (system_dark or theme.light is None):
         return theme.dark
-    return theme.light
+    return _first_palette(theme.light, theme.dark)
 
 
 def active() -> Palette:
@@ -250,8 +258,8 @@ def apply(page: ft.Page, theme_id: str) -> Palette:
     theme = get(theme_id)
     system_dark = page.platform_brightness != ft.Brightness.LIGHT
     _active = resolve(theme, system_dark)
-    page.theme = material_theme(theme.light or theme.dark)
-    page.dark_theme = material_theme(theme.dark or theme.light)
+    page.theme = material_theme(_first_palette(theme.light, theme.dark))
+    page.dark_theme = material_theme(_first_palette(theme.dark, theme.light))
     if theme.follows_system:
         page.theme_mode = ft.ThemeMode.SYSTEM
     else:

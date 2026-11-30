@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:55.948032
-Revised: 2026/11/11 09:18:55.948032
+Revised: 2026/11/15 02:47:40.305942
 
 The app's licence from Clavren (``../clavren``): activating a key on this computer, running offline on the
 saved licence for up to 30 days, and checking it online once a day.
@@ -136,7 +136,7 @@ class Licence:
 
     def _offline(self, state: LicenceState, now: dt.datetime) -> LicenceStatus:
         if state.refusal is not None:
-            return _refused(state)
+            return _refused(state.refusal, state.refusal_at)
         if state.token is None:
             kind = LicenceKind.NEEDS_CHECK if state.activation else LicenceKind.NEEDS_ACTIVATION
             return LicenceStatus(kind)
@@ -248,7 +248,7 @@ class Licence:
             return LicenceStatus(LicenceKind.NEEDS_ACTIVATION)
         challenge = self._post(f"/api/v1/activations/{activation}/challenges", {})
         if challenge.status != 200:
-            return self._refused(activation, challenge)
+            return self._keep_refusal(activation, challenge)
         challenge_id, nonce_text = _text(challenge, "challenge"), _text(challenge, "nonce")
         nonce = None if nonce_text is None else b64decode(nonce_text)
         if challenge_id is None or nonce is None or len(nonce) != NONCE_LENGTH:
@@ -262,7 +262,7 @@ class Licence:
         }
         answer = self._post(f"/api/v1/activations/{activation}/checks", body)
         if answer.status != 200:
-            return self._refused(activation, answer)
+            return self._keep_refusal(activation, answer)
         token = _text(answer, "token")
         if token is None:
             raise LicenceCheckFailed(f"HTTP {answer.status} without a token")
@@ -285,7 +285,7 @@ class Licence:
         except ServerUnreachable as ex:
             raise LicenceCheckFailed(f"the licence server couldn't be reached: {ex}") from ex
 
-    def _refused(self, activation: str, answer: ServerAnswer) -> LicenceStatus:
+    def _keep_refusal(self, activation: str, answer: ServerAnswer) -> LicenceStatus:
         """Keep a definitive refusal; anything else is temporary."""
         code = _error_code(answer)
         if code in ("licence_revoked", "activation_revoked"):
@@ -315,7 +315,7 @@ class Licence:
             self._save_for_check(refused)
             self._state = refused
         logger.warning("the licence server refused the licence: %s", refusal)
-        return _refused(refused)
+        return _refused(refusal, refused.refusal_at)
 
     def _accept_token(self, state: LicenceState, token: str, now: dt.datetime) -> None:
         """Take ``token`` into ``state`` with the clock measured anew; leave ``state`` as it was when it can't
@@ -358,9 +358,9 @@ class Licence:
         self._saved_latest, self._saved_rewound = state.latest_seen, state.rewound_seconds
 
 
-def _refused(state: LicenceState) -> LicenceStatus:
-    kind = REFUSAL_KINDS[state.refusal]
-    return LicenceStatus(kind, licence_expires_at=state.refusal_at if kind is LicenceKind.EXPIRED else None)
+def _refused(refusal: Refusal, refusal_at: dt.datetime | None) -> LicenceStatus:
+    kind = REFUSAL_KINDS[refusal]
+    return LicenceStatus(kind, licence_expires_at=refusal_at if kind is LicenceKind.EXPIRED else None)
 
 
 def _activation_refused(answer: ServerAnswer) -> LicenceStatus:
@@ -418,15 +418,17 @@ class LicenceChecks:
     def __init__(self, licence: Licence, wait: Callable[[float], object] | None = None) -> None:
         """``wait`` stands in for the stop flag's ``wait`` in tests (it gets the seconds to sleep)."""
         self._licence = licence
-        self._listeners: list[Callable[[LicenceStatus], None]] = []
+        self._listeners: list[Callable[[LicenceStatus], object]] = []
         self._listeners_lock = threading.Lock()
         self._stop = threading.Event()
         self._wait = wait if wait is not None else self._stop.wait
         self._thread: threading.Thread | None = None
         self._reported: LicenceKind | None = None
         self._failures = 0
+        self._retry_in = dt.timedelta(0)
+        """How long the last round asked to wait before trying a failed check again (zero after any other)."""
 
-    def subscribe(self, listener: Callable[[LicenceStatus], None]) -> None:
+    def subscribe(self, listener: Callable[[LicenceStatus], object]) -> None:
         with self._listeners_lock:
             self._listeners.append(listener)
 
@@ -449,15 +451,25 @@ class LicenceChecks:
         while not self._stop.is_set():
             wait = self.run_once()
             self._wait(min(wait, LONGEST_SLEEP).total_seconds())
+            self._sit_out(self._retry_in - LONGEST_SLEEP)
         self._save_time_seen()
+
+    def _sit_out(self, left: dt.timedelta) -> None:
+        """The rest of a failed check's wait: waking early would ask the server again before the backoff, or the
+        time it asked for, is over. The time seen is still saved at each wake."""
+        while left > dt.timedelta(0) and not self._stop.is_set():
+            self._save_time_seen()
+            self._wait(min(left, LONGEST_SLEEP).total_seconds())
+            left -= LONGEST_SLEEP
 
     def run_once(self) -> dt.timedelta:
         """One round: check when due, report a change, save the time seen; how long to wait before the next."""
+        self._retry_in = dt.timedelta(0)
         try:
             wait = self._check_if_due()
         except Exception:  # a bug must not end the checks: logged, tried again after the longest backoff
             logger.exception("licence check failed unexpectedly")
-            wait = BACKOFF[-1]
+            wait = self._retry_in = BACKOFF[-1]
         self._save_time_seen()
         return wait
 
@@ -470,7 +482,8 @@ class LicenceChecks:
             wait = BACKOFF[min(self._failures, len(BACKOFF) - 1)]
             self._failures += 1
             logger.warning("licence check failed, trying again in %s: %s", wait, ex)
-            return max(wait, ex.retry_after or dt.timedelta(0))
+            self._retry_in = max(wait, ex.retry_after or dt.timedelta(0))
+            return self._retry_in
         self._failures = 0
         self._report(outcome)
         due = self._licence.time_until_due()

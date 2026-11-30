@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.335248
-Revised: 2026/10/07 10:04:01.342187
+Revised: 2026/11/15 00:18:25.135760
 
 Dependency direction of the hexagonal layout (see docs/architecture.md):
 
@@ -31,19 +31,49 @@ ALLOWED = {
 
 
 def internal_imports(path: Path) -> set[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    """The layers of ``bounty_board`` a module imports, however it spells it: ``import bounty_board.ui.x``,
+    ``from bounty_board.ui import x``, ``from bounty_board import ui`` or a relative ``from ..ui import x``."""
+    return imported_layers(path.read_text(encoding="utf-8"), path.relative_to(SRC.parent).with_suffix("").parts)
+
+
+def imported_layers(source: str, module: tuple[str, ...]) -> set[str]:
+    """``module`` is the importing module's dotted path in parts (``("bounty_board", "ui", "app")``)."""
+    package = module[:-1]
     layers = set()
-    for node in ast.walk(tree):
-        names = []
-        if isinstance(node, ast.ImportFrom) and node.module:
-            names = [node.module]
-        elif isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        for name in names:
-            parts = name.split(".")
-            if parts[0] == "bounty_board" and len(parts) > 1:
-                layers.add(parts[1])
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [a.name.split(".") for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = list(package[: len(package) - node.level + 1]) if node.level else []
+            base += node.module.split(".") if node.module else []
+            names = [[*base, a.name] for a in node.names]  # the name may itself be the layer
+        else:
+            continue
+        layers |= {parts[1] for parts in names if parts[0] == "bounty_board" and len(parts) > 1 and parts[1] in LAYERS}
     return layers
+
+
+LAYERS = {p.name for p in SRC.iterdir() if p.is_dir() and (p / "__init__.py").is_file()}
+"""Every package under ``bounty_board``: names imported from it that aren't one (a function) are not layers."""
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("import bounty_board.ui.app", {"ui"}),
+        ("from bounty_board.adapters.sqlite import db", {"adapters"}),
+        ("from bounty_board import ui, i18n", {"ui", "i18n"}),
+        ("from ..ui import app", {"ui"}),
+        ("from .. import adapters", {"adapters"}),
+        ("from . import board", {"application"}),
+        ("from .board import Board", {"application"}),
+        ("import os; from pathlib import Path", set()),
+    ],
+)
+def test_every_way_of_importing_a_layer_is_seen(source, found):
+    """Only ``bounty_board.<layer>`` module paths were looked at: ``from bounty_board import ui`` and relative
+    imports would have crossed a layer unnoticed."""
+    assert imported_layers(source, ("bounty_board", "application", "services")) == found
 
 
 @pytest.mark.parametrize("layer", sorted(ALLOWED))

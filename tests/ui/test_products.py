@@ -2,13 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.405174
-Revised: 2026/11/09 10:39:33.761630
+Revised: 2026/11/15 00:18:44.957719
 
 Products tab: same-size tiles, both orders, filters that are remembered, NEW
 and CHANGED, and a product's own page with its details, pictures and history.
 """
 
-import asyncio
 import datetime as dt
 import threading
 from dataclasses import replace
@@ -23,7 +22,7 @@ from bounty_board.ui.shell import TAB_IDS, Shell
 from bounty_board.ui.views.chip_filter import ALL
 from bounty_board.ui.views.products import PICTURE_HEIGHT, TILE_HEIGHT, ProductsView
 from tests.fakes import product
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import run_now, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -188,10 +187,13 @@ def test_every_tile_has_the_same_height_and_a_big_picture(fake_page, services, l
 def test_recently_announced_order_is_remembered(fake_page, services, listed, settings):
     view = ProductsView(fake_page, services)
     view.refresh()
-    assert view._order.content == "Coming soon first"
-    assert view._order.tooltip == "Click to order by: Recently announced"
-    view.switch_order()
-    assert view._order.content == "Recently announced" and view._order.tooltip == "Click to order by: Coming soon first"
+    assert view._order.control.content == "Coming soon first"
+    assert view._order.control.tooltip == "Click to order by: Recently announced"
+    view._order.switch()
+    assert (
+        view._order.control.content == "Recently announced"
+        and view._order.control.tooltip == "Click to order by: Coming soon first"
+    )
     shown = texts(view.control)
     assert "RECENTLY ANNOUNCED · 4" in shown and "COMING SOON · 2" not in shown
     assert titles(view) == [EB05.title, OP18.title, ST36.title, SLEEVE.title]  # newest first, then site order
@@ -209,7 +211,7 @@ def test_an_old_product_found_later_is_not_ranked_as_announced(fake_page, servic
     listed.products.update()
     view = ProductsView(fake_page, services)
     view.refresh()
-    view.switch_order()
+    view._order.switch()
     shown = [
         text for text in texts(view.control) if text in {OP18.title, EB05.title, ST36.title, SLEEVE.title, "OP-06"}
     ]
@@ -219,7 +221,7 @@ def test_an_old_product_found_later_is_not_ranked_as_announced(fake_page, servic
 def test_upcoming_only_still_applies_in_announced_order(fake_page, services, listed):
     view = ProductsView(fake_page, services)
     view.refresh()
-    view.switch_order()
+    view._order.switch()
     view._upcoming.value = True
     view._toggled(None)
     assert titles(view) == [EB05.title, OP18.title]
@@ -252,7 +254,7 @@ def test_clicking_a_tile_opens_its_page_with_details_and_pictures(fake_page, ser
     )  # the page's own pictures, the list's copy left out
 
 
-def test_a_thumbnail_shows_its_picture_big(fake_page, services, listed):
+def test_a_thumbnail_shows_its_picture_big_and_the_big_one_enlarges_in_place(fake_page, services, listed):
     listed.product_source.details[OP18.link] = ProductDetails(
         pictures=("https://img.test/box.webp", "https://img.test/cards.webp")
     )
@@ -263,13 +265,17 @@ def test_a_thumbnail_shows_its_picture_big(fake_page, services, listed):
     thumb = next(
         c
         for c in walk(view.control)
-        if isinstance(c, ft.Container) and c.width == 64 and c.content.src == "https://img.test/cards.webp"
+        if isinstance(c, ft.OutlinedButton)
+        and isinstance(c.content, ft.Container)
+        and c.content.width == 64
+        and c.content.content.src == "https://img.test/cards.webp"
     )
     thumb.on_click(None)
-    big = next(c for c in walk(view.control) if isinstance(c, ft.Container) and c.height == 420)
+    big = _big(view.control)
     assert big.content.src == "https://img.test/cards.webp"
-    big.on_click(None)
-    fake_page.show_dialog.assert_called()
+    _big_button(view.control).on_click(None)
+    assert _enlarged(view.control).src == "https://img.test/cards.webp"
+    fake_page.show_dialog.assert_not_called()
 
 
 def test_a_page_without_pictures_shows_the_list_picture_alone(fake_page, services, listed):
@@ -297,15 +303,13 @@ def test_the_open_product_is_remembered_and_the_arrow_comes_back(fake_page, serv
 
 
 def test_a_product_page_is_read_in_the_background(fake_page, services, listed, real_threads):
-    import asyncio
     import threading
 
     listed.product_source.details[ST36.link] = ProductDetails(facts=(("Rarities", "Leader Card x 1"),))
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     view = ProductsView(fake_page, services)
     view.refresh()
-    open_tile(view, ST36.title)
-    assert "Reading the product page…" in texts(view.control)
+    open_tile(view, ST36.title)  # the read is on its own thread: it may finish before this line is reached
     for thread in threading.enumerate():
         if thread.name.startswith("bounty-board-product-"):
             thread.join(timeout=5)
@@ -393,12 +397,11 @@ def test_tiles_show_the_saved_picture_once_there_is_one(fake_page, services, lis
 
 
 def test_an_opened_page_s_pictures_are_saved(fake_page, services, listed, real_threads):
-    import asyncio
     import threading
 
     pictures = ("https://img.test/box.webp", "https://img.test/cards.webp")
     listed.product_source.details[ST36.link] = ProductDetails(pictures=pictures)
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     view = ProductsView(fake_page, services)
     view.refresh()
     open_tile(view, ST36.title)
@@ -411,8 +414,8 @@ def test_an_opened_page_s_pictures_are_saved(fake_page, services, listed, real_t
 def test_the_order_button_switches_back(fake_page, services, listed, settings):
     view = ProductsView(fake_page, services)
     view.refresh()
-    view.switch_order()
-    view.switch_order()
+    view._order.switch()
+    view._order.switch()
     assert settings.current.view.products.order == "coming_soon" and "COMING SOON · 2" in texts(view.control)
 
 
@@ -422,11 +425,10 @@ def test_an_unexpected_error_reading_a_product_page_is_logged_and_shown(
 ):
     """Only ``SourceError`` was caught: any other error ended the thread with "Reading the product page…" for
     good."""
-    import asyncio
     import threading
 
     listed.product_source.details[ST36.link] = KeyError("facts")
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     view = ProductsView(fake_page, services)
     view.refresh()
     with caplog.at_level("ERROR", "bounty_board.ui.views.products"):
@@ -475,7 +477,7 @@ def test_reopening_the_open_product_keeps_the_picked_picture(fake_page, services
 
 
 def test_a_page_read_for_a_product_no_longer_open_is_not_drawn(fake_page, services, listed):
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     view = ProductsView(fake_page, services)
     view.refresh()
     drawn = []
@@ -521,6 +523,15 @@ def _big(control):
     return next(c for c in walk(control) if isinstance(c, ft.Container) and c.height == 420)
 
 
+def _big_button(control):
+    """The big picture as the button a click enlarges it through."""
+    return next(
+        c
+        for c in walk(control)
+        if isinstance(c, ft.OutlinedButton) and isinstance(c.content, ft.Container) and c.content.height == 420
+    )
+
+
 def _arrow(control, forward: bool):
     icon = ft.Icons.CHEVRON_RIGHT if forward else ft.Icons.CHEVRON_LEFT
     return next((c for c in walk(control) if isinstance(c, ft.IconButton) and c.icon == icon), None)
@@ -538,10 +549,6 @@ def _highlighted(control) -> str:
         for c in walk(control)
         if isinstance(c, ft.Container) and c.width == 64 and c.border.top.width == 2
     )
-
-
-def _dialog(fake_page):
-    return fake_page.show_dialog.call_args.args[0]
 
 
 def test_a_page_with_several_pictures_has_next_previous_and_a_counter(pictured):
@@ -577,7 +584,7 @@ def test_one_picture_has_no_navigation(fake_page, services, listed):
 
 
 def test_the_arrows_appear_once_the_page_is_read(fake_page, services, listed, held_work):
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     listed.product_source.details[OP18.link] = ProductDetails(pictures=THREE)
     view = ProductsView(fake_page, services)
     view.refresh()
@@ -611,58 +618,61 @@ def test_arrow_keys_do_nothing_on_the_list(fake_page, services, listed):
     assert _key(view, "Arrow Right") is False
 
 
-def test_the_zoomed_picture_has_next_previous(pictured, fake_page):
+def _enlarged(control):
+    """The picture shown enlarged in place (its frame says "Show smaller"), as the ``ft.Image``, or ``None``."""
+    frame = next((c for c in walk(control) if isinstance(c, ft.Container) and c.tooltip == "Show smaller"), None)
+    return frame.content if frame is not None else None
+
+
+def test_the_big_picture_enlarges_in_place_with_next_previous_and_a_counter(pictured, fake_page):
     _arrow(pictured.control, True).on_click(None)
-    _big(pictured.control).on_click(None)
-    dialog = _dialog(fake_page)
-    assert dialog.title.value == f"{OP18.title} · 2 / 3"
-    assert _arrow(dialog.content, True) is not None and _arrow(dialog.content, False) is not None
-    assert next(c for c in walk(dialog.content) if isinstance(c, ft.Image)).src == THREE[1]
+    _big_button(pictured.control).on_click(None)
+    image = _enlarged(pictured.control)
+    assert image.src == THREE[1] and image.semantics_label == f"Product picture of {OP18.title}"
+    assert "2 / 3" in texts(pictured.control)
+    assert _arrow(pictured.control, True) is not None and _arrow(pictured.control, False) is not None
+    fake_page.show_dialog.assert_not_called()  # no modal dialogs
 
 
-def test_moving_in_the_dialog_moves_the_page_too(pictured, fake_page, settings):
-    _big(pictured.control).on_click(None)
-    dialog = _dialog(fake_page)
-    _arrow(dialog.content, True).on_click(None)
-    assert dialog.title.value == f"{OP18.title} · 2 / 3"
-    assert next(c for c in walk(dialog.content) if isinstance(c, ft.Image)).src == THREE[1]
-    next(c for c in dialog.actions if c.content == "Close").on_click(None)
-    fake_page.pop_dialog.assert_called_once()
-    assert _big(pictured.control).content.src == THREE[1]  # the last one looked at
+def test_moving_in_the_enlarged_picture_moves_the_page_too(pictured, settings):
+    _big_button(pictured.control).on_click(None)
+    _arrow(pictured.control, True).on_click(None)
+    assert _enlarged(pictured.control).src == THREE[1] and "2 / 3" in texts(pictured.control)
+    assert _highlighted(pictured.control) == THREE[1]
     assert settings.current.view.products.picked_picture == THREE[1]
 
 
-def test_keys_move_the_dialog_once(pictured, fake_page):
-    _big(pictured.control).on_click(None)
-    dialog = _dialog(fake_page)
-    assert _key(pictured, "Arrow Right") is True
-    assert dialog.title.value == f"{OP18.title} · 2 / 3"  # one picture on, not two
-    assert _big(pictured.control).content.src == THREE[1]
-
-
-def test_keys_go_back_to_the_page_once_the_dialog_is_dismissed(pictured, fake_page):
-    _big(pictured.control).on_click(None)
-    dialog = _dialog(fake_page)
-    dialog.on_dismiss(None)  # Esc, or a click outside
+def test_closing_the_enlarged_picture_leaves_the_last_one_looked_at(pictured, fake_page):
+    _big_button(pictured.control).on_click(None)
     _key(pictured, "Arrow Right")
-    assert dialog.title.value == f"{OP18.title} · 1 / 3"  # the closed dialog stays where it was
+    close = next(c for c in walk(pictured.control) if isinstance(c, ft.IconButton) and c.icon == ft.Icons.CLOSE)
+    close.on_click(None)
+    assert _enlarged(pictured.control) is None
     assert _big(pictured.control).content.src == THREE[1]
+    fake_page.show_dialog.assert_not_called()
 
 
-def test_a_zoom_click_after_the_product_closed_does_nothing(pictured, fake_page):
-    click = _big(pictured.control).on_click
+def test_keys_move_the_enlarged_picture_once(pictured):
+    _big_button(pictured.control).on_click(None)
+    assert _key(pictured, "Arrow Right") is True
+    assert _enlarged(pictured.control).src == THREE[1]  # one step, not two
+
+
+def test_a_zoom_click_after_the_product_closed_does_nothing(pictured):
+    click = _big_button(pictured.control).on_click
     pictured.open_product(None)  # e.g. Back, the click on the old page arriving after it
     click(None)
-    assert not fake_page.show_dialog.called and pictured._viewer is None
+    assert _enlarged(pictured.control) is None and not pictured._zoomed
 
 
-def test_open_in_browser_opens_the_picture_shown(pictured, fake_page, monkeypatch):
+def test_open_in_browser_opens_the_picture_shown(pictured, monkeypatch):
     opened: list[str] = []
     monkeypatch.setattr(tk, "open_url", lambda page, browsers, url: opened.append(url))
-    _big(pictured.control).on_click(None)
-    dialog = _dialog(fake_page)
-    _arrow(dialog.content, False).on_click(None)
-    next(c for c in dialog.actions if c.content == "Open in browser").on_click(None)
+    _big_button(pictured.control).on_click(None)
+    _arrow(pictured.control, False).on_click(None)
+    next(c for c in walk(pictured.control) if isinstance(c, ft.TextButton) and c.content == "Open in browser").on_click(
+        None
+    )
     assert opened == [THREE[2]]
 
 

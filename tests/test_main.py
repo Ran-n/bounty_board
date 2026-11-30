@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.790929
-Revised: 2026/11/13 19:12:01.090688
+Revised: 2026/11/30 12:15:11.166620
 
 The entry points: the start-up order and clean-up of ``run``, the sign-in and page window flags, the
 uptime line on exit, and ``src/main.py`` for ``flet build``.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -93,9 +94,11 @@ class _Recorder:
                 trigger_check=lambda: None, start=lambda: calls.append(("scheduler start",))
             ),
             settings=types.SimpleNamespace(subscribe=lambda listener: calls.append(("subscribe",))),
+            auto_entries=types.SimpleNamespace(start=lambda: calls.append(("auto entries start",))),
             licence_checks=types.SimpleNamespace(start=lambda: calls.append(("licence checks start",))),
         )
         built = types.SimpleNamespace(services=services, close=lambda: calls.append(("close",)))
+        self.services = services
 
         def fake_run(target, view):
             calls.append(("window", view))
@@ -117,7 +120,7 @@ class _Recorder:
         monkeypatch.setattr(main, "TrayIcon", Tray)
         monkeypatch.setattr(main.socket_close, "install", lambda: calls.append(("socket close",)))
         monkeypatch.setattr(main.ft, "run", fake_run)
-        monkeypatch.setattr(main, "quit_on_signals", lambda quit_app: calls.append(("signals",)))
+        monkeypatch.setattr(main, "quit_on_signals", self._signals)
         monkeypatch.setattr(main, "run_window", lambda: calls.append(("sign-in window",)) or 0)
         monkeypatch.setattr(main, "run_reader", lambda: calls.append(("page window",)) or 0)
 
@@ -131,6 +134,10 @@ class _Recorder:
         monkeypatch.setattr(main.update_install, "finish", finish)
         self.main = main
 
+    def _signals(self, quit_app):
+        self.calls.append(("signals",))
+        self.quit_app = quit_app
+
     def run(self, monkeypatch, tmp_path, *argv):
         self.tmp = tmp_path
         monkeypatch.setattr(self.main.sys, "argv", ["bounty-board", *argv])
@@ -143,15 +150,16 @@ STARTED = [
     "crash hooks",
     "header",
     "lock",
+    "signals",
     "build",
     "sync logon",
     "app",
     "tray",
     "subscribe",
-    "signals",
     "listen",
     "tray start",
     "scheduler start",
+    "auto entries start",
     "licence checks start",
     "socket close",
     "window",
@@ -182,6 +190,23 @@ def test_the_packaged_logon_launcher_starts_hidden(monkeypatch, tmp_path):
     rec.run(monkeypatch, tmp_path)
     assert ("app", True, "icon.ico") in rec.calls
     assert "BOUNTY_BOARD_MINIMIZED" not in os.environ, "a second window would start minimized too"
+
+
+@pytest.mark.regression
+def test_a_data_folder_that_cannot_be_used_is_said_and_nothing_starts(monkeypatch, tmp_path, caplog):
+    """Creating the log folder raised before any logging existed: the app ended without a word."""
+    rec = _Recorder(monkeypatch)
+
+    def refused(folder):
+        raise PermissionError(13, "Access is denied", str(folder))
+
+    monkeypatch.setattr(rec.main, "setup_logging", refused)
+    monkeypatch.setattr(rec.main.paths, "log_dir", lambda: tmp_path / "logs")
+    monkeypatch.setattr(rec.main.logging, "basicConfig", lambda **_: None)  # the suite's own handlers stay
+    with caplog.at_level("CRITICAL", logger="bounty_board.main"), pytest.raises(SystemExit) as stopped:
+        rec.run(monkeypatch, tmp_path)
+    assert stopped.value.code == 1 and rec.calls == []
+    assert "can't start: its data folder can't be used" in caplog.text and "Access is denied" in caplog.text
 
 
 def test_a_second_start_shows_the_first_window_and_stops(monkeypatch, tmp_path):
@@ -216,6 +241,53 @@ def test_a_failed_start_releases_the_lock_without_a_tray(monkeypatch, tmp_path):
     with pytest.raises(OSError):
         rec.run(monkeypatch, tmp_path)
     assert [c[0] for c in rec.calls][-1] == "release" and ("tray stop",) not in rec.calls
+
+
+@pytest.mark.regression
+def test_a_stop_signal_while_the_services_are_built_finds_no_window_and_stops_like_ctrl_c(monkeypatch, tmp_path):
+    """The handlers were set only after the build: a stop during a database upgrade ended the process on the
+    spot, the lock and the installer's mark still held."""
+    from bounty_board import __main__ as main
+
+    rec = _Recorder(monkeypatch)
+
+    def stopped_meanwhile(*a):
+        assert rec.quit_app() is False, "no window yet: the handler raises KeyboardInterrupt on this answer"
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(main.container, "build", stopped_meanwhile)
+    rec.run(monkeypatch, tmp_path)
+    assert [c[0] for c in rec.calls][-2:] == ["signals", "release"] and rec.running == ["hold", "release"]
+
+
+@pytest.mark.regression
+def test_a_logon_entry_the_registry_refuses_is_logged_and_the_app_still_starts(monkeypatch, tmp_path, caplog):
+    """A policy on the Run key made the sync raise OSError: a fatal error, no window and no tray."""
+    rec = _Recorder(monkeypatch)
+
+    def refused():
+        raise PermissionError(5, "Access is denied")
+
+    rec.services.start_at_logon.sync = refused
+    with caplog.at_level("ERROR", logger="bounty_board.main"):
+        started = rec.run(monkeypatch, tmp_path)
+    assert "window" in started and started[-3:] == STOPPED
+    assert "start-at-logon entry could not be brought in line" in caplog.text and "Access is denied" in caplog.text
+
+
+@pytest.mark.regression
+def test_a_step_that_fails_while_stopping_does_not_skip_the_rest(monkeypatch, tmp_path, caplog):
+    """A tray that raised on stop left the services open and both locks held."""
+    rec = _Recorder(monkeypatch)
+
+    def stuck(self):
+        raise RuntimeError("tray thread is gone")
+
+    monkeypatch.setattr(rec.main.TrayIcon, "stop", stuck)
+    with caplog.at_level("ERROR", logger="bounty_board.main"):
+        started = rec.run(monkeypatch, tmp_path)
+    assert started[-2:] == ["close", "release"] and rec.running == ["hold", "release"]
+    assert "stopping the tray failed" in caplog.text
 
 
 def test_the_sign_in_flag_only_runs_the_sign_in_window(monkeypatch, tmp_path):
@@ -375,3 +447,74 @@ def test_a_second_window_never_holds_the_running_mark(monkeypatch, tmp_path, fla
     with pytest.raises(SystemExit):
         rec.run(monkeypatch, tmp_path, flag)
     assert rec.running == []
+
+
+class _Box:
+    """Records the start-up error box instead of showing it; ``packaged`` makes the run look like the built app."""
+
+    def __init__(self, monkeypatch, packaged: bool = True) -> None:
+        from bounty_board import __main__ as main
+
+        self.shown: list[str] = []
+        monkeypatch.setattr(main.startup_error, "show", self.shown.append)
+        monkeypatch.setattr(main, "host_executable", lambda: Path("bounty-board.exe") if packaged else None)
+        monkeypatch.setattr(main, "system_locale_tag", lambda: "es_ES")
+
+
+def _failing_build(monkeypatch, error: Exception) -> None:
+    from bounty_board import __main__ as main
+
+    def broken(*a):
+        raise error
+
+    monkeypatch.setattr(main.container, "build", broken)
+
+
+@pytest.mark.regression
+def test_a_database_from_a_newer_version_is_said_in_a_box(monkeypatch, tmp_path):
+    """Going back to 0.18.0 after 0.19.0 upgraded the database ended the app without a word."""
+    from bounty_board import i18n
+    from bounty_board.adapters.sqlite.db import DatabaseTooNewError
+
+    box = _Box(monkeypatch)
+    rec = _Recorder(monkeypatch)
+    _failing_build(monkeypatch, DatabaseTooNewError({"0015"}))
+    try:
+        with pytest.raises(DatabaseTooNewError):
+            rec.run(monkeypatch, tmp_path)
+        assert box.shown == [i18n.t("startup.database_newer")] and "Bounty Board" in box.shown[0]
+        assert i18n.language() == "es", "before the settings are read, the system's language is used"
+    finally:
+        i18n.choose("en")
+
+
+def test_any_other_start_up_failure_names_the_log_folder(monkeypatch, tmp_path):
+    from bounty_board import __main__ as main
+    from bounty_board import i18n
+
+    box = _Box(monkeypatch)
+    rec = _Recorder(monkeypatch)
+    _failing_build(monkeypatch, OSError("database is locked"))
+    try:
+        with pytest.raises(OSError):
+            rec.run(monkeypatch, tmp_path)
+        assert box.shown == [i18n.t("startup.failed", log=str(main.paths.log_dir()))]
+    finally:
+        i18n.choose("en")
+
+
+def test_a_run_from_source_shows_no_box(monkeypatch, tmp_path):
+    box = _Box(monkeypatch, packaged=False)
+    rec = _Recorder(monkeypatch)
+    _failing_build(monkeypatch, OSError("database is locked"))
+    with pytest.raises(OSError):
+        rec.run(monkeypatch, tmp_path)
+    assert box.shown == []
+
+
+def test_a_failure_once_the_window_exists_shows_no_box(monkeypatch, tmp_path):
+    box = _Box(monkeypatch)
+    rec = _Recorder(monkeypatch, window=RuntimeError("no display"))
+    with pytest.raises(RuntimeError):
+        rec.run(monkeypatch, tmp_path)
+    assert box.shown == []

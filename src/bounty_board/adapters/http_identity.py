@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:10:29.176766
-Revised: 2026/11/13 14:04:24.518080
+Revised: 2026/11/15 00:17:35.078365
 
 How the app introduces itself (User-Agent) to the sites it fetches from, in one place.
 """

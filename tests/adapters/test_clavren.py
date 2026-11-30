@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:59.311762
-Revised: 2026/11/13 19:02:24.654460
+Revised: 2026/11/15 00:18:07.661108
 
 The Clavren adapters: Ed25519 tokens checked against the trusted keys, the licence file protected with the
 real Windows DPAPI, and the HTTPS API (through respx).
 """
 
 import json
+import os
 import sys
 
 import httpx
@@ -143,6 +144,20 @@ def test_a_failed_write_leaves_no_temporary_file_and_the_old_one_whole(tmp_path,
     assert store.load() == b"old"
 
 
+def test_the_licence_is_on_disk_before_it_replaces_the_old_one(tmp_path, monkeypatch):
+    """Without the flush a power cut after the swap could leave an empty licence file (and a lost device key)."""
+    order = []
+    real_fsync, real_replace = os.fsync, os.replace
+    monkeypatch.setattr(
+        "bounty_board.adapters.clavren.store.os.fsync", lambda fd: (order.append("fsync"), real_fsync(fd))[1]
+    )
+    monkeypatch.setattr(
+        "bounty_board.adapters.clavren.store.os.replace", lambda a, b: (order.append("replace"), real_replace(a, b))[1]
+    )
+    _reversing(tmp_path / "licence.dat").save(b"secret")
+    assert order == ["fsync", "replace"]
+
+
 def _fail(*_args):
     raise PermissionError("denied")
 
@@ -199,7 +214,8 @@ def test_a_server_not_over_https_is_refused(url):
 
 @pytest.mark.parametrize("url", ["http://localhost:8080", "http://127.0.0.1:8080/", "http://[::1]:8080"])
 def test_this_computer_may_be_plain_http(url):
-    HttpLicenceServer(httpx.Client(), url)
+    with httpx.Client() as client:
+        assert isinstance(HttpLicenceServer(client, url), HttpLicenceServer)  # not refused, unlike the hosts above
 
 
 @respx.mock

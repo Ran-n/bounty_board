@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 12:00:00.000000
-Revised: 2026/11/02 08:41:10.827419
+Revised: 2026/11/15 00:18:51.186306
 
 What the tabs leave open is remembered between runs (open histories, prizes and players on cards, expanded
 alerts, the picture picked on a product, the map's camera and open panel) and bounded to what still exists;
@@ -53,12 +53,12 @@ def test_open_prizes_players_and_history_on_the_tournaments_tab_are_remembered(f
     view.refresh()
     ids = sorted(v.id for v in view._views)
     view._toggle(view._expanded, ids[0])
-    view._toggle(view._prizes_open, ids[1])
-    view._show_players(ids[0], True)
+    view._panels.toggle_prizes(ids[1])
+    view._panels.show_players(ids[0], True)
     saved = services.settings.current.view.regionals
     assert (saved.expanded, saved.prizes_open, saved.players_open) == ([ids[0]], [ids[1]], [ids[0]])
     again = RegionalsView(fake_page, services)
-    assert (again._expanded, again._prizes_open, again._players_open) == ({ids[0]}, {ids[1]}, {ids[0]})
+    assert (again._expanded, again._panels.prizes, again._panels.players) == ({ids[0]}, {ids[1]}, {ids[0]})
 
 
 @pytest.mark.regression
@@ -67,7 +67,7 @@ def test_open_cards_of_tournaments_that_are_gone_are_dropped_when_saving(fake_pa
     view = RegionalsView(fake_page, services)
     view.refresh()
     real = view._views[0].id
-    view._prizes_open |= {real, 9999}
+    view._panels.prizes |= {real, 9999}
     _save(services, view)
     assert services.settings.current.view.regionals.prizes_open == [real]
 
@@ -76,7 +76,7 @@ def test_a_tab_not_read_yet_keeps_what_was_saved(fake_page, services, seeded):
     """Saving every tab's state while one was never opened this run must not empty it."""
     view = RegionalsView(fake_page, services)
     view.refresh()
-    view._prizes_open |= {view._views[0].id}
+    view._panels.prizes |= {view._views[0].id}
     _save(services, view)
     fresh = RegionalsView(fake_page, services)  # never refreshed
     _save(services, fresh)
@@ -195,7 +195,7 @@ def test_the_map_camera_and_open_panel_are_remembered(fake_page, services, place
     view.refresh()
     first_place = view._places[0]
     view._select(first_place[0].id)
-    view._toggle_prizes(first_place[0].id)
+    view._panels.toggle_prizes(first_place[0].id)
     zoom_map(view, 7.5, 41.0, -8.0)
     _save(services, view)
     saved = services.settings.current.view.map

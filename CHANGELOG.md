@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/10/04 15:29:19.674005 )
-[//]: # (+ Revised: 	2026/11/13 20:14:01.915512 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/10/04 15:29:19.674005
++ Revised: 	2026/11/30 12:36:03.488688
+-->
 
 # Changelog
 
@@ -11,6 +11,28 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added arming a player's chip on a store event that hasn't opened yet: the app enters them the second registration opens, by TCG+'s own clock, and an AUTO-ENTRY alert says how it went
+- Added automatic entry rules per player on the Players tab: a store and weekdays (a weekly habit, also set from a store event's details) or event types, armed as soon as matching events are listed
+- Added a check of Bounty Board's signature on every update before anything is downloaded: each release file now has a `.sig` (Ed25519 over its BLAKE3 checksum), and an update not signed with the release key is refused
+
+### Changed
+
+- Heroines Battle is a store event type of its own (it counted as "Other"); its alerts stay on if "Other" was ticked.
+- Changed prize pictures and event banners to enlarge in place when clicked (with ‹ › and *2 / 5* when a prize has several) instead of opening a zoomable viewer
+- Changed the date of birth field to typing only, with a hint showing the format, instead of a calendar
+
+### Fixed
+
+- Stopped offering a new version that has no signed build, which could never install
+- Fixed going back to an older version after a newer one upgraded the database ending without a word: from this version on, the older copy says to install the newest version
+- Fixed any failure before the window opens leaving the packaged app silent: a message box says it couldn't start and names the log folder
+
+### Security
+
+- Removed leaked personal data and a licence key from the repository history on every forge
 
 ## [0.18.0] - 2026-11-13
 

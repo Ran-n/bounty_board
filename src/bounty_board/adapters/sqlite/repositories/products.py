@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:27.993343
-Revised: 2026/10/10 00:12:52.221700
+Revised: 2026/11/15 00:17:37.784172
 
 Persistence for the official product list, its shop tags and change history.
 """
@@ -36,13 +36,15 @@ class SqlProductStore:
             self._s.add(row)
             self._s.flush()
             self._put_tags(row.id, product.tags)
+        stored_tags = self._tags() if diff.matched else {}
         for match in diff.matched:
             row = self._s.get_one(ProductRow, match.key)
             for name, value in _values(match.value).items():
                 setattr(row, name, value)
             row.last_seen = now
-            self._s.execute(delete(ProductTagRow).where(ProductTagRow.product_id == match.key))
-            self._put_tags(match.key, match.value.tags)
+            if stored_tags.get(match.key, ()) != _unique(match.value.tags):  # most products keep theirs
+                self._s.execute(delete(ProductTagRow).where(ProductTagRow.product_id == match.key))
+                self._put_tags(match.key, match.value.tags)
             self._s.add_all(
                 ProductChangeRow(product_id=match.key, field=c.field, old_value=c.old, new_value=c.new, detected_at=now)
                 for c in match.changes
@@ -88,8 +90,14 @@ class SqlProductStore:
         return {product_id: tuple(tags) for product_id, tags in found.items()}
 
     def _put_tags(self, product_id: int, tags: tuple[str, ...]) -> None:
-        unique = list(dict.fromkeys(tags))
-        self._s.add_all(ProductTagRow(product_id=product_id, position=i, tag=tag) for i, tag in enumerate(unique))
+        self._s.add_all(
+            ProductTagRow(product_id=product_id, position=i, tag=tag) for i, tag in enumerate(_unique(tags))
+        )
+
+
+def _unique(tags: tuple[str, ...]) -> tuple[str, ...]:
+    """The tags as stored: each once, in the order first met."""
+    return tuple(dict.fromkeys(tags))
 
 
 def _product(row: ProductRow, tags: tuple[str, ...]) -> Product:

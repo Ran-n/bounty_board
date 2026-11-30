@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 17:00:05.228500
-Revised: 2026/11/13 14:04:25.911406
+Revised: 2026/11/15 00:18:17.163209
 
 The composition root: ``build`` wires a working app on a fresh data folder
 (migrated database, settings file, the real adapters) without going online,
@@ -223,3 +223,38 @@ def test_closing_stops_an_update_download_before_the_http_client(built, monkeypa
 def test_updates_go_in_the_data_folder_and_install_only_from_a_built_app(built, tmp_path):
     installs = built.services.installs
     assert installs._dir == tmp_path / "updates" and not installs.supported  # the tests run from source
+
+
+@pytest.mark.regression
+def test_a_build_that_fails_lets_go_of_the_database_and_the_connections(tmp_path, monkeypatch):
+    """Both were opened before anything could fail and handed to nobody: a failed start left them open."""
+    closed = []
+    http = container.httpx.Client
+
+    class Client(http):
+        def close(self):
+            closed.append("http")
+            super().close()
+
+    def broken(engine):
+        monkeypatch.setattr(engine, "dispose", lambda: closed.append("database"), raising=False)
+        raise RuntimeError("migration failed")
+
+    monkeypatch.setattr(container.httpx, "Client", Client)
+    monkeypatch.setattr(container, "migrate", broken)
+    with pytest.raises(RuntimeError, match="migration failed"):
+        container.build(tmp_path, tmp_path / "bounty_board.db", tmp_path / "settings.json")
+    assert closed == ["http", "database"]
+
+
+@pytest.mark.regression
+def test_close_writes_out_the_settings_changed_last(tmp_path, monkeypatch):
+    """Used to be: settings were written on the caller's thread, so nothing was ever pending at shutdown. Now a change
+    may still be queued for the writer when the app quits; close writes it out before the database goes."""
+    import json
+
+    monkeypatch.setattr(container, "system_locale_tag", lambda: "en_GB")
+    result = container.build(tmp_path, tmp_path / "b.db", tmp_path / "settings.json")
+    result.services.settings.update(lambda s: setattr(s, "theme", "nord"))
+    result.close()
+    assert json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))["theme"] == "nord"

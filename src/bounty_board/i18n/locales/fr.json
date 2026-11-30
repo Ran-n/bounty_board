@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Chargement…",
     "yes": "oui",
     "no": "non",
     "close": "Fermer",
@@ -13,7 +14,11 @@
     "link_refused": "Ce lien n'a pas été ouvert : ce n'est pas une adresse web.",
     "copied": "{what} : copié",
     "copy_what": "Copier : {what_lower}",
-    "labelled": "{label} : {value}"
+    "labelled": "{label} : {value}",
+    "list_separator": ", ",
+    "sentence_separator": "; ",
+    "joined_last": "{head} et {last}",
+    "view_smaller": "Réduire"
   },
   "number": {
     "decimal_separator": ","
@@ -132,7 +137,8 @@
       "new_store_event": "NOUVEL ÉVÉNEMENT EN BOUTIQUE",
       "cancelled": "ANNULÉ",
       "changed": "MODIFIÉ",
-      "removed": "RETIRÉ"
+      "removed": "RETIRÉ",
+      "auto_entry": "INSCRIPTION AUTO"
     },
     "line": {
       "sold_at": "Vendu chez : {value}",
@@ -221,7 +227,9 @@
     "undated": "Date à confirmer"
   },
   "store": {
-    "free": "Gratuit"
+    "free": "Gratuit",
+    "enter_every": "Inscrire {name} ici chaque {day}",
+    "rule_added": "Règle ajoutée pour {name} : voir l'onglet Joueurs."
   },
   "store_kind": {
     "Other": "Autre"
@@ -250,7 +258,14 @@
       "birth_date": "Utilisez AAAA-MM-JJ, par ex. 2001-04-23",
       "future": "La date est dans le futur",
       "telegram_chat_id": "Un ID de chat ne contient que des chiffres (celui d'un groupe commence par -)"
-    }
+    },
+    "auto_rules": "Inscrire automatiquement",
+    "auto_add_rule": "Ajouter une règle",
+    "auto_favourites": "Boutiques favorites",
+    "auto_radius": "À moins de {km} km",
+    "auto_pick": "Choisissez au moins un jour et un type",
+    "auto_other_tip": "Programme aussi les types d'évènement que l'app ne connaît pas encore",
+    "auto_delete_rule": "Supprimer cette règle"
   },
   "tab": {
     "products": "Produits",
@@ -278,6 +293,10 @@
     "update_downloading": "Téléchargement… {percent} %",
     "update_downloading_mb": "Téléchargement… {mb} Mo",
     "update_restart": "Redémarrer pour mettre à jour"
+  },
+  "startup": {
+    "database_newer": "Vos données ont été ouvertes en dernier par une version plus récente de Bounty Board, que cette version ne sait pas lire. Installez la dernière version depuis la page des versions de Bounty Board pour les rouvrir.",
+    "failed": "Bounty Board n'a pas pu démarrer. La raison est dans le journal, dans {log}."
   },
   "badge": {
     "today": "AUJOURD'HUI",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "Ouvrir dans TCG+",
     "tcg_plus_tip": "Page de l'événement sur Bandai TCG+, où vous vous inscrivez",
     "website": "Site web"
+  },
+  "picture": {
+    "prize_of": "Image du lot : {name}",
+    "product_of": "Image du produit : {name}",
+    "banner_of": "Bannière de {name}",
+    "flag_of": "Drapeau de {name}"
   },
   "prizes": {
     "none": "Pas encore de liste de lots sur la page officielle.",
@@ -512,7 +537,6 @@
     "phone_country": "Pays du téléphone",
     "pick_from_list": "Choisir dans la liste",
     "pick_country": "Choisir le pays",
-    "pick_date": "Choisir dans un calendrier",
     "search_country": "Rechercher un pays ou un indicatif",
     "empty_field": "{field} est vide",
     "confirm_delete": "Supprimer {name} ?",
@@ -558,6 +582,8 @@
     "send_test": "Envoyer une notification de test",
     "empty": "Pas encore d'alertes.",
     "open_link": "Ouvrir le lien",
+    "show_details": "Afficher les détails",
+    "hide_details": "Masquer les détails",
     "marked_read": {"one": "{count} alerte marquée comme lue.", "other": "{count} alertes marquées comme lues."},
     "no_channel": "Enregistré, mais aucun canal n'est activé. Activez-en un dans Paramètres.",
     "player_number": "joueur #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} est à jour (vérifié {ago})",
       "out": "La version {version} est sortie",
       "out_skipped": "La version {version} est sortie (ignorée)",
+      "no_build": "La version {version} est sortie, mais n'a pas encore de version pour ce système",
       "skip": "Ignorer cette version",
       "unskip": "Ne plus ignorer",
       "notes": "Notes de version",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "le téléchargement n'a pas abouti. Vérifiez la connexion Internet et réessayez.",
         "damaged": "le téléchargement est endommagé (somme de contrôle différente). Réessayez.",
+        "unsigned": "cette mise à jour n'est pas signée par Bounty Board, elle n'a donc pas été installée.",
         "unsafe": "le téléchargement contient des fichiers qui sortiraient du dossier de l'app, il n'a donc pas été décompressé.",
         "no_exe": "le téléchargement ne contient pas bounty-board.exe.",
         "disk": "Windows a refusé d'enregistrer le téléchargement (plus de place, ou pas d'autorisation ici).",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} est déjà inscrit à {detail}, qui commence à moins de 2 heures de {store}, {when}. TCG+ n'accepte qu'une inscription par créneau : annulez d'abord celle-là.",
       "not_entered": "TCG+ n'a aucune inscription de {name} à {store}, {when} (déjà annulée, ou jamais faite).",
       "refused": "TCG+ a refusé {name} : {detail}",
-      "missing_answers": "Répondez à toutes les questions marquées * pour inscrire {name}."
-    }
+      "missing_answers": "Répondez à toutes les questions marquées * pour inscrire {name}.",
+      "arm_needs_answers": "Cet évènement pose des questions avant l'inscription ; inscrivez {name} à la main à l'ouverture."
+    },
+    "arm_tip": "Inscrire {name} dès l'ouverture des inscriptions ({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "Programmé : {name} est inscrit le {when}. Cliquez pour annuler.",
+    "auto_signed_out": "{name} : non inscrit, ce joueur n'est pas connecté à TCG+.",
+    "auto_late": "En retard : l'app ne tournait pas à l'ouverture des inscriptions.",
+    "auto_entered": "{name} : inscrit.",
+    "auto_waitlisted": "{name} : sur liste d'attente.",
+    "auto_dropped_started": "{name} : non inscrit, l'évènement a commencé.",
+    "auto_dropped_too_late": "{name} : non inscrit, les inscriptions ont ouvert il y a plus d'un jour, app fermée.",
+    "auto_dropped_removed": "{name} : non inscrit, la boutique a retiré l'évènement de TCG+.",
+    "auto_dropped_cancelled": "{name} : non inscrit, la boutique a annulé l'évènement."
   },
   "failure": {
     "source": {

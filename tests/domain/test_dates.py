@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:17.458383
-Revised: 2026/11/02 08:41:09.305301
+Revised: 2026/11/15 00:18:22.461879
 """
 
 import datetime as dt
@@ -92,6 +92,20 @@ def test_never_raises_on_arbitrary_text(text):
     ],
 )
 def test_parse_period_reads_event_page_periods(text, start, end):
+    assert parse_period(text) == Period(start, end)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("text", "start", "end"),
+    [
+        ("2026 September – October", dt.date(2026, 9, 1), dt.date(2026, 10, 31)),
+        ("2027: January", dt.date(2027, 1, 1), dt.date(2027, 1, 31)),
+        ("March 2026 – May", dt.date(2026, 3, 1), dt.date(2026, 5, 31)),
+    ],
+)
+def test_a_month_with_no_year_after_it_takes_the_last_one_before_it(text, start, end):
+    """A period written year first read as undated, so its page was never reported as ended."""
     assert parse_period(text) == Period(start, end)
 
 

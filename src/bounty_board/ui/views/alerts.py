@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.988686
-Revised: 2026/11/02 08:41:03.509036
+Revised: 2026/11/21 18:34:23.787432
 
 Alerts tab: the notification log, with per-channel delivery results. Each
 entry expands in place to show the full text.
 """
+
+from dataclasses import dataclass
 
 import flet as ft
 
@@ -19,6 +21,7 @@ from bounty_board.i18n import t, tn
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui, unexpected_text
 from bounty_board.ui.formatting import channel_label, local_stamp, player_names, relative_time, remembered
+from bounty_board.ui.loader import ViewLoader
 from bounty_board.ui.views.test_result import show_test_result
 
 ICONS = {
@@ -37,6 +40,7 @@ ICONS = {
     AlertKind.STORE_EVENT_REMOVED: (ft.Icons.EVENT_BUSY_OUTLINED, "removed"),
     AlertKind.STORE_REMINDER: (ft.Icons.ALARM, "soon"),
     AlertKind.STORE_REGISTRATION_OPENING: (ft.Icons.HOW_TO_REG_OUTLINED, "info"),
+    AlertKind.AUTO_ENTRY: (ft.Icons.ALARM_ON, "new"),
     AlertKind.NEW_PRODUCT: (ft.Icons.NEW_RELEASES_OUTLINED, "new"),
     AlertKind.PRODUCT_CHANGED: (ft.Icons.EDIT_OUTLINED, "changed"),
     AlertKind.PRODUCT_RELEASE_SOON: (ft.Icons.ALARM, "soon"),
@@ -45,6 +49,15 @@ ICONS = {
 """Icon and colour of each kind; the summary, the test and kinds from a newer version get ``DEFAULT_ICON``."""
 DEFAULT_ICON = (ft.Icons.NOTIFICATIONS_OUTLINED, None)
 TEST_THREAD = "bounty-board-alerts-test"
+MARK_THREAD = "bounty-board-alerts-read"
+
+
+@dataclass(frozen=True)
+class _Log:
+    """The notification log as read from the database, with who each player ID in a delivery is."""
+
+    records: list[NotificationRecord]
+    names: dict[int, str]
 
 
 class AlertsView:
@@ -56,18 +69,32 @@ class AlertsView:
         self._names: dict[int, str] = {}
         """Who each player ID in a delivery is, read with the log."""
         self._open = set(services.settings.current.view.alerts.open)
-        self._loaded = False
-        """Whether the log was read: until then the expanded entries saved last time are kept as they were."""
-        self._list = ft.ListView(expand=True, spacing=8, padding=ft.Padding.only(right=12, bottom=20))
+        self._marking = False
+        """Mark-all-read is being written: its button stays dimmed until it is."""
+        self._loader = ViewLoader(page, "the alerts", self._read, self._show)
+        self._list = ft.ListView(
+            expand=True, spacing=8, padding=ft.Padding.only(right=12, bottom=20), controls=[tk.loading_state()]
+        )
         self._mark_read = ft.TextButton(t("alerts.mark_all_read"), icon=ft.Icons.DONE_ALL, on_click=self._mark_all_read)
         self._test = ft.TextButton(t("alerts.send_test"), icon=ft.Icons.SEND, on_click=self._send_test)
         self.control = ft.Column([ft.Row([self._mark_read, self._test]), self._list], expand=True, spacing=8)
 
     def refresh(self) -> None:
-        self._records = self._s.board.notifications()
-        self._names = player_names(self._s.players.all())
-        self._loaded = True
-        self._mark_read.disabled = all(r.read for r in self._records)
+        """Read the log again on a worker; the entries on screen stay until it arrives."""
+        self._loader.request(None)
+
+    def _read(self, _: None) -> _Log:
+        return _Log(self._s.board.notifications(), player_names(self._s.players.all()))
+
+    def _show(self, log: _Log) -> None:
+        self._records, self._names = log.records, log.names
+        self._render()
+        self._page.update()
+
+    def _render(self) -> None:
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
+        self._mark_read.disabled = self._marking or all(r.read for r in self._records)
         if not self._records:
             self._list.controls = [tk.empty_state(t("alerts.empty"), ft.Icons.NOTIFICATIONS_NONE)]
             return
@@ -76,10 +103,11 @@ class AlertsView:
 
     def save_into(self, s: Settings) -> None:
         """Copy the expanded entries into ``s`` (they are restored on the next start)."""
-        s.view.alerts.open = remembered(self._open, [r.id for r in self._records] if self._loaded else None)
+        s.view.alerts.open = remembered(self._open, [r.id for r in self._records] if self._loader.loaded else None)
 
     def _entry(self, r: NotificationRecord, now) -> ft.Container:
-        icon, role = ICONS.get(_kind(r.kind), DEFAULT_ICON)
+        kind = _kind(r.kind)
+        icon, role = ICONS.get(kind, DEFAULT_ICON) if kind is not None else DEFAULT_ICON
         expanded = r.id in self._open
         header = ft.Row(
             [
@@ -87,6 +115,11 @@ class AlertsView:
                 ft.Text(r.title, weight=ft.FontWeight.W_600 if not r.read else None, expand=True),
                 *[_delivery_chip(d.channel, d.ok, d.error, self._names) for d in r.deliveries],
                 ft.Text(relative_time(r.created_at, now), size=12, color=tk.MUTED, tooltip=local_stamp(r.created_at)),
+                ft.IconButton(
+                    ft.Icons.EXPAND_LESS if expanded else ft.Icons.EXPAND_MORE,
+                    tooltip=t("alerts.hide_details" if expanded else "alerts.show_details"),
+                    on_click=lambda _, rid=r.id: self._toggle(rid),
+                ),
             ],
             spacing=8,
         )
@@ -113,16 +146,28 @@ class AlertsView:
     def _toggle(self, notification_id: int) -> None:
         self._open ^= {notification_id}
         tk.save_settings(self._page, self._s.settings, self.save_into)
-        self.refresh()
+        self._render()
         self._page.update()
 
     def _mark_all_read(self, _) -> None:
-        count = self._s.board.mark_all_read()
-        self.refresh()
-        if self._on_read:
-            self._on_read()
-        tk.show_message(self._page, tn("alerts.marked_read", count))
+        """Mark every alert read on a worker (the button is dimmed meanwhile); then say how many, and read again."""
+        self._marking = True
+        self._mark_read.disabled = True
         self._page.update()
+        run_off_ui(self._page, MARK_THREAD, self._s.board.mark_all_read, self._marked)
+
+    def _marked(self, count: int | None, error: Exception | None) -> None:
+        self._marking = False
+        if error is not None:
+            tk.show_message(self._page, unexpected_text(error), error=True)
+        else:
+            assert count is not None  # run_off_ui gives the count when there is no error
+            tk.show_message(self._page, tn("alerts.marked_read", count))
+            if self._on_read:
+                self._on_read()
+        self._render()
+        self._page.update()
+        self.refresh()
 
     def _send_test(self, _) -> None:
         """Send the test away from the UI (SMTP and Telegram can take a while); the button is dimmed meanwhile."""

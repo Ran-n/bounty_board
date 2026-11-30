@@ -1,20 +1,24 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/10/09 15:08:55.992964 )
-[//]: # (+ Revised: 	2026/11/13 14:23:56.152644 )
+[//]: # (+ Revised: 	2026/11/23 09:48:13.686905 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
 
-The backlog. Each item is self-contained: reading it alone is enough to
+The planned work. Each item is self-contained: reading it alone is enough to
 implement it fully, without asking anything. Work top to bottom unless an item
-says otherwise.
+says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
-Next item number: 22
+| To do | Backlog |
+|:-----:|:-------:|
+| **1** | **0** |
+
+Next item number: 55
 
 ## Index
 
-(none yet)
+- [53. Fix the changelog's heading dashes and trailing periods](#53-fix-the-changelogs-heading-dashes-and-trailing-periods)
 
 ## Adding an item
 
@@ -29,8 +33,11 @@ Next item number: 22
 - Numbers ascend in file order. Deleting leaves a gap; when adding at the top
   or moving an item breaks the order, renumber every item in file order (from
   the lowest number in use) and update every reference to them.
-- Keep the Index in file order: one `<n>. [title](#anchor)` line per item;
+- Keep the Index in file order: one `- [<n>. title](#anchor)` line per item;
   update it whenever an item is added, retitled, moved or deleted.
+- Keep the count table above the Index equal to the items here and in
+  `BACKLOG.md`, in both files; update it whenever an item is added, deleted,
+  promoted or parked.
 - Screenshots go in `docs/todo/<n>-<slug>.png`, linked from the item.
 - Split anything bigger than one sitting into items that ship alone.
 
@@ -46,7 +53,7 @@ Next item number: 22
 7. Update the listed docs; write the changelog line when committing.
 8. Tick every Done when line, with evidence.
 9. Delete the item, its Index line and its screenshots; add follow-up work as
-   new items.
+   new items (here if it's planned, in `BACKLOG.md` if not).
 
 ## Template
 
@@ -76,3 +83,34 @@ Next item number: 22
 ```
 
 ---
+
+## 53. Fix the changelog's heading dashes and trailing periods
+
+**Why:** `~/.claude/memory/feedback_changelog.md`: version headings are `## [x.y.z] — YYYY-MM-DD` (em dash) and
+bullets have no trailing period. `CHANGELOG.md` uses a hyphen in every version heading (for example `## [0.18.0] -
+2026-11-13`, line 28), and the Unreleased "Changed" bullet "Heroines Battle is a store event type of its own …; its
+alerts stay on if "Other" was ticked." ends with a period and isn't phrased like the others ("Changed …").
+**Goal:** every heading uses the em dash and no bullet ends with a period.
+
+### Behaviour
+- Text otherwise unchanged; links to anchors elsewhere (none expected) still work.
+
+### Out of scope
+- Rewriting old entries' content.
+
+### Implementation
+1. Replace ` - 20` with ` — 20` in `## [` heading lines only.
+2. Fix the Heroines Battle bullet: "Changed Heroines Battle to a store event type of its own (it counted as "Other");
+   its alerts stay on if "Other" was ticked".
+3. `tests/test_changelog.py` (new): headings match `^## \[(Unreleased|\d+\.\d+\.\d+)\]( — \d{4}-\d{2}-\d{2})?$`, no
+   bullet ends with `.`.
+
+### Tests
+- The new changelog test.
+
+### Docs
+- This is docs. Changelog: none.
+
+### Done when
+- [ ] The changelog test passes.
+

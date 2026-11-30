@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.151272
-Revised: 2026/11/13 14:04:25.184138
+Revised: 2026/11/15 00:17:49.472786
 
 The block each run's log starts with: which build, Python, Flet and Windows
 wrote it, where its data lives, and at what level. It is what makes a log

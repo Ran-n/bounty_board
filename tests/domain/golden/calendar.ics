@@ -1,0 +1,26 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//bounty_board//events//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:regional-1@bounty_board
+DTSTAMP:20261004T120000Z
+DTSTART;VALUE=DATE:20261128
+DTEND;VALUE=DATE:20261130
+SUMMARY:Regional - Elx\, Spain
+LOCATION:IFA\, N-340\, Elx\, Spain
+DESCRIPTION:Organizer: Victory Road\nRegistration: https://x.test
+URL:https://x.test
+END:VEVENT
+BEGIN:VEVENT
+UID:regional-2@bounty_board
+DTSTAMP:20261004T120000Z
+DTSTART;VALUE=DATE:20270109
+DTEND;VALUE=DATE:20270110
+SUMMARY:Treasure Cup - Alfândega do Porto\; Centro de Congressos\, Porto\,
+  Portugal (second weekend)
+LOCATION:Rua Nova da Alfândega\, 4050-430 Porto
+DESCRIPTION:
+URL:https://x.test/a%20b
+END:VEVENT
+END:VCALENDAR

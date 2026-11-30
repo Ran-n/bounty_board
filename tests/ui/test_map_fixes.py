@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:22.974634
-Revised: 2026/11/02 08:41:15.354389
+Revised: 2026/11/15 02:47:42.994003
 
 Map tab: camera and label clipping, venues that zooming cannot pull apart, remembered
 panels, home picking, tile errors and re-laying pins without re-reading the data.
@@ -17,7 +17,7 @@ import pytest
 
 from bounty_board.domain.geo import Coordinates, Place
 from bounty_board.ui import themes
-from bounty_board.ui.views.map import FOCUS_ZOOM, MAX_ZOOM, MapView
+from bounty_board.ui.views.map import FOCUS_ZOOM, MAX_ZOOM, MapView, _located
 from bounty_board.ui.views.map_clusters import project, unproject
 from tests.ui.conftest import texts, walk, zoom_map
 
@@ -165,8 +165,8 @@ def test_open_panels_of_a_region_hidden_by_a_chip_are_still_remembered(fake_page
     view = MapView(fake_page, services)
     view.refresh()
     sydney = regional_id(services, "Sydney")
-    view._prizes_open.add(sydney)
-    view._players_open.add(sydney)
+    view._panels.prizes.add(sydney)
+    view._panels.players.add(sydney)
     chip(view, "Oceania").on_select(None)
     saved = services.settings.current.view.map
     assert saved.regions == ["Europe"]
@@ -176,7 +176,7 @@ def test_open_panels_of_a_region_hidden_by_a_chip_are_still_remembered(fake_page
 def test_open_panels_of_deleted_regionals_are_dropped(fake_page, services, seeded):
     view = MapView(fake_page, services)
     view.refresh()
-    view._prizes_open.add(999_999)
+    view._panels.prizes.add(999_999)
     services.settings.update(view.save_into)
     assert 999_999 not in services.settings.current.view.map.prizes_open
 
@@ -370,3 +370,9 @@ def test_rebuilt_entries_keep_their_tokens_and_a_repeated_key_in_one_build_share
     doubled = view._entries()
     assert len(doubled) == len(rebuilt) + 1
     assert doubled[places].key == doubled[0].key and view._token_count == spent
+
+
+def test_a_venue_without_coordinates_is_refused_by_the_map():
+    with pytest.raises(ValueError, match="without coordinates"):
+        _located(None)
+    assert _located(Coordinates(41.0, -8.0)) == Coordinates(41.0, -8.0)

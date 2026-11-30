@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.914174
-Revised: 2026/11/13 14:04:28.069193
+Revised: 2026/11/23 08:01:44.454686
 
-The new-version notice: Settings → Updates in each state (not checked, up to date, out, skipped, failed,
-checking), its buttons (Check now, Release notes, Skip this version, Don't skip) and the header's notice that
-opens Settings at Updates; in the packaged app Install, its progress, Restart to update and why an install
-failed, in the section and the header alike; and what the first start after an update says.
+The new-version notice: Settings → Updates in each state (not checked, up to date, out, out with no signed
+build, skipped, failed, checking), its buttons (Check now, Release notes, Skip this version, Don't skip) and the
+header's notice that opens Settings at Updates; in the packaged app Install, its progress, Restart to update and
+why an install failed, in the section and the header alike; and what the first start after an update says.
 """
 
 import asyncio
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from bounty_board import i18n
 from bounty_board.application.ports.updates import ReleaseFeedError, ReleaseFeedLayoutError, UpdateError, UpdateProblem
 from bounty_board.application.updates import MB, InstallPhase, InstallState
 from bounty_board.domain.preferences import Settings
@@ -86,6 +87,16 @@ def test_a_skipped_version_says_so_and_offers_dont_skip(fake_page, services, set
     section = _section(fake_page, services)
     assert _result(section).value == "Version 99.0.0 is out (skipped)"
     assert list(_buttons(section.control)) == ["Check now", "Release notes", "Don't skip"]
+
+
+def test_an_unsigned_new_version_says_no_build_yet_with_only_release_notes(fake_page, services, release_feed):
+    release_feed.result = release("99.0.0", signed=False)
+    services.updates.check()
+    section = _section(fake_page, services)
+    assert _result(section).value == "Version 99.0.0 is out, but has no build for this system yet"
+    assert _result(section).color == tk.MUTED
+    assert list(_buttons(section.control)) == ["Check now", "Release notes"]
+    assert not section._primary.visible
 
 
 @pytest.mark.parametrize(
@@ -238,6 +249,14 @@ def test_a_skipped_version_leaves_the_header(fake_page, services, settings):
     assert not shell._update.visible
 
 
+def test_an_unsigned_new_version_leaves_the_header_empty(fake_page, services, release_feed):
+    release_feed.result = release("99.0.0", signed=False)
+    shell = Shell(fake_page, services)
+    services.updates.check()
+    shell.refresh_status()
+    assert not shell._update.visible
+
+
 def test_clicking_the_notice_opens_settings_scrolled_to_updates(fake_page, services, settings):
     shell = Shell(fake_page, services)
     shell.start()
@@ -358,6 +377,7 @@ def test_without_a_size_the_download_counts_megabytes(fake_page, services, packa
         (UpdateProblem.DAMAGED, "the download is damaged (checksum mismatch). Try again."),
         (UpdateProblem.NO_EXE, "the download doesn't contain bounty-board.exe."),
         (UpdateProblem.UNREACHABLE, "the download didn't come through."),
+        (UpdateProblem.UNSIGNED, "this update isn't signed by Bounty Board, so it wasn't installed."),
     ],
 )
 def test_a_failed_install_says_why_and_offers_install_again(fake_page, services, packaged, problem, words):
@@ -387,6 +407,18 @@ def test_a_download_stopped_by_quitting_shows_no_error(fake_page, services, pack
 def test_every_problem_has_words_in_every_language(services):
     for problem in UpdateProblem:
         assert problem_text(InstallState(InstallPhase.FAILED, "1.0.0", problem=problem))
+
+
+@pytest.mark.parametrize(
+    ("code", "words"),
+    [
+        ("en", "this update isn't signed by Bounty Board, so it wasn't installed."),
+        ("de", "dieses Update ist nicht von Bounty Board signiert, deshalb wurde es nicht installiert."),
+    ],
+)
+def test_an_unsigned_update_is_refused_in_words_the_user_reads(code, words):
+    i18n.choose(code)
+    assert problem_text(InstallState(InstallPhase.FAILED, "99.0.0", problem=UpdateProblem.UNSIGNED)) == words
 
 
 def test_restart_to_update_starts_the_helper_then_quits(fake_page, services, packaged):

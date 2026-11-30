@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:55:35.978346
-Revised: 2026/11/13 14:04:24.673231
+Revised: 2026/11/15 00:17:40.392890
 
 The app built by ``flet build windows``: a Flutter ``bounty-board.exe`` that runs
 the bundled Python (3.12) in its own process, with no package metadata and no

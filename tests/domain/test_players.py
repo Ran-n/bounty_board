@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 11:15:04.021694
-Revised: 2026/11/02 08:41:09.635423
+Revised: 2026/11/15 02:47:42.676224
 
 Player details and their validation.
 """
@@ -27,6 +27,12 @@ def test_names():
 def test_display_name_falls_back_to_the_username():
     assert Player(username="ana_lago").display_name == "ana_lago"
     assert Player(first_name="Ana", username="ana_lago").display_name == "Ana"
+
+
+def test_stored_id_is_the_id_once_saved_and_refuses_an_unsaved_player():
+    assert Player(id=7).stored_id == 7
+    with pytest.raises(ValueError, match="no stored id"):
+        _ = Player(first_name="Ana").stored_id
 
 
 def test_cleaned_strips_every_text_field_and_keeps_the_id():

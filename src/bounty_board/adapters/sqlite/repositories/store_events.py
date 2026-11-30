@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:25.826168
-Revised: 2026/11/02 08:40:59.019528
+Revised: 2026/11/15 00:17:38.092129
 
 Persistence for store events (Bandai TCG+), their stores and change history.
 """
@@ -36,7 +36,8 @@ class SqlStoreEventStore:
         return {e.id: StoredStoreEvent(_event(e, s), e.removed_at is not None) for e, s in rows}
 
     def apply_diff(self, diff: Diff[int, StoreEvent], now: dt.datetime) -> None:
-        for event in [*diff.added, *(m.value for m in diff.matched)]:
+        stores = {event.store_id: event for event in [*diff.added, *(m.value for m in diff.matched)]}
+        for event in stores.values():  # a store runs many events: one write each, with its newest name and link
             self._s.merge(StoreRow(id=event.store_id, name=event.store_name, link=event.store_link))
         self._s.flush()
         for event in diff.added:
@@ -94,8 +95,6 @@ class SqlStoreEventStore:
 
 def _event(row: StoreEventRow, store: StoreRow) -> StoreEvent:
     zone = _zone(row.timezone)
-    has_place = row.latitude is not None and row.longitude is not None
-    has_fee = row.fee_minor is not None and row.fee_currency is not None
     return StoreEvent(
         id=row.id,
         store_id=store.id,
@@ -103,8 +102,12 @@ def _event(row: StoreEventRow, store: StoreRow) -> StoreEvent:
         series=row.series,
         starts_at=row.starts_at.astimezone(zone),
         address=row.address,
-        coordinates=Coordinates(row.latitude, row.longitude) if has_place else None,
-        entry_fee=Money(row.fee_minor, row.fee_currency) if has_fee else None,
+        coordinates=Coordinates(row.latitude, row.longitude)
+        if row.latitude is not None and row.longitude is not None
+        else None,
+        entry_fee=Money(row.fee_minor, row.fee_currency)
+        if row.fee_minor is not None and row.fee_currency is not None
+        else None,
         capacity=row.capacity,
         lottery=row.lottery,
         registration_opens_at=row.registration_opens_at,

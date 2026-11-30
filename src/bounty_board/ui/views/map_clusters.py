@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 12:53:42.921078
-Revised: 2026/11/02 08:41:03.837490
+Revised: 2026/11/15 02:47:42.207463
 
 Where map pins go and which labels fit, in Web Mercator pixels.
 
@@ -16,7 +16,7 @@ placed; the rest are left off, so every venue stays on the map as its dot.
 
 import math
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import product
 from typing import Literal
@@ -88,8 +88,13 @@ def place_labels(
     for spot, (x, y), size in zip(spots, points, sizes, strict=True):
         near, far = size / 2 + gap, size / 2 + gap + spot.width
         top, bottom = y - spot.height / 2, y + spot.height / 2
-        boxes = {"right": (x + near, top, x + far, bottom), "left": (x - far, top, x - near, bottom)}
-        free = (s for s, box in boxes.items() if (view is None or _inside(box, view)) and not taken.overlaps(box))
+        boxes: dict[Side, Box] = {
+            "right": (x + near, top, x + far, bottom),
+            "left": (x - far, top, x - near, bottom),
+        }
+        free: Iterator[Side] = (
+            s for s, box in boxes.items() if (view is None or _inside(box, view)) and not taken.overlaps(box)
+        )
         side = next(free, None) if spot.width > 0 else None
         if side is not None:
             taken.add(boxes[side])

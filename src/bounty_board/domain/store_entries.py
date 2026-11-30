@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:07:48.679153
-Revised: 2026/10/28 09:30:05.124996
+Revised: 2026/11/21 19:17:20.614964
 
 Entering store events on Bandai TCG+ with the user's own account.
 
@@ -23,6 +23,9 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+
+CLASH_WINDOW = dt.timedelta(hours=2)
+"""How close two events' starts are when TCG+ takes only one of them (its ``EVEventAppliedUser002``)."""
 
 
 class EntryOutcome(StrEnum):
@@ -55,6 +58,8 @@ class EntryOutcome(StrEnum):
     """A cancel found no entry on TCG+ (cancelled elsewhere already, or never made)."""
     REFUSED = "refused"
     """TCG+ said no; ``EntryResult.detail`` says why, in TCG+'s own words."""
+    ARM_NEEDS_ANSWERS = "arm_needs_answers"
+    """Not armed: the event asks a questionnaire, and answers are never kept to send at the opening."""
 
     @property
     def entered(self) -> bool:

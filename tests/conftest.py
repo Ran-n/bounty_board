@@ -2,27 +2,30 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:30.189870
-Revised: 2026/11/01 17:05:22.277650
+Revised: 2026/11/15 00:18:18.569032
 
 Shared fixtures: a real migrated SQLite database per test, fakes for every
 other port, the saved HTML pages of the official site, and ``wired``: the
 use cases connected to all of those.
 """
 
+import atexit
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 # Nothing in the suite may touch the real app data folder.
 os.environ["BOUNTY_BOARD_HOME"] = tempfile.mkdtemp(prefix="bounty-board-tests-")
+atexit.register(shutil.rmtree, os.environ["BOUNTY_BOARD_HOME"], ignore_errors=True)  # one folder per run otherwise
 
 import pytest  # noqa: E402
 
 from bounty_board import i18n  # noqa: E402
 from bounty_board.adapters.sqlite.db import make_engine, migrate  # noqa: E402
 from bounty_board.adapters.sqlite.unit_of_work import SqlUnitOfWorkFactory  # noqa: E402
-from bounty_board.application.alert_pictures import AlertPictures
+from bounty_board.application.alert_pictures import AlertPictures  # noqa: E402
 from bounty_board.application.board import Board  # noqa: E402
 from bounty_board.application.check_site import CheckSite  # noqa: E402
 from bounty_board.application.dispatch import Dispatcher  # noqa: E402

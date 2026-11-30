@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/27 19:06:20.527448
-Revised: 2026/11/02 08:41:08.004615
+Revised: 2026/11/21 18:34:27.307078
 
 PlayerAlerts through the Dispatcher: each player gets, at their own address,
 the alerts about the tournaments they're going to and the store events they're
@@ -308,3 +308,14 @@ def test_a_recipient_whose_send_itself_raises_is_a_failed_delivery_and_the_other
     [record] = [r for r in caplog.records if r.name == "bounty_board.application.player_alerts"]
     assert record.levelno == logging.ERROR and record.exc_info and "recipient bug" in str(record.exc_info[1])
     assert "ana@x.test" not in caplog.text
+
+
+def test_an_automatic_entry_result_reaches_only_the_players_it_names(wired, players, settings):
+    settings.update(lambda s: setattr(s, "home", HOME))
+    wired.store_source.returns(store_event(5))
+    wired.stores.update()
+    named = _player(players, chat="77")
+    _player(players, chat="88")  # not armed for it
+    wired.dispatcher.dispatch([alerts.auto_entry(store_event(5), ["Alba: entered."], [named.id])])
+    [(address, message)] = wired.player_telegram.sent_to
+    assert address == "77" and "AUTO-ENTRY" in message.headlines[0]

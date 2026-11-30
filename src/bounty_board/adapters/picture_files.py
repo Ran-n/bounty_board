@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 12:50:18.826269
-Revised: 2026/11/02 08:40:58.582791
+Revised: 2026/11/15 00:17:36.457957
 
 ``PictureFiles`` on disk (one folder per kind of picture): one file per picture URL, named by the URL's BLAKE3
 hash plus the URL's extension, written atomically (temp file, then rename).
@@ -20,7 +20,7 @@ import httpx
 from blake3 import blake3
 from PIL import Image
 
-from bounty_board.adapters.http_errors import one_line
+from bounty_board.adapters.http_errors import one_line, safe_url
 from bounty_board.adapters.http_identity import USER_AGENT
 from bounty_board.application.ports.pictures import PictureError
 
@@ -51,11 +51,12 @@ class HttpPictureFiles:
         return self.path_for(url).is_file()
 
     def download(self, url: str) -> None:
+        shown = safe_url(url)
         try:
             content = fetch_picture(self._client, url, self._timeout)
         except PictureError as ex:
-            logger.warning("%s %s unavailable: %s", self._kind, url, ex)
-            raise PictureError(f"{url}: {ex}") from ex
+            logger.warning("%s %s unavailable: %s", self._kind, shown, ex)
+            raise PictureError(f"{shown}: {ex}") from ex
         target = self.path_for(url)
         partial: Path | None = None
         try:
@@ -68,11 +69,11 @@ class HttpPictureFiles:
                 f.write(content)
             partial.replace(target)
         except OSError as ex:
-            logger.error("saving %s %s to %s failed: %s", self._kind, url, target, ex)
+            logger.error("saving %s %s to %s failed: %s", self._kind, shown, target, ex)
             if partial is not None:
                 partial.unlink(missing_ok=True)
-            raise PictureError(f"{url}: {ex}") from ex
-        logger.debug("saved %s %s (%d bytes)", self._kind, url, len(content))
+            raise PictureError(f"{shown}: {ex}") from ex
+        logger.debug("saved %s %s (%d bytes)", self._kind, shown, len(content))
 
     def local_path(self, url: str) -> str | None:
         path = self.path_for(url)

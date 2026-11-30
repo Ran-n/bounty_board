@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.659005
-Revised: 2026/11/02 08:41:01.323216
+Revised: 2026/11/15 00:17:47.362355
 
 Use case: alerts that depend on the clock rather than on site changes.
 
@@ -102,7 +102,7 @@ class TimedAlerts:
         if settings.alerts.registration_opening and regional.registration_note:
             opens = parse_registration_opening(regional.registration_note, span.start if span else None, today)
             lead = dt.timedelta(minutes=settings.registration_lead_minutes)
-            if opening_pending(
+            if opens is not None and opening_pending(
                 opens,
                 lead,
                 now,

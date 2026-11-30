@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Caricamento…",
     "yes": "sì",
     "no": "no",
     "close": "Chiudi",
@@ -13,7 +14,11 @@
     "link_refused": "Il link non è stato aperto: non è un indirizzo web.",
     "copied": "{what}: copiato",
     "copy_what": "Copia {what_lower}",
-    "labelled": "{label}: {value}"
+    "labelled": "{label}: {value}",
+    "list_separator": ", ",
+    "sentence_separator": "; ",
+    "joined_last": "{head} e {last}",
+    "view_smaller": "Mostra più piccola"
   },
   "number": {
     "decimal_separator": ","
@@ -132,7 +137,8 @@
       "new_store_event": "NUOVO EVENTO IN NEGOZIO",
       "cancelled": "ANNULLATO",
       "changed": "MODIFICATO",
-      "removed": "RIMOSSO"
+      "removed": "RIMOSSO",
+      "auto_entry": "ISCRIZIONE AUTOMATICA"
     },
     "line": {
       "sold_at": "In vendita presso: {value}",
@@ -221,7 +227,9 @@
     "undated": "Data da definire"
   },
   "store": {
-    "free": "Gratis"
+    "free": "Gratis",
+    "enter_every": "Iscrivi {name} qui ogni {day}",
+    "rule_added": "Regola aggiunta per {name}: vedi la scheda Giocatori."
   },
   "store_kind": {
     "Other": "Altro"
@@ -250,7 +258,14 @@
       "birth_date": "Usa AAAA-MM-GG, ad es. 2001-04-23",
       "future": "La data è nel futuro",
       "telegram_chat_id": "Un ID chat contiene solo cifre (quello di un gruppo inizia con -)"
-    }
+    },
+    "auto_rules": "Iscrivi automaticamente",
+    "auto_add_rule": "Aggiungi regola",
+    "auto_favourites": "Negozi preferiti",
+    "auto_radius": "Entro {km} km",
+    "auto_pick": "Scegli almeno un giorno e un tipo",
+    "auto_other_tip": "Programma anche i tipi di evento che l'app non conosce ancora",
+    "auto_delete_rule": "Elimina questa regola"
   },
   "tab": {
     "products": "Prodotti",
@@ -278,6 +293,10 @@
     "update_downloading": "Download… {percent}%",
     "update_downloading_mb": "Download… {mb} MB",
     "update_restart": "Riavvia per aggiornare"
+  },
+  "startup": {
+    "database_newer": "I tuoi dati sono stati aperti l'ultima volta da una versione più recente di Bounty Board, che questa versione non sa leggere. Installa la versione più recente dalla pagina delle versioni di Bounty Board per riaprirli.",
+    "failed": "Bounty Board non è riuscito ad avviarsi. Il motivo è nel registro, in {log}."
   },
   "badge": {
     "today": "OGGI",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "Apri in TCG+",
     "tcg_plus_tip": "Pagina dell'evento su Bandai TCG+, dove ti iscrivi",
     "website": "Sito web"
+  },
+  "picture": {
+    "prize_of": "Immagine del premio di {name}",
+    "product_of": "Immagine del prodotto {name}",
+    "banner_of": "Banner di {name}",
+    "flag_of": "Bandiera di {name}"
   },
   "prizes": {
     "none": "Ancora nessun elenco premi sulla pagina ufficiale.",
@@ -512,7 +537,6 @@
     "phone_country": "Paese del telefono",
     "pick_from_list": "Scegli dall'elenco",
     "pick_country": "Scegli il paese",
-    "pick_date": "Scegli da un calendario",
     "search_country": "Cerca paese o prefisso",
     "empty_field": "{field} è vuoto",
     "confirm_delete": "Eliminare {name}?",
@@ -558,6 +582,8 @@
     "send_test": "Invia notifica di prova",
     "empty": "Ancora nessun avviso.",
     "open_link": "Apri link",
+    "show_details": "Mostra dettagli",
+    "hide_details": "Nascondi dettagli",
     "marked_read": {"one": "{count} avviso segnato come letto.", "other": "{count} avvisi segnati come letti."},
     "no_channel": "Registrato, ma nessun canale è attivo. Attivane uno in Impostazioni.",
     "player_number": "giocatore #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} è aggiornato (controllato {ago})",
       "out": "È uscita la versione {version}",
       "out_skipped": "È uscita la versione {version} (saltata)",
+      "no_build": "È uscita la versione {version}, ma non ha ancora una build per questo sistema",
       "skip": "Salta questa versione",
       "unskip": "Non saltare",
       "notes": "Note di rilascio",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "il download non è arrivato. Controlla la connessione a Internet e riprova.",
         "damaged": "il download è danneggiato (checksum diverso). Riprova.",
+        "unsigned": "questo aggiornamento non è firmato da Bounty Board, quindi non è stato installato.",
         "unsafe": "il download contiene file che finirebbero fuori dalla cartella dell'app, quindi non è stato estratto.",
         "no_exe": "il download non contiene bounty-board.exe.",
         "disk": "Windows non ha permesso di salvare il download (spazio esaurito o nessun permesso lì).",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} è già iscritto a {detail}, che inizia a meno di 2 ore da {store}, {when}. TCG+ accetta una sola iscrizione per fascia oraria: annulla prima quella.",
       "not_entered": "TCG+ non ha nessuna iscrizione di {name} a {store}, {when} (già annullata, o mai fatta).",
       "refused": "TCG+ ha rifiutato {name}: {detail}",
-      "missing_answers": "Rispondi a tutte le domande segnate con * per iscrivere {name}."
-    }
+      "missing_answers": "Rispondi a tutte le domande segnate con * per iscrivere {name}.",
+      "arm_needs_answers": "Questo evento fa delle domande prima dell'iscrizione; iscrivi {name} a mano quando aprono."
+    },
+    "arm_tip": "Iscrivi {name} appena aprono le iscrizioni ({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "Programmato: {name} viene iscritto il {when}. Clicca per annullare.",
+    "auto_signed_out": "{name}: non iscritto, non ha effettuato l'accesso a TCG+.",
+    "auto_late": "In ritardo: l'app non era aperta all'apertura delle iscrizioni.",
+    "auto_entered": "{name}: iscritto.",
+    "auto_waitlisted": "{name}: in lista d'attesa.",
+    "auto_dropped_started": "{name}: non iscritto, l'evento è iniziato.",
+    "auto_dropped_too_late": "{name}: non iscritto, le iscrizioni sono aperte da oltre un giorno ad app chiusa.",
+    "auto_dropped_removed": "{name}: non iscritto, il negozio ha tolto l'evento da TCG+.",
+    "auto_dropped_cancelled": "{name}: non iscritto, il negozio ha annullato l'evento."
   },
   "failure": {
     "source": {

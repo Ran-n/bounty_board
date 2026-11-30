@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.704756
-Revised: 2026/10/10 15:35:13.704756
+Revised: 2026/11/15 21:50:48.463955
 
 The shared player filter dropdown: options per player, greyed out without
 players, what each pick keeps, and the fall back when a picked player is gone.
@@ -12,7 +12,7 @@ import flet as ft
 import pytest
 
 from bounty_board.domain.players import Player
-from bounty_board.domain.preferences import GOING_ANYONE
+from bounty_board.domain.view_state import GOING_ANYONE
 from bounty_board.ui.views.player_filter import PlayerFilter
 
 pytestmark = pytest.mark.ui

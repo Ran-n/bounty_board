@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:16.071185
-Revised: 2026/11/01 17:05:20.286417
+Revised: 2026/11/15 00:18:09.989180
 """
 
 import json
@@ -13,6 +13,14 @@ import pytest
 from bounty_board.adapters import settings_json
 from bounty_board.adapters.settings_json import REPLACE_ATTEMPTS, JsonSettingsRepository
 from bounty_board.i18n import t
+
+
+def _save(path: Path, change) -> None:
+    """Change the settings and wait until the writer has put them in the file."""
+    repo = JsonSettingsRepository(path)
+    repo.update(change)
+    assert repo.flush()
+    repo.close()
 
 
 def test_defaults_when_file_missing(tmp_path):
@@ -31,6 +39,7 @@ def test_update_persists_and_notifies(tmp_path):
         s.email.sender = "me@x.test"
 
     repo.update(change)
+    assert repo.flush()
     assert json.loads(path.read_text(encoding="utf-8"))["email"]["sender"] == "me@x.test"
     assert JsonSettingsRepository(path).current.regions == ["Oceania"]
     assert seen[0].regions == ["Oceania"]
@@ -93,14 +102,14 @@ def test_view_state_survives_a_restart(tmp_path):
     def change(s):
         s.view.tab, s.view.regionals.query, s.view.window.width = "map", "utrecht", 1400.0
 
-    JsonSettingsRepository(path).update(change)
+    _save(path, change)
     reloaded = JsonSettingsRepository(path).current.view
     assert (reloaded.tab, reloaded.regionals.query, reloaded.window.width) == ("map", "utrecht", 1400.0)
 
 
 def test_the_chosen_browser_round_trips(tmp_path):
     path = tmp_path / "settings.json"
-    JsonSettingsRepository(path).update(lambda s: setattr(s, "browser", "FIREFOX.EXE"))
+    _save(path, lambda s: setattr(s, "browser", "FIREFOX.EXE"))
     assert JsonSettingsRepository(path).current.browser == "FIREFOX.EXE"
 
 
@@ -120,7 +129,7 @@ def test_an_older_settings_file_without_the_registered_filter_shows_every_event(
 
 def test_the_registered_filter_round_trips(tmp_path):
     path = tmp_path / "settings.json"
-    JsonSettingsRepository(path).update(lambda s: setattr(s.view.stores, "registered", "*"))
+    _save(path, lambda s: setattr(s.view.stores, "registered", "*"))
     assert JsonSettingsRepository(path).current.view.stores.registered == "*"
 
 
@@ -143,13 +152,38 @@ def test_a_briefly_locked_file_is_saved_on_a_retry(tmp_path, monkeypatch, caplog
     path = tmp_path / "settings.json"
     calls = _locked_for(2, monkeypatch)
     with caplog.at_level("WARNING", logger="bounty_board.adapters.settings_json"):
-        JsonSettingsRepository(path).update(lambda s: setattr(s, "theme", "nord"))
+        _save(path, lambda s: setattr(s, "theme", "nord"))
     assert len(calls) == 3 and json.loads(path.read_text(encoding="utf-8"))["theme"] == "nord"
     assert "is in use" in caplog.text
 
 
-def test_a_file_locked_for_good_still_fails_loudly(tmp_path, monkeypatch, caplog):
+def test_a_file_locked_for_good_is_reported_to_the_failure_listeners(tmp_path, monkeypatch, caplog):
+    """The change is made in memory; the write fails on the writer's thread and the listeners are told."""
     calls = _locked_for(99, monkeypatch)
-    with caplog.at_level("ERROR", logger="bounty_board.adapters.settings_json"), pytest.raises(PermissionError):
-        JsonSettingsRepository(tmp_path / "settings.json").update(lambda s: setattr(s, "theme", "nord"))
+    repo = JsonSettingsRepository(tmp_path / "settings.json")
+    failures = []
+    repo.subscribe_write_failed(failures.append)
+    with caplog.at_level("ERROR", logger="bounty_board.adapters.settings_json"):
+        assert repo.update(lambda s: setattr(s, "theme", "nord")).theme == "nord"
+        assert repo.flush()
     assert len(calls) == REPLACE_ATTEMPTS and "stayed locked" in caplog.text
+    [failure] = failures
+    assert isinstance(failure, PermissionError)
+    repo.close()
+
+
+def test_settings_are_on_disk_before_they_replace_the_old_file(tmp_path, monkeypatch):
+    """Without the flush a power cut after the swap could leave an empty settings file."""
+    path = tmp_path / "settings.json"
+    repo = JsonSettingsRepository(path)
+    synced = []
+    real_fsync = settings_json.os.fsync
+    monkeypatch.setattr(
+        settings_json.os,
+        "fsync",
+        lambda fd: (synced.append(path.exists() and "regions" in path.read_text()), real_fsync(fd)),
+    )
+    repo.update(lambda s: setattr(s, "regions", ["Oceania"]))
+    assert repo.flush()
+    assert synced == [False], "flushed once, before the new file took the old one's place"
+    assert JsonSettingsRepository(path).current.regions == ["Oceania"]

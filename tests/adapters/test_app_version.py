@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.152450
-Revised: 2026/11/13 14:04:27.310266
+Revised: 2026/11/15 00:18:07.297716
 
 ``app_version``: the one place the running app's version (and Flet's, for the run header) is read, ``unknown``
 and a warning when it can't be told.

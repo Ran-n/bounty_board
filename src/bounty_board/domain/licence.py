@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:55.657748
-Revised: 2026/11/11 17:09:35.101308
+Revised: 2026/11/15 00:17:50.102616
 
 The rules of a Clavren licence, without any I/O: how a typed key is read, what the device signs on each
 check, what the app knows about its licence (``LicenceState``) and what it may do with it (``LicenceStatus``).
@@ -51,12 +51,6 @@ def normalize_key(typed: str) -> str | None:
     if not key.startswith(KEY_PREFIX) or len(key) - len(KEY_PREFIX) != KEY_BODY_LENGTH:
         return None
     return key
-
-
-def format_key(canonical: str) -> str:
-    """``BRN79YN44XQW025377Z`` → ``BRN-79YN-44XQ-W025-377Z``."""
-    body = canonical[len(KEY_PREFIX) :]
-    return "-".join([KEY_PREFIX, *(body[at : at + 4] for at in range(0, len(body), 4))])
 
 
 def b64encode(data: bytes) -> str:
@@ -216,7 +210,7 @@ class LicenceState:
         return f"LicenceState({', '.join(f'{k}={v!r}' for k, v in {**hidden, **shown}.items())})"
 
     def copy(self) -> Self:
-        return LicenceState(**{name: getattr(self, name) for name in self.__slots__})
+        return type(self)(**{name: getattr(self, name) for name in self.__slots__})
 
     def saw(self, time: dt.datetime) -> None:
         """Record a time the clock showed: a step back adds to ``rewound_seconds``; the latest only moves forward."""

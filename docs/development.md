@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/10/05 09:28:45.849212 )
-[//]: # (+ Revised: 	2026/11/13 19:12:01.469861 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/10/05 09:28:45.849212
++ Revised: 	2026/11/30 12:15:11.290017
+-->
 
 # Development
 
@@ -13,11 +13,11 @@ uv sync
 uv run bounty-board
 ```
 
-Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data, and `BOUNTY_BOARD_RELEASES_URL` to an address serving a release JSON of your own (the shape of GitHub's `/releases/latest`: `tag_name`, `html_url`, `assets` with `name` and `browser_download_url`) to try the new-version notice and the in-app update without GitHub.
+Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data, and `BOUNTY_BOARD_RELEASES_URL` to an address serving a release JSON of your own (the shape of GitHub's `/releases/latest`: `tag_name`, `html_url`, `assets` with `name` and `browser_download_url`) to try the new-version notice and the in-app update without GitHub. The notice works with any such JSON, but the in-app install only installs a zip whose `.sig` was made with the release key (see Packaging): with your own release, **Install** refuses it with *This update isn't signed by Bounty Board, so it wasn't installed.* Leave out a release's `.sig` to see that refusal; to install your own build, sign it with the release key, which only the maintainer has.
 
 ## Backlog
 
-[`TODO.md`](../TODO.md) is the backlog. Each item holds everything needed to implement it (behaviour, files, tests, docs, done-when), so it can be picked up and finished from the item alone; delete it once done.
+[`TODO.md`](../TODO.md) holds the planned work; ideas not planned yet go in `BACKLOG.md` (created with its first item). Each `TODO.md` item holds everything needed to implement it (behaviour, files, tests, docs, done-when), so it can be picked up and finished from the item alone; delete it once done.
 
 ## Tests
 
@@ -55,16 +55,19 @@ They read pixels, not controls (Flutter only exposes its widgets to UI Automatio
 
 Ask for the zip from Settings → System → **Save diagnostics…** (or just `bounty_board.log` from **Open logs folder**). Each run's log starts with a `==== Bounty Board <version> started ====` block naming the build, Python, Flet, Windows, the data folder and the log level; every line carries the thread name. Errors from window handlers (`flet`), background threads and async tasks (`bounty_board.crash`) are there with their tracebacks. For more detail, have the user turn on **Detailed log** and repeat what went wrong.
 
-## Lint and format
+## Lint, format and types
 
 ```powershell
-uv run ruff format src tests
-uv run ruff check src tests
+uv run ruff format src tests scripts
+uv run ruff check src tests scripts
+uv run pyright
 ```
+
+Pyright checks the folders listed under `[tool.pyright]` in `pyproject.toml` and must report no errors. A `# pyright: ignore[rule]` needs a reason next to it. Today there are four: two CPython private members in `adapters/windows/socket_close.py`, Flet's private `_isolated` flag that `ui/shell.py` sets on tabs not shown, and the layout keywords `toolkit.plain_button` forwards to Flet unchanged.
 
 ## Continuous integration
 
-`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh lint`: everything up to the tests.
+`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the type check and the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh lint`: everything up to the tests.
 
 ## Translations
 
@@ -89,7 +92,8 @@ uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw
 `flet build` reads `[tool.flet]` in `pyproject.toml` and runs `src/main.py`, which starts the same app as `bounty-board`. The Flet command line lives in the `build` dependency group, which `uv sync` leaves out: installed, its click/rich/pygments made httpx load its own command line on every start, seconds of a cold start from a spinning disk.
 
 ```powershell
-uv run python scripts/build_windows.py   # → dist\bounty-board-<version>-windows.zip, …-windows-setup.exe and their .b3
+$env:BOUNTY_BOARD_SIGNING_KEY = '…'   # the release key, the maintainer's: set for this build only, never committed or logged
+uv run python scripts/build_windows.py   # → dist\bounty-board-<version>-windows.zip, …-windows-setup.exe and their .b3 and .sig
 uv run python scripts/build_windows.py --installer-only   # the same from the build\windows already there, without the Flet build
 ```
 
@@ -106,13 +110,26 @@ The installer is compiled by [Inno Setup 6](https://jrsoftware.org/isinfo.php) (
 
 The script runs `flet build windows` (with UTF-8 output: rich's spinner otherwise fails on the cp1252 console and stops the build), runs `uv sync` to take the build group back out of `.venv`, zips `build\windows` plus `pythonw.exe` beside the executable, and compiles the installer from the same files, each with its BLAKE3 checksum. That `pythonw.exe` goes into the zip and the installer only: a run from source (`uv run bounty-board`, the desktop tests) uses the last `.exe` in `build\windows` as its Flet window, so any other executable there makes it end at once.
 
+The build signs each file it ships (the zip and the installer) with the release key, read from `BOUNTY_BOARD_SIGNING_KEY`: the raw 32 bytes, URL-safe base64 without padding. Without it the build stops before the Flet build starts and says so; the key is never logged, printed or written to disk. Each `.sig` is the Ed25519 signature of the file's BLAKE3 digest (the 64 hex digits in its `.b3`), and the build checks every one against the public key pinned in the app (`TRUSTED_RELEASE_KEYS`, `adapters/release_signing.py`), so a key that isn't the release key fails the build instead of shipping. The app refuses an update whose `.sig` doesn't verify under a pinned key before it downloads the zip; no setting or environment variable turns that off. The tests and the desktop harness sign with keys of their own that they pass in.
+
 The built app runs on the Python Flet bundles (3.12 with Flet 0.85, `python312.dll` in `build\windows`), not the one you develop on, so the project stays on that version: `requires-python`, `.python-version`, ruff's `target-version` and the CI images all say 3.12, and `tests/test_bundled_python.py` holds them and every source to it. A newer Flet with a newer Python moves all of them together. The build sets no `sys.frozen` and installs no package metadata: `adapters.windows.packaged` knows the packaged app by `bounty-board.exe` beside the bundled Python and reads its version from that executable's version resource, which `flet build` writes from `pyproject.toml`. Before shipping, start `build\windows\bounty-board.exe` and check that its log opens with the run header naming the version and "run from the packaged executable"; a start-up crash is written only to `%LOCALAPPDATA%\Ran#\Bounty Board\console.log`.
 
 The TCG+ sign-in window and the hidden page window are pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` or `--read-page` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board`). The built executable reads any argument as a Flet server's address, so the packaged app starts the `pythonw.exe` shipped beside it, which inherits the executable's `PYTHONHOME` and `PYTHONPATH` (but not `PYTHONINSPECT`, which would keep it running after its window closes). Start at logon can't pass `--minimized` to the executable either: its Run-key command has that `pythonw.exe` start the executable with `BOUNTY_BOARD_MINIMIZED=1`. That copy takes no instance lock and shows only the window. The same window, started with a `visit` (token and page) in its settings, shows an event's TCG+ page signed in as a player, to cancel an entry TCG+ won't take from the app. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
 
-After packaging, check a real update too. Build version N, then bump to N+1 and build again, keeping both zips. Unzip N into a scratch folder, serve a release JSON for N+1 whose assets point at N+1's zip and `.b3` (`python -m http.server` in `dist`), start N with `BOUNTY_BOARD_RELEASES_URL` set to it, then **Install** and **Restart to update**: N+1 must start and say "Updated to N+1", the folder must hold only N+1's files, and `<folder>.previous` must be gone after that start. With an Explorer window open inside the folder the swap must fail, N start again and say why. The helper runs the new version's `pythonw.exe` with its own `PYTHONHOME`/`PYTHONPATH` (`update_install.helper_env`), importing the app's code from `data\flutter_assets\app\app.zip`; a `flet build` that moves that zip breaks updates, which this check catches.
+After packaging, check a real update too. Build version N, then bump to N+1 and build again, keeping both zips (both with `BOUNTY_BOARD_SIGNING_KEY` set: N+1's `.sig` must verify under the pinned key or the update is refused). Unzip N into a scratch folder, serve a release JSON for N+1 whose assets point at N+1's zip, `.b3` and `.sig` (`python -m http.server` in `dist`), start N with `BOUNTY_BOARD_RELEASES_URL` set to it, then **Install** and **Restart to update**: N+1 must start and say "Updated to N+1", the folder must hold only N+1's files, and `<folder>.previous` must be gone after that start. With an Explorer window open inside the folder the swap must fail, N start again and say why. The helper runs the new version's `pythonw.exe` with its own `PYTHONHOME`/`PYTHONPATH` (`update_install.helper_env`), importing the app's code from `data\flutter_assets\app\app.zip`; a `flet build` that moves that zip breaks updates, which this check catches.
 
 Ticket pages behind a bot wall are read the same way, in a hidden window started with `--read-page` (`adapters.page_window`). Both copies share `adapters.windows.window_process`. After packaging, check that a Tixr Regional's page is read (`read https://www.tixr.com/… in the page window` in the log) from the built executable too.
+
+### Variables the tests read
+
+None of these change the app; they only steer its test harness.
+
+| Variable | Read by | What it does |
+|---|---|---|
+| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `tests/adapters/test_live_clavren.py` | a test licence's key for the two live licence tests (skipped without it) |
+| `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
+| `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
+| `BOUNTY_BOARD_TEST_UNLICENSED`, `BOUNTY_BOARD_TEST_LANGUAGE`, `BOUNTY_BOARD_TEST_QUESTIONNAIRE`, `BOUNTY_BOARD_TEST_CLASH`, `BOUNTY_BOARD_TEST_UPDATE`, `BOUNTY_BOARD_TEST_INSTALL` | `tests/desktop/world.py` | set by the desktop tests themselves to start their offline world in a given state |
 
 ## Database migrations
 
@@ -125,6 +142,8 @@ uv run alembic -x db=path\to\bounty_board.db revision --autogenerate -m "describ
 Then review the generated file in `src/bounty_board/adapters/sqlite/migrations/versions/`:
 - use plain `sa.DateTime()`, not the app's `UtcDateTime`, so migrations never import app code;
 - keep the schema in BCNF (see [architecture](architecture.md#data-model)).
+
+The app only ever upgrades. A database at a revision the files don't have (a newer version upgraded it) is refused untouched with `DatabaseTooNewError`, which the packaged app shows in a message box. Each migration's `downgrade` exists for the tests and for stepping back while developing, and several of them drop what the upgrade added, data included: 0003 the players, 0007 the store events and their history, 0011 the players' alert contacts, and 0006 can't bring back the ticket prices it removed. Never run a downgrade on a database you want to keep; copy the file first.
 
 ## Code layout
 

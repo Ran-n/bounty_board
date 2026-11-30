@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.074725
-Revised: 2026/10/10 15:35:13.074725
+Revised: 2026/11/15 00:17:48.503326
 
 Routes errors that would otherwise only reach a stderr nobody sees (the app
 runs windowless) into the log: exceptions escaping a thread or the main
@@ -44,20 +44,23 @@ def uninstall() -> None:
 
 
 def install_asyncio(loop: asyncio.AbstractEventLoop) -> None:
-    """Log what fails inside the window's event loop (a task nobody awaited, a broken callback)."""
+    """Log what fails inside the window's event loop (a task nobody awaited, a broken callback).
 
-    def handle(loop: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
+    The loop's own handler isn't called after it: it only logs the same failure again, on ``asyncio``."""
+
+    def handle(_loop: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
         error = context.get("exception")
         exc_info = (type(error), error, error.__traceback__) if error is not None else None
         logger.error("asyncio: %s", context.get("message", "unknown error"), exc_info=exc_info)
-        loop.default_exception_handler(context)
 
     loop.set_exception_handler(handle)
 
 
 def _thread_hook(args: threading.ExceptHookArgs) -> None:
     name = args.thread.name if args.thread is not None else "?"
-    logger.error("uncaught exception in thread %s", name, exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+    # typeshed types exc_value as optional; without it there is no exception to log, so no traceback either
+    exc_info = (args.exc_type, args.exc_value, args.exc_traceback) if args.exc_value is not None else None
+    logger.error("uncaught exception in thread %s", name, exc_info=exc_info)
     _originals["thread"](args)
 
 

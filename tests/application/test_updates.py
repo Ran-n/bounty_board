@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:08:52.716601
-Revised: 2026/11/13 19:02:24.516125
+Revised: 2026/11/23 08:01:44.167242
 
 ``UpdateChecker``: when the automatic check is due, what it offers (following Skip live), and its failures kept
 in the status, logged, never raised. ``UpdateInstall``: the install's states, the helper started before the
@@ -64,6 +64,18 @@ def test_a_newer_release_is_offered(checker):
     status = checker.check()
     assert status.offered is status.latest and status.offered.version == Version(0, 17, 0)
     assert status.newer and not status.skipped and status.error is None and status.checked_at == START
+
+
+def test_an_unsigned_newer_release_is_announced_as_no_build_and_never_offered(feed, checker, caplog):
+    caplog.set_level(logging.INFO, logger="bounty_board.application.updates")
+    feed.result = release("0.17.0", signed=False)
+    status = checker.check()
+    assert status.offered is None and status.no_build is not None and str(status.no_build.version) == "0.17.0"
+    assert status.newer and not status.skipped
+    assert "release 0.17.0 has no signed build yet" in caplog.text
+    feed.result = release("0.17.0")
+    status = checker.check()
+    assert status.offered is not None and status.no_build is None
 
 
 @pytest.mark.parametrize("latest", ["0.16.1", "0.16.0"], ids=["same", "older"])
@@ -236,6 +248,16 @@ def test_a_download_failure_is_kept_in_the_state_and_logged(installs, downloader
     assert "checksum mismatch" in caplog.text
 
 
+def test_a_release_refused_as_unsigned_fails_the_install_before_anything_is_ready(installs, downloader, caplog):
+    downloader.error = UpdateError(UpdateProblem.UNSIGNED, "version 0.17.0: it has no .sig file")
+    with caplog.at_level(logging.WARNING, LOGGER):
+        state = installs.prepare(release("0.17.0", signed=False))
+    assert state.phase == InstallPhase.FAILED and state.problem == UpdateProblem.UNSIGNED
+    assert state.folder is None and installs.state is state
+    assert "it has no .sig file" in caplog.text
+    assert installs.restart(lambda: True) is False
+
+
 def test_install_prepares_on_a_thread_of_its_own_and_only_once_at_a_time(installs, downloader):
     downloader.hold = threading.Event()
     assert installs.install(release("0.17.0"))
@@ -350,6 +372,15 @@ def test_clean_up_deletes_the_old_folder_and_stale_versions_but_keeps_a_newer_on
     installs.clean_up_now()
     assert not installer.left.exists()
     assert sorted(p.name for p in updates_dir.iterdir()) == ["0.17.0"]
+
+
+@pytest.mark.regression
+def test_clean_up_leaves_folders_that_are_not_versions(installs, updates_dir):
+    """Every folder not named as a newer version was deleted, whatever it was."""
+    (updates_dir / "notes").mkdir(parents=True)
+    (updates_dir / "0.1.0").mkdir()
+    installs.clean_up_now()
+    assert sorted(p.name for p in updates_dir.iterdir()) == ["notes"]
 
 
 def test_clean_up_runs_on_a_thread_of_its_own(installs, monkeypatch):

@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 16:31:19.204574
-Revised: 2026/11/13 14:04:25.762551
+Revised: 2026/11/15 21:50:48.636902
 
 ``settings.json`` outlives app versions: the current format is pinned by a checked-in golden file built from a
 fixed ``Settings``, and files written by 0.12.0 (before the open panels and the map camera were remembered) and
-0.13.0 (before the Map's list of venues at one spot was remembered) and 0.16.1 (before the update check's
-settings) still load, their values kept and the newer fields at their defaults.
+0.13.0 (before the Map's list of venues at one spot was remembered), 0.16.1 (before the update check's
+settings) and 0.18.0 (before the store event types known were saved) still load, their values kept and the newer
+fields at their defaults.
 
 A deliberate format change rewrites ``golden/settings_current.json`` with ``BOUNTY_BOARD_UPDATE_GOLDEN=1``;
 review the diff, and add a golden file for the released version it replaces when that one isn't kept yet.
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from bounty_board.adapters.settings_json import JsonSettingsRepository
 from bounty_board.domain.preferences import Settings, to_dict
+from bounty_board.domain.store_event_kinds import ALL_STORE_EVENT_KINDS
 
 GOLDEN = Path(__file__).parent / "golden"
 CURRENT = GOLDEN / "settings_current.json"
@@ -62,6 +64,7 @@ def test_what_the_repository_writes_is_the_golden_format(tmp_path):
     repo = JsonSettingsRepository(tmp_path / "settings.json")
     fixed = _fixed()
     repo.update(lambda s: [setattr(s, f, getattr(fixed, f)) for f in Settings.__slots__])
+    assert repo.flush()
     assert json.loads((tmp_path / "settings.json").read_text(encoding="utf-8")) == json.loads(
         CURRENT.read_text("utf-8")
     )
@@ -95,3 +98,13 @@ def test_a_file_written_by_0_16_1_checks_for_updates_and_skips_nothing(tmp_path)
     s = repo.current
     assert repo.load_error == "" and s.view.tab == "map" and s.view.alerts.open == [7]
     assert s.updates.check is True and s.updates.skipped == ""
+
+
+def test_a_file_written_by_0_18_0_alerts_for_heroines_battle_as_it_did_under_other(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_bytes((GOLDEN / "settings_0.18.0.json").read_bytes())
+    repo = JsonSettingsRepository(path)
+    s = repo.current
+    assert repo.load_error == "" and s.language == "es" and s.updates.skipped == "0.17.0"
+    assert "Heroines Battle" in s.stores.alert_kinds and s.stores.kind_alerts("Heroines Battle")
+    assert s.stores.known_kinds == list(ALL_STORE_EVENT_KINDS)

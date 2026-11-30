@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/02 08:20:22.249016
-Revised: 2026/11/02 08:41:13.396157
+Revised: 2026/11/15 00:18:10.334783
 
 ``JsonSettingsRepository``: a busy file, repeated bad files, failing listeners.
 """
@@ -108,6 +108,8 @@ def test_a_failing_listener_neither_fails_the_save_nor_starves_the_rest(tmp_path
     with caplog.at_level(logging.ERROR, logger=LOGGER):
         updated = repo.update(lambda s: setattr(s, "theme", "nord"))
     assert updated.theme == "nord" and seen == [updated]
+    assert repo.flush()
+    repo.close()
     assert JsonSettingsRepository(path).current.theme == "nord"
     [record] = caplog.records
     assert record.exc_info is not None and record.name == LOGGER

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:34.003795
-Revised: 2026/11/09 10:39:35.064013
+Revised: 2026/11/15 00:18:58.087475
 
 Entering store events per player from the Stores tab and the Map panel, and
 each player's TCG+ account controls in their Players tab card header, on real data with a fake
@@ -40,7 +40,7 @@ from bounty_board.ui.views.player_account import _signed_in_text, sign_in_window
 from bounty_board.ui.views.players import PlayersView
 from bounty_board.ui.views.stores import StoresView
 from tests.fakes import HOME, MADRID, store_event
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import run_now, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -866,7 +866,7 @@ def _header(card):
 
 def _click_sign_in(fake_page, card) -> None:
     """Click Sign in; what the worker hands to the page then runs at once."""
-    fake_page.run_task.side_effect = lambda task: asyncio.run(task())
+    fake_page.run_task.side_effect = run_now
     _sign_in_button(card).on_click(None)
 
 
@@ -1161,3 +1161,27 @@ def test_the_sign_in_window_is_dressed_in_the_current_themes_colours_and_words()
 def test_a_signed_in_account_is_named_when_tcg_plus_gives_a_name_and_not_otherwise():
     assert _signed_in_text(TcgPlusAccount("Ana Pérez")) == "Signed in as Ana Pérez"
     assert _signed_in_text(TcgPlusAccount("")) == "Signed in"
+
+
+@pytest.mark.regression
+def test_a_token_being_typed_survives_another_players_sign_in(fake_page, services, listed, window_threads):
+    """Every card is rebuilt when any sign-in starts or ends, and the rebuilt card got a new, empty token field:
+    the token typed for one player vanished when another's window opened, and the answer of a check under way
+    was written into the field that was gone."""
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    field = _token_field(_card_of(view, "ana"))
+    field.value = "half-typed"
+    _click_sign_in(fake_page, _card_of(view, "ran"))  # every card rebuilds: ana's button dims
+    assert _token_field(_card_of(view, "ana")) is field and field.value == "half-typed"
+    _finish_window()
+    assert _token_field(_card_of(view, "ana")) is field
+
+
+def test_a_token_field_closed_and_opened_again_starts_empty(fake_page, services, listed):
+    view = _players(fake_page, services)
+    _open_token(_card_of(view, "ana"))
+    _token_field(_card_of(view, "ana")).value = "left behind"
+    _open_token(_card_of(view, "ana"))
+    _open_token(_card_of(view, "ana"))
+    assert not _token_field(_card_of(view, "ana")).value

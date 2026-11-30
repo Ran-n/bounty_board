@@ -53,6 +53,18 @@
       "Pre-release",
       "Release Event",
       "Pirates Party",
+      "Heroines Battle",
+      "Extra Grand Battle",
+      "Treasure Cup",
+      "Other"
+    ],
+    "known_kinds": [
+      "Store Tournament",
+      "Store Championship",
+      "Pre-release",
+      "Release Event",
+      "Pirates Party",
+      "Heroines Battle",
       "Extra Grand Battle",
       "Treasure Cup",
       "Other"

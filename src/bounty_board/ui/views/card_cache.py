@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 12:38:11.285239
-Revised: 2026/10/06 12:38:11.285239
+Revised: 2026/11/15 02:47:40.607664
 
 Reuse of built controls between renders.
 
@@ -19,12 +19,14 @@ from collections.abc import Callable, Hashable
 import flet as ft
 
 
-class CardCache:
-    def __init__(self) -> None:
-        self._previous: dict[Hashable, ft.Control] = {}
-        self._current: dict[Hashable, ft.Control] = {}
+class CardCache[T: ft.BaseControl]:
+    """Holds the controls of one list or map layer; ``T`` is what they are (a ``Control``, or a map ``Marker``)."""
 
-    def get(self, key: Hashable, build: Callable[[], ft.Control]) -> ft.Control:
+    def __init__(self) -> None:
+        self._previous: dict[Hashable, T] = {}
+        self._current: dict[Hashable, T] = {}
+
+    def get(self, key: Hashable, build: Callable[[], T]) -> T:
         card = self._current.get(key) or self._previous.get(key)
         if card is None:
             card = build()

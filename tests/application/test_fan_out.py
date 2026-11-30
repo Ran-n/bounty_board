@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/01 15:48:11.728485
-Revised: 2026/11/01 17:05:26.983938
+Revised: 2026/11/15 00:18:14.268850
 
 ``fan_out``: work side by side on a bounded pool, outcomes in the items' order, each failure kept with its item,
 and ``stop`` honoured.
@@ -30,24 +30,35 @@ def test_the_items_really_run_at_once():
 
 
 def test_outcomes_keep_the_items_order_whatever_finishes_first():
-    delays = [0.08, 0.0, 0.04, 0.01]
-    outcomes = list(fan_out(range(4), lambda item: time.sleep(delays[item]) or item * 10, 4, "t"))
+    done = [threading.Event() for _ in range(4)]
+    finished: list[int] = []
+
+    def work(item):
+        if item == 0:  # the first item ends last, for certain: it waits for every other one
+            assert all(other.wait(5) for other in done[1:])
+        finished.append(item)
+        done[item].set()
+        return item * 10
+
+    outcomes = list(fan_out(range(4), work, 4, "t"))
+    assert finished[-1] == 0
     assert [(o.item, o.value) for o in outcomes] == [(0, 0), (1, 10), (2, 20), (3, 30)]
 
 
 def test_no_more_than_the_given_workers_run_at_once():
     lock, running, most = threading.Lock(), [0], [0]
+    together = threading.Barrier(3)  # three must be running at once to get past it: no fewer
 
     def work(_item):
         with lock:
             running[0] += 1
             most[0] = max(most[0], running[0])
-        time.sleep(0.02)
+        together.wait(timeout=5)
         with lock:
             running[0] -= 1
 
-    list(fan_out(range(12), work, 3, "t"))
-    assert most[0] == 3
+    outcomes = list(fan_out(range(12), work, 3, "t"))
+    assert [o.error for o in outcomes] == [None] * 12 and most[0] == 3  # and no more
 
 
 def test_a_failure_stays_with_its_item_and_the_others_still_run():

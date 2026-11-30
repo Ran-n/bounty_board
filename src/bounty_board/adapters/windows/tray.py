@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:26.185927
-Revised: 2026/11/01 17:05:14.388946
+Revised: 2026/11/15 00:17:41.016377
 
 System tray icon with Open / Check now / Quit, on its own thread. On Windows
 pystray builds the menu once, so ``relabel`` must be called after a language
@@ -22,7 +22,9 @@ logger = logging.getLogger("bounty_board.adapters.windows.tray")
 
 
 class TrayIcon:
-    def __init__(self, on_open: Callable[[], None], on_check: Callable[[], None], on_quit: Callable[[], None]) -> None:
+    def __init__(
+        self, on_open: Callable[[], object], on_check: Callable[[], object], on_quit: Callable[[], object]
+    ) -> None:
         menu = pystray.Menu(
             pystray.MenuItem(lambda _: t("tray.open"), lambda: on_open(), default=True),
             pystray.MenuItem(lambda _: t("tray.check"), lambda: on_check()),

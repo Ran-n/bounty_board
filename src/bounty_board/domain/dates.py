@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:28.096310
-Revised: 2026/11/02 08:41:01.861176
+Revised: 2026/11/15 00:17:49.786218
 
 Parse the free-text dates the official site uses into date ranges.
 
@@ -136,16 +136,17 @@ def _months(text: str) -> list[tuple[int, int]]:
     the year before it when it comes later in the year than the month after it ("December - January 2027"); with
     no year after it, the last one before it. No year at all: nothing."""
     named: list[tuple[int | None, int]] = []
+    last: int | None = None
     for m in _MONTH_OR_YEAR.finditer(text):
         word, year = m.groups()
         if year is not None:
-            named = _with_year(named, int(year))
+            last = int(year)
+            named = _with_year(named, last)
         elif (month := MONTHS.get(word.lower())) is not None:
             named.append((None, month))
-    known = [y for y, _ in named if y is not None]
-    if not known:
+    if last is None:
         return []
-    return [(known[-1] if y is None else y, mo) for y, mo in named]
+    return [(last if y is None else y, mo) for y, mo in named]
 
 
 def _with_year(named: list[tuple[int | None, int]], year: int) -> list[tuple[int | None, int]]:

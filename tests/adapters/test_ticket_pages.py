@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/05 10:18:46.506908
-Revised: 2026/11/02 08:41:07.225612
+Revised: 2026/11/15 00:18:11.052900
 
 ``HttpTicketPages`` against mocked HTTP, with a fake page window for pages behind a bot wall.
 """
 
+import json
 import logging
 
 import httpx
@@ -194,6 +195,21 @@ def test_offer_lines_ignore_broken_or_priceless_data():
         '<script type="application/ld+json">{"@type":"Offer","name":"Free?"}</script>'
     )
     assert offer_lines(page) == []
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("kind", [["Product", "Thing"], [["Offer"]], {"a": 1}, 7, None])
+def test_a_type_that_is_not_one_name_is_no_offer_and_no_crash(kind):
+    """A list-valued ``@type`` without an offer raised TypeError (a list tested against a set), which ended the
+    ticket-price refresh for every later Regional."""
+    data = {"@type": kind, "name": "Regional", "offers": {"@type": "Offer", "price": 5, "priceCurrency": "EUR"}}
+    page = f'<script type="application/ld+json">{json.dumps(data)}</script>'
+    assert offer_lines(page) == ["Regional Price: 5 EUR"]
+
+
+def test_a_type_listing_an_offer_among_others_is_an_offer():
+    data = {"@type": ["Thing", "Offer"], "name": "Entry", "price": "12", "priceCurrency": "GBP"}
+    assert offer_lines(f'<script type="application/ld+json">{json.dumps(data)}</script>') == ["Entry Price: 12 GBP"]
 
 
 @respx.mock

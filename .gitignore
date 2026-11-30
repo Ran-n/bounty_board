@@ -24,3 +24,9 @@ old/watch.log
 .env.*
 *.pem
 .coverage.*
+
+# editor and OS leftovers
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

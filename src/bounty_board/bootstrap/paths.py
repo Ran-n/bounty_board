@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:27.878451
-Revised: 2026/11/13 14:04:25.111635
+Revised: 2026/11/15 00:17:49.131547
 
 Filesystem locations for everything the app writes at runtime.
 

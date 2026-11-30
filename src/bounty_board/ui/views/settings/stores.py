@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.249938
-Revised: 2026/11/02 08:41:05.676201
+Revised: 2026/11/15 00:18:02.213756
 
 Settings: store events from Bandai TCG+ (search radius, alert radius,
 favourite stores). Which store event types alert is under Alerts. A new
@@ -10,53 +10,60 @@ search radius is the default again on the Stores tab too, which can pick
 another one for a while.
 """
 
-import logging
-
 import flet as ft
 
-from bounty_board.application.failures import os_failure_text
 from bounty_board.application.services import AppServices
 from bounty_board.domain.preferences import MAX_STORE_RADIUS_KM, Settings
 from bounty_board.i18n import t
 from bounty_board.ui import toolkit as tk
+from bounty_board.ui.loader import ViewLoader
 from bounty_board.ui.views.settings.fields import int_setting, saver, section, switch_setting
-
-logger = logging.getLogger("bounty_board.ui.views.settings.stores")
+from bounty_board.ui.views.store_bits import toggle_favourite_store
 
 
 def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
     settings = services.settings
     current = settings.current.stores
     favourites = ft.Row(spacing=6, wrap=True)
+    known: dict[int, str] = {}
+    """The favourites' names as last read: the chips show at once with these, and the names read later replace them.
+    The row keeps its height either way, so nothing below it moves while the names come in."""
+    built = False
+    """Whether the section is on the page: before that the row is filled but not updated."""
 
-    def render_favourites() -> None:
+    def read_names(chosen: tuple[int, ...]) -> dict[int, str]:
+        return services.board.store_names() if chosen else {}
+
+    def fill() -> None:
         chosen = settings.current.stores.favourite_stores
-        names = services.board.store_names() if chosen else {}
         favourites.controls = [
             ft.Chip(
-                label=names.get(store_id) or t("settings.stores.store_id", id=store_id),
+                label=known.get(store_id) or t("settings.stores.store_id", id=store_id),
                 leading=ft.Icon(ft.Icons.STAR, color=tk.color("accent")),
                 on_delete=lambda _, store_id=store_id: remove(store_id),
                 delete_icon_tooltip=t("settings.stores.remove_favourite"),
             )
             for store_id in chosen
-        ] or [
-            ft.Text(
-                t("settings.stores.none"),
-                size=12,
-                color=tk.MUTED,
-            )
-        ]
+        ] or [ft.Text(t("settings.stores.none"), size=12, color=tk.MUTED)]
+
+    def render_favourites() -> None:
+        """Fill the row now, and read the favourites' names on a worker to label them."""
+        fill()
+        if built:
+            favourites.update()
+        names.request(tuple(settings.current.stores.favourite_stores))
+
+    def show_favourites(found: dict[int, str]) -> None:
+        known.update(found)
+        fill()
+        if built:  # only the row: a page-wide update would close a menu the user has open
+            favourites.update()
+
+    names = ViewLoader(page, "the favourite stores", read_names, show_favourites)
 
     def remove(store_id: int) -> None:
-        try:
-            services.stores.toggle_favourite(store_id)
-        except OSError as ex:
-            logger.error("removing favourite store %d failed: %s", store_id, ex)
-            tk.show_message(page, t("settings.save_error", error=os_failure_text(ex)), error=True)
-            return
-        render_favourites()
-        page.update()
+        if toggle_favourite_store(page, services, store_id):
+            render_favourites()
 
     def save_radius(km: int) -> None:
         def change(s: Settings) -> None:
@@ -67,6 +74,7 @@ def store_events_section(page: ft.Page, services: AppServices) -> ft.Container:
 
     km = t("unit.km", value="").strip()  # the unit alone, as the number fields' suffix
     render_favourites()
+    built = True
     numbers = ft.Row(
         [
             int_setting(

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/08 13:25:33.770521
-Revised: 2026/11/02 08:41:08.330415
+Revised: 2026/11/21 18:34:27.152185
 
 StoreEntries: signing each saved player in to their own TCG+ account (from
 the sign-in window or a pasted session token), keeping the sessions apart, and entering or
@@ -736,3 +736,45 @@ def test_accounts_another_thread_loaded_first_are_kept(signed_in, two, monkeypat
 
     monkeypatch.setattr(entries, "_uow", loaded_meanwhile)
     assert entries.accounts() == {two.ana: ANA}
+
+
+@pytest.mark.regression
+def test_an_optional_answer_the_question_no_longer_offers_is_dropped(signed_in, two):
+    """Answers were checked against the question as the window showed it, then sent with the question as TCG+
+    asks it now: a choice it no longer offers went out."""
+    shown = Question(14, QuestionKind.SINGLE, "T-shirt size?", False, ("S", "M"))
+    asked_now = Question(14, QuestionKind.SINGLE, "T-shirt size?", False, ("L", "XL"))
+    signed_in.tcg_plus.conditions_for = {5: EntryConditions(questionnaire=Questionnaire((asked_now,)))}
+    assert signed_in.entries.register(two.ran, 5, [Answer(shown, ("M",))]).outcome is EntryOutcome.REGISTERED
+    assert signed_in.tcg_plus.answers_for[5] == ()
+
+
+# ---------------------------------------------------------------- automatic entries
+
+
+def test_fire_sends_the_entry_and_reads_nothing_first(signed_in, two):
+    signed_in.tcg_plus.reads.clear()
+    assert signed_in.entries.fire(two.ran, 5) == EntryResult(EntryOutcome.REGISTERED)
+    assert signed_in.tcg_plus.calls == [("register", "Ran", 5)] and signed_in.tcg_plus.reads == []
+    assert signed_in.entries.entered(two.ran, 5) is True
+
+
+def test_fire_for_an_entry_already_known_sends_nothing(signed_in, two):
+    signed_in.tcg_plus.entries = {"bnid-1": {5}}
+    signed_in.entries.refresh()
+    assert signed_in.entries.fire(two.ran, 5) == EntryResult(EntryOutcome.ALREADY_ENTERED)
+    assert signed_in.tcg_plus.calls == []
+
+
+def test_warm_up_renews_a_refused_session_once(signed_in, two):
+    signed_in.tcg_plus.valid.discard("token-1")
+    signed_in.tcg_plus.renewals["token-1"] = "token-1b"
+    signed_in.tcg_plus.conditions_for[5] = EntryConditions(opens_at=dt.datetime(2026, 11, 22, 9, 0, tzinfo=dt.UTC))
+    conditions = signed_in.entries.warm_up(two.ran, 5)
+    assert conditions.opens_at == dt.datetime(2026, 11, 22, 9, 0, tzinfo=dt.UTC)
+    assert signed_in.vault.get(tcg_plus_token(two.ran)) == "token-1b"
+
+
+def test_warm_up_of_a_player_not_signed_in_says_so(wired, two):
+    with pytest.raises(SignedOutError):
+        wired.entries.warm_up(two.ana, 5)

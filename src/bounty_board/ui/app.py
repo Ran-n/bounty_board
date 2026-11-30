@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.382239
-Revised: 2026/11/13 14:04:25.323948
+Revised: 2026/11/21 18:34:24.429936
 
 The Flet window: theme, language (the whole window is rebuilt when it
 changes), close behaviour (quit, or hide to the tray when the
@@ -34,8 +34,10 @@ import flet as ft
 
 from bounty_board import i18n
 from bounty_board.application.services import AppServices
-from bounty_board.domain.preferences import Settings, WindowPlacement
-from bounty_board.ui import themes
+from bounty_board.domain.preferences import Settings
+from bounty_board.domain.view_state import WindowPlacement
+from bounty_board.ui import background, themes
+from bounty_board.ui import toolkit as tk
 from bounty_board.ui.monitors import Monitors, connected_monitors, is_on_screen
 from bounty_board.ui.shell import Shell
 from bounty_board.ui.views.licence import LicenceScreen
@@ -80,7 +82,15 @@ class DesktopApp:
         self._licence_screen: LicenceScreen | None = None
         self._placement = WindowPlacement()
         self._quitting = False
+        self._quit_asked_early = False
+        """Quit was asked for (from the tray) before the window opened: it closes as soon as it has."""
         self.ready = threading.Event()
+
+    def _opened_page(self) -> ft.Page:
+        """The window's page: set by ``main`` before anything that calls this can run."""
+        if self._page is None:
+            raise RuntimeError("the window's page is not open yet")
+        return self._page
 
     async def main(self, page: ft.Page) -> None:
         if self._on_loop is not None:
@@ -105,9 +115,11 @@ class DesktopApp:
         else:
             self._open_licence_screen()
         self._s.scheduler.subscribe(self.request_refresh)
+        self._s.auto_entries.subscribe(self.request_refresh)
         self._s.installs.subscribe(self.request_refresh)
         self._s.licence_checks.subscribe(lambda _status: self._post(self._apply_licence))
         self._s.settings.subscribe(self._on_settings_change)
+        self._s.settings.subscribe_write_failed(self._on_write_failed)
         hidden = self._start_hidden and licensed
         if self._start_hidden and not licensed:
             logger.info("started for the tray, but not licensed: showing the licence screen")
@@ -116,23 +128,31 @@ class DesktopApp:
         page.update()
         self.ready.set()
         logger.info("window ready (hidden=%s, licensed=%s)", hidden, licensed)
+        if self._quit_asked_early:
+            await self._quit()
 
     def _open_shell(self) -> None:
+        page = self._opened_page()
         self._licence_screen = None
-        self._shell = Shell(self._page, self._s, on_hide=self.hide, on_quit=self.quit)
-        self._page.controls = [self._shell.control]
+        self._shell = Shell(page, self._s, on_hide=self.hide, on_quit=self.quit)
+        controls: list[ft.BaseControl] = [self._shell.control]
+        page.controls = controls
         self._shell.start()
 
     def _open_licence_screen(self) -> None:
+        page = self._opened_page()
         self._shell = None
-        self._licence_screen = LicenceScreen(self._page, self._s, on_licensed=self._unlock)
-        self._page.controls = [self._licence_screen.control]
+        self._licence_screen = LicenceScreen(page, self._s, on_licensed=self._unlock)
+        controls: list[ft.BaseControl] = [self._licence_screen.control]
+        page.controls = controls
 
     def _unlock(self) -> None:
         """A key was activated, or the licence confirmed: the tabs come back and waiting work runs."""
+        if self._shell is not None:  # the background check and an activation can both report it
+            return
         logger.info("licensed: opening the tabs")
         self._open_shell()
-        self._page.update()
+        self._opened_page().update()
         self._s.scheduler.resume()
 
     async def _apply_licence(self) -> None:
@@ -144,8 +164,9 @@ class DesktopApp:
             logger.warning("the licence no longer holds: showing the licence screen")
             self._persist()  # the tabs' filters and the open tab, as they are now
             self._open_licence_screen()
-            self._page.window.visible = True  # alerts stopped: say why, even from the tray
-            self._page.update()
+            page = self._opened_page()
+            page.window.visible = True  # alerts stopped: say why, even from the tray
+            page.update()
 
     def request_refresh(self) -> None:
         """Called from worker threads; the refresh itself runs on the page's event loop."""
@@ -160,7 +181,11 @@ class DesktopApp:
 
     def quit(self) -> bool:
         """Close the window the way the tray's Quit does; False when there is no window to close (not open yet,
-        or already gone)."""
+        or already gone). Asked before it opened, the window closes once it has."""
+        if self._page is None:
+            logger.info("quit asked before the window opened")
+            self._quit_asked_early = True
+            return False
         return self._post(self._quit)
 
     def _post(self, handler: Callable[[], Awaitable[None]]) -> bool:
@@ -182,7 +207,7 @@ class DesktopApp:
             self._page.update()
 
     async def _show(self) -> None:
-        page = self._page
+        page = self._opened_page()
         page.window.visible = True
         page.window.minimized = False
         page.update()
@@ -192,23 +217,26 @@ class DesktopApp:
         """Save the window's state, then hide it; a failed save is logged and the window still hides."""
         self._persist()
         logger.info("window hidden to the tray")
-        self._page.window.visible = False
-        self._page.update()
+        page = self._opened_page()
+        page.window.visible = False
+        page.update()
 
     async def _quit(self) -> None:
         if self._quitting:
             return
         self._quitting = True
+        page = self._opened_page()
+        background.window_closing(page)
         logger.info("quit requested")
         self._persist()
         try:
             self._before_close()
         except Exception:  # the window must still close: what failed is logged
             logger.exception("releasing resources before closing failed")
-        self._page.window.prevent_close = False
-        self._page.update()
+        page.window.prevent_close = False
+        page.update()
         try:
-            await self._page.window.destroy()
+            await page.window.destroy()
         except RuntimeError as ex:  # the built app: its session ends as the window goes, before destroy answers
             logger.info("window closed (%s)", ex)
 
@@ -219,7 +247,7 @@ class DesktopApp:
         window.width = max(saved.width, MIN_WIDTH)
         window.height = max(saved.height, MIN_HEIGHT)
         if saved.left is not None and saved.top is not None:
-            if self._on_a_monitor(saved, window.width, window.height):
+            if self._on_a_monitor(saved.left, saved.top, window.width, window.height):
                 window.left, window.top = saved.left, saved.top
             else:
                 logger.warning(
@@ -228,10 +256,10 @@ class DesktopApp:
                 self._placement.left = self._placement.top = None
         window.maximized = saved.maximized
 
-    def _on_a_monitor(self, saved: WindowPlacement, width: float, height: float) -> bool:
+    def _on_a_monitor(self, left: float, top: float, width: float, height: float) -> bool:
         """Whether the remembered position is mostly on a connected screen; unknown screens count as yes."""
         screens = self._monitors()
-        return not screens or is_on_screen(saved.left, saved.top, width, height, screens)
+        return not screens or is_on_screen(left, top, width, height, screens)
 
     def _track_placement(self, window: ft.Window) -> None:
         """Remember the normal (unmaximized) size and position, plus whether the window is maximized."""
@@ -258,6 +286,15 @@ class DesktopApp:
         except Exception:  # a bug must not stop the window hiding or the app quitting
             logger.exception("could not save the window state")
 
+    def _on_write_failed(self, error: Exception) -> None:
+        """Called on the settings writer's thread: the change is in place, its file is not. Say so on the loop."""
+        text = tk.save_failure_text(error)
+
+        async def show_failure() -> None:
+            tk.show_message(self._opened_page(), text, error=True)
+
+        self._post(show_failure)
+
     def _on_settings_change(self, settings: Settings) -> None:
         if settings.theme != self._theme_id:
             self._theme_id = settings.theme
@@ -272,28 +309,30 @@ class DesktopApp:
 
     def _retheme(self) -> None:
         """Badges and status colours are baked into controls, so the visible tab (or licence screen) is rebuilt."""
-        themes.apply(self._page, self._theme_id)
+        page = self._opened_page()
+        themes.apply(page, self._theme_id)
         if self._shell is not None:
             self._shell.rerender()
         else:
             self._open_licence_screen()
-        self._page.update()
+        page.update()
         logger.info("theme applied: %s", self._theme_id)
 
     def _relabel(self) -> None:
         """Every label is baked into controls, so the whole window is rebuilt; filters and tab come from settings."""
         self._persist()  # the new window is built from settings: save the camera and filters as they are now
-        self._page.locale_configuration = _locales(self._language)
+        page = self._opened_page()
+        page.locale_configuration = _locales(self._language)
         if self._shell is not None:
             self._open_shell()
         else:
             self._open_licence_screen()
-        self._page.update()
+        page.update()
         logger.info("language applied: %s", self._language)
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
         if e.type in PLACEMENT_EVENTS:
-            self._track_placement(self._page.window)
+            self._track_placement(self._opened_page().window)
         elif e.type == ft.WindowEventType.CLOSE:
             if not self._s.settings.current.close_to_tray:
                 await self._quit()

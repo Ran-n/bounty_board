@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Wird geladen…",
     "yes": "ja",
     "no": "nein",
     "close": "Schließen",
@@ -13,7 +14,11 @@
     "link_refused": "Dieser Link wurde nicht geöffnet: Er ist keine Webadresse.",
     "copied": "{what} kopiert",
     "copy_what": "{what} kopieren",
-    "labelled": "{label}: {value}"
+    "labelled": "{label}: {value}",
+    "list_separator": ", ",
+    "sentence_separator": "; ",
+    "joined_last": "{head} und {last}",
+    "view_smaller": "Verkleinern"
   },
   "number": {
     "decimal_separator": ","
@@ -132,7 +137,8 @@
       "new_store_event": "NEUES STORE-EVENT",
       "cancelled": "ABGESAGT",
       "changed": "GEÄNDERT",
-      "removed": "ENTFERNT"
+      "removed": "ENTFERNT",
+      "auto_entry": "AUTO-ANMELDUNG"
     },
     "line": {
       "sold_at": "Erhältlich bei: {value}",
@@ -221,7 +227,9 @@
     "undated": "Datum folgt"
   },
   "store": {
-    "free": "Kostenlos"
+    "free": "Kostenlos",
+    "enter_every": "{name} hier jeden {day} anmelden",
+    "rule_added": "Regel für {name} hinzugefügt: siehe Tab Spieler."
   },
   "store_kind": {
     "Other": "Sonstiges"
@@ -250,7 +258,14 @@
       "birth_date": "Verwende JJJJ-MM-TT, z. B. 2001-04-23",
       "future": "Das Datum liegt in der Zukunft",
       "telegram_chat_id": "Eine Chat-ID besteht nur aus Ziffern (die einer Gruppe beginnt mit -)"
-    }
+    },
+    "auto_rules": "Automatisch anmelden",
+    "auto_add_rule": "Regel hinzufügen",
+    "auto_favourites": "Lieblingsläden",
+    "auto_radius": "Im Umkreis von {km} km",
+    "auto_pick": "Wähle mindestens einen Tag und einen Typ",
+    "auto_other_tip": "Gilt auch für Eventarten, die die App noch nicht kennt",
+    "auto_delete_rule": "Diese Regel löschen"
   },
   "tab": {
     "products": "Produkte",
@@ -278,6 +293,10 @@
     "update_downloading": "Wird geladen… {percent} %",
     "update_downloading_mb": "Wird geladen… {mb} MB",
     "update_restart": "Neu starten zum Aktualisieren"
+  },
+  "startup": {
+    "database_newer": "Deine Daten wurden zuletzt von einer neueren Version von Bounty Board geöffnet, die diese Version nicht lesen kann. Installiere die neueste Version von der Release-Seite von Bounty Board, um sie wieder zu öffnen.",
+    "failed": "Bounty Board konnte nicht starten. Der Grund steht im Protokoll, in {log}."
   },
   "badge": {
     "today": "HEUTE",
@@ -343,6 +362,12 @@
     "open_in_tcg_plus": "In TCG+ öffnen",
     "tcg_plus_tip": "Eventseite auf Bandai TCG+, wo du dich anmeldest",
     "website": "Website"
+  },
+  "picture": {
+    "prize_of": "Preisbild von {name}",
+    "product_of": "Produktbild von {name}",
+    "banner_of": "Banner von {name}",
+    "flag_of": "Flagge von {name}"
   },
   "prizes": {
     "none": "Noch keine Preisliste auf der offiziellen Seite.",
@@ -512,7 +537,6 @@
     "phone_country": "Land des Telefons",
     "pick_from_list": "Aus der Liste wählen",
     "pick_country": "Land wählen",
-    "pick_date": "Im Kalender wählen",
     "search_country": "Land oder Vorwahl suchen",
     "empty_field": "{field} ist leer",
     "confirm_delete": "{name} löschen?",
@@ -558,6 +582,8 @@
     "send_test": "Testbenachrichtigung senden",
     "empty": "Noch keine Meldungen.",
     "open_link": "Link öffnen",
+    "show_details": "Details anzeigen",
+    "hide_details": "Details ausblenden",
     "marked_read": {"one": "{count} Meldung als gelesen markiert.", "other": "{count} Meldungen als gelesen markiert."},
     "no_channel": "Protokolliert, aber kein Kanal ist aktiv. Schalte einen in den Einstellungen ein.",
     "player_number": "Spieler #{id}",
@@ -693,6 +719,7 @@
       "up_to_date": "Bounty Board {version} ist aktuell (geprüft {ago})",
       "out": "Version {version} ist da",
       "out_skipped": "Version {version} ist da (übersprungen)",
+      "no_build": "Version {version} ist da, aber noch ohne Build für dieses System",
       "skip": "Diese Version überspringen",
       "unskip": "Nicht überspringen",
       "notes": "Versionshinweise",
@@ -710,6 +737,7 @@
       "problem": {
         "unreachable": "der Download kam nicht an. Prüfe die Internetverbindung und versuche es erneut.",
         "damaged": "der Download ist beschädigt (Prüfsumme stimmt nicht). Versuche es erneut.",
+        "unsigned": "dieses Update ist nicht von Bounty Board signiert, deshalb wurde es nicht installiert.",
         "unsafe": "der Download enthält Dateien, die außerhalb des App-Ordners landen würden, deshalb wurde er nicht entpackt.",
         "no_exe": "der Download enthält keine bounty-board.exe.",
         "disk": "Windows hat das Speichern des Downloads verweigert (kein Platz oder keine Berechtigung dort).",
@@ -771,8 +799,20 @@
       "time_clash_named": "{name} ist bereits bei {detail} angemeldet, das weniger als 2 Stunden vor oder nach {store}, {when}, beginnt. TCG+ erlaubt nur eine Anmeldung pro Zeitraum: Melde {name} zuerst dort ab.",
       "not_entered": "TCG+ hat keine Anmeldung von {name} bei {store}, {when} (schon storniert oder nie erfolgt).",
       "refused": "TCG+ hat {name} abgelehnt: {detail}",
-      "missing_answers": "Beantworte alle mit * markierten Fragen, um {name} anzumelden."
-    }
+      "missing_answers": "Beantworte alle mit * markierten Fragen, um {name} anzumelden.",
+      "arm_needs_answers": "Dieses Event stellt vor der Anmeldung Fragen; melde {name} von Hand an, wenn sie öffnet."
+    },
+    "arm_tip": "{name} anmelden, sobald die Anmeldung öffnet ({when})",
+    "armed_chip": "{name} · {when}",
+    "armed_tip": "Vorgemerkt: {name} wird am {when} angemeldet. Klicken, um es aufzuheben.",
+    "auto_signed_out": "{name}: nicht angemeldet, der Spieler ist nicht bei TCG+ eingeloggt.",
+    "auto_late": "Verspätet: Die App lief nicht, als die Anmeldung öffnete.",
+    "auto_entered": "{name}: angemeldet.",
+    "auto_waitlisted": "{name}: auf der Warteliste.",
+    "auto_dropped_started": "{name}: nicht angemeldet, das Event hat begonnen.",
+    "auto_dropped_too_late": "{name}: nicht angemeldet, die Anmeldung öffnete vor über einem Tag, als die App nicht lief.",
+    "auto_dropped_removed": "{name}: nicht angemeldet, der Laden hat das Event von TCG+ genommen.",
+    "auto_dropped_cancelled": "{name}: nicht angemeldet, der Laden hat das Event abgesagt."
   },
   "failure": {
     "source": {

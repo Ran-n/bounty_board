@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 09:18:59.893411
-Revised: 2026/11/11 09:18:59.893411
+Revised: 2026/11/15 00:18:34.379841
 
 The licence screen and the window around it: the screen in place of the tabs until the app is licensed, every
 answer from the licence server in words, the tabs back once a key is activated, the screen back when the
@@ -24,7 +24,7 @@ from bounty_board.ui.views.licence import SUPPORT_EMAIL, LicenceScreen, licence_
 from bounty_board.ui.views.settings import SettingsView
 from tests.licence_fakes import CANONICAL, KEY, OTHER_KEY, FakeClavren, FakeLicenceRecord, MemoryLicenceStore
 from tests.licence_fakes import make_licence as _make_licence
-from tests.ui.conftest import texts, walk
+from tests.ui.conftest import run_now, texts, walk
 
 pytestmark = pytest.mark.ui
 
@@ -221,7 +221,7 @@ def started(services, fake_page, window, start_hidden=False) -> DesktopApp:
     fake_page.controls = []
     desktop = DesktopApp(services, start_hidden=start_hidden)
     asyncio.run(desktop.main(fake_page))
-    fake_page.run_task = lambda handler: asyncio.run(handler())
+    fake_page.run_task = run_now
     return desktop
 
 

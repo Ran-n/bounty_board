@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:29.821274
-Revised: 2026/11/13 19:12:00.765889
+Revised: 2026/11/30 12:15:11.138718
 
 Entry point: ``uv run bounty-board`` (or ``python -m bounty_board``).
 
@@ -46,12 +46,15 @@ from types import FrameType
 
 import flet as ft
 
+from bounty_board import i18n
 from bounty_board.adapters.page_window import READ_PAGE_FLAG, run_reader
+from bounty_board.adapters.sqlite.db import DatabaseTooNewError
+from bounty_board.adapters.system_locale import system_locale_tag
 from bounty_board.adapters.tcg_plus.sign_in_window import SIGN_IN_FLAG, run_window
-from bounty_board.adapters.windows import socket_close, update_install
+from bounty_board.adapters.windows import socket_close, startup_error, update_install
 from bounty_board.adapters.windows.icon import write_ico
 from bounty_board.adapters.windows.installed import RunningMark
-from bounty_board.adapters.windows.packaged import started_minimized, updated_from
+from bounty_board.adapters.windows.packaged import host_executable, started_minimized, updated_from
 from bounty_board.adapters.windows.single_instance import SingleInstance
 from bounty_board.adapters.windows.tray import TrayIcon
 from bounty_board.application.updates import RESULT_FILE
@@ -72,7 +75,12 @@ def run() -> None:
     if args.finish_update:
         sys.exit(finish_update(args))
     started = time.monotonic()
-    setup_logging(paths.log_dir())
+    try:
+        setup_logging(paths.log_dir())
+    except OSError as ex:  # no data folder, so no log file either: say it where a console would show it
+        logging.basicConfig(level=logging.ERROR)
+        logger.critical("Bounty Board can't start: its data folder can't be used (%s)", ex)
+        sys.exit(1)
     crash_hooks.install()
     log_run_header(logger, paths.data_dir(), level_from_env())
     instance = SingleInstance(paths.instance_lock_path())
@@ -90,18 +98,28 @@ def run() -> None:
         if done.is_set():
             return
         done.set()
-        if tray is not None:
-            tray.stop()
-        if built is not None:
-            built.close()
-        instance.release()
-        running.release()
+        steps = (
+            ("tray", tray.stop if tray is not None else None),
+            ("services", built.close if built is not None else None),
+            ("instance lock", instance.release),
+            ("running mark", running.release),
+        )
+        for name, step in steps:
+            if step is None:
+                continue
+            try:
+                step()
+            except Exception:  # the steps after it still run: a stuck tray must not keep the database open
+                logger.exception("stopping the %s failed", name)
         logger.info("Bounty Board stopped after %s", uptime(time.monotonic() - started))
 
+    app: DesktopApp | None = None
     try:
+        # From here on, so that a stop while the database is still being upgraded ends the way Ctrl+C does.
+        quit_on_signals(lambda: app is not None and app.quit())
         built = container.build(paths.data_dir(), paths.db_path(), paths.settings_path())
         services = built.services
-        services.start_at_logon.sync()
+        sync_start_at_logon(services.start_at_logon.sync)
         app = DesktopApp(
             services,
             start_hidden=args.minimized or started_minimized(),
@@ -112,21 +130,48 @@ def run() -> None:
         )
         tray = TrayIcon(on_open=app.show, on_check=services.scheduler.trigger_check, on_quit=app.quit)
         services.settings.subscribe(lambda _: tray.relabel())  # after the language listener the container set up
-        quit_on_signals(app.quit)
         instance.listen(app.show)
         tray.start()
         services.scheduler.start()
+        services.auto_entries.start()
         services.licence_checks.start()
         logger.info("Bounty Board started")
         socket_close.install()
         ft.run(app.main, view=ft.AppView.FLET_APP_HIDDEN)
     except KeyboardInterrupt:
         logger.info("interrupted")
-    except Exception:
+    except Exception as ex:
         logger.exception("fatal error")
+        if app is None:  # no window ever opened: say it, or the app seems to do nothing
+            tell_start_failed(ex, configured=built is not None)
         raise
     finally:
         shutdown()
+
+
+def tell_start_failed(error: Exception, configured: bool) -> None:
+    """Show why the app couldn't start, in the packaged app only (a run from source has its console).
+
+    Before the services are built the language isn't set up yet: the system's is used."""
+    if host_executable() is None:
+        return
+    if not configured:
+        i18n.configure(system_locale_tag())
+        i18n.choose(i18n.SYSTEM)
+    if isinstance(error, DatabaseTooNewError):
+        text = i18n.t("startup.database_newer")
+    else:
+        text = i18n.t("startup.failed", log=str(paths.log_dir()))
+    startup_error.show(text)
+
+
+def sync_start_at_logon(sync: Callable[[], None]) -> None:
+    """Bring the logon entry in line with the setting; a registry that refuses (a policy on the Run key) is logged
+    and the app still starts."""
+    try:
+        sync()
+    except OSError:
+        logger.exception("the start-at-logon entry could not be brought in line with the setting")
 
 
 def finish_update(args: argparse.Namespace) -> int:

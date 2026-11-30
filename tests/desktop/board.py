@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 14:08:43.306203
-Revised: 2026/11/13 14:04:26.062601
+Revised: 2026/11/30 12:35:47.949849
 
 Where things are in the harness window (window coordinates at 100% scale,
 for its fixed 1180x820 size, on the world of ``tests.desktop.world``) and
@@ -13,6 +13,8 @@ file. Tests check the effect of each click in the data folder
 (``tests.desktop.app_data``) as well as on screen, so a click that lands on
 the wrong thing fails instead of passing by accident.
 """
+
+import time
 
 from bounty_board.ui.shell import TAB_IDS
 from tests.desktop.window import Shot, Window
@@ -75,14 +77,31 @@ class Stores:
     RADIUS_150 = (711, 173)
     """Stops on the radius slider (5, 10, 15, 25, 35, 50, 75, 100, 150... km)."""
     RADIUS_RESET = (807, 173)
-    BELOW_SECOND_CARD: Box = (138, 670, 1143, 795)
+    BELOW_SECOND_CARD: Box = (138, 690, 1143, 795)
     """Where a third card starts: empty with the two events within 25 km."""
-    FIRST_FEE_BADGE = (442, 329)
-    FIRST_PLAYERS_BADGE = (502, 329)
+    FIRST_FEE_BADGE = (436, 343)
+    FIRST_PLAYERS_BADGE = (502, 343)
     """Inside the "€5 entry" and "12 / 16 players" badges on Dragon Cards' card, clear of their text."""
-    SECOND_FEE_BADGE = (442, 559)
-    SECOND_PLAYERS_BADGE = (509, 559)
+    SECOND_FEE_BADGE = (442, 583)
+    SECOND_PLAYERS_BADGE = (509, 583)
     """The same on Pontevedra Games' card, whose event is full ("32 / 32 players", in the full colour)."""
+
+
+class AutoEntry:
+    """Dragon Cards' card on the Stores tab in the ``world.AUTO_ENTRY_ENV`` world, in English."""
+
+    CHIP = (400, 364)
+    """The signed-in player's chip: an alarm until registration opens."""
+    CHIP_BOX: Box = (330, 350, 620, 380)
+    """Around that chip, wide enough for its armed label (name and opening time)."""
+    DETAILS = (428, 406)
+    """The card's Details button."""
+    EVERY_SATURDAY = (420, 470)
+    """"Enter … here every Saturday", first thing in the open Details."""
+    RULE_SATURDAY: Box = (472, 440, 544, 471)
+    """The first rule's Saturday chip on the Players tab's card (ticked: an accent check mark)."""
+    RULE_MONDAY: Box = (165, 440, 226, 471)
+    """Its Monday chip, unticked for a Saturday habit."""
 
 
 class Questionnaire:
@@ -134,6 +153,8 @@ class Products:
     PAGE_BACK = (157, 111)
     BIG_PICTURE: Box = (140, 145, 548, 560)
     """The big picture on a product's page."""
+    BIG_PICTURE_CENTRE = (344, 352)
+    """A point on the big picture: a click there enlarges it, and a click on the enlarged one makes it small."""
     PICTURE_PREVIOUS = (165, 353)
     PICTURE_NEXT = (522, 353)
     """‹ and › on the big picture's edges, on a page with several pictures."""
@@ -166,14 +187,14 @@ class Map:
 class Players:
     ADD = (205, 108)
     FIRST_NAME = (271, 223)
-    SECOND_MORE = (1106, 411)
+    SECOND_MORE = (1106, 482)
     """The ⋮ button at the end of the second card's header."""
-    DELETE_ITEM = (1040, 423)
+    DELETE_ITEM = (1040, 494)
     """"Delete player…" in the second card's open ⋮ menu."""
-    CONFIRM_DELETE = (1008, 409)
-    KEEP = (1098, 409)
+    CONFIRM_DELETE = (1008, 480)
+    KEEP = (1098, 480)
     """The second card's "Delete <name>? Delete / Keep" question."""
-    SECOND_CARD: Box = (138, 372, 1143, 600)
+    SECOND_CARD: Box = (138, 444, 1143, 745)
 
 
 class Alerts:
@@ -193,8 +214,8 @@ class Settings:
     ABOVE_UPDATES = 242
     """The Updates section's height plus the gap above it: scrolled to the end and up this much, the Appearance
     section is where the end of the tab was before Updates came after System."""
-    LANGUAGE = (284, 160)
-    SPANISH = (229, 312)
+    LANGUAGE = (284, 196)
+    SPANISH = (229, 349)
     """In the open language menu."""
     GRUVBOX_LIGHT = (599, 231)
     DRACULA = (599, 319)
@@ -247,6 +268,22 @@ def has_badge(window: Window, shot: Shot) -> bool:
 def changed(window: Window, before: Shot, after: Shot, box: Box = CONTENT) -> float:
     """Percentage of ``box`` drawn differently in the two shots."""
     return after.changed_share(before, window.box(*box))
+
+
+def settled(window: Window, timeout: float = 6.0, box: Box = CONTENT) -> Shot:
+    """A shot once ``box`` stops changing between two shots in a row.
+
+    A click while a wheel scroll is still running only stops the scroll (Flutter ignores taps on a moving list),
+    so real input waits for the page to stand still first."""
+    deadline = time.monotonic() + timeout
+    last = window.shot(settle=0.3)
+    while True:
+        now = window.shot(settle=0.3)
+        if changed(window, last, now, box) == 0:
+            return now
+        if time.monotonic() > deadline:
+            raise AssertionError(f"the page was still moving after {timeout:.0f}s")
+        last = now
 
 
 def background(window: Window, shot: Shot) -> tuple[int, int, int]:

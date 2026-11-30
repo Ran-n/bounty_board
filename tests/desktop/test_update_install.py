@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 13:21:56.122155
-Revised: 2026/11/13 14:04:27.786895
+Revised: 2026/11/15 00:18:20.966336
 
 Installing a new version in the real window, in a world where the app counts as packaged (``INSTALL_ENV``): the
 header offers Install, a real posted click downloads it (the fake download holds at 50% until

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/09 14:51:28.129147
-Revised: 2026/11/09 10:39:33.635560
+Revised: 2026/11/15 21:50:47.696279
 
 Products tab: the official product list as same-size tiles (picture, badges
 on one line, title on two at most, release date, price), in one of two
@@ -26,6 +26,7 @@ line under the filters says when it was last read, or why that failed.
 
 import datetime as dt
 import logging
+from dataclasses import dataclass
 
 import flet as ft
 
@@ -34,15 +35,19 @@ from bounty_board.application.failures import Source, failure_text
 from bounty_board.application.ports.site import SourceError
 from bounty_board.application.products import ProductView
 from bounty_board.application.services import AppServices
-from bounty_board.domain.preferences import PRODUCT_ORDERS, Settings
+from bounty_board.domain.events import FieldChange
+from bounty_board.domain.preferences import Settings
 from bounty_board.domain.products import PRODUCT_CATEGORIES, category_label
+from bounty_board.domain.view_state import PRODUCT_ORDERS
 from bounty_board.i18n import t, tn
 from bounty_board.ui import themes
 from bounty_board.ui import toolkit as tk
 from bounty_board.ui.background import run_off_ui
 from bounty_board.ui.formatting import relative_time, shorten
+from bounty_board.ui.loader import ViewLoader
 from bounty_board.ui.views.card_cache import CardCache
 from bounty_board.ui.views.chip_filter import ChipFilter
+from bounty_board.ui.views.list_controls import OrderButton, search_field
 from bounty_board.ui.views.product_page import (
     ProductPageContext,
     pictures_of,
@@ -68,36 +73,41 @@ TILE_HEIGHT = 360
 """Every product tile is this tall, whatever its title or badges."""
 
 
+@dataclass(frozen=True)
+class _Products:
+    """What the tab shows, read from the database: the products, when the site was last read, and the change history
+    of the product open at the time of the read."""
+
+    listing: list[ProductView]
+    last_read: dt.datetime | None
+    history_of: int | None
+    history: list[tuple[dt.datetime, FieldChange]]
+
+
 class ProductsView:
     def __init__(self, page: ft.Page, services: AppServices) -> None:
         self._page = page
         self._s = services
         self._products: list[ProductView] = []
-        self._cards = CardCache()
+        self._last_read: dt.datetime | None = None
+        self._history: list[tuple[dt.datetime, FieldChange]] = []
+        self._history_of: int | None = None
+        """The product ``_history`` belongs to: a page shows no history until its own is read."""
+        self._loader = ViewLoader(page, "the products", self._read, self._show)
+        self._cards: CardCache[ft.Control] = CardCache()
         self._grids: dict[str, ft.ResponsiveRow] = {}
         """One grid per group, kept between renders: under a new grid every tile would be sent to the window again."""
         saved = services.settings.current.view.products
         self._open: int | None = saved.open_product
         self._picked = saved.picked_picture
         """The picture shown big on the open product's page."""
-        self._viewer: tk.PictureViewer | None = None
-        """The open product's pictures shown zoomed in, while that dialog is open or since it was."""
+        self._zoomed = False
+        """Whether the open product's picture shown big is enlarged in place (not remembered between runs)."""
         self._loading: set[str] = set()
         self._failed: dict[str, str] = {}
         """Why a product page couldn't be read, by link (tried again when the product is opened again)."""
-        self._search = ft.TextField(
-            value=saved.query,
-            hint_text=t("products.search"),
-            prefix_icon=ft.Icons.SEARCH,
-            dense=True,
-            expand=True,
-            on_change=self._changed,
-            on_blur=lambda _: self._save(),
-            on_submit=lambda _: self._save(),
-        )
-        self._order_by = saved.order if saved.order in PRODUCT_ORDERS else PRODUCT_ORDERS[0]
-        self._order = ft.OutlinedButton(on_click=lambda _: self.switch_order())
-        self._show_order()
+        self._search = search_field(t("products.search"), saved.query, self._changed, self._save)
+        self._order = OrderButton("products", PRODUCT_ORDERS, ORDER_ICONS, saved.order, self._order_changed)
         self._upcoming = ft.Switch(
             label=t("products.upcoming_only"), value=saved.upcoming_only, on_change=self._toggled
         )
@@ -113,14 +123,14 @@ class ProductsView:
         )
         self._filters = ft.Column(
             [
-                ft.Row([self._search, self._order, self._upcoming, self._check]),
+                ft.Row([self._search, self._order.control, self._upcoming, self._check]),
                 # The chips wrap inside their own row; an expanding child in a wrapping row can't be laid out.
                 ft.Row([ft.Container(self._categories.control, expand=True), self._count]),
                 ft.Row([self._spinner, self._status], spacing=6),
             ],
             spacing=10,
         )
-        self._list = ft.Column(spacing=10)
+        self._list = ft.Column(spacing=10, controls=[tk.loading_state()])
         self.control = ft.Column(
             [self._filters, ft.Column([self._list], scroll=ft.ScrollMode.AUTO, expand=True)],
             expand=True,
@@ -134,37 +144,41 @@ class ProductsView:
         self._page.update()
 
     def refresh(self) -> None:
+        """Read the products again on a worker; the list keeps what it shows until they arrive."""
         self._show_status()
-        self._products = self._s.products.listing()
+        self._loader.request(self._open)
+
+    def _read(self, open_id: int | None) -> _Products:
+        products = self._s.products
+        history = products.changes(open_id) if open_id is not None else []
+        return _Products(products.listing(), products.last_read(), open_id, history)
+
+    def _show(self, data: _Products) -> None:
+        self._products, self._last_read = data.listing, data.last_read
+        self._history, self._history_of = data.history, data.history_of
         present = {v.product.category for v in self._products}
         known = [c for c in PRODUCT_CATEGORIES if c in present]
         self._categories.set_options(known + sorted(present - set(PRODUCT_CATEGORIES)))
+        self._show_status()
         self._render()
+        self._page.update()
 
     def open_product(self, product_id: int | None) -> None:
         """Show a product's page (``None``: back to the list)."""
         if product_id != self._open:
             self._picked = ""
         self._open = product_id
-        self._viewer = None
+        self._zoomed = False
         opened = self._opened()
         if opened is not None:
             self._failed.pop(opened.product.link, None)  # a page that failed before is tried again
         self._save()
         self._changed(None)
+        self.refresh()  # the page's change history is read for it
 
-    def switch_order(self) -> None:
-        """The order button: there are two orders, so a click goes to the other one."""
-        self._order_by = PRODUCT_ORDERS[1 - PRODUCT_ORDERS.index(self._order_by)]
-        self._show_order()
+    def _order_changed(self) -> None:
         self._save()
         self._changed(None)
-
-    def _show_order(self) -> None:
-        other = PRODUCT_ORDERS[1 - PRODUCT_ORDERS.index(self._order_by)]
-        self._order.content = t(f"products.order_{self._order_by}")
-        self._order.icon = ORDER_ICONS[self._order_by]
-        self._order.tooltip = t("products.order_switch", order=t(f"products.order_{other}"))
 
     def visible(self, today: dt.date) -> list[tuple[str, list[ProductView]]]:
         """The products shown, as titled groups in the order picked."""
@@ -177,7 +191,7 @@ class ProductsView:
             and (not self._upcoming.value or v.product.is_upcoming(today))
             and (not needle or needle in _searchable(v).casefold())
         ]
-        if self._order_by == "announced":
+        if self._order.order == "announced":
             # Only news ranks by when it was first seen: an old product a later read found was merely missed before.
             newest = sorted(
                 shown, key=lambda v: (not v.announced, -v.first_seen.timestamp() if v.announced else 0, v.id)
@@ -198,6 +212,8 @@ class ProductsView:
         return next((v for v in self._products if v.id == self._open), None)
 
     def _render(self) -> None:
+        if not self._loader.loaded:  # the loading state stays until the first read is shown
+            return
         now = self._s.board.now()
         today = local_date(now)
         opened = self._opened()
@@ -241,13 +257,14 @@ class ProductsView:
             today=today,
             details=details,
             problem=self._failed.get(link, ""),
-            history=self._s.products.changes(v.id),
+            history=self._history if self._history_of == v.id else [],
             picked=self._picked,
             image=self._s.product_pictures.image,
             back=lambda: self.open_product(None),
             pick=self._pick,
             step=self._step,
-            zoom=self._zoom,
+            zoomed=self._zoomed,
+            set_zoom=self._set_zoom,
             browsers=self._s.browsers,
         )
         return product_page(self._page, ctx)
@@ -302,30 +319,19 @@ class ProductsView:
         self._pick(pictures[(at + by) % len(pictures)])
         return True
 
-    def _zoom(self, pictures: tuple[str, ...], index: int) -> None:
-        """Show the open product's pictures zoomed in from ``index``; moving there moves the page's too."""
-        opened = self._opened()
-        if opened is None:
+    def _set_zoom(self, on: bool) -> None:
+        """Enlarge the picture shown big on the open product's page in place, or make it small again."""
+        if self._opened() is None:  # a click on a page that has been closed since
             return
-        self._viewer = tk.PictureViewer(
-            self._page,
-            self._s.browsers,
-            opened.product.title,
-            [(url, self._s.product_pictures.image(url)) for url in pictures],
-            index,
-            on_move=lambda i: self._pick(pictures[i]),
-        )
-        self._viewer.show()
+        self._zoomed = on
+        self._changed(None)
 
     def on_key(self, e: ft.KeyboardEvent) -> bool:
-        """Left and Right go round the open product's pictures, zoomed in when that view is open; whether the
-        key was taken. Taken only with no Ctrl, Alt, Shift or Meta held, so no shortcut is lost."""
+        """Left and Right go round the open product's pictures (the enlarged one too); whether the key was taken.
+        Taken only with no Ctrl, Alt, Shift or Meta held, so no shortcut is lost."""
         by = ARROWS.get(e.key)
         if by is None or e.ctrl or e.alt or e.shift or e.meta:
             return False
-        if self._viewer is not None and self._viewer.is_open:
-            self._viewer.move(by)
-            return True
         return self._step(by)
 
     def _show_status(self) -> None:
@@ -337,27 +343,31 @@ class ProductsView:
         if reading:
             self._status.value = t("products.checking")
             return
-        last = products.last_read()
         if products.problem:
             self._status.value = t("products.read_failed", error=shorten(products.problem, STATUS_LENGTH))
             self._status.color = tk.color("danger")
-        elif last is None:
+        elif not self._loader.loaded:
+            self._status.value = ""
+        elif self._last_read is None:
             self._status.value = t("products.never_read")
         else:
-            self._status.value = t("products.last_read", ago=relative_time(last, self._s.board.now()))
+            self._status.value = t("products.last_read", ago=relative_time(self._last_read, self._s.board.now()))
 
     def _cached(self, v: ProductView, now: dt.datetime, today: dt.date) -> ft.Control:
         saved = bool(v.product.image) and self._s.product_pictures.has(v.product.image)
         key = (v, themes.active(), today, v.is_new(now), v.is_changed(now), saved)
         return self._cards.get(key, lambda: self._tile(v, now, today))
 
-    def _tile(self, v: ProductView, now: dt.datetime, today: dt.date) -> ft.Container:
+    def _tile(self, v: ProductView, now: dt.datetime, today: dt.date) -> ft.OutlinedButton:
         """One tile, the same size for every product; a click opens the product's page."""
         p = v.product
-        return ft.Container(
-            content=ft.Column(
+        return tk.plain_button(
+            ft.Column(
                 [
-                    _picture(self._s.product_pictures.image(p.image) if p.image else ""),
+                    _picture(
+                        self._s.product_pictures.image(p.image) if p.image else "",
+                        t("picture.product_of", name=p.title),
+                    ),
                     ft.Row(product_badges(v, now, today), spacing=6, scroll=ft.ScrollMode.HIDDEN),
                     ft.Container(
                         ft.Text(
@@ -370,22 +380,21 @@ class ProductsView:
                 ],
                 spacing=6,
             ),
+            lambda _: self.open_product(v.id),
+            p.title,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            side=tk.CARD_EDGE,
+            radius=12,
+            padding=12,
             col={"xs": 12, "sm": 6, "lg": 4, "xl": 3},
             height=TILE_HEIGHT,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            border_radius=12,
-            padding=12,
-            tooltip=p.title,
-            on_click=lambda _: self.open_product(v.id),
-            ink=True,
         )
 
     def save_into(self, s: Settings) -> None:
         s.view.products.query = self._search.value or ""
         s.view.products.upcoming_only = bool(self._upcoming.value)
         s.view.products.categories = self._categories.saved
-        s.view.products.order = self._order_by
+        s.view.products.order = self._order.order
         s.view.products.open_product = self._open
         s.view.products.picked_picture = self._picked if self._open is not None else ""
 
@@ -405,15 +414,18 @@ class ProductsView:
         self._page.update()
 
 
-def _picture(image: str) -> ft.Container:
-    """``image``: the saved copy or the URL; empty when the product has no picture."""
+def _picture(image: str, label: str) -> ft.Container:
+    """``image``: the saved copy or the URL, ``label`` what it shows; empty when the product has no picture."""
     frame = {"height": PICTURE_HEIGHT, "bgcolor": ft.Colors.SURFACE_CONTAINER_HIGHEST, "border_radius": 8}
     if not image:
         return ft.Container(
             ft.Icon(ft.Icons.INVENTORY_2_OUTLINED, size=48, color=tk.MUTED), alignment=ft.Alignment.CENTER, **frame
         )
     return ft.Container(
-        ft.Image(src=image, fit=ft.BoxFit.CONTAIN, border_radius=8), alignment=ft.Alignment.CENTER, padding=8, **frame
+        ft.Image(src=image, fit=ft.BoxFit.CONTAIN, border_radius=8, semantics_label=label),
+        alignment=ft.Alignment.CENTER,
+        padding=8,
+        **frame,
     )
 
 
