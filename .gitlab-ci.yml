@@ -8,3 +8,15 @@ check:
     - if: $CI_COMMIT_BRANCH == "main"
   script:
     - bash scripts/ci.sh lint
+
+# The Rust rewrite: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint
+# and test the crates without a window; GitHub's Windows job runs everything.
+rust:
+  image: rust:1.95-slim-bookworm
+  rules:
+    - if: $CI_COMMIT_BRANCH == "rust"
+  script:
+    - rustup show active-toolchain
+    - cargo fmt --all -- --check
+    - cargo clippy --locked -p bounty-board-i18n --all-targets -- -D warnings
+    - cargo test --locked -p bounty-board-i18n

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/11/30 12:36:03.488688
++ Revised: 	2026/12/15 10:34:27.770642
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the app to a Rust rewrite, which ships as 1.0.0 once it does everything 0.x does and keeps your data, settings and TCG+ sign-ins
 
 ## [0.19.0] - 2026-11-30
 

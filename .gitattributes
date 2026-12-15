@@ -2,3 +2,7 @@
 *.sh text eol=lf
 # Golden calendar files are compared byte for byte: their CRLF line ends are part of the format.
 *.ics -text
+
+# The Rust translation catalogs are the Python app's bytes, compared byte for byte while both live.
+crates/model/i18n/locales/*.json -text
+src/bounty_board/i18n/locales/*.json -text

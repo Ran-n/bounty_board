@@ -1,0 +1,71 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:01.751889
+#+ Revised: 	2026/12/15 10:34:27.968343
+# ------------------------------------------------------------------------------
+
+# The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
+# the differential goldens, the ported-test list and the bridge test read it.
+
+[workspace]
+resolver = "3"
+members = ["crates/*/*"]
+
+[workspace.package]
+description = "Watches One Piece Card Game events, store tournaments and products, and alerts you"
+# 1.0.0 ships at full parity; until then every build is a development one.
+version = "1.0.0-dev.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license-file = "LICENSE"
+repository = "https://github.com/Ran-n/bounty_board"
+
+[workspace.dependencies]
+bounty-board-i18n = { path = "crates/model/i18n" }
+bounty-board-ui-shared = { path = "crates/ui/shared" }
+bounty-board-ui-workspace = { path = "crates/ui/workspace" }
+
+async-channel = "2"
+gpui = "=0.2.2"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+jiff = "1"
+proptest = "1"
+raw-window-handle = "0.6"
+serde_json = "1"
+tempfile = "3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+winresource = "0.1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+# The clean-code limits; their numbers are in clippy.toml. CI runs clippy with `-D warnings`, so each fails it.
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+mod_module_files = "warn"
+# An exception is `#[expect(..., reason = "...")]`: `#[allow]` and any lint attribute without a reason are refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# Releases are built only by the release workflow: fat LTO and one codegen unit. `panic = "abort"` is not set:
+# gpui and the worker threads rely on unwinding to report a failed thread.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+debug = false
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.test.package."*"]
+debug = false

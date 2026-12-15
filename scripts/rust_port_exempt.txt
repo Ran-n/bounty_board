@@ -1,0 +1,13 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:03.927127
+#+ Revised: 	2026/12/15 10:34:30.224335
+# ------------------------------------------------------------------------------
+
+test_flets_own_info_loggers_are_quieted  # Flet's own loggers; the Rust app has no Flet (third parties stay at WARNING: test_third_party_warnings_reach_the_files_and_info_does_not)
+test_a_second_setup_keeps_foreign_root_handlers  # Python's root logger and pytest's caplog; tracing has one process-wide subscriber
+test_shown_warnings_are_logged  # Python's warnings module; Rust has no runtime warnings to capture
+test_missing_package_metadata_gives_unknown_and_a_warning  # Python package metadata; the Rust version is compiled in (CARGO_PKG_VERSION)
+test_packaged_run_is_named  # the Flet-built executable beside a Python interpreter; the Rust header names the build instead (test_header_names_version_build_and_data_folder)
+test_a_source_run_is_named  # as above
+test_header_names_version_python_flet_windows_and_data_folder  # the Python, Flet and Windows lines; the Rust header's are checked by test_header_names_version_build_and_data_folder

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/11/30 12:15:11.290017
++ Revised: 	2026/12/15 10:34:27.820148
 -->
 
 # Development
@@ -14,6 +14,47 @@ uv run bounty-board
 ```
 
 Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data, and `BOUNTY_BOARD_RELEASES_URL` to an address serving a release JSON of your own (the shape of GitHub's `/releases/latest`: `tag_name`, `html_url`, `assets` with `name` and `browser_download_url`) to try the new-version notice and the in-app update without GitHub. The notice works with any such JSON, but the in-app install only installs a zip whose `.sig` was made with the release key (see Packaging): with your own release, **Install** refuses it with *This update isn't signed by Bounty Board, so it wasn't installed.* Leave out a release's `.sig` to see that refusal; to install your own build, sign it with the release key, which only the maintainer has.
+
+Without `BOUNTY_BOARD_HOME`, `uv run bounty-board` uses the installed app's data folder and upgrades its database to the source's newest migration. An installed copy older than that migration then refuses to start (since 0.19.0 with a message box saying to install the newest version; 0.18.0 and older crash with *Can't locate revision*). Use a scratch folder for unreleased migrations, or install the release that ships them.
+
+## The Rust rewrite (`rust` branch)
+
+The branch rewrites the app in Rust + gpui ([`docs/rust-rewrite.md`](rust-rewrite.md): plan, phases and every
+decision; [`docs/design-decisions.md`](design-decisions.md): where it departs from the usual layout). The Python
+app stays beside it until 1.0 ships: the goldens, the ported-test report and the bridge test read it.
+
+```powershell
+cargo run                                   # the window (BOUNTY_BOARD_HOME as for the Python app)
+cargo fmt --all
+cargo clippy --locked --workspace --all-targets -- -D warnings   # the clean-code limits (clippy.toml)
+cargo test --locked --workspace             # unit, golden, desktop and rendered tests
+cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
+uv run python scripts/rust_goldens.py       # rewrite the goldens after changing Python code a golden reads
+uv run python scripts/rust_port.py tests    # Python tests with no Rust counterpart yet
+uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md from the user guide
+```
+
+- **Crates** live in `crates/<app|model|platform|ui|tools>/<name>`, named `bounty-board`, `bounty-board-<name>`
+  and `bounty-board-ui-<name>`. The toolchain is pinned in `rust-toolchain.toml`.
+- **Goldens.** `scripts/rust_goldens.py` writes what the Python app computes to
+  `crates/<group>/<crate>/goldens/*.json`; the crate's tests compare their own output with it. CI fails when a
+  golden is out of date.
+- **Ported tests.** A Python test counts as ported when a Rust test has its name, `test_` taken off, after a type
+  prefix (`test_`, `unit_`, `regression_`, `lifecycle_`, `entry_point_`, `property_`, `rendered_`, `golden_`).
+  One with no Rust counterpart goes in `scripts/rust_port_exempt.txt` with its reason.
+- **Desktop and rendered tests** (`crates/app/bounty-board/tests/desktop`) start the real executable with
+  `--test-driver` on a scratch data folder: the window is cloaked (`BOUNTY_BOARD_SHOW_TEST_WINDOW=1` shows it),
+  found by its process, captured with `PrintWindow` and closed by each way out. Baselines are kept per display
+  scale (`…@96dpi.png`); a missing one is written and the test fails until it has been looked at.
+  `BOUNTY_BOARD_UPDATE_BASELINES=1` rewrites them all; review each before keeping it. A capture that differs is
+  saved beside its baseline as `*.actual.png` (ignored by git).
+- **Logs** are the Python app's: the same folder, file names, rotation and line format, and `LOG_LEVEL`.
+- **A development build is a console program** (the log shows in the terminal, Ctrl+C quits through the
+  shutdown steps); a release build has no console. The desktop tests start it with `CREATE_NO_WINDOW`.
+- **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
+  since the app logs its data folder; the helper refuses a path that names the user.
+- **CI**: `.github/workflows/rust.yml` (Windows: format, lint, every test, the coverage gate, the goldens) and
+  the `rust` job in `.gitlab-ci.yml` (Linux: format, and the crates that need no window). No Codeberg CI.
 
 ## Backlog
 
@@ -117,6 +158,8 @@ The built app runs on the Python Flet bundles (3.12 with Flet 0.85, `python312.d
 The TCG+ sign-in window and the hidden page window are pywebview (Edge WebView2 through pythonnet), which must own its process's main thread. Flet already owns the app's, so the app starts itself again with `--tcg-plus-sign-in` or `--read-page` (`adapters.windows.self_launch.app_argv`: `pythonw -m bounty_board`). The built executable reads any argument as a Flet server's address, so the packaged app starts the `pythonw.exe` shipped beside it, which inherits the executable's `PYTHONHOME` and `PYTHONPATH` (but not `PYTHONINSPECT`, which would keep it running after its window closes). Start at logon can't pass `--minimized` to the executable either: its Run-key command has that `pythonw.exe` start the executable with `BOUNTY_BOARD_MINIMIZED=1`. That copy takes no instance lock and shows only the window. The same window, started with a `visit` (token and page) in its settings, shows an event's TCG+ page signed in as a player, to cancel an entry TCG+ won't take from the app. After packaging, check that **Sign in** on a player's card opens the window from the built executable too.
 
 After packaging, check a real update too. Build version N, then bump to N+1 and build again, keeping both zips (both with `BOUNTY_BOARD_SIGNING_KEY` set: N+1's `.sig` must verify under the pinned key or the update is refused). Unzip N into a scratch folder, serve a release JSON for N+1 whose assets point at N+1's zip, `.b3` and `.sig` (`python -m http.server` in `dist`), start N with `BOUNTY_BOARD_RELEASES_URL` set to it, then **Install** and **Restart to update**: N+1 must start and say "Updated to N+1", the folder must hold only N+1's files, and `<folder>.previous` must be gone after that start. With an Explorer window open inside the folder the swap must fail, N start again and say why. The helper runs the new version's `pythonw.exe` with its own `PYTHONHOME`/`PYTHONPATH` (`update_install.helper_env`), importing the app's code from `data\flutter_assets\app\app.zip`; a `flet build` that moves that zip breaks updates, which this check catches.
+
+While the GitHub, GitLab and Codeberg repos are private (since the history rewrite of 2026-11-14), the update check gets a 404 from GitHub and says it couldn't check, so no installed copy sees a new release: each one has to be installed by hand from the forge's release page until the repos are public again.
 
 Ticket pages behind a bot wall are read the same way, in a hidden window started with `--read-page` (`adapters.page_window`). Both copies share `adapters.windows.window_process`. After packaging, check that a Tixr Regional's page is read (`read https://www.tixr.com/… in the page window` in the log) from the built executable too.
 

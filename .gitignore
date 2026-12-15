@@ -30,3 +30,8 @@ old/watch.log
 .idea/
 Thumbs.db
 desktop.ini
+
+# Rust build output
+/target/
+# A rendered test's capture that differed from its baseline
+*.actual.png

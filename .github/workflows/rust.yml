@@ -1,0 +1,50 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:01.698698
+#+ Revised: 	2026/12/15 10:34:27.933775
+# ------------------------------------------------------------------------------
+
+name: rust
+
+# The Rust rewrite (docs/rust-rewrite.md): format, lint at the clean-code limits, every test (the desktop and
+# rendered ones drive the real window, cloaked, on the runner's desktop), and the differential goldens kept
+# equal to what the Python app computes.
+
+on:
+  push:
+    branches: [rust]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest  # Windows only, as the app
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Install the coverage tool
+        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
+      - name: Coverage gate (99 % of lines in model, platform and tools)
+        run: cargo coverage
+      - uses: astral-sh/setup-uv@v10.3.2  # exact: setup-uv publishes no floating major tag
+        with:
+          version: "0.10.9"
+          python-version: "3.12"
+      - name: Goldens match the Python app
+        run: |
+          uv sync --locked
+          uv run python scripts/rust_goldens.py --check
+      - name: Ported tests (report only until the parity sign-off)
+        run: uv run python scripts/rust_port.py tests

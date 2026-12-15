@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/12/15 10:23:03.892667
+Revised: 2026/12/15 10:34:30.180723
+
+How far the Rust rewrite has come (docs/rust-rewrite.md, "Tests" and "Parity checklist"):
+
+    uv run python scripts/rust_port.py tests        # Python tests with no Rust counterpart yet
+    uv run python scripts/rust_port.py checklist    # write docs/parity-checklist.md from docs/user-guide.md
+
+``tests`` reads every ``def test_*`` under ``tests/`` and every Rust test under ``crates/``. A Python test is
+ported when a Rust test has its name, the ``test_`` prefix taken off, after one of the Rust suite's type
+prefixes (``test_``, ``unit_``, ``regression_``, ``lifecycle_``, ``entry_point_``, ``property_``, ``rendered_``,
+``golden_``); a name several Python files use needs as many Rust tests. ``scripts/rust_port_exempt.txt`` lists
+those with no Rust counterpart, each with its reason.
+``--strict`` exits 1 while any is left, which the parity sign-off requires.
+
+``checklist`` lists every paragraph of the user guide under its heading, with its bold terms, as a box to tick
+with evidence (a test name or a screenshot). Run again after the guide changes: a ticked line whose paragraph
+is unchanged keeps its tick and evidence.
+"""
+
+import argparse
+import ast
+import logging
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+logger = logging.getLogger("bounty_board.scripts.rust_port")
+
+ROOT = Path(__file__).resolve().parent.parent
+PREFIXES = ("test", "unit", "regression", "lifecycle", "entry_point", "property", "rendered", "golden")
+RUST_TEST = re.compile(rf"\bfn ((?:{'|'.join(PREFIXES)})_\w+)\s*\(")
+EXEMPT = ROOT / "scripts" / "rust_port_exempt.txt"
+GUIDE = ROOT / "docs" / "user-guide.md"
+CHECKLIST = ROOT / "docs" / "parity-checklist.md"
+BOLD = re.compile(r"\*\*([^*]+)\*\*")
+
+
+def python_tests() -> list[tuple[str, str]]:
+    """Every Python test function as (file, name); a name may appear in several files."""
+    found: list[tuple[str, str]] = []
+    for path in sorted((ROOT / "tests").rglob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_"):
+                found.append((path.relative_to(ROOT).as_posix(), node.name))
+    return found
+
+
+def rust_stems() -> Counter[str]:
+    """How many Rust tests carry each name, with its type prefix taken off."""
+    stems: Counter[str] = Counter()
+    for path in (ROOT / "crates").rglob("*.rs"):
+        for name in RUST_TEST.findall(path.read_text(encoding="utf-8")):
+            stems[next(name.removeprefix(f"{p}_") for p in PREFIXES if name.startswith(f"{p}_"))] += 1
+    return stems
+
+
+def exemptions() -> dict[str, str]:
+    """Python tests with no Rust counterpart, each with its reason (``name  # reason`` per line)."""
+    out: dict[str, str] = {}
+    for line in EXEMPT.read_text(encoding="utf-8").splitlines():
+        name, _, reason = line.partition("#")
+        if name.strip() and not reason.strip():
+            raise SystemExit(f"{EXEMPT.name}: {name.strip()} has no reason")
+        if name.strip():
+            out[name.strip()] = reason.strip()
+    return out
+
+
+def pending_tests(python: list[tuple[str, str]], stems: Counter[str], exempt: dict[str, str]) -> list[tuple[str, str]]:
+    """The Python tests not ported yet. A name several Python files use counts as ported only when as many Rust
+    tests carry it: one Rust test can't stand for two Python ones."""
+    uses = Counter(name for _, name in python)
+    return [
+        (path, name) for path, name in python if name not in exempt and stems[name.removeprefix("test_")] < uses[name]
+    ]
+
+
+def report_tests(strict: bool) -> int:
+    python, stems, exempt = python_tests(), rust_stems(), exemptions()
+    pending = pending_tests(python, stems, exempt)
+    for path, name in sorted(pending):
+        print(f"{path}::{name}")
+    exempted = sum(name in exempt for _, name in python)
+    shared = sum(count > 1 for count in Counter(name for _, name in python).values())
+    logger.info(
+        "%d Python test functions (pytest counts each parametrized case; this counts functions): %d ported, "
+        "%d exempt, %d to port in %d files; %d names are used in more than one file",
+        len(python), len(python) - len(pending) - exempted, exempted, len(pending),
+        len({path for path, _ in pending}), shared,
+    )  # fmt: skip
+    for stale in sorted(set(exempt) - {name for _, name in python}):
+        logger.warning("exempt but gone from tests/: %s", stale)
+    return 1 if strict and pending else 0
+
+
+LIST_ITEM = re.compile(r"^(?:[-*]|\d+\.) ")
+TABLE_RULE = re.compile(r"^\|[\s:|-]+\|$")
+COMMENT = ("[//]:", "<!--", "+ ", "-->")
+
+
+def _item(heading: str, text: str) -> str | None:
+    """The checklist line for one paragraph, list item or table row: its bold terms, then its words."""
+    text = LIST_ITEM.sub("", text.strip()).strip(" |")
+    if not text:
+        return None
+    terms = ", ".join(dict.fromkeys(f"**{t}**" for t in BOLD.findall(text)))
+    words = re.sub(r"\s*\|\s*", " | ", BOLD.sub(r"\1", text))
+    summary = words if len(words) <= 100 else words[:97].rstrip() + "…"
+    return f"- [ ] {heading}: {terms + ' — ' if terms else ''}{summary}"
+
+
+def _blocks(lines: list[str]) -> list[tuple[str, str]]:
+    """The guide cut into (heading, text) blocks: a paragraph, one list item, or one table row each. Code
+    blocks, table header rows and comments are left out."""
+    blocks, heading, paragraph, fenced = [], "", [], False
+
+    def flush() -> None:
+        if paragraph:
+            blocks.append((heading, " ".join(paragraph)))
+            paragraph.clear()
+
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        following = lines[index + 1].strip() if index + 1 < len(lines) else ""
+        if line.startswith("```"):
+            flush()
+            fenced = not fenced
+        elif fenced or line.startswith(COMMENT) or TABLE_RULE.match(line) or TABLE_RULE.match(following):
+            continue
+        elif line.startswith("#"):
+            flush()
+            heading = line.lstrip("#").strip()
+        elif not line:
+            flush()
+        elif LIST_ITEM.match(line) or line.startswith("|"):
+            flush()
+            paragraph.append(line)
+            if line.startswith("|"):
+                flush()
+        else:
+            paragraph.append(line)
+    flush()
+    return blocks
+
+
+def guide_items() -> list[str]:
+    """One checklist line per paragraph, list item and table row of the guide, under its heading."""
+    blocks = _blocks(GUIDE.read_text(encoding="utf-8").splitlines())
+    return [item for heading, text in blocks if (item := _item(heading, text))]
+
+
+def _key(line: str) -> str:
+    return re.sub(r"^- \[[ x]\] ", "", line).split(" ⇒ ")[0]
+
+
+def write_checklist() -> int:
+    kept = {}
+    if CHECKLIST.exists():
+        for line in CHECKLIST.read_text(encoding="utf-8").splitlines():
+            if line.startswith("- [x] "):
+                kept[_key(line)] = line
+    items = [kept.get(_key(line), line) for line in guide_items()]
+    header = [
+        "# Parity checklist",
+        "",
+        "Every paragraph of `docs/user-guide.md` the Rust build must do as the Python app does",
+        '(docs/rust-rewrite.md, "Parity checklist"). Tick a line only with evidence after ` ⇒ `: a test name or',
+        "a screenshot. Generated by `uv run python scripts/rust_port.py checklist`; ticks survive a regeneration",
+        "while their paragraph is unchanged.",
+        "",
+    ]
+    CHECKLIST.write_text("\n".join(header + items) + "\n", encoding="utf-8", newline="\n")
+    done = sum(line.startswith("- [x]") for line in items)
+    logger.info("%s: %d of %d ticked", CHECKLIST.relative_to(ROOT).as_posix(), done, len(items))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="How far the Rust rewrite has come.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    tests = commands.add_parser("tests", help="list the Python tests with no Rust counterpart yet")
+    tests.add_argument("--strict", action="store_true", help="exit 1 while any is left")
+    commands.add_parser("checklist", help="write docs/parity-checklist.md from the user guide")
+    args = parser.parse_args(argv)
+    return report_tests(args.strict) if args.command == "tests" else write_checklist()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    sys.exit(main(sys.argv[1:]))

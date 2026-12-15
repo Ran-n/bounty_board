@@ -1,12 +1,13 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/23 08:06:33.820947 )
-[//]: # (+ Revised: 	2026/11/23 09:48:02.604194 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 08:06:33.820947
++ Revised: 	2026/12/15 10:34:27.869263
+-->
 
 # Rust + gpui rewrite: plan
 
-Status: **approved** (2026-11-23). Nothing here is built yet.
+Status: **approved** (2026-11-23). Phase 1 (scaffold) built on 2026-12-15 except the shared controls, which
+start phase 3 instead; waiting for the user's review, and phase 2 starts on their go. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 Decisions already taken (2026-11-23):
 
@@ -78,7 +79,7 @@ bounty_board/
 │   │   ├── map-tiles/              Esri canvas tiles: fetch, disk cache, decode
 │   │   └── windows/                tray (tray-icon), autostart, browsers, self-launch, socket close
 │   ├── ui/                         gpui entities, one-way data flow
-│   │   ├── shared/                 theme (the 12 themes), controls, chips, inputs, icons, menus, flags
+│   │   ├── shared/                 theme (the 10 themes), controls, chips, inputs, icons, menus, flags
 │   │   ├── workspace/              window, header, navigation rail, status line, update notice, tray glue
 │   │   ├── tournaments/  regionals/  events/  stores/  map/  products/  players/  alerts/  settings/
 │   │   └── licence/                the licence screen
@@ -86,7 +87,7 @@ bounty_board/
 │       └── release/                bounty-board-sign (keygen, public, sign, verify, keys) and
 │                                   bounty-board-asset-name (from orin's tools/release)
 ├── assets/                         icons, fonts, Breren logo, flags
-├── docs/  packaging/windows/  .github/workflows/  .gitlab-ci.yml  .forgejo/workflows/
+├── docs/  packaging/windows/  .github/workflows/  .gitlab-ci.yml
 ```
 
 Dependency direction as the skeleton says: `app/` → all; `ui/` → `model/`, `platform/`, gpui; `model/` →
@@ -168,8 +169,8 @@ BLAKE3 hex (`adapters/release_signing.py`), swapping the whole folder and starti
 Each step ends green (cargo test, clippy with the clean-code limits, rendered tests where there is UI) before the
 next one starts; steps inside a phase run in parallel.
 
-1. **Scaffold** (one agent): workspace, lints (`reference_lint_configs.md`: Clippy limits, `deny(warnings)` in
-   CI), CI on GitHub/GitLab/Codeberg, `docs/design-decisions.md`, `model/i18n` with the 7 locale files, `ui/shared`
+1. **Scaffold** (one agent; **built 2026-12-15, controls deferred to phase 3's first step**): workspace, lints (`reference_lint_configs.md`: Clippy limits,
+   `deny(warnings)` in CI), CI on GitHub and GitLab (not Codeberg: see design-decisions.md), `docs/design-decisions.md`, `model/i18n` with the 7 locale files, `ui/shared`
    theme and controls from Orin, an empty window that opens and closes cleanly on every quit path, logging.
 2. **Model and platform, in parallel** (one agent per row):
    - `model/settings` + `model/licence` + `platform/vault` + `platform/clavren`
@@ -180,12 +181,29 @@ next one starts; steps inside a phase run in parallel.
    - `model/alerts` + `platform/notify`
    - `model/check` (scheduler, site check) – after the rows above it depends on
    - `model/update` + `tools/release` + `platform/windows`
-3. **UI, in parallel** (one agent per tab): workspace shell first, then tournaments, regionals, events, stores,
+3. **UI, in parallel** (one agent per tab): the shared controls from Orin first (deferred from phase 1),
+   then the workspace shell, then tournaments, regionals, events, stores,
    map, products, players, alerts, settings, licence.
 4. **Integration** (stop for baseline review, as after every phase): `app/bounty-board` wiring, data hand-over end to end, packaging (portable one-file exe,
    per-user installer, its build and test scripts), tag-driven draft release on all forges, the bridge.
 5. **Parity sign-off**: the checklist below ticked with evidence, live tests through Tor, the user tries a build
    on a copy of their data, then on their go `rust` merges to `main` as 1.0.0.
+
+### Phase 1 as built (2026-12-15)
+
+- Workspace, `clippy.toml` limits, pinned toolchain, CI (`.github/workflows/rust.yml`, the `rust` job in
+  `.gitlab-ci.yml`).
+- `model/i18n`: the 7 catalogs (byte-for-byte copies), `t`, plurals, dates, decimals; the Python i18n tests ported.
+- `ui/shared`: the 10 themes and their colour arithmetic, kept equal to Python's by a golden. The controls are
+  deferred to the first step of phase 3 (design-decisions.md).
+- `ui/workspace`: the window (Python's default and least size), its theme following the system, cloaked for the
+  test driver, Windows' session end answered after the shutdown steps.
+- `app/bounty-board`: options (`--minimized` kept), data folder, Python-format logs, run header, panic logging,
+  single instance with the 0.x protocol, the installer's mutex, console Ctrl+C/close/sign-out/shutdown, one
+  shutdown that every quit path runs once, start failures shown in a message box.
+- Test harness: desktop tests on the real executable (every quit path, second launch, `LOG_LEVEL`), rendered
+  baselines of the empty window dark and light, `scripts/rust_goldens.py`, `scripts/rust_port.py` (ported-test
+  report, `docs/parity-checklist.md`), the coverage gate (`cargo coverage`, 99 % of lines).
 
 ## Tests (parity proof)
 
