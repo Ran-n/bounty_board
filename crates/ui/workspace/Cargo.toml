@@ -15,6 +15,7 @@ license-file.workspace = true
 repository.workspace = true
 
 [dependencies]
+bounty-board-core.workspace = true
 bounty-board-ui-shared.workspace = true
 async-channel.workspace = true
 gpui.workspace = true

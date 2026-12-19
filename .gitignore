@@ -19,6 +19,8 @@ old/watch.log
 *.db-wal
 *.db-shm
 *.sqlite
+# ...except committed test fixtures: the Python app's database for the hand-over test (docs/rust-port-map.md, C1)
+!crates/**/fixtures/*.db
 *.log
 .env
 .env.*

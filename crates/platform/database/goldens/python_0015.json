@@ -1,0 +1,2347 @@
+{
+  "reads": {
+    "attendance": {
+      "1": [
+        1,
+        2
+      ],
+      "3": [
+        2
+      ]
+    },
+    "entries": {
+      "armed": [
+        [
+          2,
+          101,
+          1790847017123456
+        ],
+        [
+          2,
+          201,
+          1790847017123456
+        ],
+        [
+          1,
+          101,
+          1790847020123456
+        ]
+      ],
+      "rules": [
+        {
+          "id": 1,
+          "kinds": [
+            "Store Tournament"
+          ],
+          "player_id": 1,
+          "position": 0,
+          "scope": "store",
+          "store_id": 7,
+          "weekdays": [
+            0,
+            4
+          ]
+        },
+        {
+          "id": 2,
+          "kinds": [],
+          "player_id": 1,
+          "position": 1,
+          "scope": "radius",
+          "store_id": null,
+          "weekdays": []
+        },
+        {
+          "id": 3,
+          "kinds": [
+            "Other",
+            "Pre-release"
+          ],
+          "player_id": 2,
+          "position": 0,
+          "scope": "favourites",
+          "store_id": null,
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "skipped": [
+        [
+          2,
+          301
+        ]
+      ]
+    },
+    "events": {
+      "changes": {
+        "1": [
+          [
+            1791019815123456,
+            "date_text",
+            "November 28-29, 2026",
+            "December 12-13, 2026"
+          ]
+        ],
+        "2": [],
+        "3": []
+      },
+      "is_empty": false,
+      "last_change": {
+        "1/date_text": 1791019815123456,
+        "1/venue": null,
+        "2/date_text": null,
+        "2/venue": null,
+        "3/date_text": null,
+        "3/venue": null
+      },
+      "page_changes": {
+        "https://example.test/events/old-festival.html": [],
+        "https://example.test/events/regional-a.html": [
+          [
+            1790933416123456,
+            "prizes",
+            "Top 8: Pack",
+            "Top 8: Playmat"
+          ],
+          [
+            1790933415123456,
+            "title",
+            "Regionals A — Ñandú Season",
+            "Regionals A — Ñandú Season 🏴‍☠️"
+          ]
+        ],
+        "https://example.test/events/treasure-cup.html": []
+      },
+      "pages": [
+        {
+          "first_seen": 1790847015123456,
+          "last_changed_at": 1790933416123456,
+          "page": {
+            "kind": "Tournament",
+            "period": "2026",
+            "title": "Regionals A — Ñandú Season 🏴‍☠️",
+            "url": "https://example.test/events/regional-a.html"
+          },
+          "removed_at": null
+        },
+        {
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "page": {
+            "kind": "Tournament",
+            "period": "2026-2027",
+            "title": "Treasure Cup 2026",
+            "url": "https://example.test/events/treasure-cup.html"
+          },
+          "removed_at": null
+        },
+        {
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "page": {
+            "kind": "Event",
+            "period": "2025",
+            "title": "Old Festival",
+            "url": "https://example.test/events/old-festival.html"
+          },
+          "removed_at": 1790933415123456
+        }
+      ],
+      "regionals": [
+        {
+          "first_seen": 1790847015123456,
+          "id": 1,
+          "last_changed_at": 1791019815123456,
+          "regional": {
+            "date_text": "December 12-13, 2026",
+            "link": "https://reg.test/1",
+            "organizer": "Victory Road",
+            "page_url": "https://example.test/events/regional-a.html",
+            "region": "Europe",
+            "registration_note": "",
+            "venue": "IFA, Elx, Spain"
+          },
+          "removed_at": null
+        },
+        {
+          "first_seen": 1790847015123456,
+          "id": 2,
+          "last_changed_at": null,
+          "regional": {
+            "date_text": "December 5, 2026",
+            "link": "https://reg.test/2",
+            "organizer": "Ponte Games",
+            "page_url": "https://example.test/events/regional-a.html",
+            "region": "Europe",
+            "registration_note": "",
+            "venue": "Porto, Portugal"
+          },
+          "removed_at": 1791019815123456
+        },
+        {
+          "first_seen": 1790847015123456,
+          "id": 3,
+          "last_changed_at": null,
+          "regional": {
+            "date_text": "January 10, 2027",
+            "link": "",
+            "organizer": "Kansai Cards",
+            "page_url": "https://example.test/events/treasure-cup.html",
+            "region": "Asia",
+            "registration_note": "Entries open 1 Dec",
+            "venue": "Osaka, Japan"
+          },
+          "removed_at": null
+        }
+      ],
+      "stored_pages": {
+        "https://example.test/events/old-festival.html": {
+          "page": {
+            "kind": "Event",
+            "period": "2025",
+            "title": "Old Festival",
+            "url": "https://example.test/events/old-festival.html"
+          },
+          "removed": true
+        },
+        "https://example.test/events/regional-a.html": {
+          "page": {
+            "kind": "Tournament",
+            "period": "2026",
+            "title": "Regionals A — Ñandú Season 🏴‍☠️",
+            "url": "https://example.test/events/regional-a.html"
+          },
+          "removed": false
+        },
+        "https://example.test/events/treasure-cup.html": {
+          "page": {
+            "kind": "Tournament",
+            "period": "2026-2027",
+            "title": "Treasure Cup 2026",
+            "url": "https://example.test/events/treasure-cup.html"
+          },
+          "removed": false
+        }
+      },
+      "stored_regionals": {
+        "https://example.test/events/old-festival.html": [],
+        "https://example.test/events/regional-a.html": [
+          {
+            "id": 1,
+            "regional": {
+              "date_text": "December 12-13, 2026",
+              "link": "https://reg.test/1",
+              "organizer": "Victory Road",
+              "page_url": "https://example.test/events/regional-a.html",
+              "region": "Europe",
+              "registration_note": "",
+              "venue": "IFA, Elx, Spain"
+            },
+            "removed": false
+          },
+          {
+            "id": 2,
+            "regional": {
+              "date_text": "December 5, 2026",
+              "link": "https://reg.test/2",
+              "organizer": "Ponte Games",
+              "page_url": "https://example.test/events/regional-a.html",
+              "region": "Europe",
+              "registration_note": "",
+              "venue": "Porto, Portugal"
+            },
+            "removed": true
+          }
+        ],
+        "https://example.test/events/treasure-cup.html": [
+          {
+            "id": 3,
+            "regional": {
+              "date_text": "January 10, 2027",
+              "link": "",
+              "organizer": "Kansai Cards",
+              "page_url": "https://example.test/events/treasure-cup.html",
+              "region": "Asia",
+              "registration_note": "Entries open 1 Dec",
+              "venue": "Osaka, Japan"
+            },
+            "removed": false
+          }
+        ]
+      }
+    },
+    "notifications": {
+      "recent": [
+        {
+          "body": "line one\nline two",
+          "created_at": 1791106215623456,
+          "deliveries": [],
+          "id": 5,
+          "kind": "summary",
+          "link": "",
+          "read": false,
+          "title": "Hi — ✓"
+        },
+        {
+          "body": "out",
+          "created_at": 1791106215123456,
+          "deliveries": [],
+          "id": 4,
+          "kind": "product_released",
+          "link": "",
+          "read": false,
+          "title": "OP-18"
+        },
+        {
+          "body": "body",
+          "created_at": 1790933445123456,
+          "deliveries": [],
+          "id": 3,
+          "kind": "store_reminder",
+          "link": "",
+          "read": true,
+          "title": "Store"
+        },
+        {
+          "body": "unread venue",
+          "created_at": 1790933415123456,
+          "deliveries": [],
+          "id": 2,
+          "kind": "site_warning",
+          "link": "https://example.test/events/treasure-cup.html",
+          "read": true,
+          "title": "Page"
+        },
+        {
+          "body": "Elx this weekend",
+          "created_at": 1790847015123456,
+          "deliveries": [
+            [
+              "email",
+              false,
+              "smtp down"
+            ],
+            [
+              "email → #1",
+              true,
+              ""
+            ],
+            [
+              "toast",
+              true,
+              ""
+            ]
+          ],
+          "id": 1,
+          "kind": "reminder",
+          "link": "https://reg.test/1",
+          "read": true,
+          "title": "SOON"
+        }
+      ],
+      "recent_2": [
+        5,
+        4
+      ],
+      "sent": {
+        "page/ever": true,
+        "page/later": false,
+        "page/t1": false,
+        "product/ever": true,
+        "product/later": true,
+        "product/t1": true,
+        "regional/reminder/1/ever": true,
+        "regional/reminder/1/t0": true,
+        "regional/reminder/1/t1": false,
+        "regional/reminder/2/ever": false,
+        "regional/reminder/2/t0": false,
+        "regional/reminder/2/t1": false,
+        "regional/summary/1/ever": false,
+        "regional/summary/1/t0": false,
+        "regional/summary/1/t1": false,
+        "store_event/ever": true,
+        "store_event/later": false,
+        "store_event/t1": true
+      },
+      "unread_count": 2
+    },
+    "players": [
+      {
+        "alert_email": "alerts@example.test",
+        "bandai_id": "0000-1111",
+        "birth_date": "2000-02-29",
+        "country": "Spain",
+        "email": "alba@example.test",
+        "email_alerts": true,
+        "first_name": "Alba",
+        "id": 1,
+        "last_name": "Fictícia",
+        "phone": "600 000 000",
+        "phone_country": "ES",
+        "telegram_alerts": true,
+        "telegram_chat_id": "1234",
+        "username": "alba_demo"
+      },
+      {
+        "alert_email": "",
+        "bandai_id": "",
+        "birth_date": "",
+        "country": "",
+        "email": "",
+        "email_alerts": false,
+        "first_name": "Bo",
+        "id": 2,
+        "last_name": "Demo",
+        "phone": "",
+        "phone_country": "",
+        "telegram_alerts": false,
+        "telegram_chat_id": "",
+        "username": ""
+      }
+    ],
+    "prices": {
+      "1": {
+        "checked_at": 1790933415123456,
+        "money": [
+          3800,
+          "EUR"
+        ]
+      },
+      "3": {
+        "checked_at": 1791019815123456,
+        "money": null
+      }
+    },
+    "prizes": {
+      "all": {
+        "https://example.test/events/regional-a.html": [
+          [
+            "Participation",
+            [
+              "Booster Pack x6"
+            ]
+          ],
+          [
+            "Champion",
+            [
+              "Playmat"
+            ]
+          ]
+        ],
+        "https://example.test/events/treasure-cup.html": [
+          [
+            "Top 4",
+            []
+          ]
+        ]
+      },
+      "pictures": {
+        "https://example.test/events/regional-a.html": [
+          [
+            "Promotion Playmat",
+            [
+              "https://img.test/playmat.webp"
+            ]
+          ],
+          [
+            "Event Pack Vol.9",
+            [
+              "https://img.test/pack.webp",
+              "https://img.test/card1.webp"
+            ]
+          ]
+        ]
+      }
+    },
+    "products": {
+      "changes": {
+        "1": [
+          [
+            1791106215123456,
+            "release_date",
+            "2026-11-20",
+            "2026-12-04"
+          ]
+        ],
+        "2": [],
+        "3": []
+      },
+      "last_change": {
+        "1/price": null,
+        "1/release_date": 1791106215123456,
+        "2/price": null,
+        "2/release_date": null,
+        "3/price": null,
+        "3/release_date": null
+      },
+      "last_read": 1791106215123456,
+      "stored": [
+        {
+          "id": 1,
+          "product": {
+            "category": "boosters",
+            "image": "https://example.test/img/op18.webp",
+            "link": "https://example.test/products/op18.html",
+            "price": "USD $4.99 per pack",
+            "release_date": "2026-12-04",
+            "tags": [
+              "PREMIUM BANDAI"
+            ],
+            "title": "BOOSTER PACK -THE DOMINANCE OF GOD- [OP-18]"
+          }
+        },
+        {
+          "id": 2,
+          "product": {
+            "category": "decks",
+            "image": "",
+            "link": "https://example.test/products/st30.html",
+            "price": "",
+            "release_date": null,
+            "tags": [],
+            "title": "STARTER DECK [ST-30]"
+          }
+        },
+        {
+          "id": 3,
+          "product": {
+            "category": "boosters",
+            "image": "",
+            "link": "https://example.test/products/eb05.html",
+            "price": "",
+            "release_date": null,
+            "tags": [],
+            "title": "EXTRA BOOSTER [EB-05]"
+          }
+        }
+      ],
+      "tracked": [
+        {
+          "announced": false,
+          "first_seen": 1790847015123456,
+          "id": 1,
+          "last_changed_at": 1791106215123456,
+          "product": {
+            "category": "boosters",
+            "image": "https://example.test/img/op18.webp",
+            "link": "https://example.test/products/op18.html",
+            "price": "USD $4.99 per pack",
+            "release_date": "2026-12-04",
+            "tags": [
+              "PREMIUM BANDAI"
+            ],
+            "title": "BOOSTER PACK -THE DOMINANCE OF GOD- [OP-18]"
+          }
+        },
+        {
+          "announced": false,
+          "first_seen": 1790847015123456,
+          "id": 2,
+          "last_changed_at": null,
+          "product": {
+            "category": "decks",
+            "image": "",
+            "link": "https://example.test/products/st30.html",
+            "price": "",
+            "release_date": null,
+            "tags": [],
+            "title": "STARTER DECK [ST-30]"
+          }
+        },
+        {
+          "announced": true,
+          "first_seen": 1790847015123456,
+          "id": 3,
+          "last_changed_at": null,
+          "product": {
+            "category": "boosters",
+            "image": "",
+            "link": "https://example.test/products/eb05.html",
+            "price": "",
+            "release_date": null,
+            "tags": [],
+            "title": "EXTRA BOOSTER [EB-05]"
+          }
+        }
+      ]
+    },
+    "runs": {
+      "last": {
+        "finished_at": 1790933455123456,
+        "id": 2,
+        "outcome": {
+          "alerts": 2,
+          "error": "",
+          "ok": true,
+          "pages_found": 3,
+          "regionals_found": 3,
+          "store_events_found": 6
+        },
+        "started_at": 1790933415123456
+      },
+      "last_successful": {
+        "finished_at": 1790933455123456,
+        "id": 2,
+        "outcome": {
+          "alerts": 2,
+          "error": "",
+          "ok": true,
+          "pages_found": 3,
+          "regionals_found": 3,
+          "store_events_found": 6
+        },
+        "started_at": 1790933415123456
+      }
+    },
+    "stats": {
+      "players": 2,
+      "products": 3,
+      "store_events": 6,
+      "tournaments": 3,
+      "unread_alerts": 2
+    },
+    "store_events": {
+      "changes": {
+        "101": [
+          [
+            1790933415123456,
+            "entry_fee",
+            "€5",
+            "€7"
+          ]
+        ],
+        "102": [],
+        "201": [],
+        "301": [],
+        "302": [],
+        "303": []
+      },
+      "last_change": {
+        "101/entry_fee": 1790933415123456,
+        "101/starts_at": null,
+        "102/entry_fee": null,
+        "102/starts_at": null,
+        "201/entry_fee": null,
+        "201/starts_at": null,
+        "301/entry_fee": null,
+        "301/starts_at": null,
+        "302/entry_fee": null,
+        "302/starts_at": null,
+        "303/entry_fee": null,
+        "303/starts_at": null
+      },
+      "last_sync": 1790933415123456,
+      "store_names": {
+        "11": "Chai & Cards",
+        "7": "Dragon Cards Vigo",
+        "9": "Kansai Cards"
+      },
+      "stored": {
+        "101": {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              700,
+              "EUR"
+            ],
+            "id": 101,
+            "listed_at": 1790069415123456,
+            "lottery": false,
+            "registration_opens_at": 1790674215123456,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 7200,
+              "utc": 1791644400000000,
+              "zone": "Europe/Madrid"
+            },
+            "store_id": 7,
+            "store_link": "https://dragon.test",
+            "store_name": "Dragon Cards Vigo"
+          },
+          "removed": false
+        },
+        "102": {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": null,
+            "coordinates": null,
+            "entry_fee": null,
+            "id": 102,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 7200,
+              "utc": 1792834200000000,
+              "zone": "Europe/Madrid"
+            },
+            "store_id": 7,
+            "store_link": "https://dragon.test",
+            "store_name": "Dragon Cards Vigo"
+          },
+          "removed": true
+        },
+        "201": {
+          "event": {
+            "address": "1-1 Namba, Osaka",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              34.6661,
+              135.5001
+            ],
+            "entry_fee": [
+              1500,
+              "JPY"
+            ],
+            "id": 201,
+            "listed_at": null,
+            "lottery": true,
+            "registration_opens_at": null,
+            "series": "Pre-release Event [OP-14]",
+            "starts_at": {
+              "offset_seconds": 32400,
+              "utc": 1793696400000000,
+              "zone": "Asia/Tokyo"
+            },
+            "store_id": 9,
+            "store_link": "",
+            "store_name": "Kansai Cards"
+          },
+          "removed": false
+        },
+        "301": {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 301,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 19800,
+              "utc": 1791811800000000,
+              "zone": "+05:30"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "removed": false
+        },
+        "302": {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 302,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": -12600,
+              "utc": 1791895500000000,
+              "zone": "-03:30"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "removed": false
+        },
+        "303": {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 303,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 0,
+              "utc": 1792008000000000,
+              "zone": "UTC"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "removed": false
+        }
+      },
+      "tracked": [
+        {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              700,
+              "EUR"
+            ],
+            "id": 101,
+            "listed_at": 1790069415123456,
+            "lottery": false,
+            "registration_opens_at": 1790674215123456,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 7200,
+              "utc": 1791644400000000,
+              "zone": "Europe/Madrid"
+            },
+            "store_id": 7,
+            "store_link": "https://dragon.test",
+            "store_name": "Dragon Cards Vigo"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": 1790933415123456,
+          "removed_at": null
+        },
+        {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 301,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 19800,
+              "utc": 1791811800000000,
+              "zone": "+05:30"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "removed_at": null
+        },
+        {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 302,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": -12600,
+              "utc": 1791895500000000,
+              "zone": "-03:30"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "removed_at": null
+        },
+        {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              42.231,
+              -8.712
+            ],
+            "entry_fee": [
+              500,
+              "EUR"
+            ],
+            "id": 303,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 0,
+              "utc": 1792008000000000,
+              "zone": "UTC"
+            },
+            "store_id": 11,
+            "store_link": "https://dragon.test",
+            "store_name": "Chai & Cards"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "removed_at": null
+        },
+        {
+          "event": {
+            "address": "Rúa do Príncipe 1, 36202 Vigo",
+            "cancelled": false,
+            "capacity": null,
+            "coordinates": null,
+            "entry_fee": null,
+            "id": 102,
+            "listed_at": null,
+            "lottery": false,
+            "registration_opens_at": null,
+            "series": "[October 2026] OP Store Tournament Event",
+            "starts_at": {
+              "offset_seconds": 7200,
+              "utc": 1792834200000000,
+              "zone": "Europe/Madrid"
+            },
+            "store_id": 7,
+            "store_link": "https://dragon.test",
+            "store_name": "Dragon Cards Vigo"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "removed_at": 1790933415123456
+        },
+        {
+          "event": {
+            "address": "1-1 Namba, Osaka",
+            "cancelled": false,
+            "capacity": 16,
+            "coordinates": [
+              34.6661,
+              135.5001
+            ],
+            "entry_fee": [
+              1500,
+              "JPY"
+            ],
+            "id": 201,
+            "listed_at": null,
+            "lottery": true,
+            "registration_opens_at": null,
+            "series": "Pre-release Event [OP-14]",
+            "starts_at": {
+              "offset_seconds": 32400,
+              "utc": 1793696400000000,
+              "zone": "Asia/Tokyo"
+            },
+            "store_id": 9,
+            "store_link": "",
+            "store_name": "Kansai Cards"
+          },
+          "first_seen": 1790847015123456,
+          "last_changed_at": null,
+          "removed_at": null
+        }
+      ]
+    },
+    "venues": {
+      "countries": {
+        "IFA, Elx, Spain": "",
+        "Nowhere, Atlantis": "",
+        "Porto, Portugal": "PT",
+        "Vigo, Spain": null
+      },
+      "known": {
+        "IFA, Elx, Spain": [
+          38.2669,
+          -0.6981
+        ],
+        "Nowhere, Atlantis": null,
+        "Porto, Portugal": [
+          41.1496,
+          -8.611
+        ],
+        "Vigo, Spain": [
+          42.2406,
+          -8.7207
+        ]
+      }
+    }
+  },
+  "revision": "0015",
+  "schema": [
+    [
+      "index",
+      "ix_attendance_player_id",
+      "attendance",
+      "CREATE INDEX ix_attendance_player_id ON attendance (player_id)"
+    ],
+    [
+      "index",
+      "ix_auto_entry_rule_player_id",
+      "auto_entry_rule",
+      "CREATE INDEX ix_auto_entry_rule_player_id ON auto_entry_rule (player_id)"
+    ],
+    [
+      "index",
+      "ix_auto_entry_rule_store_id",
+      "auto_entry_rule",
+      "CREATE INDEX ix_auto_entry_rule_store_id ON auto_entry_rule (store_id)"
+    ],
+    [
+      "index",
+      "ix_auto_entry_skip_store_event_id",
+      "auto_entry_skip",
+      "CREATE INDEX ix_auto_entry_skip_store_event_id ON auto_entry_skip (store_event_id)"
+    ],
+    [
+      "index",
+      "ix_auto_entry_store_event_id",
+      "auto_entry",
+      "CREATE INDEX ix_auto_entry_store_event_id ON auto_entry (store_event_id)"
+    ],
+    [
+      "index",
+      "ix_check_run_started_at",
+      "check_run",
+      "CREATE INDEX ix_check_run_started_at ON check_run (started_at)"
+    ],
+    [
+      "index",
+      "ix_event_page_change_page_url",
+      "event_page_change",
+      "CREATE INDEX ix_event_page_change_page_url ON event_page_change (page_url)"
+    ],
+    [
+      "index",
+      "ix_notification_created_at",
+      "notification",
+      "CREATE INDEX ix_notification_created_at ON notification (created_at)"
+    ],
+    [
+      "index",
+      "ix_notification_page_url",
+      "notification",
+      "CREATE INDEX ix_notification_page_url ON notification (page_url)"
+    ],
+    [
+      "index",
+      "ix_notification_product_id",
+      "notification",
+      "CREATE INDEX ix_notification_product_id ON notification (product_id)"
+    ],
+    [
+      "index",
+      "ix_notification_regional_id",
+      "notification",
+      "CREATE INDEX ix_notification_regional_id ON notification (regional_id)"
+    ],
+    [
+      "index",
+      "ix_notification_store_event_id",
+      "notification",
+      "CREATE INDEX ix_notification_store_event_id ON notification (store_event_id)"
+    ],
+    [
+      "index",
+      "ix_product_change_product_id",
+      "product_change",
+      "CREATE INDEX ix_product_change_product_id ON product_change (product_id)"
+    ],
+    [
+      "index",
+      "ix_regional_change_regional_id",
+      "regional_change",
+      "CREATE INDEX ix_regional_change_regional_id ON regional_change (regional_id)"
+    ],
+    [
+      "index",
+      "ix_regional_page_url",
+      "regional",
+      "CREATE INDEX ix_regional_page_url ON regional (page_url)"
+    ],
+    [
+      "index",
+      "ix_store_event_change_event_id",
+      "store_event_change",
+      "CREATE INDEX ix_store_event_change_event_id ON store_event_change (event_id)"
+    ],
+    [
+      "index",
+      "ix_store_event_store_id",
+      "store_event",
+      "CREATE INDEX ix_store_event_store_id ON store_event (store_id)"
+    ],
+    [
+      "index",
+      "sqlite_autoindex_alembic_version_1",
+      "alembic_version",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_attendance_1",
+      "attendance",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_auto_entry_1",
+      "auto_entry",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_auto_entry_rule_day_1",
+      "auto_entry_rule_day",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_auto_entry_rule_kind_1",
+      "auto_entry_rule_kind",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_auto_entry_skip_1",
+      "auto_entry_skip",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_delivery_1",
+      "delivery",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_event_page_1",
+      "event_page",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_prize_item_1",
+      "prize_item",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_prize_picture_1",
+      "prize_picture",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_prize_picture_image_1",
+      "prize_picture_image",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_prize_tier_1",
+      "prize_tier",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_1",
+      "product",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_tag_1",
+      "product_tag",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_tag_2",
+      "product_tag",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_venue_location_1",
+      "venue_location",
+      null
+    ],
+    [
+      "table",
+      "alembic_version",
+      "alembic_version",
+      "CREATE TABLE alembic_version (\n\tversion_num VARCHAR(32) NOT NULL, \n\tCONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)\n)"
+    ],
+    [
+      "table",
+      "attendance",
+      "attendance",
+      "CREATE TABLE attendance (\n\tregional_id INTEGER NOT NULL, \n\tplayer_id INTEGER NOT NULL, \n\tPRIMARY KEY (regional_id, player_id), \n\tFOREIGN KEY(regional_id) REFERENCES regional (id) ON DELETE CASCADE, \n\tFOREIGN KEY(player_id) REFERENCES player (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "auto_entry",
+      "auto_entry",
+      "CREATE TABLE auto_entry (\n\tplayer_id INTEGER NOT NULL, \n\tstore_event_id INTEGER NOT NULL, \n\tarmed_at DATETIME NOT NULL, \n\tPRIMARY KEY (player_id, store_event_id), \n\tFOREIGN KEY(player_id) REFERENCES player (id) ON DELETE CASCADE, \n\tFOREIGN KEY(store_event_id) REFERENCES store_event (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "auto_entry_rule",
+      "auto_entry_rule",
+      "CREATE TABLE auto_entry_rule (\n\tid INTEGER NOT NULL, \n\tplayer_id INTEGER NOT NULL, \n\tscope VARCHAR NOT NULL, \n\tstore_id INTEGER, \n\tposition INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT ck_auto_entry_rule_scope CHECK (scope IN ('store', 'favourites', 'radius')), \n\tCONSTRAINT ck_auto_entry_rule_store CHECK ((scope = 'store') = (store_id IS NOT NULL)), \n\tFOREIGN KEY(player_id) REFERENCES player (id) ON DELETE CASCADE, \n\tFOREIGN KEY(store_id) REFERENCES store (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "auto_entry_rule_day",
+      "auto_entry_rule_day",
+      "CREATE TABLE auto_entry_rule_day (\n\trule_id INTEGER NOT NULL, \n\tweekday INTEGER NOT NULL, \n\tPRIMARY KEY (rule_id, weekday), \n\tCONSTRAINT ck_auto_entry_rule_day_weekday CHECK (weekday BETWEEN 0 AND 6), \n\tFOREIGN KEY(rule_id) REFERENCES auto_entry_rule (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "auto_entry_rule_kind",
+      "auto_entry_rule_kind",
+      "CREATE TABLE auto_entry_rule_kind (\n\trule_id INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tPRIMARY KEY (rule_id, kind), \n\tFOREIGN KEY(rule_id) REFERENCES auto_entry_rule (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "auto_entry_skip",
+      "auto_entry_skip",
+      "CREATE TABLE auto_entry_skip (\n\tplayer_id INTEGER NOT NULL, \n\tstore_event_id INTEGER NOT NULL, \n\tPRIMARY KEY (player_id, store_event_id), \n\tFOREIGN KEY(player_id) REFERENCES player (id) ON DELETE CASCADE, \n\tFOREIGN KEY(store_event_id) REFERENCES store_event (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "check_run",
+      "check_run",
+      "CREATE TABLE check_run (\n\tid INTEGER NOT NULL, \n\tstarted_at DATETIME NOT NULL, \n\tfinished_at DATETIME, \n\tok BOOLEAN, \n\tpages_found INTEGER NOT NULL, \n\tregionals_found INTEGER NOT NULL, \n\talerts INTEGER NOT NULL, \n\terror TEXT NOT NULL, store_events_found INTEGER DEFAULT '0' NOT NULL, \n\tPRIMARY KEY (id)\n)"
+    ],
+    [
+      "table",
+      "delivery",
+      "delivery",
+      "CREATE TABLE delivery (\n\tnotification_id INTEGER NOT NULL, \n\tchannel VARCHAR NOT NULL, \n\tok BOOLEAN NOT NULL, \n\terror TEXT NOT NULL, \n\tattempted_at DATETIME NOT NULL, \n\tPRIMARY KEY (notification_id, channel), \n\tFOREIGN KEY(notification_id) REFERENCES notification (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "event_page",
+      "event_page",
+      "CREATE TABLE event_page (\n\turl VARCHAR NOT NULL, \n\ttitle VARCHAR NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tperiod VARCHAR NOT NULL, \n\tfirst_seen DATETIME NOT NULL, \n\tlast_seen DATETIME NOT NULL, \n\tremoved_at DATETIME, \n\tPRIMARY KEY (url)\n)"
+    ],
+    [
+      "table",
+      "event_page_change",
+      "event_page_change",
+      "CREATE TABLE event_page_change (\n\tid INTEGER NOT NULL, \n\tpage_url VARCHAR NOT NULL, \n\tfield VARCHAR NOT NULL, \n\told_value TEXT NOT NULL, \n\tnew_value TEXT NOT NULL, \n\tdetected_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(page_url) REFERENCES event_page (url) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "notification",
+      "notification",
+      "CREATE TABLE \"notification\" (\n\tid INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tkind VARCHAR NOT NULL, \n\ttitle VARCHAR NOT NULL, \n\tbody TEXT NOT NULL, \n\tlink VARCHAR NOT NULL, \n\tregional_id INTEGER, \n\tpage_url VARCHAR, \n\tread_at DATETIME, \n\tstore_event_id INTEGER, \n\tproduct_id INTEGER, \n\tPRIMARY KEY (id), \n\tCONSTRAINT fk_notification_store_event_id FOREIGN KEY(store_event_id) REFERENCES store_event (id) ON DELETE SET NULL, \n\tCONSTRAINT fk_notification_product_id FOREIGN KEY(product_id) REFERENCES product (id) ON DELETE SET NULL, \n\tFOREIGN KEY(regional_id) REFERENCES regional (id) ON DELETE SET NULL, \n\tFOREIGN KEY(page_url) REFERENCES event_page (url) ON DELETE SET NULL\n)"
+    ],
+    [
+      "table",
+      "player",
+      "player",
+      "CREATE TABLE \"player\" (\n\tid INTEGER NOT NULL, \n\tfirst_name VARCHAR NOT NULL, \n\tlast_name VARCHAR NOT NULL, \n\tbandai_id VARCHAR NOT NULL, \n\temail VARCHAR NOT NULL, \n\tphone VARCHAR NOT NULL, \n\tcountry VARCHAR NOT NULL, \n\tbirth_date VARCHAR NOT NULL, \n\tusername VARCHAR DEFAULT ('') NOT NULL, \n\tphone_country VARCHAR DEFAULT ('') NOT NULL, \n\temail_alerts BOOLEAN DEFAULT 0 NOT NULL, \n\talert_email VARCHAR DEFAULT ('') NOT NULL, \n\ttelegram_chat_id VARCHAR DEFAULT ('') NOT NULL, \n\ttelegram_alerts BOOLEAN DEFAULT 0 NOT NULL, \n\tPRIMARY KEY (id)\n)"
+    ],
+    [
+      "table",
+      "prize_item",
+      "prize_item",
+      "CREATE TABLE prize_item (\n\tpage_url VARCHAR NOT NULL, \n\ttier_position INTEGER NOT NULL, \n\tposition INTEGER NOT NULL, \n\ttext TEXT NOT NULL, \n\tPRIMARY KEY (page_url, tier_position, position), \n\tFOREIGN KEY(page_url, tier_position) REFERENCES prize_tier (page_url, position) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "prize_picture",
+      "prize_picture",
+      "CREATE TABLE prize_picture (\n\tpage_url VARCHAR NOT NULL, \n\tposition INTEGER NOT NULL, \n\tcaption VARCHAR NOT NULL, \n\tPRIMARY KEY (page_url, position), \n\tFOREIGN KEY(page_url) REFERENCES event_page (url) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "prize_picture_image",
+      "prize_picture_image",
+      "CREATE TABLE prize_picture_image (\n\tpage_url VARCHAR NOT NULL, \n\tpicture_position INTEGER NOT NULL, \n\tposition INTEGER NOT NULL, \n\turl VARCHAR NOT NULL, \n\tPRIMARY KEY (page_url, picture_position, position), \n\tFOREIGN KEY(page_url, picture_position) REFERENCES prize_picture (page_url, position) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "prize_tier",
+      "prize_tier",
+      "CREATE TABLE prize_tier (\n\tpage_url VARCHAR NOT NULL, \n\tposition INTEGER NOT NULL, \n\tlabel VARCHAR NOT NULL, \n\tPRIMARY KEY (page_url, position), \n\tFOREIGN KEY(page_url) REFERENCES event_page (url) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "product",
+      "product",
+      "CREATE TABLE product (\n\tid INTEGER NOT NULL, \n\tlink VARCHAR NOT NULL, \n\ttitle VARCHAR NOT NULL, \n\tcategory VARCHAR NOT NULL, \n\trelease_date DATE, \n\tprice VARCHAR DEFAULT '' NOT NULL, \n\timage VARCHAR DEFAULT '' NOT NULL, \n\tannounced BOOLEAN DEFAULT 0 NOT NULL, \n\tfirst_seen DATETIME NOT NULL, \n\tlast_seen DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT uq_product_link_title UNIQUE (link, title)\n)"
+    ],
+    [
+      "table",
+      "product_change",
+      "product_change",
+      "CREATE TABLE product_change (\n\tid INTEGER NOT NULL, \n\tproduct_id INTEGER NOT NULL, \n\tfield VARCHAR NOT NULL, \n\told_value TEXT NOT NULL, \n\tnew_value TEXT NOT NULL, \n\tdetected_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(product_id) REFERENCES product (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "product_tag",
+      "product_tag",
+      "CREATE TABLE product_tag (\n\tproduct_id INTEGER NOT NULL, \n\tposition INTEGER NOT NULL, \n\ttag VARCHAR NOT NULL, \n\tPRIMARY KEY (product_id, position), \n\tCONSTRAINT uq_product_tag UNIQUE (product_id, tag), \n\tFOREIGN KEY(product_id) REFERENCES product (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "regional",
+      "regional",
+      "CREATE TABLE regional (\n\tid INTEGER NOT NULL, \n\tpage_url VARCHAR NOT NULL, \n\tregion VARCHAR NOT NULL, \n\torganizer VARCHAR NOT NULL, \n\tdate_text VARCHAR NOT NULL, \n\tvenue VARCHAR NOT NULL, \n\tlink VARCHAR NOT NULL, \n\tregistration_note TEXT NOT NULL, \n\tfirst_seen DATETIME NOT NULL, \n\tlast_seen DATETIME NOT NULL, \n\tremoved_at DATETIME, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(page_url) REFERENCES event_page (url) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "regional_change",
+      "regional_change",
+      "CREATE TABLE regional_change (\n\tid INTEGER NOT NULL, \n\tregional_id INTEGER NOT NULL, \n\tfield VARCHAR NOT NULL, \n\told_value TEXT NOT NULL, \n\tnew_value TEXT NOT NULL, \n\tdetected_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(regional_id) REFERENCES regional (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "store",
+      "store",
+      "CREATE TABLE store (\n\tid INTEGER NOT NULL, \n\tname VARCHAR NOT NULL, \n\tlink VARCHAR DEFAULT '' NOT NULL, \n\tPRIMARY KEY (id)\n)"
+    ],
+    [
+      "table",
+      "store_event",
+      "store_event",
+      "CREATE TABLE store_event (\n\tid INTEGER NOT NULL, \n\tstore_id INTEGER NOT NULL, \n\tseries VARCHAR NOT NULL, \n\tstarts_at DATETIME NOT NULL, \n\ttimezone VARCHAR NOT NULL, \n\taddress VARCHAR NOT NULL, \n\tlatitude FLOAT, \n\tlongitude FLOAT, \n\tfee_minor INTEGER, \n\tfee_currency VARCHAR, \n\tcapacity INTEGER, \n\tlottery BOOLEAN NOT NULL, \n\tregistration_opens_at DATETIME, \n\tcancelled BOOLEAN NOT NULL, \n\tlisted_at DATETIME, \n\tfirst_seen DATETIME NOT NULL, \n\tlast_seen DATETIME NOT NULL, \n\tremoved_at DATETIME, \n\tPRIMARY KEY (id), \n\tCONSTRAINT ck_store_event_fee CHECK ((fee_minor IS NULL) = (fee_currency IS NULL)), \n\tCONSTRAINT ck_store_event_coordinates CHECK ((latitude IS NULL) = (longitude IS NULL)), \n\tFOREIGN KEY(store_id) REFERENCES store (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "store_event_change",
+      "store_event_change",
+      "CREATE TABLE store_event_change (\n\tid INTEGER NOT NULL, \n\tevent_id INTEGER NOT NULL, \n\tfield VARCHAR NOT NULL, \n\told_value TEXT NOT NULL, \n\tnew_value TEXT NOT NULL, \n\tdetected_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(event_id) REFERENCES store_event (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "ticket_price",
+      "ticket_price",
+      "CREATE TABLE \"ticket_price\" (\n\tregional_id INTEGER NOT NULL, \n\tamount_minor INTEGER, \n\tcurrency VARCHAR, \n\tchecked_at DATETIME NOT NULL, \n\tPRIMARY KEY (regional_id), \n\tCONSTRAINT ck_ticket_price_amount_currency CHECK ((amount_minor IS NULL) = (currency IS NULL)), \n\tFOREIGN KEY(regional_id) REFERENCES regional (id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "venue_location",
+      "venue_location",
+      "CREATE TABLE venue_location (\n\t\"query\" VARCHAR NOT NULL, \n\tlatitude FLOAT, \n\tlongitude FLOAT, \n\tlooked_up_at DATETIME NOT NULL, country VARCHAR, \n\tPRIMARY KEY (\"query\")\n)"
+    ]
+  ],
+  "tables": {
+    "alembic_version": {
+      "columns": [
+        "version_num"
+      ],
+      "rows": [
+        [
+          "0015"
+        ]
+      ]
+    },
+    "attendance": {
+      "columns": [
+        "regional_id",
+        "player_id"
+      ],
+      "rows": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    "auto_entry": {
+      "columns": [
+        "player_id",
+        "store_event_id",
+        "armed_at"
+      ],
+      "rows": [
+        [
+          1,
+          101,
+          "2026-10-01 09:30:20.123456"
+        ],
+        [
+          2,
+          101,
+          "2026-10-01 09:30:17.123456"
+        ],
+        [
+          2,
+          201,
+          "2026-10-01 09:30:17.123456"
+        ]
+      ]
+    },
+    "auto_entry_rule": {
+      "columns": [
+        "id",
+        "player_id",
+        "scope",
+        "store_id",
+        "position"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "store",
+          7,
+          0
+        ],
+        [
+          2,
+          1,
+          "radius",
+          null,
+          1
+        ],
+        [
+          3,
+          2,
+          "favourites",
+          null,
+          0
+        ]
+      ]
+    },
+    "auto_entry_rule_day": {
+      "columns": [
+        "rule_id",
+        "weekday"
+      ],
+      "rows": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          6
+        ]
+      ]
+    },
+    "auto_entry_rule_kind": {
+      "columns": [
+        "rule_id",
+        "kind"
+      ],
+      "rows": [
+        [
+          1,
+          "Store Tournament"
+        ],
+        [
+          3,
+          "Other"
+        ],
+        [
+          3,
+          "Pre-release"
+        ]
+      ]
+    },
+    "auto_entry_skip": {
+      "columns": [
+        "player_id",
+        "store_event_id"
+      ],
+      "rows": [
+        [
+          2,
+          301
+        ]
+      ]
+    },
+    "check_run": {
+      "columns": [
+        "id",
+        "started_at",
+        "finished_at",
+        "ok",
+        "pages_found",
+        "regionals_found",
+        "alerts",
+        "error",
+        "store_events_found"
+      ],
+      "rows": [
+        [
+          1,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-01 09:30:18.123456",
+          0,
+          0,
+          0,
+          0,
+          "TCG+ unreachable",
+          0
+        ],
+        [
+          2,
+          "2026-10-02 09:30:15.123456",
+          "2026-10-02 09:30:55.123456",
+          1,
+          3,
+          3,
+          2,
+          "",
+          6
+        ],
+        [
+          3,
+          "2026-10-05 09:30:15.123456",
+          null,
+          null,
+          0,
+          0,
+          0,
+          "",
+          0
+        ],
+        [
+          4,
+          "2026-09-02 08:00:00.000000",
+          "2026-09-02 08:01:00.000000",
+          null,
+          0,
+          0,
+          0,
+          "",
+          0
+        ]
+      ]
+    },
+    "delivery": {
+      "columns": [
+        "notification_id",
+        "channel",
+        "ok",
+        "error",
+        "attempted_at"
+      ],
+      "rows": [
+        [
+          1,
+          "toast",
+          1,
+          "",
+          "2026-10-01 09:30:15.123456"
+        ],
+        [
+          1,
+          "email",
+          0,
+          "smtp down",
+          "2026-10-01 09:30:15.123456"
+        ],
+        [
+          1,
+          "email → #1",
+          1,
+          "",
+          "2026-10-01 09:30:16.123456"
+        ]
+      ]
+    },
+    "event_page": {
+      "columns": [
+        "url",
+        "title",
+        "kind",
+        "period",
+        "first_seen",
+        "last_seen",
+        "removed_at"
+      ],
+      "rows": [
+        [
+          "https://example.test/events/regional-a.html",
+          "Regionals A — Ñandú Season 🏴‍☠️",
+          "Tournament",
+          "2026",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          "https://example.test/events/treasure-cup.html",
+          "Treasure Cup 2026",
+          "Tournament",
+          "2026-2027",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          "https://example.test/events/old-festival.html",
+          "Old Festival",
+          "Event",
+          "2025",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456"
+        ]
+      ]
+    },
+    "event_page_change": {
+      "columns": [
+        "id",
+        "page_url",
+        "field",
+        "old_value",
+        "new_value",
+        "detected_at"
+      ],
+      "rows": [
+        [
+          1,
+          "https://example.test/events/regional-a.html",
+          "title",
+          "Regionals A — Ñandú Season",
+          "Regionals A — Ñandú Season 🏴‍☠️",
+          "2026-10-02 09:30:15.123456"
+        ],
+        [
+          2,
+          "https://example.test/events/regional-a.html",
+          "prizes",
+          "Top 8: Pack",
+          "Top 8: Playmat",
+          "2026-10-02 09:30:16.123456"
+        ]
+      ]
+    },
+    "notification": {
+      "columns": [
+        "id",
+        "created_at",
+        "kind",
+        "title",
+        "body",
+        "link",
+        "regional_id",
+        "page_url",
+        "read_at",
+        "store_event_id",
+        "product_id"
+      ],
+      "rows": [
+        [
+          1,
+          "2026-10-01 09:30:15.123456",
+          "reminder",
+          "SOON",
+          "Elx this weekend",
+          "https://reg.test/1",
+          1,
+          null,
+          "2026-10-03 09:30:15.123456",
+          null,
+          null
+        ],
+        [
+          2,
+          "2026-10-02 09:30:15.123456",
+          "site_warning",
+          "Page",
+          "unread venue",
+          "https://example.test/events/treasure-cup.html",
+          null,
+          "https://example.test/events/treasure-cup.html",
+          "2026-10-03 09:30:15.123456",
+          null,
+          null
+        ],
+        [
+          3,
+          "2026-10-02 09:30:45.123456",
+          "store_reminder",
+          "Store",
+          "body",
+          "",
+          null,
+          null,
+          "2026-10-03 09:30:15.123456",
+          101,
+          null
+        ],
+        [
+          4,
+          "2026-10-04 09:30:15.123456",
+          "product_released",
+          "OP-18",
+          "out",
+          "",
+          null,
+          null,
+          null,
+          null,
+          1
+        ],
+        [
+          5,
+          "2026-10-04 09:30:15.623456",
+          "summary",
+          "Hi — ✓",
+          "line one\nline two",
+          "",
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    "player": {
+      "columns": [
+        "id",
+        "first_name",
+        "last_name",
+        "bandai_id",
+        "email",
+        "phone",
+        "country",
+        "birth_date",
+        "username",
+        "phone_country",
+        "email_alerts",
+        "alert_email",
+        "telegram_chat_id",
+        "telegram_alerts"
+      ],
+      "rows": [
+        [
+          1,
+          "Alba",
+          "Fictícia",
+          "0000-1111",
+          "alba@example.test",
+          "600 000 000",
+          "Spain",
+          "2000-02-29",
+          "alba_demo",
+          "ES",
+          1,
+          "alerts@example.test",
+          "1234",
+          1
+        ],
+        [
+          2,
+          "Bo",
+          "Demo",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          0,
+          "",
+          "",
+          0
+        ]
+      ]
+    },
+    "prize_item": {
+      "columns": [
+        "page_url",
+        "tier_position",
+        "position",
+        "text"
+      ],
+      "rows": [
+        [
+          "https://example.test/events/regional-a.html",
+          0,
+          0,
+          "Booster Pack x6"
+        ],
+        [
+          "https://example.test/events/regional-a.html",
+          1,
+          0,
+          "Playmat"
+        ]
+      ]
+    },
+    "prize_picture": {
+      "columns": [
+        "page_url",
+        "position",
+        "caption"
+      ],
+      "rows": [
+        [
+          "https://example.test/events/regional-a.html",
+          0,
+          "Promotion Playmat"
+        ],
+        [
+          "https://example.test/events/regional-a.html",
+          1,
+          "Event Pack Vol.9"
+        ]
+      ]
+    },
+    "prize_picture_image": {
+      "columns": [
+        "page_url",
+        "picture_position",
+        "position",
+        "url"
+      ],
+      "rows": [
+        [
+          "https://example.test/events/regional-a.html",
+          0,
+          0,
+          "https://img.test/playmat.webp"
+        ],
+        [
+          "https://example.test/events/regional-a.html",
+          1,
+          0,
+          "https://img.test/pack.webp"
+        ],
+        [
+          "https://example.test/events/regional-a.html",
+          1,
+          1,
+          "https://img.test/card1.webp"
+        ]
+      ]
+    },
+    "prize_tier": {
+      "columns": [
+        "page_url",
+        "position",
+        "label"
+      ],
+      "rows": [
+        [
+          "https://example.test/events/regional-a.html",
+          0,
+          "Participation"
+        ],
+        [
+          "https://example.test/events/regional-a.html",
+          1,
+          "Champion"
+        ],
+        [
+          "https://example.test/events/treasure-cup.html",
+          0,
+          "Top 4"
+        ]
+      ]
+    },
+    "product": {
+      "columns": [
+        "id",
+        "link",
+        "title",
+        "category",
+        "release_date",
+        "price",
+        "image",
+        "announced",
+        "first_seen",
+        "last_seen"
+      ],
+      "rows": [
+        [
+          1,
+          "https://example.test/products/op18.html",
+          "BOOSTER PACK -THE DOMINANCE OF GOD- [OP-18]",
+          "boosters",
+          "2026-12-04",
+          "USD $4.99 per pack",
+          "https://example.test/img/op18.webp",
+          0,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-04 09:30:15.123456"
+        ],
+        [
+          2,
+          "https://example.test/products/st30.html",
+          "STARTER DECK [ST-30]",
+          "decks",
+          null,
+          "",
+          "",
+          0,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-04 09:30:15.123456"
+        ],
+        [
+          3,
+          "https://example.test/products/eb05.html",
+          "EXTRA BOOSTER [EB-05]",
+          "boosters",
+          null,
+          "",
+          "",
+          1,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-04 09:30:15.123456"
+        ]
+      ]
+    },
+    "product_change": {
+      "columns": [
+        "id",
+        "product_id",
+        "field",
+        "old_value",
+        "new_value",
+        "detected_at"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "release_date",
+          "2026-11-20",
+          "2026-12-04",
+          "2026-10-04 09:30:15.123456"
+        ]
+      ]
+    },
+    "product_tag": {
+      "columns": [
+        "product_id",
+        "position",
+        "tag"
+      ],
+      "rows": [
+        [
+          1,
+          0,
+          "PREMIUM BANDAI"
+        ]
+      ]
+    },
+    "regional": {
+      "columns": [
+        "id",
+        "page_url",
+        "region",
+        "organizer",
+        "date_text",
+        "venue",
+        "link",
+        "registration_note",
+        "first_seen",
+        "last_seen",
+        "removed_at"
+      ],
+      "rows": [
+        [
+          1,
+          "https://example.test/events/regional-a.html",
+          "Europe",
+          "Victory Road",
+          "December 12-13, 2026",
+          "IFA, Elx, Spain",
+          "https://reg.test/1",
+          "",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-03 09:30:15.123456",
+          null
+        ],
+        [
+          2,
+          "https://example.test/events/regional-a.html",
+          "Europe",
+          "Ponte Games",
+          "December 5, 2026",
+          "Porto, Portugal",
+          "https://reg.test/2",
+          "",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-03 09:30:15.123456"
+        ],
+        [
+          3,
+          "https://example.test/events/treasure-cup.html",
+          "Asia",
+          "Kansai Cards",
+          "January 10, 2027",
+          "Osaka, Japan",
+          "",
+          "Entries open 1 Dec",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-01 09:30:15.123456",
+          null
+        ]
+      ]
+    },
+    "regional_change": {
+      "columns": [
+        "id",
+        "regional_id",
+        "field",
+        "old_value",
+        "new_value",
+        "detected_at"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "date_text",
+          "November 28-29, 2026",
+          "December 12-13, 2026",
+          "2026-10-03 09:30:15.123456"
+        ]
+      ]
+    },
+    "store": {
+      "columns": [
+        "id",
+        "name",
+        "link"
+      ],
+      "rows": [
+        [
+          7,
+          "Dragon Cards Vigo",
+          "https://dragon.test"
+        ],
+        [
+          9,
+          "Kansai Cards",
+          ""
+        ],
+        [
+          11,
+          "Chai & Cards",
+          "https://dragon.test"
+        ]
+      ]
+    },
+    "store_event": {
+      "columns": [
+        "id",
+        "store_id",
+        "series",
+        "starts_at",
+        "timezone",
+        "address",
+        "latitude",
+        "longitude",
+        "fee_minor",
+        "fee_currency",
+        "capacity",
+        "lottery",
+        "registration_opens_at",
+        "cancelled",
+        "listed_at",
+        "first_seen",
+        "last_seen",
+        "removed_at"
+      ],
+      "rows": [
+        [
+          101,
+          7,
+          "[October 2026] OP Store Tournament Event",
+          "2026-10-10 15:00:00.000000",
+          "Europe/Madrid",
+          "Rúa do Príncipe 1, 36202 Vigo",
+          42.231,
+          -8.712,
+          700,
+          "EUR",
+          16,
+          0,
+          "2026-09-29 09:30:15.123456",
+          0,
+          "2026-09-22 09:30:15.123456",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          102,
+          7,
+          "[October 2026] OP Store Tournament Event",
+          "2026-10-24 09:30:00.000000",
+          "Europe/Madrid",
+          "Rúa do Príncipe 1, 36202 Vigo",
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          0,
+          null,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456"
+        ],
+        [
+          201,
+          9,
+          "Pre-release Event [OP-14]",
+          "2026-11-03 09:00:00.000000",
+          "Asia/Tokyo",
+          "1-1 Namba, Osaka",
+          34.6661,
+          135.5001,
+          1500,
+          "JPY",
+          16,
+          1,
+          null,
+          0,
+          null,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          301,
+          11,
+          "[October 2026] OP Store Tournament Event",
+          "2026-10-12 13:30:00.000000",
+          "+05:30",
+          "Rúa do Príncipe 1, 36202 Vigo",
+          42.231,
+          -8.712,
+          500,
+          "EUR",
+          16,
+          0,
+          null,
+          0,
+          null,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          302,
+          11,
+          "[October 2026] OP Store Tournament Event",
+          "2026-10-13 12:45:00.000000",
+          "-03:30",
+          "Rúa do Príncipe 1, 36202 Vigo",
+          42.231,
+          -8.712,
+          500,
+          "EUR",
+          16,
+          0,
+          null,
+          0,
+          null,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ],
+        [
+          303,
+          11,
+          "[October 2026] OP Store Tournament Event",
+          "2026-10-14 20:00:00.000000",
+          "UTC",
+          "Rúa do Príncipe 1, 36202 Vigo",
+          42.231,
+          -8.712,
+          500,
+          "EUR",
+          16,
+          0,
+          null,
+          0,
+          null,
+          "2026-10-01 09:30:15.123456",
+          "2026-10-02 09:30:15.123456",
+          null
+        ]
+      ]
+    },
+    "store_event_change": {
+      "columns": [
+        "id",
+        "event_id",
+        "field",
+        "old_value",
+        "new_value",
+        "detected_at"
+      ],
+      "rows": [
+        [
+          1,
+          101,
+          "entry_fee",
+          "€5",
+          "€7",
+          "2026-10-02 09:30:15.123456"
+        ]
+      ]
+    },
+    "ticket_price": {
+      "columns": [
+        "regional_id",
+        "amount_minor",
+        "currency",
+        "checked_at"
+      ],
+      "rows": [
+        [
+          1,
+          3800,
+          "EUR",
+          "2026-10-02 09:30:15.123456"
+        ],
+        [
+          3,
+          null,
+          null,
+          "2026-10-03 09:30:15.123456"
+        ]
+      ]
+    },
+    "venue_location": {
+      "columns": [
+        "query",
+        "latitude",
+        "longitude",
+        "looked_up_at",
+        "country"
+      ],
+      "rows": [
+        [
+          "Porto, Portugal",
+          41.1496,
+          -8.611,
+          "2026-10-01 09:30:15.123456",
+          "PT"
+        ],
+        [
+          "IFA, Elx, Spain",
+          38.2669,
+          -0.6981,
+          "2026-10-01 09:30:15.123456",
+          ""
+        ],
+        [
+          "Nowhere, Atlantis",
+          null,
+          null,
+          "2026-10-02 09:30:15.123456",
+          ""
+        ],
+        [
+          "Vigo, Spain",
+          42.2406,
+          -8.7207,
+          "2026-09-01 08:00:00.000000",
+          null
+        ]
+      ]
+    }
+  }
+}

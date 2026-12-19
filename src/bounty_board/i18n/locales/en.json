@@ -296,6 +296,7 @@
   },
   "startup": {
     "database_newer": "Your data was last opened by a newer version of Bounty Board, which this version can't read. Install the newest version from the Bounty Board releases page to open it again.",
+    "database_older": "Your data was last opened by an older version of Bounty Board. Update that version to its newest release and open it once, then start this version again.",
     "failed": "Bounty Board couldn't start. The reason is in the log, in {log}."
   },
   "badge": {

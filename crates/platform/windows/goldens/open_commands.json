@@ -1,0 +1,106 @@
+[
+  {
+    "command": "\"C:\\x\\firefox.exe\" -osint -url \"%1\"",
+    "program": "C:\\x\\firefox.exe"
+  },
+  {
+    "command": "C:\\x\\chrome.exe -- %1",
+    "program": "C:\\x\\chrome.exe"
+  },
+  {
+    "command": "C:\\Program Files\\x\\Edge.EXE --single-argument %1",
+    "program": "C:\\Program Files\\x\\Edge.EXE"
+  },
+  {
+    "command": "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\"",
+    "program": "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
+  },
+  {
+    "command": "  C:\\x\\Brave.exe  ",
+    "program": "C:\\x\\Brave.exe"
+  },
+  {
+    "command": "  \"C:\\y z\\opera.exe\" \"%1\"",
+    "program": "C:\\y z\\opera.exe"
+  },
+  {
+    "command": "rundll32 url.dll,%1",
+    "program": null
+  },
+  {
+    "command": "\"",
+    "program": null
+  },
+  {
+    "command": "\"\"",
+    "program": null
+  },
+  {
+    "command": "",
+    "program": null
+  },
+  {
+    "command": ".exe",
+    "program": null
+  },
+  {
+    "command": "C:\\a.exe\\b.exe -x",
+    "program": "C:\\a.exe"
+  },
+  {
+    "command": "\"C:\\unclosed.exe",
+    "program": null
+  },
+  {
+    "command": "not a program",
+    "program": null
+  },
+  {
+    "command": "C:\\Kx\\c.exe -- %1",
+    "program": "C:\\Kx\\c.exe"
+  },
+  {
+    "command": "C:\\Users\\José\\Navegador.EXE %1",
+    "program": "C:\\Users\\José\\Navegador.EXE"
+  },
+  {
+    "command": "\"C:\\über\\b.exe\" %1",
+    "program": "C:\\über\\b.exe"
+  },
+  {
+    "command": "C:\\İ\\c.exe",
+    "program": "C:\\İ\\c.exe"
+  },
+  {
+    "command": "C:\\İ\\c.exe -- %1",
+    "program": "C:\\İ\\c.exe "
+  },
+  {
+    "command": "C:\\İİ\\b.EXE -x",
+    "program": "C:\\İİ\\b.EXE -"
+  },
+  {
+    "command": "İİ.exe",
+    "program": "İİ.exe"
+  },
+  {
+    "command": "İ.ex",
+    "program": null
+  },
+  {
+    "command": "C:\\ß\\c.ExE",
+    "program": "C:\\ß\\c.ExE"
+  },
+  {
+    "command": "\u001cC:\\x\\a.exe\u001f",
+    "program": "C:\\x\\a.exe"
+  },
+  {
+    "command": "　\"C:\\y\\b.exe\"",
+    "program": "C:\\y\\b.exe"
+  },
+  {
+    "command": "\u001d C:\\z\\c.exe\u001e ",
+    "program": "C:\\z\\c.exe"
+  }
+]

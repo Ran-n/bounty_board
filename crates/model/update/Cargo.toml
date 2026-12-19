@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.434015
+#+ Revised: 	2026/12/15 20:49:47.624191
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-update"
+description = "Bounty Board's updater rules: release checks, signature proof and the install steps, behind ports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory fakes of this crate's ports (`testing`), for the tests of the crates above it.
+test-support = ["bounty-board-core/test-support", "bounty-board-settings/test-support"]
+
+[dependencies]
+base64.workspace = true
+blake2.workspace = true
+blake3.workspace = true
+bounty-board-core.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-settings.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+jiff.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+minisign-verify.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

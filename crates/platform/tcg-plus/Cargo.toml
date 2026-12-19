@@ -1,0 +1,46 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:52.268937
+#+ Revised: 	2026/12/16 03:56:14.617405
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-tcg-plus"
+description = "Bounty Board's TCG+ client: store event search and details, the player account and its refusals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# A local HTTP server on 127.0.0.1 that answers by path and remembers what it was asked (`test_server`), for the
+# tests of this crate and the platform crates beside it.
+test-support = []
+
+[dependencies]
+base64.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-http.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
+jiff.workspace = true
+serde.workspace = true
+# TCG+'s objects keep their order, as Python's dict does: the first refusal code with an outcome wins, and the
+# workspace build turns this on through gpui anyway, so every build reads the same.
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-entries = { workspace = true, features = ["test-support"] }
+bounty-board-stores = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

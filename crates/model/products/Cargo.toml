@@ -1,0 +1,36 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.229942
+#+ Revised: 	2026/12/15 15:19:36.173226
+# ------------------------------------------------------------------------------
+
+
+[package]
+name = "bounty-board-products"
+description = "Bounty Board's products: the product list, release dates, prices and ticket prices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory fakes of this crate's ports (`testing`), for the tests of the crates above it.
+test-support = ["bounty-board-core/test-support", "bounty-board-events/test-support"]
+
+[dependencies]
+bounty-board-core.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+jiff.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-events = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+
+[lints]
+workspace = true

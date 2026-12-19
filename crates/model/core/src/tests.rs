@@ -1,0 +1,25 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/15 12:57:01.594090
++ Revised: 	2026/12/15 13:52:12.355788
+*/
+
+//! The ported Python tests of the base (`tests/domain/test_dates.py`, `test_diff.py`, `test_events.py`,
+//! `test_geo.py`, `test_pricing.py`, `test_web_links.py`, `tests/application/test_failures.py`,
+//! `test_fan_out.py`), case by case, plus the goldens that hold the hand-ported rules to the Python app's output
+//! and the tests of what the Python suite reached only through other modules.
+
+mod barrier;
+mod dates;
+mod diff;
+mod diff_editions;
+mod events;
+mod failures;
+mod fan_out;
+mod goldens;
+mod log_capture;
+mod pictures;
+mod pricing;
+mod store;
+mod text;
+mod web_links;

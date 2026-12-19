@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.751889
-#+ Revised: 	2026/12/15 10:34:27.968343
+#+ Revised: 	2026/12/15 18:41:58.741596
 # ------------------------------------------------------------------------------
 
 # The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
@@ -22,22 +22,90 @@ license-file = "LICENSE"
 repository = "https://github.com/Ran-n/bounty_board"
 
 [workspace.dependencies]
+# Bounty Board's own crates, by group (docs/rust-port-map.md says which batch builds each). A builder adds
+# `bounty-board-<name>.workspace = true` to its own crate's manifest; nothing here needs editing.
+bounty-board = { path = "crates/app/bounty-board" }
+bounty-board-alerts = { path = "crates/model/alerts" }
+bounty-board-check = { path = "crates/model/check" }
+bounty-board-core = { path = "crates/model/core" }
+bounty-board-entries = { path = "crates/model/entries" }
+bounty-board-events = { path = "crates/model/events" }
 bounty-board-i18n = { path = "crates/model/i18n" }
+bounty-board-licence = { path = "crates/model/licence" }
+bounty-board-map = { path = "crates/model/map" }
+bounty-board-players = { path = "crates/model/players" }
+bounty-board-products = { path = "crates/model/products" }
+bounty-board-settings = { path = "crates/model/settings" }
+bounty-board-stores = { path = "crates/model/stores" }
+bounty-board-update = { path = "crates/model/update" }
+bounty-board-clavren = { path = "crates/platform/clavren" }
+bounty-board-database = { path = "crates/platform/database" }
+bounty-board-geocode = { path = "crates/platform/geocode" }
+bounty-board-http = { path = "crates/platform/http" }
+bounty-board-map-tiles = { path = "crates/platform/map-tiles" }
+bounty-board-notify = { path = "crates/platform/notify" }
+bounty-board-official-site = { path = "crates/platform/official-site" }
+bounty-board-pictures = { path = "crates/platform/pictures" }
+bounty-board-releases = { path = "crates/platform/releases" }
+bounty-board-sign-in = { path = "crates/platform/sign-in" }
+bounty-board-tcg-plus = { path = "crates/platform/tcg-plus" }
+bounty-board-vault = { path = "crates/platform/vault" }
+bounty-board-windows = { path = "crates/platform/windows" }
+bounty-board-release = { path = "crates/tools/release" }
 bounty-board-ui-shared = { path = "crates/ui/shared" }
 bounty-board-ui-workspace = { path = "crates/ui/workspace" }
 
+# Third-party crates. Versions as Orin's where it has them; the others checked to resolve and build together on the
+# pinned toolchain on 2026-12-15. `windows` is 0.62 because wry and tray-icon (webview2-com) use it: one copy.
 async-channel = "2"
+base64 = "0.23"
+# Minisign's prehashed signatures are BLAKE2b-512 (tools/release signs them, as Orin's updater).
+blake2 = "0.11"
+blake3 = "1"
+directories = "6"
+ed25519-dalek = "3"
+# Answers in the charset their Content-Type declares, as httpx's `.text` reads them (UTF-8 when none is).
+encoding_rs = "0.8"
+getrandom = "0.4"
 gpui = "=0.2.2"
-image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+# HTML entities as Python's html.unescape reads them (the site's links, the ticket pages).
+htmlize = { version = "1", features = ["unescape"] }
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp", "gif"] }
 jiff = "1"
+# rustls on the same provider as ureq (aws-lc-rs); the system's certificates, as Python's ssl default context.
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls", "aws-lc-rs", "rustls-platform-verifier"] }
+minisign-verify = "0.3.2"
 proptest = "1"
 raw-window-handle = "0.6"
-serde_json = "1"
+# Tests: a run-made certificate for the local TLS mail server.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
+regex = "1"
+rpassword = "7"
+# Lettre's own rustls, on the same provider as ureq.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+scraper = "0.29"
+self-replace = "1"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+# Objects keep their order, as Python's dicts do.
+serde_json = { version = "1", features = ["preserve_order"] }
 tempfile = "3"
+# Tests: font metrics of the map labels.
+ttf-parser = "0.25"
+thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+tray-icon = "0.28"
+unicode-normalization = "0.1"
+# Telegram's photos are multipart; gzip as httpx asks for it.
+ureq = { version = "3", default-features = false, features = ["rustls", "json", "socks-proxy", "multipart", "gzip"] }
+url = "2"
+windows = { version = "0.62", features = ["Foundation", "Data_Xml_Dom", "UI_Notifications"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 winresource = "0.1"
+wry = "0.58"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.797755
-+ Revised: 	2026/12/15 10:34:30.005727
++ Revised: 	2026/12/16 01:19:58.953373
 */
 
 //! The window and what it draws: the page in the theme's colours, with the app's name until the tabs arrive.
 
 use crate::{LaunchOptions, Stop, TITLE, session_end, test_window};
+use bounty_board_core::APP_USER_MODEL_ID;
 use bounty_board_ui_shared::theme::{self, Brightness, Palette};
 use gpui::{
     App, AppContext, Bounds, Context, Hsla, IntoElement, ParentElement, Render, Styled,
@@ -19,8 +20,6 @@ const OPENING_HEIGHT: f32 = 820.0;
 /// The smallest the window may be made (`MIN_WIDTH`, `MIN_HEIGHT` in the Python app).
 const LEAST_WIDTH: f32 = 760.0;
 const LEAST_HEIGHT: f32 = 520.0;
-
-const APP_ID: &str = "com.breren.BountyBoard";
 
 pub struct Workspace {
     forced: Option<Brightness>,
@@ -40,7 +39,7 @@ pub fn open(
             title: Some(TITLE.into()),
             ..Default::default()
         }),
-        app_id: Some(APP_ID.into()),
+        app_id: Some(APP_USER_MODEL_ID.into()),
         focus: test_window::takes_focus(options.runner),
         ..Default::default()
     };

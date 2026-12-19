@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.582013
+#+ Revised: 	2026/12/19 23:14:37.135215
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-database"
+description = "Bounty Board's SQLite database: schema, migrations, the Alembic hand-over and every repository"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-players.workspace = true
+bounty-board-products.workspace = true
+bounty-board-stores.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-products = { workspace = true, features = ["test-support"] }
+bounty-board-stores = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+# The tests count the statements a sync sends (Python listened to SQLAlchemy's `before_cursor_execute`), and one
+# makes SQLite refuse a statement (an authorizer, behind `hooks`).
+rusqlite = { workspace = true, features = ["hooks", "trace"] }
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

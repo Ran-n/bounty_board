@@ -1,0 +1,18 @@
+{
+  "": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262.img",
+  "https://img.test/.hidden": "3efe045f98a26e63b80b963da54e2d4f1c85a208285812e2b6ee6dfee82f89b3.img",
+  "https://img.test/a.b/c": "2cb96c25b77f846945ae80529eeb9b9106e37223aad1aa528b91c9f3af0e0e71.img",
+  "https://img.test/a/./b.JPG#frag": "aac724dc0405f4eec8ec3a07f3ffd40e5af986e8d1c7e5adccf6c79c870324e8.jpg",
+  "https://img.test/aK.Kg": "d0fc0011b1303066feca0e0b384ab7472f90f6c37e3c395a4733b9efbb0dd510.kg",
+  "https://img.test/café.png": "bf18fd62d67270d8cb992c0158e8df06447484bbf667fffd2b098b58706fff95.png",
+  "https://img.test/dir/": "fb475983c346a8ba53d038de867af95620453929ad55395f14f9eda097b95c1e.img",
+  "https://img.test/end.": "4f23822f9841765ec5245d9fe6d7ce4ab91a6d4ea01348948a61acb85917933d.img",
+  "https://img.test/picture": "72057918954c25116660882177569d847757657b80abfd8b4d5d2630116bd156.img",
+  "https://img.test/picture.toolongext": "bb3cb0a853e5ea7e17aa9de76844cdbd26b037df3b49b1e96359180b0ad3e7d4.img",
+  "https://img.test/prizes/Playmat.WEBP?v=2": "07b59240a7d99a70aee151037f4350e21550652020160d39a4e4422e9c07e32b.webp",
+  "https://img.test/x.jpeg": "854271f06a41af5c9f915d38d420d7a07828c5989fd389120c8353af8398d693.jpeg",
+  "https://img.test/x.p-g": "b2c4c427e515971931c73e0da5f3633d99200835452406f32a3f1abd9b678f9b.img",
+  "https://img.test/x.png/": "545580137f1e5e845cfbd99ba09b5c1925a6059569cc362cb88ac1d30c43ff2e.png",
+  "https://img.test/x.webp1": "0a08489e3abb9e1b233fb3e80561115630d2256dbaeeef28563158a82a2a96c8.webp1",
+  "relative/path.gif": "52dce4ee22206108e5d44692e1bee771d2eed72e7b247bc3ce684d3da4276bcd.gif"
+}

@@ -1,0 +1,107 @@
+[
+  {
+    "error": null,
+    "text": "0.17.0",
+    "version": "0.17.0"
+  },
+  {
+    "error": null,
+    "text": "v0.17.0",
+    "version": "0.17.0"
+  },
+  {
+    "error": null,
+    "text": " 1.2.3 ",
+    "version": "1.2.3"
+  },
+  {
+    "error": "not a version number: '1.2'",
+    "text": "1.2",
+    "version": null
+  },
+  {
+    "error": "not a version number: '1.2.3.4'",
+    "text": "1.2.3.4",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'v1.2.3-rc1'",
+    "text": "v1.2.3-rc1",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'V1.2.3'",
+    "text": "V1.2.3",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'unknown'",
+    "text": "unknown",
+    "version": null
+  },
+  {
+    "error": "not a version number: ''",
+    "text": "",
+    "version": null
+  },
+  {
+    "error": null,
+    "text": "01.2.3",
+    "version": "1.2.3"
+  },
+  {
+    "error": "not a version number: '1..3'",
+    "text": "1..3",
+    "version": null
+  },
+  {
+    "error": null,
+    "text": "99999999999999999999.0.0",
+    "version": "99999999999999999999.0.0"
+  },
+  {
+    "error": null,
+    "text": "1.0.18446744073709551616",
+    "version": "1.0.18446744073709551616"
+  },
+  {
+    "error": null,
+    "text": "007.000.010",
+    "version": "7.0.10"
+  },
+  {
+    "error": "not a version number: \"it's\"",
+    "text": "it's",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'say \"it\\'s\"'",
+    "text": "say \"it's\"",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'a\"b'",
+    "text": "a\"b",
+    "version": null
+  },
+  {
+    "error": "not a version number: 'a\\tb\\\\c\\n\\r'",
+    "text": "a\tb\\c\n\r",
+    "version": null
+  },
+  {
+    "error": "not a version number: '\\x00\\x1f\\x7f\\x85\\xa0\\xad'",
+    "text": "\u0000\u001f ­",
+    "version": null
+  },
+  {
+    "error": "not a version number: '\\u200b\\u2028\\ud7ff\\ue000'",
+    "text": "​ ퟿",
+    "version": null
+  },
+  {
+    "error": "not a version number: '\\U000e0001😀é'",
+    "text": "󠀁😀é",
+    "version": null
+  }
+]

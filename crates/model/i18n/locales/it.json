@@ -296,6 +296,7 @@
   },
   "startup": {
     "database_newer": "I tuoi dati sono stati aperti l'ultima volta da una versione più recente di Bounty Board, che questa versione non sa leggere. Installa la versione più recente dalla pagina delle versioni di Bounty Board per riaprirli.",
+    "database_older": "I tuoi dati sono stati aperti l'ultima volta da una versione precedente di Bounty Board. Aggiorna quella versione alla sua più recente, aprila una volta, poi riavvia questa.",
     "failed": "Bounty Board non è riuscito ad avviarsi. Il motivo è nel registro, in {log}."
   },
   "badge": {

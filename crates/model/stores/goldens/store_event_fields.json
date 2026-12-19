@@ -1,0 +1,1140 @@
+{
+  "events": [
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Thu 01 Jan 2026 00:05"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Thu 31 Dec 2026 23:59"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 28 Feb 2026 09:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sun 01 Mar 2026 09:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Tue 07 Jun 0005 08:09"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "",
+      "fee_text": "",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "Free",
+      "fee_text": "Free",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€7",
+      "fee_text": "€7",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "£5.50",
+      "fee_text": "£5.50",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "12,345.67 SEK",
+      "fee_text": "12,345.67 SEK",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "$1",
+      "fee_text": "$1",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "16",
+      "entry_fee": "€-1.50",
+      "fee_text": "€-1.50",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "",
+      "cancelled": "yes",
+      "capacity": "",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "yes",
+      "series": "Girls Cup",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": "no",
+      "capacity": "0",
+      "entry_fee": "€5",
+      "fee_text": "€5",
+      "lottery": "no",
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": "Sat 10 Oct 2026 17:00"
+    }
+  ],
+  "inputs": [
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-01-01T00:05:00",
+        "Asia/Tokyo"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-12-31T23:59:00",
+        "America/New_York"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-02-28T09:00:00",
+        "UTC"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-03-01T09:00:00",
+        "UTC+05:30"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "0005-06-07T08:09:00",
+        "UTC"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": null,
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        0,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        700,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        550,
+        "GBP"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        1234567,
+        "SEK"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        100,
+        "$"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 16,
+      "fee": [
+        -50,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "",
+      "cancelled": true,
+      "capacity": null,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": true,
+      "series": "Girls Cup",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    },
+    {
+      "address": "Rúa do Príncipe 1, 36202 Vigo",
+      "cancelled": false,
+      "capacity": 0,
+      "fee": [
+        500,
+        "EUR"
+      ],
+      "lottery": false,
+      "series": "[October 2026] OP Store Tournament Event",
+      "starts_at": [
+        "2026-10-10T17:00:00",
+        "Europe/Madrid"
+      ]
+    }
+  ],
+  "shown": [
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Fri 02 Jan 2026 07:05",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "starts_at",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "starts_at",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "starts_at",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "starts_at",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "starts_at",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "starts_at",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Fri 02 Jan 2026 07:05",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "registration_opens_at",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "entry_fee",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "entry_fee",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "lottery",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "lottery",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "lottery",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "lottery",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "lottery",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "lottery",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "cancelled",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "cancelled",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "cancelled",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "cancelled",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "cancelled",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "cancelled",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "capacity",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "capacity",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "capacity",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "capacity",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "capacity",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "capacity",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "address",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "address",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "address",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "address",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "address",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "address",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "address",
+      "shown": "€5",
+      "stored": "€5"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 2026 17:00",
+      "stored": "Sat 10 Oct 2026 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sun 10 Oct 2026 17:00",
+      "stored": "Sun 10 Oct 2026 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Okt 2026 17:00",
+      "stored": "Sat 10 Okt 2026 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 2026",
+      "stored": "Sat 10 Oct 2026"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 2026 17:00:00",
+      "stored": "Sat 10 Oct 2026 17:00:00"
+    },
+    {
+      "name": "series",
+      "shown": "Fri 2 Jan 2026 7:5",
+      "stored": "Fri 2 Jan 2026 7:5"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 31 Feb 2026 17:00",
+      "stored": "Sat 31 Feb 2026 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 2026 25:00",
+      "stored": "Sat 10 Oct 2026 25:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat +10 Oct 2026 1_7:00",
+      "stored": "Sat +10 Oct 2026 1_7:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 2026 -1:00",
+      "stored": "Sat 10 Oct 2026 -1:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat  10 Oct 2026 17:00",
+      "stored": "Sat  10 Oct 2026 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct 10000 17:00",
+      "stored": "Sat 10 Oct 10000 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Sat 10 Oct ٢٠٢٦ 17:00",
+      "stored": "Sat 10 Oct ٢٠٢٦ 17:00"
+    },
+    {
+      "name": "series",
+      "shown": "Free",
+      "stored": "Free"
+    },
+    {
+      "name": "series",
+      "shown": "free",
+      "stored": "free"
+    },
+    {
+      "name": "series",
+      "shown": "yes",
+      "stored": "yes"
+    },
+    {
+      "name": "series",
+      "shown": "no",
+      "stored": "no"
+    },
+    {
+      "name": "series",
+      "shown": "",
+      "stored": ""
+    },
+    {
+      "name": "series",
+      "shown": "€5",
+      "stored": "€5"
+    }
+  ]
+}

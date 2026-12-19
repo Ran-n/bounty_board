@@ -1,0 +1,37 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:50.797830
+#+ Revised: 	2026/12/15 13:51:29.654750
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-core"
+description = "The shared base of Bounty Board's model: dates, places, tournament types and their diff, prices, store event kinds, the clock, the fan-out, the failure kinds and the transaction port"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory fakes of this crate's ports (`testing`) and the log capture (`log_capture`), for the tests of the
+# crates above it.
+test-support = ["dep:tracing-subscriber"]
+
+[dependencies]
+bounty-board-i18n.workspace = true
+jiff.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

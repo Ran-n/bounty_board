@@ -1,0 +1,871 @@
+{
+  "answers": [
+    {
+      "answers": [],
+      "items": []
+    },
+    {
+      "answers": [
+        {
+          "question": {
+            "id": 12,
+            "kind": "number",
+            "options": [],
+            "required": false,
+            "title": "Age"
+          },
+          "values": [
+            "17"
+          ]
+        },
+        {
+          "question": {
+            "id": 3,
+            "kind": "multiple",
+            "options": [
+              "Red",
+              "Blue",
+              "Green"
+            ],
+            "required": true,
+            "title": "Decks"
+          },
+          "values": [
+            "Green",
+            "Red"
+          ]
+        }
+      ],
+      "items": [
+        {
+          "answer": "Green,Red",
+          "id": "3",
+          "title": "Decks"
+        },
+        {
+          "answer": "17",
+          "id": "12",
+          "title": "Age"
+        }
+      ]
+    },
+    {
+      "answers": [
+        {
+          "question": {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "Say \"hi\", ünïcode, 日本"
+          },
+          "values": [
+            "a,b",
+            "c"
+          ]
+        },
+        {
+          "question": {
+            "id": 3,
+            "kind": "multiple",
+            "options": [
+              "Red",
+              "Blue",
+              "Green"
+            ],
+            "required": true,
+            "title": "Decks"
+          },
+          "values": []
+        }
+      ],
+      "items": [
+        {
+          "answer": "a,b,c",
+          "id": "1",
+          "title": "Say \"hi\", ünïcode, 日本"
+        },
+        {
+          "answer": "",
+          "id": "3",
+          "title": "Decks"
+        }
+      ]
+    }
+  ],
+  "apply": {
+    "app_version": "2.64.1",
+    "pref_code_for_add_points": null,
+    "questionnaire_items": [
+      {
+        "answer": "Yes",
+        "id": "144089",
+        "title": "Have you played One Piece Card Game before?"
+      },
+      {
+        "answer": "Official Webpage (https://en.onepiece-cardgame.com/beginners/)",
+        "id": "144090",
+        "title": "How did you notice this event?"
+      }
+    ]
+  },
+  "bodies": [
+    {
+      "body": {
+        "items": []
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": null
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": "x"
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {},
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 2,
+            "order": 2,
+            "title": "B",
+            "type": 3
+          },
+          {
+            "id": 1,
+            "order": 1,
+            "title": "A",
+            "type": 3
+          }
+        ]
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "A"
+          },
+          {
+            "id": 2,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "B"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 2,
+            "order": "2",
+            "title": "B",
+            "type": 3
+          },
+          {
+            "id": 1,
+            "title": "A",
+            "type": 3
+          }
+        ]
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "A"
+          },
+          {
+            "id": 2,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "B"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 2,
+            "order": 1,
+            "title": "B",
+            "type": 3
+          },
+          {
+            "id": 1,
+            "order": 1,
+            "title": "A",
+            "type": 3
+          }
+        ]
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 2,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "B"
+          },
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "A"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 1,
+            "title": "Odd",
+            "type": 9
+          },
+          {
+            "id": 2,
+            "title": "B",
+            "type": 3
+          }
+        ],
+        "questionnaire_summary": 5
+      },
+      "read": {
+        "intro": "5",
+        "questions": [
+          {
+            "id": 2,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "B"
+          }
+        ],
+        "unsupported": true
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 1,
+            "title": "A",
+            "type": 3
+          }
+        ],
+        "questionnaire_summary": "  Line one\nLine two \n"
+      },
+      "read": {
+        "intro": "Line one\nLine two",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "A"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 1,
+            "title": "A",
+            "type": 3
+          }
+        ],
+        "questionnaire_summary": null
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "A"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "id": 1,
+            "title": "A",
+            "type": 3
+          },
+          "odd"
+        ]
+      },
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title"
+    }
+  ],
+  "dates": [
+    {
+      "header": "Sat, 21 Nov 2026 09:00:05 GMT",
+      "server": 1795251605000000
+    },
+    {
+      "header": "Sat, 21 Nov 2026 09:00:05 +0200",
+      "server": 1795244405000000
+    },
+    {
+      "header": "Sat, 21 Nov 2026 09:00:05 -0000",
+      "server": 1795251605000000
+    },
+    {
+      "header": "21 Nov 2026 09:00:05 GMT",
+      "server": 1795251605000000
+    },
+    {
+      "header": "Sat, 21 Nov 2026 09:00 GMT",
+      "server": 1795251600000000
+    },
+    {
+      "header": "not a date",
+      "server": null
+    },
+    {
+      "header": "",
+      "server": null
+    }
+  ],
+  "items": [
+    {
+      "item": {
+        "id": 1,
+        "title": "Deck?",
+        "type": 3
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "Deck?"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "answer_list": [
+          "A",
+          2,
+          null,
+          true
+        ],
+        "id": "7",
+        "required": 1,
+        "title": "Pick",
+        "type": "4"
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 7,
+            "kind": "single",
+            "options": [
+              "A",
+              "2",
+              "None",
+              "True"
+            ],
+            "required": true,
+            "title": "Pick"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "id": 7.9,
+        "required": "yes",
+        "title": 12,
+        "type": 5
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 7,
+            "kind": "number",
+            "options": [],
+            "required": true,
+            "title": "12"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "answer_list": [
+          "x"
+        ],
+        "id": true,
+        "title": "Many",
+        "type": 2
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 1,
+            "kind": "multiple",
+            "options": [
+              "x"
+            ],
+            "required": false,
+            "title": "Many"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "answer_list": [
+          "a",
+          "b"
+        ],
+        "id": 3,
+        "required": false,
+        "title": "Pull",
+        "type": 6
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 3,
+            "kind": "single",
+            "options": [
+              "a",
+              "b"
+            ],
+            "required": false,
+            "title": "Pull"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "id": 4,
+        "title": "Odd",
+        "type": 8
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": true
+      }
+    },
+    {
+      "item": {
+        "id": 4,
+        "title": "Odd",
+        "type": "x"
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": true
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": {
+        "id": 4,
+        "title": "Odd",
+        "type": null
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": {
+        "id": 4,
+        "title": "Odd",
+        "type": ""
+      }
+    },
+    {
+      "item": {
+        "id": 4,
+        "title": "Odd",
+        "type": 0
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": true
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": {
+        "id": 4,
+        "title": "",
+        "type": 3
+      }
+    },
+    {
+      "item": {
+        "id": 0,
+        "title": "Zero",
+        "type": 3
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 0,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "Zero"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: question id 'seven'",
+      "item": {
+        "id": "seven",
+        "title": "Deck?",
+        "type": 3
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: question id [1]",
+      "item": {
+        "id": [
+          1
+        ],
+        "title": "Deck?",
+        "type": 3
+      }
+    },
+    {
+      "item": {
+        "id": 5,
+        "sub_questions": [
+          {
+            "id": 6
+          }
+        ],
+        "title": "Why",
+        "type": 3
+      },
+      "read": {
+        "intro": "",
+        "questions": [],
+        "unsupported": true
+      }
+    },
+    {
+      "item": {
+        "id": 5,
+        "sub_questions": [],
+        "title": "Why",
+        "type": 3
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 5,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "Why"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: question 5 has no choices",
+      "item": {
+        "answer_list": [],
+        "id": 5,
+        "title": "Pick",
+        "type": 4
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: question 5 has no choices",
+      "item": {
+        "answer_list": "A,B",
+        "id": 5,
+        "title": "Pick",
+        "type": 4
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: question 5 has no choices",
+      "item": {
+        "answer_list": "A,B",
+        "id": 5,
+        "title": "Free",
+        "type": 3
+      }
+    },
+    {
+      "item": {
+        "answer_list": null,
+        "id": 5,
+        "title": "Free",
+        "type": 3
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 5,
+            "kind": "text",
+            "options": [],
+            "required": false,
+            "title": "Free"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "item": {
+        "answer_list": [
+          1.5,
+          {
+            "a": 1
+          },
+          [
+            2
+          ]
+        ],
+        "id": 5,
+        "title": "Pick",
+        "type": 4.7
+      },
+      "read": {
+        "intro": "",
+        "questions": [
+          {
+            "id": 5,
+            "kind": "single",
+            "options": [
+              "1.5",
+              "{'a': 1}",
+              "[2]"
+            ],
+            "required": false,
+            "title": "Pick"
+          }
+        ],
+        "unsupported": false
+      }
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": "Deck?"
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": null
+    },
+    {
+      "error": "TCG+ questionnaire of event 6739627: a question without id, type or title",
+      "item": [
+        1,
+        2
+      ]
+    }
+  ],
+  "questionnaire": {
+    "answer": {
+      "success": {
+        "code": 200,
+        "is_individual": false,
+        "items": [
+          {
+            "answer_list": [
+              "Yes",
+              "No"
+            ],
+            "id": 144089,
+            "order": 1,
+            "required": true,
+            "title": "Have you played One Piece Card Game before?",
+            "type": 4
+          },
+          {
+            "answer_list": [
+              "Social Media",
+              "Store information",
+              "Friend",
+              "Official Webpage (https://en.onepiece-cardgame.com/beginners/)",
+              "Other"
+            ],
+            "id": 144090,
+            "order": 2,
+            "required": true,
+            "title": "How did you notice this event?",
+            "type": 4
+          }
+        ],
+        "questionnaire_summary": "Thank your for applying for the event. Please answer a few questions."
+      }
+    },
+    "read": {
+      "intro": "Thank your for applying for the event. Please answer a few questions.",
+      "questions": [
+        {
+          "id": 144089,
+          "kind": "single",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "required": true,
+          "title": "Have you played One Piece Card Game before?"
+        },
+        {
+          "id": 144090,
+          "kind": "single",
+          "options": [
+            "Social Media",
+            "Store information",
+            "Friend",
+            "Official Webpage (https://en.onepiece-cardgame.com/beginners/)",
+            "Other"
+          ],
+          "required": true,
+          "title": "How did you notice this event?"
+        }
+      ],
+      "unsupported": false
+    }
+  },
+  "tokens": [
+    {
+      "id": "42",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiA0Mn19.c2lnbmF0dXJl"
+    },
+    {
+      "id": "abc-1",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiAiYWJjLTEifX0=.c2lnbmF0dXJl"
+    },
+    {
+      "id": "None",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiBudWxsfX0.c2lnbmF0dXJl"
+    },
+    {
+      "id": "1.5",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiAxLjV9fQ.c2lnbmF0dXJl"
+    },
+    {
+      "id": "True",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiB0cnVlfX0.c2lnbmF0dXJl"
+    },
+    {
+      "id": "ü",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogeyJ1c2VySUQiOiAiXHUwMGZjIn19.c2lnbmF0dXJl"
+    },
+    {
+      "id": "",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJibmlkIjogIngifQ.c2lnbmF0dXJl"
+    },
+    {
+      "id": "",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjogMX0.c2lnbmF0dXJl"
+    },
+    {
+      "id": "",
+      "token": "eyJhbGciOiJIUzI1NiJ9.WzFd.c2lnbmF0dXJl"
+    },
+    {
+      "id": "",
+      "token": "opaque"
+    },
+    {
+      "id": "",
+      "token": "a.!!!.c"
+    },
+    {
+      "id": "",
+      "token": "a.e30.c"
+    },
+    {
+      "id": "",
+      "token": "a..c"
+    },
+    {
+      "id": "",
+      "token": ""
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:52.341342
+#+ Revised: 	2026/12/15 15:10:45.326617
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-vault"
+description = "Bounty Board's secrets in Windows Credential Manager, under the Python app's names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-core.workspace = true
+bounty-board-settings.workspace = true
+tracing.workspace = true
+
+# The Credential Manager is called directly, not through `keyring`: keyring-rs names its entries `<user>.<service>`
+# and can't write python-keyring's `<service>` / `<user>@<service>` layout in one write (docs in src/lib.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Security_Credentials"] }
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

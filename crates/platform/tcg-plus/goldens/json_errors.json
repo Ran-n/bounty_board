@@ -1,0 +1,1396 @@
+{
+  "decode": [
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": ""
+    },
+    {
+      "error": "Expecting value: line 1 column 2 (char 1)",
+      "text": " "
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "x"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 1 column 5 (char 4)",
+      "text": "{\"a\""
+    },
+    {
+      "error": "Expecting value: line 1 column 6 (char 5)",
+      "text": "{\"a\":"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 1 column 7 (char 6)",
+      "text": "{\"a\":1"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)",
+      "text": "{\"a\":1,"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)",
+      "text": "{\"a\":1,}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{,}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 1 column 6 (char 5)",
+      "text": "{\"a\" 1}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 1 column 8 (char 7)",
+      "text": "{\"a\":1 \"b\":2}"
+    },
+    {
+      "error": "Expecting value: line 1 column 2 (char 1)",
+      "text": "["
+    },
+    {
+      "error": "Expecting ',' delimiter: line 1 column 3 (char 2)",
+      "text": "[1"
+    },
+    {
+      "error": "Expecting value: line 1 column 4 (char 3)",
+      "text": "[1,"
+    },
+    {
+      "error": "Expecting value: line 1 column 4 (char 3)",
+      "text": "[1,]"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 1 column 4 (char 3)",
+      "text": "[1 2]"
+    },
+    {
+      "error": "Expecting value: line 1 column 2 (char 1)",
+      "text": "[,]"
+    },
+    {
+      "error": "Unterminated string starting at: line 1 column 1 (char 0)",
+      "text": "\"abc"
+    },
+    {
+      "error": "Unterminated string starting at: line 1 column 1 (char 0)",
+      "text": "\"a\\"
+    },
+    {
+      "error": "Invalid \\escape: line 1 column 3 (char 2)",
+      "text": "\"a\\x\""
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12\""
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12G4\""
+    },
+    {
+      "error": "Invalid control character at: line 1 column 3 (char 2)",
+      "text": "\"a\u0001\""
+    },
+    {
+      "error": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)",
+      "text": "﻿{}"
+    },
+    {
+      "error": "Extra data: line 1 column 4 (char 3)",
+      "text": "{} x"
+    },
+    {
+      "error": "Extra data: line 1 column 3 (char 2)",
+      "text": "1 2"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "-"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "-x"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "-Inf"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "nul"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "tru"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "True"
+    },
+    {
+      "error": "Extra data: line 1 column 2 (char 1)",
+      "text": "01"
+    },
+    {
+      "error": "Extra data: line 1 column 2 (char 1)",
+      "text": "1."
+    },
+    {
+      "error": "Extra data: line 1 column 2 (char 1)",
+      "text": "1e"
+    },
+    {
+      "error": "Extra data: line 1 column 2 (char 1)",
+      "text": "1e+"
+    },
+    {
+      "error": "Extra data: line 1 column 2 (char 1)",
+      "text": "1.e5"
+    },
+    {
+      "error": "Expecting value: line 3 column 3 (char 4)",
+      "text": "\n\n  x"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "é\"x"
+    },
+    {
+      "error": "Invalid control character at: line 1 column 3 (char 2)",
+      "text": "\"é\u0002\""
+    },
+    {
+      "error": "Expecting value: line 3 column 2 (char 9)",
+      "text": "[1,\n 2,\n x]"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 9 (char 8)",
+      "text": "\"\\ud800\\u12\""
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 9 (char 8)",
+      "text": "\"\\ud800\\uZZZZ\""
+    },
+    {
+      "error": "Extra data: line 1 column 16 (char 15)",
+      "text": "\"\\ud83d\\ude00\" x"
+    },
+    {
+      "error": "Extra data: line 1 column 16 (char 15)",
+      "text": "\"\\ud800\\u0041\" x"
+    },
+    {
+      "error": "Extra data: line 1 column 20 (char 19)",
+      "text": "[[], [ ], {}, { }] x"
+    },
+    {
+      "error": "Extra data: line 1 column 12 (char 11)",
+      "text": "{\"a\": [ ]} x"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)",
+      "text": "\"\\u\""
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)",
+      "text": "\"\\uabc\""
+    },
+    {
+      "error": "Extra data: line 1 column 8 (char 7)",
+      "text": "{\"a\":1}}"
+    },
+    {
+      "error": "Expecting value: line 1 column 9 (char 8)",
+      "text": "{\"a\" :  "
+    },
+    {
+      "error": "Expecting value: line 1 column 3 (char 2)",
+      "text": "[ "
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 4 (char 3)",
+      "text": "{  "
+    },
+    {
+      "error": "Invalid \\escape: line 1 column 3 (char 2)",
+      "text": "{\"\\q\":1}"
+    },
+    {
+      "error": "Extra data: line 1 column 4 (char 3)",
+      "text": "[1]x"
+    },
+    {
+      "error": "Extra data: line 1 column 4 (char 3)",
+      "text": "NaNx"
+    },
+    {
+      "error": "Extra data: line 1 column 10 (char 9)",
+      "text": "-Infinityx"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{1:2}"
+    },
+    {
+      "error": "Unterminated string starting at: line 1 column 2 (char 1)",
+      "text": "[\"a\\\"]"
+    },
+    {
+      "error": "Unterminated string starting at: line 1 column 1 (char 0)",
+      "text": "\"\\"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)",
+      "text": "\"\\u1234"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "😀 [1]"
+    },
+    {
+      "error": "Expecting value: line 1 column 7 (char 6)",
+      "text": "[\"😀\", x]"
+    },
+    {
+      "error": null,
+      "text": "[1]\r\n\t "
+    },
+    {
+      "error": null,
+      "text": "\t[1] \n"
+    },
+    {
+      "error": "Expecting value: line 1 column 17 (char 16)",
+      "text": "{\"a\": [1, {\"b\": nul}]}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 1 column 401 (char 400)",
+      "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+    },
+    {
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "text": "<html>Service unavailable</html>"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \""
+    },
+    {
+      "error": "Expecting value: line 3 column 32 (char 48)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\":"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 5 (char 21)",
+      "text": "{\n  \"success\": {\n    \"e"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"qu"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 33 (char 49)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tiend"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 7 (char 116)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quo"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" "
+    },
+    {
+      "error": "Expecting ',' delimiter: line 3 column 22 (char 38)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, fa"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 5 (char 21)",
+      "text": "{\n  \"success\": {\n    \"ev"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 6 column 4 (char 216)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbrea"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"t"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 71 (char 87)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\""
+    },
+    {
+      "error": "Expecting value: line 5 column 25 (char 210)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": "
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 44 (char 153)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ud"
+    },
+    {
+      "error": "Unterminated string starting at: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_a"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \""
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbre"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 7 (char 116)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 33 (char 49)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 4 column 69 (char 178)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\""
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 5 (char 21)",
+      "text": "{\n  \"success\": {\n    \"e"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 6 column 3 (char 215)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  "
+    },
+    {
+      "error": "Unterminated string starting at: line 2 column 3 (char 4)",
+      "text": "{\n  \"succes"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 93 (char 109)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],"
+    },
+    {
+      "error": "Unterminated string starting at: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applican"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 5 (char 21)",
+      "text": "{\n  \"success\": {\n    \"eve"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 33 (char 49)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 44 (char 153)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude0"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"tit"
+    },
+    {
+      "error": "Expecting value: line 3 column 14 (char 30)",
+      "text": "{\n  \"success\": {\n    \"event\": "
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 5 column 2 (char 187)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n "
+    },
+    {
+      "error": "Expecting value: line 5 column 24 (char 209)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\":"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, "
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbr"
+    },
+    {
+      "error": "Unterminated string starting at: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"co"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\n"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 7 (char 116)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"note"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 6 column 1 (char 213)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n"
+    },
+    {
+      "error": "Unterminated string starting at: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \""
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 64 (char 80)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \""
+    },
+    {
+      "error": "Expecting ',' delimiter: line 7 column 1 (char 217)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 49 (char 65)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fe"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    "
+    },
+    {
+      "error": "Expecting ',' delimiter: line 7 column 1 (char 217)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n"
+    },
+    {
+      "error": "Unterminated string starting at: line 3 column 5 (char 21)",
+      "text": "{\n  \"success\": {\n    \"even"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 2 (char 18)",
+      "text": "{\n  \"success\": {\n "
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 li"
+    },
+    {
+      "error": "Unterminated string starting at: line 2 column 3 (char 4)",
+      "text": "{\n  \"su"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 31 (char 140)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e"
+    },
+    {
+      "error": "Unterminated string starting at: line 5 column 5 (char 190)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{"
+    },
+    {
+      "error": "Unterminated string starting at: line 2 column 3 (char 4)",
+      "text": "{\n  \"succ"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 2 column 1 (char 2)",
+      "text": "{\n"
+    },
+    {
+      "error": "Unterminated string starting at: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a "
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 12 (char 28)",
+      "text": "{\n  \"success\": {\n    \"event\""
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 31 (char 140)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9"
+    },
+    {
+      "error": "Expecting value: line 3 column 14 (char 30)",
+      "text": "{\n  \"success\": {\n    \"event\": :{\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u0e0e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"not-es\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 4 column 70 (char 179)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\":] NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, f}alse, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 4 column 64 (char 173)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", -\"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9N \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"succes:s\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid control character at: line 2 column 7 (char 8)",
+      "text": "{\n  \"suc\u0001cess\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 2 column 2 (char 3)",
+      "text": "{\n , \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"maex\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a [\\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 31 (char 47)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\"e: \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"note0s\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"even:t\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"succeess\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 5 column 2 (char 187)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n x   \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"xa \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 4 column 6 (char 115)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n     0 \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 3 column 85 (char 101)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false\\, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 2 column 15 (char 16)",
+      "text": "{\n  \"success\": {é\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, fal:se, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 32 (char 48)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\":x \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 3 column 92 (char 108)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null]:,\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid control character at: line 4 column 60 (char 169)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbrea\u0001k\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, }false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n   \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 19 (char 35)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\"{: 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\n}break\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\escape: line 4 column 19 (char 128)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\u0001\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid control character at: line 5 column 28 (char 213)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\\\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ}» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, fals e, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"]event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"ma x\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"coun{t_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_app.licants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"0max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 81 (char 97)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true], false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_appl{icants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"q{uoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"ma:x\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 93 (char 109)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],0\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\" : 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 87 (char 103)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, n]ull],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 74 (char 90)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [\\true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 55 (char 71)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\":: -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n     \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 2 (char 18)",
+      "text": "{\n  \"success\": {\n -   \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 5 column 2 (char 187)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n ,   \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 2 (char 18)",
+      "text": "{\n  \"success\": {\n 😀   \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 23 (char 39)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5,} \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" 0\\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 5 column 26 (char 211)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 1]2\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 31 (char 47)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\"}: \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flaegs\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"TiendNa «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applic😀ants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid control character at: line 5 column 6 (char 191)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"\ncount_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 4 column 70 (char 179)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\":😀 NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 4 column 3 (char 112)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n  N    \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\escape: line 4 column 58 (char 167)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbr\\eak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 49 (char 65)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", {\"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"}event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 87 (char 103)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, n\u0001ull],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": { \n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN}, \n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 5 column 27 (char 212)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\\\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 2 column 12 (char 13)",
+      "text": "{\n  \"success\"\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\"\n: \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 4 column 15 (char 124)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\":} \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 5 column 27 (char 212)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12x\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 32 (char 48)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\":😀 \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbr:eak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\escape: line 4 column 30 (char 139)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\xu00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_app😀licants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak.\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"😀a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 3 column 58 (char 74)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\":{\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 24 (char 40)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 49 (char 65)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 87 (char 103)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, nul],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"otes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"cout_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, fals, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 44 (char 153)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ud00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n     \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"coun_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, alse, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ',' delimiter: line 3 column 63 (char 79)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3 \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\uXXXX escape: line 4 column 38 (char 147)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\u83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_aplicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbrek\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n   \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid control character at: line 5 column 26 (char 211)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants: 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"sucess\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 56 (char 72)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 74 (char 90)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [tue, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 49 (char 65)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"cont_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 74 (char 90)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [tue, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n   \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\":\"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 4 column 70 (char 179)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\" NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 1\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"i\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quotd\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_aplicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, alse, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"noes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 4 column 16 (char 125)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes: \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_pplicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"lags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Invalid \\escape: line 4 column 37 (char 146)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\d83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 4 column 70 (char 179)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\" NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fe\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting property name enclosed in double quotes: line 3 column 64 (char 80)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"ount_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3,\"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting ':' delimiter: line 3 column 20 (char 36)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\" 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 56 (char 72)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"otes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": "Expecting value: line 3 column 80 (char 96)",
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, flse, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n     \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"fags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 2\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbrak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"title\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicats\": 12\n  }\n}"
+    },
+    {
+      "error": null,
+      "text": "{\n  \"success\": {\n    \"event\": {\"id\": 5, \"ttle\": \"Tienda «Ñ» 😀\", \"fee\": -1.5e3, \"flags\": [true, false, null],\n      \"notes\": \"a \\\"quoted\\\" \\u00e9 \\ud83d\\ude00 line\\nbreak\", \"max\": NaN},\n    \"count_applicants\": 12\n  }\n}"
+    }
+  ],
+  "page_answers": [
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 1 (char 0)'))",
+      "text": ""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 2 (char 1)'))",
+      "text": " "
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 1 (char 0)'))",
+      "text": "x"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting property name enclosed in double quotes: line 1 column 2 (char 1)'))",
+      "text": "{"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ':' delimiter: line 1 column 5 (char 4)\"))",
+      "text": "{\"a\""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 6 (char 5)'))",
+      "text": "{\"a\":"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ',' delimiter: line 1 column 7 (char 6)\"))",
+      "text": "{\"a\":1"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting property name enclosed in double quotes: line 1 column 8 (char 7)'))",
+      "text": "{\"a\":1,"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting property name enclosed in double quotes: line 1 column 8 (char 7)'))",
+      "text": "{\"a\":1,}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting property name enclosed in double quotes: line 1 column 2 (char 1)'))",
+      "text": "{,}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ':' delimiter: line 1 column 6 (char 5)\"))",
+      "text": "{\"a\" 1}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ',' delimiter: line 1 column 8 (char 7)\"))",
+      "text": "{\"a\":1 \"b\":2}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 2 (char 1)'))",
+      "text": "["
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ',' delimiter: line 1 column 3 (char 2)\"))",
+      "text": "[1"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 4 (char 3)'))",
+      "text": "[1,"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 4 (char 3)'))",
+      "text": "[1,]"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError(\"Expecting ',' delimiter: line 1 column 4 (char 3)\"))",
+      "text": "[1 2]"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Expecting value: line 1 column 2 (char 1)'))",
+      "text": "[,]"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Unterminated string starting at: line 1 column 1 (char 0)'))",
+      "text": "\"abc"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Unterminated string starting at: line 1 column 1 (char 0)'))",
+      "text": "\"a\\"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Invalid \\\\escape: line 1 column 3 (char 2)'))",
+      "text": "\"a\\x\""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Invalid \\\\uXXXX escape: line 1 column 4 (char 3)'))",
+      "text": "\"a\\u12\""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Invalid \\\\uXXXX escape: line 1 column 4 (char 3)'))",
+      "text": "\"a\\u12"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (JSONDecodeError('Invalid \\\\uXXXX escape: line 1 column 4 (char 3)'))",
+      "text": "\"a\\u12G4\""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError('list indices must be integers or slices, not str'))",
+      "text": "[]"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"string indices must be integers, not 'str'\"))",
+      "text": "\"ab\""
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'int' object is not subscriptable\"))",
+      "text": "5"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'NoneType' object is not subscriptable\"))",
+      "text": "null"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'bool' object is not subscriptable\"))",
+      "text": "true"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'float' object is not subscriptable\"))",
+      "text": "1.5"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'float' object is not subscriptable\"))",
+      "text": "NaN"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'float' object is not subscriptable\"))",
+      "text": "1e400"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (TypeError(\"'int' object is not subscriptable\"))",
+      "text": "111111111111111111111111111111"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (KeyError('success'))",
+      "text": "{}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer",
+      "text": "{\"success\": 5}"
+    },
+    {
+      "error": null,
+      "text": "{\"success\": {}}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer",
+      "text": "{\"success\": []}"
+    },
+    {
+      "error": null,
+      "text": "{\"success\": {\"event_list\": [], \"total\": 0}}"
+    },
+    {
+      "error": "TCG+ event 5: unexpected answer (KeyError('success'))",
+      "text": "{\"error\": \"x\"}"
+    }
+  ],
+  "search_answers": [
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 1 (char 0)",
+      "text": ""
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 2 (char 1)",
+      "text": " "
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 1 (char 0)",
+      "text": "x"
+    },
+    {
+      "error": "TCG+ event search: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{"
+    },
+    {
+      "error": "TCG+ event search: Expecting ':' delimiter: line 1 column 5 (char 4)",
+      "text": "{\"a\""
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 6 (char 5)",
+      "text": "{\"a\":"
+    },
+    {
+      "error": "TCG+ event search: Expecting ',' delimiter: line 1 column 7 (char 6)",
+      "text": "{\"a\":1"
+    },
+    {
+      "error": "TCG+ event search: Expecting property name enclosed in double quotes: line 1 column 8 (char 7)",
+      "text": "{\"a\":1,"
+    },
+    {
+      "error": "TCG+ event search: Expecting property name enclosed in double quotes: line 1 column 8 (char 7)",
+      "text": "{\"a\":1,}"
+    },
+    {
+      "error": "TCG+ event search: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "text": "{,}"
+    },
+    {
+      "error": "TCG+ event search: Expecting ':' delimiter: line 1 column 6 (char 5)",
+      "text": "{\"a\" 1}"
+    },
+    {
+      "error": "TCG+ event search: Expecting ',' delimiter: line 1 column 8 (char 7)",
+      "text": "{\"a\":1 \"b\":2}"
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 2 (char 1)",
+      "text": "["
+    },
+    {
+      "error": "TCG+ event search: Expecting ',' delimiter: line 1 column 3 (char 2)",
+      "text": "[1"
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 4 (char 3)",
+      "text": "[1,"
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 4 (char 3)",
+      "text": "[1,]"
+    },
+    {
+      "error": "TCG+ event search: Expecting ',' delimiter: line 1 column 4 (char 3)",
+      "text": "[1 2]"
+    },
+    {
+      "error": "TCG+ event search: Expecting value: line 1 column 2 (char 1)",
+      "text": "[,]"
+    },
+    {
+      "error": "TCG+ event search: Unterminated string starting at: line 1 column 1 (char 0)",
+      "text": "\"abc"
+    },
+    {
+      "error": "TCG+ event search: Unterminated string starting at: line 1 column 1 (char 0)",
+      "text": "\"a\\"
+    },
+    {
+      "error": "TCG+ event search: Invalid \\escape: line 1 column 3 (char 2)",
+      "text": "\"a\\x\""
+    },
+    {
+      "error": "TCG+ event search: Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12\""
+    },
+    {
+      "error": "TCG+ event search: Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12"
+    },
+    {
+      "error": "TCG+ event search: Invalid \\uXXXX escape: line 1 column 4 (char 3)",
+      "text": "\"a\\u12G4\""
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError('list indices must be integers or slices, not str')",
+      "text": "[]"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"string indices must be integers, not 'str'\")",
+      "text": "\"ab\""
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'int' object is not subscriptable\")",
+      "text": "5"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'NoneType' object is not subscriptable\")",
+      "text": "null"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'bool' object is not subscriptable\")",
+      "text": "true"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'float' object is not subscriptable\")",
+      "text": "1.5"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'float' object is not subscriptable\")",
+      "text": "NaN"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'float' object is not subscriptable\")",
+      "text": "1e400"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'int' object is not subscriptable\")",
+      "text": "111111111111111111111111111111"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: KeyError('success')",
+      "text": "{}"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError(\"'int' object is not subscriptable\")",
+      "text": "{\"success\": 5}"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: KeyError('event_list')",
+      "text": "{\"success\": {}}"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: TypeError('list indices must be integers or slices, not str')",
+      "text": "{\"success\": []}"
+    },
+    {
+      "error": null,
+      "text": "{\"success\": {\"event_list\": [], \"total\": 0}}"
+    },
+    {
+      "error": "TCG+ event search: unexpected event list response: KeyError('success')",
+      "text": "{\"error\": \"x\"}"
+    }
+  ]
+}

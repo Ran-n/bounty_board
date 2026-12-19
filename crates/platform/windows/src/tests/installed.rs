@@ -1,0 +1,239 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/15 20:49:53.120041
++ Revised: 	2026/12/16 00:37:09.579991
+*/
+
+//! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
+//! while the app runs, and the installed version kept true in the registry after an update from inside the app,
+//! only for the installer's own copy.
+
+use super::fakes::MemoryRegistry;
+use crate::{
+    installed::{RUNNING_MUTEX, RunningMark, UNINSTALL_KEY, record_version},
+    registry::{Hive, RegKey},
+};
+use bounty_board_core::log_capture::logs_at;
+use std::{path::Path, sync::Arc};
+use tracing::Level;
+
+fn entry() -> RegKey<'static> {
+    RegKey::user(UNINSTALL_KEY)
+}
+
+fn installed_in(folder: &str) -> Arc<MemoryRegistry> {
+    let registry = MemoryRegistry::new();
+    registry
+        .set(entry(), "InstallLocation", folder)
+        .set(entry(), "DisplayVersion", "0.17.0");
+    registry
+}
+
+fn shown(registry: &MemoryRegistry) -> Option<String> {
+    registry.value(entry(), "DisplayVersion")
+}
+
+#[test]
+fn test_the_uninstall_key_is_inno_setups_per_user_entry_for_the_app_id() {
+    assert_eq!(
+        UNINSTALL_KEY,
+        r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{63188584-314C-4F03-89E1-750595EFA7AE}_is1"
+    );
+}
+
+#[test]
+fn test_an_update_of_the_installed_copy_records_its_version() {
+    let registry = installed_in(r"C:\Users\ana\AppData\Local\Programs\Bounty Board\");
+    let app = Path::new(r"C:\Users\ana\AppData\Local\Programs\Bounty Board\app");
+    assert!(record_version(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "0.18.0"
+    ));
+    assert_eq!(shown(&registry).as_deref(), Some("0.18.0"));
+    // Python opened the one key once, to query and set (access 3): here it is read once, then written once.
+    let touched = registry.touched.lock().unwrap().clone();
+    assert_eq!(
+        touched,
+        vec![(Hive::CurrentUser, UNINSTALL_KEY.to_owned()); 2],
+        "{touched:?}"
+    );
+}
+
+#[test]
+fn test_the_install_folder_is_matched_whatever_its_case_and_trailing_slash() {
+    for location in [
+        r"c:\apps\BOUNTY board",
+        r"C:\Apps\Bounty Board\",
+        "C:/Apps/Bounty Board/",
+    ] {
+        let registry = installed_in(location);
+        assert!(
+            record_version(
+                registry.as_ref(),
+                UNINSTALL_KEY,
+                Path::new(r"C:\Apps\Bounty Board\app"),
+                "0.18.0"
+            ),
+            "{location}"
+        );
+        assert_eq!(shown(&registry).as_deref(), Some("0.18.0"));
+    }
+}
+
+#[test]
+fn regression_the_install_folder_is_matched_by_casefold_not_lowercase() {
+    // Python compares `casefold()`: `ß` is `ss` and the ligature `ﬁ` is `fi`, which lowercasing alone tells apart.
+    for (location, app) in [
+        ("C:\\Apps\\Stra\u{df}e\\", r"C:\Apps\STRASSE\app"),
+        ("C:\\Apps\\\u{fb01}les", r"C:\Apps\FILES\app"),
+    ] {
+        let registry = installed_in(location);
+        assert!(
+            record_version(registry.as_ref(), UNINSTALL_KEY, Path::new(app), "0.18.0"),
+            "{location} against {app}"
+        );
+        assert_eq!(shown(&registry).as_deref(), Some("0.18.0"));
+    }
+}
+
+#[test]
+fn test_a_copy_unzipped_elsewhere_leaves_the_installed_version_alone() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    assert!(!record_version(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        Path::new(r"D:\Documents\bounty-board"),
+        "0.18.0"
+    ));
+    let folder_itself = Path::new(r"C:\Apps\Bounty Board");
+    assert!(
+        !record_version(registry.as_ref(), UNINSTALL_KEY, folder_itself, "0.18.0"),
+        "the folder itself is not the app"
+    );
+    assert_eq!(shown(&registry).as_deref(), Some("0.17.0"));
+}
+
+#[test]
+fn test_without_an_install_nothing_is_recorded() {
+    let registry = MemoryRegistry::new();
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let (recorded, logs) = logs_at(Level::DEBUG, || {
+        record_version(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
+    });
+    assert!(!recorded);
+    assert!(logs.contains("not installed by the installer"), "{logs}");
+}
+
+#[test]
+fn test_an_entry_without_a_folder_is_treated_as_no_install() {
+    let registry = MemoryRegistry::new();
+    registry.set(entry(), "DisplayVersion", "0.17.0");
+    assert!(!record_version(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        Path::new(r"C:\Apps\Bounty Board\app"),
+        "0.18.0"
+    ));
+    assert_eq!(shown(&registry).as_deref(), Some("0.17.0"));
+}
+
+#[test]
+fn test_a_registry_that_refuses_the_write_is_logged_not_raised() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    *registry.refuse_writes.lock().unwrap() = true;
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let (recorded, logs) = logs_at(Level::WARN, || {
+        record_version(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
+    });
+    assert!(!recorded);
+    assert!(
+        logs.contains("could not record version 0.18.0") && logs.contains("access denied"),
+        "{logs}"
+    );
+}
+
+#[test]
+fn unit_an_entry_that_cant_be_read_is_logged_not_raised() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    registry.broken.lock().unwrap().push(Hive::CurrentUser);
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let (recorded, logs) = logs_at(Level::WARN, || {
+        record_version(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
+    });
+    assert!(!recorded);
+    assert!(logs.contains("could not record version 0.18.0"), "{logs}");
+}
+
+#[test]
+fn test_the_real_registry_is_used_when_none_is_given() {
+    // Under a key no installer writes: the real registry answers that nothing is installed.
+    let key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{00000000-0000-0000-0000-0B0A7DB0A7D0}_is1";
+    let registry = crate::registry::WinRegistry::new();
+    assert!(!record_version(
+        &registry,
+        key,
+        Path::new(r"C:\Apps\Bounty Board\app"),
+        "0.18.0"
+    ));
+}
+
+fn mutex_exists(name: &str) -> bool {
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
+    };
+    let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: the name is NUL-ended; a handle that opens is closed at once.
+    unsafe {
+        let handle = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, 0, wide.as_ptr());
+        if handle.is_null() {
+            return false;
+        }
+        CloseHandle(handle);
+        true
+    }
+}
+
+#[test]
+fn test_the_mark_exists_from_hold_to_release() {
+    let name = "BountyBoard.Test.RunningMark";
+    let mut mark = RunningMark::named(name);
+    assert!(!mutex_exists(name));
+    assert!(mark.hold() && mutex_exists(name));
+    assert!(mark.hold(), "holding twice keeps the one handle");
+    mark.release();
+    assert!(!mutex_exists(name));
+    mark.release(); // nothing held: nothing to do
+}
+
+#[test]
+fn test_two_copies_can_hold_the_mark_and_it_lasts_until_the_last_lets_go() {
+    let name = "BountyBoard.Test.RunningMark.Shared";
+    let (mut first, mut second) = (RunningMark::named(name), RunningMark::named(name));
+    assert!(first.hold() && second.hold());
+    first.release();
+    assert!(mutex_exists(name));
+    drop(second);
+    assert!(!mutex_exists(name));
+}
+
+#[test]
+fn test_a_mark_windows_refuses_is_logged_and_the_app_goes_on() {
+    let mut mark = RunningMark::named("Bad\\Name"); // a backslash is not allowed in a mutex name
+    let (held, logs) = logs_at(Level::WARN, || mark.hold());
+    assert!(!held);
+    assert!(
+        logs.contains("could not create the mutex Bad\\Name"),
+        "{logs}"
+    );
+    mark.release();
+}
+
+#[test]
+fn test_the_default_mark_is_the_one_the_installer_looks_for() {
+    let mut mark = RunningMark::default();
+    assert!(mark.hold() && mutex_exists(RUNNING_MUTEX));
+    mark.release();
+}

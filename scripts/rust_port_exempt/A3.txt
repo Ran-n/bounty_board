@@ -1,0 +1,10 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 18:58:46.449847
+#+ Revised: 	2026/12/15 19:09:11.022783
+# ------------------------------------------------------------------------------
+
+# Batch A3 exempts no Python test: each has a Rust test of its name. Ported with a recorded departure:
+# test_whole_number_keeps_any_integer keeps every integer an i64 holds, and holds longer ones at an i64's ends
+# (docs/design-decisions.md, "Integers past 64 bits are held at an i64's ends", 2026-12-15).
+# The 7 alert cases of tests/domain/test_store_events.py are A4's (docs/rust-port-map.md), ported with model/alerts.

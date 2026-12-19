@@ -1,0 +1,46 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.899656
+#+ Revised: 	2026/12/16 01:05:20.234601
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-notify"
+description = "Bounty Board's alert channels: Telegram, e-mail and Windows toasts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-core.workspace = true
+bounty-board-http.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-pictures.workspace = true
+bounty-board-settings.workspace = true
+image.workspace = true
+lettre.workspace = true
+# lettre's TLS errors, to tell a refused certificate from another TLS fault in the log (lettre's own version).
+rustls.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+bounty-board-alerts = { workspace = true, features = ["test-support"] }
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+base64.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+# The email tests' mail server: implicit TLS with a certificate made for each run.
+rcgen.workspace = true
+
+[lints]
+workspace = true

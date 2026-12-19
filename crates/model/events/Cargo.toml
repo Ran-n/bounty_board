@@ -1,0 +1,35 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:50.947609
+#+ Revised: 	2026/12/15 16:23:24.104795
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-events"
+description = "Bounty Board's tournaments: Regionals and the official site's events, prizes, registration, calendar and regions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory fakes of this crate's ports (`testing`), for the tests of the crates above it.
+test-support = ["bounty-board-core/test-support"]
+
+[dependencies]
+bounty-board-core.workspace = true
+jiff.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

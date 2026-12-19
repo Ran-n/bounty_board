@@ -1,0 +1,31 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:52.117184
+#+ Revised: 	2026/12/15 20:49:50.803006
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-releases"
+description = "Bounty Board's release feeds: GitHub and GitLab release checks and downloads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-core.workspace = true
+bounty-board-http.workspace = true
+bounty-board-update.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-update = { workspace = true, features = ["test-support"] }
+blake3.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

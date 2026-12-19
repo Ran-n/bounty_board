@@ -1,0 +1,36 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.975911
+#+ Revised: 	2026/12/15 15:49:05.252937
+# ------------------------------------------------------------------------------
+
+
+[package]
+name = "bounty-board-official-site"
+description = "Bounty Board's reader of the official One Piece Card Game site and organizers' ticket pages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-core.workspace = true
+bounty-board-events.workspace = true
+bounty-board-http.workspace = true
+bounty-board-products.workspace = true
+bounty-board-settings.workspace = true
+htmlize.workspace = true
+jiff.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

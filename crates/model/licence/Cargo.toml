@@ -1,0 +1,38 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.017657
+#+ Revised: 	2026/12/15 15:10:45.290056
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-licence"
+description = "Bounty Board's Clavren licence rules: key format, claims, the lock and its checks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory Clavren (`testing`), which signs real Ed25519 tokens, for the tests here and in the crates above.
+test-support = ["dep:blake3", "dep:ed25519-dalek", "bounty-board-core/test-support"]
+
+[dependencies]
+base64.workspace = true
+blake3 = { workspace = true, optional = true }
+bounty-board-core.workspace = true
+ed25519-dalek = { workspace = true, optional = true }
+jiff.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+blake3.workspace = true
+bounty-board-core = { workspace = true, features = ["test-support"] }
+ed25519-dalek.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

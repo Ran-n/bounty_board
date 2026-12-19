@@ -1,0 +1,103 @@
+{
+ "success": {
+  "code": 200,
+  "event": {
+   "id": 101,
+   "event_series_title": "Pirates Party 2026 Vol.3",
+   "event_series_id": "7831",
+   "webReleaseStartDate": "2026-08-17T19:00:00+00:00",
+   "series_header_img_url": "https://files.test/banner.png",
+   "event_series_type": 1,
+   "organizer_id": 7,
+   "organizer_name": "Dragon Cards",
+   "organizer_url": "https://dragon.test",
+   "organizer_sns_url": "https://social.test/dragon",
+   "organizer_type": 1,
+   "online_flag": "0",
+   "pref_code": "ES-PO",
+   "pref_name": "Pontevedra",
+   "postcode": "36202",
+   "city_address": "Vigo",
+   "street_address": "Rúa do Príncipe 1",
+   "place_geo": {
+    "x": 42.231,
+    "y": -8.712
+   },
+   "start_datetime": "2026-10-19T17:30:00",
+   "timezone": "Europe/Madrid",
+   "user_excerpt": "For more information, please refer to the official website.\nhttps://en.onepiece-cardgame.com/events\n\n*In events, campaigns, and promotional activities organized by our company, the following information may be disclosed to third parties.\nBANDAI TCG+ member number\nNickname\nRanking\nMatch history\nParticipated events\nDeck registered for tournaments\n\n*Personal information entered to apply for this event and information registered in your “BANDAI TCG+” account may be provided to our group companies and to the distributor organizing the event in which you intend to participate. Our group companies and distributors to whom we provide the information may be located in foreign countries, but we cannot specify the country in which they are located because it depends on the event in which the person intends to participate. The locations of our group companies can be found using this link (https://www.bandainamco.co.jp/group/grouplink.php#entertainment).\n\n*All applicants to this event are being asked to fill out this survey. The results will be used by our company to improve our services and products.",
+   "entry_type": 1,
+   "entry_fee": "5.000",
+   "entry_fee_currency_code": "€",
+   "max_join_count": 16,
+   "team_count": 1,
+   "status_id": 11,
+   "flgs": 8,
+   "apply_start_datetime": "2026-08-17T19:00:00+00:00",
+   "eventSeriesFlgs": "1074886656",
+   "user_post_questionnaire_due_date": "2026-11-10T14:59:00+00:00",
+   "event_application_face_recognition_setting": 0,
+   "country_code": "ES",
+   "participation_condition_by_admin": "Themed Battle format  (Players can only use 'Four Emperors' Pirate Crew related Leader Cards! The list of usable Leader Cards will be announced before the event period begins.)",
+   "game_title_id": "4",
+   "game_title": "ONE PIECE CARD GAME",
+   "approval_status": 3,
+   "cancelable_by_user": 1,
+   "appliable_by_user": 1,
+   "game_kind_id": 3,
+   "checkin_face_recognition_setting": 0,
+   "event_format": 1,
+   "is_two_hour_exclusion_enabled": true,
+   "eventSeriesExFlgs": "1",
+   "is_arriving_first": true,
+   "is_canceled": false,
+   "is_capacity_hidden": false,
+   "is_after_lottery": false,
+   "hidden_entry_fee": false,
+   "is_over_max_join_count": false,
+   "is_area_championship": false,
+   "is_select_pref_for_points": false,
+   "is_top_tournaments_right": false,
+   "no_use_tcg_plus": false,
+   "is_moala_face_guide_display": false,
+   "is_agreed_moala_face_privacy_notice": false,
+   "japan_only_flag": false,
+   "is_face_recognition_released": false,
+   "is_cancelable_by_user": true,
+   "is_appliable_by_user": true,
+   "is_judge_user_disable_event": false,
+   "is_mynumber_auth_entry": false,
+   "is_mynumber_auth_checkin": false,
+   "is_penalty": false,
+   "game_format_ids": [
+    226
+   ],
+   "phone_number": "986 000 000",
+   "notes": "Doors open at 17:00.\r\n\r\n\r\nBring   sleeves.",
+   "apply_end_datetime": "2026-10-19T15:00:00+00:00"
+  },
+  "count_applicants": 7,
+  "within_two_hours_events": [],
+  "event_change_log": [
+   {
+    "id": 1,
+    "updated_by": 3,
+    "updated_at": "2026-09-30T15:35:53+00:00",
+    "value": [
+     {
+      "item_name": "startDatetime",
+      "old_value": "2026/10/24 10:30:00",
+      "new_value": "2026/10/21 18:30:00"
+     },
+     {
+      "item_name": "placeName",
+      "old_value": "Old hall",
+      "new_value": "New hall"
+     }
+    ]
+   }
+  ],
+  "counts_of_applied_events_this_month": 0,
+  "fair_play_status": 0
+ }
+}

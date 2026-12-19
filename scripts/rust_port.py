@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/15 10:23:03.892667
-Revised: 2026/12/15 10:34:30.180723
+Revised: 2026/12/15 12:17:41.177653
 
 How far the Rust rewrite has come (docs/rust-rewrite.md, "Tests" and "Parity checklist"):
 
     uv run python scripts/rust_port.py tests        # Python tests with no Rust counterpart yet
+    uv run python scripts/rust_port.py tests --path "tests/adapters/tcg_plus"   # only those under a path or glob
     uv run python scripts/rust_port.py checklist    # write docs/parity-checklist.md from docs/user-guide.md
 
 ``tests`` reads every ``def test_*`` under ``tests/`` and every Rust test under ``crates/``. A Python test is
@@ -14,7 +15,10 @@ ported when a Rust test has its name, the ``test_`` prefix taken off, after one 
 prefixes (``test_``, ``unit_``, ``regression_``, ``lifecycle_``, ``entry_point_``, ``property_``, ``rendered_``,
 ``golden_``); a name several Python files use needs as many Rust tests. ``scripts/rust_port_exempt.txt`` lists
 those with no Rust counterpart, each with its reason.
-``--strict`` exits 1 while any is left, which the parity sign-off requires.
+``--strict`` exits 1 while any is left, which the parity sign-off requires. ``--path`` limits the report (and
+``--strict``) to the Python test files under a folder or matching a glob, relative to the repository
+(``tests/adapters/tcg_plus``, ``tests/adapters/test_http_*.py``): what a batch's checker asks after a port. A
+path no Python test is under exits 1, so a mistyped one can't pass for "all ported".
 
 ``checklist`` lists every paragraph of the user guide under its heading, with its bold terms, as a box to tick
 with evidence (a test name or a screenshot). Run again after the guide changes: a ticked line whose paragraph
@@ -27,7 +31,8 @@ import logging
 import re
 import sys
 from collections import Counter
-from pathlib import Path
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
 
 logger = logging.getLogger("bounty_board.scripts.rust_port")
 
@@ -35,6 +40,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PREFIXES = ("test", "unit", "regression", "lifecycle", "entry_point", "property", "rendered", "golden")
 RUST_TEST = re.compile(rf"\bfn ((?:{'|'.join(PREFIXES)})_\w+)\s*\(")
 EXEMPT = ROOT / "scripts" / "rust_port_exempt.txt"
+EXEMPT_BATCHES = ROOT / "scripts" / "rust_port_exempt"
+"""One file per build batch (``<batch>.txt``), so batches built side by side never edit one file."""
 GUIDE = ROOT / "docs" / "user-guide.md"
 CHECKLIST = ROOT / "docs" / "parity-checklist.md"
 BOLD = re.compile(r"\*\*([^*]+)\*\*")
@@ -63,12 +70,14 @@ def rust_stems() -> Counter[str]:
 def exemptions() -> dict[str, str]:
     """Python tests with no Rust counterpart, each with its reason (``name  # reason`` per line)."""
     out: dict[str, str] = {}
-    for line in EXEMPT.read_text(encoding="utf-8").splitlines():
-        name, _, reason = line.partition("#")
-        if name.strip() and not reason.strip():
-            raise SystemExit(f"{EXEMPT.name}: {name.strip()} has no reason")
-        if name.strip():
-            out[name.strip()] = reason.strip()
+    files = [EXEMPT, *sorted(EXEMPT_BATCHES.glob("*.txt"))]
+    for path in files:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name, _, reason = line.partition("#")
+            if name.strip() and not reason.strip():
+                raise SystemExit(f"{path.name}: {name.strip()} has no reason")
+            if name.strip():
+                out[name.strip()] = reason.strip()
     return out
 
 
@@ -81,20 +90,33 @@ def pending_tests(python: list[tuple[str, str]], stems: Counter[str], exempt: di
     ]
 
 
-def report_tests(strict: bool) -> int:
+def under(path: str, pattern: str) -> bool:
+    """Whether a Python test file (``tests/…``) is under the folder ``pattern`` names, or matches it as a glob."""
+    folder = pattern.rstrip("/")
+    return fnmatchcase(path, pattern) or PurePosixPath(path).is_relative_to(folder)
+
+
+def report_tests(strict: bool, path: str | None = None) -> int:
     python, stems, exempt = python_tests(), rust_stems(), exemptions()
     pending = pending_tests(python, stems, exempt)
-    for path, name in sorted(pending):
-        print(f"{path}::{name}")
+    if path is not None:  # names shared with tests elsewhere still count them all, so the filter comes after
+        path = path.replace("\\", "/")  # as PowerShell completes it
+        python = [test for test in python if under(test[0], path)]
+        pending = [test for test in pending if under(test[0], path)]
+        if not python:
+            logger.error("no Python test is under %s", path)
+            return 1
+    for file, name in sorted(pending):
+        print(f"{file}::{name}")
     exempted = sum(name in exempt for _, name in python)
     shared = sum(count > 1 for count in Counter(name for _, name in python).values())
     logger.info(
         "%d Python test functions (pytest counts each parametrized case; this counts functions): %d ported, "
         "%d exempt, %d to port in %d files; %d names are used in more than one file",
         len(python), len(python) - len(pending) - exempted, exempted, len(pending),
-        len({path for path, _ in pending}), shared,
+        len({file for file, _ in pending}), shared,
     )  # fmt: skip
-    for stale in sorted(set(exempt) - {name for _, name in python}):
+    for stale in sorted(set(exempt) - {name for _, name in python} if path is None else ()):
         logger.warning("exempt but gone from tests/: %s", stale)
     return 1 if strict and pending else 0
 
@@ -186,9 +208,10 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     tests = commands.add_parser("tests", help="list the Python tests with no Rust counterpart yet")
     tests.add_argument("--strict", action="store_true", help="exit 1 while any is left")
+    tests.add_argument("--path", help="only the Python tests under this folder or matching this glob (tests/…)")
     commands.add_parser("checklist", help="write docs/parity-checklist.md from the user guide")
     args = parser.parse_args(argv)
-    return report_tests(args.strict) if args.command == "tests" else write_checklist()
+    return report_tests(args.strict, args.path) if args.command == "tests" else write_checklist()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,20 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 20:15:34.188186
+#+ Revised: 	2026/12/15 20:15:34.188186
+# ------------------------------------------------------------------------------
+
+# Batch A4: the Python toasts ran PowerShell with the toast's XML in its environment; the Rust toasts call WinRT
+# through the `windows` crate (docs/rust-rewrite.md, "Toasts"), so no script, child process, environment or
+# PowerShell path exists to test. Each behaviour that still exists has a Rust test named in the reason.
+test_toast_runs_powershell_and_reports_failure  # no PowerShell: test_toast_shows_the_xml_and_reports_failure checks the shown XML and the translated failure without its detail
+test_toast_missing_powershell_is_a_notify_error  # no PowerShell to be missing: a toast WinRT can't show is a NotifyError (test_toast_shows_the_xml_and_reports_failure, unit_xml_winrt_refuses_is_a_failed_toast)
+test_nothing_from_the_message_goes_into_the_script  # no script: WinRT's own XML reader loads the escaped XML (regression_winrt_reads_a_hostile_title_as_plain_text)
+test_the_rest_of_the_environment_is_kept  # no child process, so no environment is passed
+test_the_script_is_the_same_whatever_the_message  # no script
+test_powershell_reads_a_hostile_title_as_plain_text  # no PowerShell: regression_winrt_reads_a_hostile_title_as_plain_text loads the hostile XML into WinRT and reads the title back as text
+test_powershell_stderr_is_decoded_leniently_and_by_absolute_path  # no PowerShell output to decode or path to look up
+test_powershell_falls_back_to_the_bare_name  # no PowerShell path to look up
+test_powershell_missing_from_an_existing_system_folder_falls_back_to_the_bare_name  # no PowerShell path to look up
+test_powershell_found_in_the_system_folder_is_used_by_absolute_path  # no PowerShell path to look up
+test_powershell_with_no_system_folder_known_falls_back_to_the_bare_name  # no PowerShell path to look up

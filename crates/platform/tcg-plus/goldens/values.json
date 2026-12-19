@@ -1,0 +1,2254 @@
+{
+  "clean_texts": [
+    {
+      "text": "Store",
+      "value": "Store"
+    },
+    {
+      "text": "Dragon Cards",
+      "value": "  Dragon \n Cards "
+    },
+    {
+      "text": "Full width",
+      "value": "　Full　width　"
+    },
+    {
+      "text": "",
+      "value": ""
+    },
+    {
+      "text": "",
+      "value": null
+    },
+    {
+      "text": "5",
+      "value": 5
+    },
+    {
+      "text": "",
+      "value": 0
+    },
+    {
+      "text": "1.5",
+      "value": 1.5
+    },
+    {
+      "text": "True",
+      "value": true
+    },
+    {
+      "text": "",
+      "value": false
+    },
+    {
+      "text": "['a', 'b\"c', \"d'e\"]",
+      "value": [
+        "a",
+        "b\"c",
+        "d'e"
+      ]
+    },
+    {
+      "text": "{'k': 'v'}",
+      "value": {
+        "k": "v"
+      }
+    },
+    {
+      "text": "",
+      "value": null
+    },
+    {
+      "text": "True",
+      "value": true
+    },
+    {
+      "text": "",
+      "value": false
+    },
+    {
+      "text": "",
+      "value": 0
+    },
+    {
+      "text": "1",
+      "value": 1
+    },
+    {
+      "text": "-3",
+      "value": -3
+    },
+    {
+      "text": "1.9",
+      "value": 1.9
+    },
+    {
+      "text": "-0.5",
+      "value": -0.5
+    },
+    {
+      "text": "1e+20",
+      "value": 1e+20
+    },
+    {
+      "text": "",
+      "value": ""
+    },
+    {
+      "text": "",
+      "value": " "
+    },
+    {
+      "text": "x",
+      "value": "x"
+    },
+    {
+      "text": "12",
+      "value": "12"
+    },
+    {
+      "text": "7",
+      "value": " 7 "
+    },
+    {
+      "text": "+4",
+      "value": "+4"
+    },
+    {
+      "text": "1_000",
+      "value": "1_000"
+    },
+    {
+      "text": "٣",
+      "value": "٣"
+    },
+    {
+      "text": "",
+      "value": []
+    },
+    {
+      "text": "[1]",
+      "value": [
+        1
+      ]
+    },
+    {
+      "text": "",
+      "value": {}
+    },
+    {
+      "text": "{'a': 1}",
+      "value": {
+        "a": 1
+      }
+    }
+  ],
+  "fees": [
+    {
+      "amount": "7.000",
+      "currency": "EUR",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "7.000",
+      "currency": "€",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "7.000",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "7.000",
+      "currency": "straße",
+      "value": [
+        700,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0.000",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.000",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.000",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0.000",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "EUR",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "€",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "5",
+      "currency": "straße",
+      "value": [
+        500,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "12.5",
+      "currency": "EUR",
+      "value": [
+        1250,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.5",
+      "currency": "€",
+      "value": [
+        1250,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "12.5",
+      "currency": "straße",
+      "value": [
+        1250,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "12.345",
+      "currency": "EUR",
+      "value": [
+        1234,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.345",
+      "currency": "€",
+      "value": [
+        1234,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.345",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "12.345",
+      "currency": "straße",
+      "value": [
+        1234,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "12.355",
+      "currency": "EUR",
+      "value": [
+        1236,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.355",
+      "currency": "€",
+      "value": [
+        1236,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "12.355",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "12.355",
+      "currency": "straße",
+      "value": [
+        1236,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0.125",
+      "currency": "EUR",
+      "value": [
+        12,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.125",
+      "currency": "€",
+      "value": [
+        12,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.125",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0.125",
+      "currency": "straße",
+      "value": [
+        12,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0.135",
+      "currency": "EUR",
+      "value": [
+        14,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.135",
+      "currency": "€",
+      "value": [
+        14,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.135",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0.135",
+      "currency": "straße",
+      "value": [
+        14,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0.995",
+      "currency": "EUR",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.995",
+      "currency": "€",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.995",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0.995",
+      "currency": "straße",
+      "value": [
+        100,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "9.995",
+      "currency": "EUR",
+      "value": [
+        1000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "9.995",
+      "currency": "€",
+      "value": [
+        1000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "9.995",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "9.995",
+      "currency": "straße",
+      "value": [
+        1000,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1.995",
+      "currency": "EUR",
+      "value": [
+        200,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1.995",
+      "currency": "€",
+      "value": [
+        200,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1.995",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1.995",
+      "currency": "straße",
+      "value": [
+        200,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1e9999999999999",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "1e9999999999999",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "1e9999999999999",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1e9999999999999",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "1e-9999999999999",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1e-9999999999999",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1e-9999999999999",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1e-9999999999999",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0e999999999",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0e999999999",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0e999999999",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0e999999999",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "-0",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-0",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "-5",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "-5",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "-5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-5",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "-0.004",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0.004",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0.004",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-0.004",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "-0.005",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0.005",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "-0.005",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-0.005",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "-0.006",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "-0.006",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "-0.006",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-0.006",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "1e2",
+      "currency": "EUR",
+      "value": [
+        10000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1e2",
+      "currency": "€",
+      "value": [
+        10000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1e2",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1e2",
+      "currency": "straße",
+      "value": [
+        10000,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1E-2",
+      "currency": "EUR",
+      "value": [
+        1,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1E-2",
+      "currency": "€",
+      "value": [
+        1,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1E-2",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1E-2",
+      "currency": "straße",
+      "value": [
+        1,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1.5e1",
+      "currency": "EUR",
+      "value": [
+        1500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1.5e1",
+      "currency": "€",
+      "value": [
+        1500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1.5e1",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1.5e1",
+      "currency": "straße",
+      "value": [
+        1500,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": " 3 ",
+      "currency": "EUR",
+      "value": [
+        300,
+        "EUR"
+      ]
+    },
+    {
+      "amount": " 3 ",
+      "currency": "€",
+      "value": [
+        300,
+        "EUR"
+      ]
+    },
+    {
+      "amount": " 3 ",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": " 3 ",
+      "currency": "straße",
+      "value": [
+        300,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "\t3.5\n",
+      "currency": "EUR",
+      "value": [
+        350,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "\t3.5\n",
+      "currency": "€",
+      "value": [
+        350,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "\t3.5\n",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "\t3.5\n",
+      "currency": "straße",
+      "value": [
+        350,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1_000",
+      "currency": "EUR",
+      "value": [
+        100000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_000",
+      "currency": "€",
+      "value": [
+        100000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_000",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1_000",
+      "currency": "straße",
+      "value": [
+        100000,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1__0",
+      "currency": "EUR",
+      "value": [
+        1000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1__0",
+      "currency": "€",
+      "value": [
+        1000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1__0",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1__0",
+      "currency": "straße",
+      "value": [
+        1000,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "_1",
+      "currency": "EUR",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "_1",
+      "currency": "€",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "_1",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "_1",
+      "currency": "straße",
+      "value": [
+        100,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1_",
+      "currency": "EUR",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_",
+      "currency": "€",
+      "value": [
+        100,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1_",
+      "currency": "straße",
+      "value": [
+        100,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "1_.5",
+      "currency": "EUR",
+      "value": [
+        150,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_.5",
+      "currency": "€",
+      "value": [
+        150,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "1_.5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1_.5",
+      "currency": "straße",
+      "value": [
+        150,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "+7",
+      "currency": "EUR",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "+7",
+      "currency": "€",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "+7",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "+7",
+      "currency": "straße",
+      "value": [
+        700,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "٣",
+      "currency": "EUR",
+      "value": [
+        300,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "٣",
+      "currency": "€",
+      "value": [
+        300,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "٣",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "٣",
+      "currency": "straße",
+      "value": [
+        300,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": ".5",
+      "currency": "EUR",
+      "value": [
+        50,
+        "EUR"
+      ]
+    },
+    {
+      "amount": ".5",
+      "currency": "€",
+      "value": [
+        50,
+        "EUR"
+      ]
+    },
+    {
+      "amount": ".5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": ".5",
+      "currency": "straße",
+      "value": [
+        50,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "5.",
+      "currency": "EUR",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5.",
+      "currency": "€",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5.",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "5.",
+      "currency": "straße",
+      "value": [
+        500,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": ".",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": ".",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": ".",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": ".",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "Infinity",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "Infinity",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "Infinity",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "Infinity",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "-Infinity",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "-Infinity",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "-Infinity",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "-Infinity",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "inf",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "inf",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "inf",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "inf",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "NaN",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "NaN",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "NaN",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "NaN",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "sNaN",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "sNaN",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "sNaN",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "sNaN",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "nan",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "nan",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "nan",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "nan",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "1e999999999",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "1e999999999",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "1e999999999",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1e999999999",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "1e999999",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "1e999999",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "1e999999",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1e999999",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "92233720368547758",
+      "currency": "EUR",
+      "value": [
+        9223372036854775800,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "92233720368547758",
+      "currency": "€",
+      "value": [
+        9223372036854775800,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "92233720368547758",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "92233720368547758",
+      "currency": "straße",
+      "value": [
+        9223372036854775800,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "0.00500000000000000000000000000000001",
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.00500000000000000000000000000000001",
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "0.00500000000000000000000000000000001",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "0.00500000000000000000000000000000001",
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "abc",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "abc",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "abc",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "abc",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "1,5",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "1,5",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "1,5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "1,5",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "free",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "free",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "free",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "free",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "",
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": "",
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": "",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "",
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": null,
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": null,
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": null,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": null,
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": 7,
+      "currency": "EUR",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 7,
+      "currency": "€",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 7,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 7,
+      "currency": "straße",
+      "value": [
+        700,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": 0,
+      "currency": "EUR",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 0,
+      "currency": "€",
+      "value": [
+        0,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 0,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 0,
+      "currency": "straße",
+      "value": [
+        0,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": -2,
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": -2,
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": -2,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": -2,
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": 12.5,
+      "currency": "EUR",
+      "value": [
+        1250,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 12.5,
+      "currency": "€",
+      "value": [
+        1250,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 12.5,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 12.5,
+      "currency": "straße",
+      "value": [
+        1250,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": 0.1,
+      "currency": "EUR",
+      "value": [
+        10,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 0.1,
+      "currency": "€",
+      "value": [
+        10,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 0.1,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 0.1,
+      "currency": "straße",
+      "value": [
+        10,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": 7.0,
+      "currency": "EUR",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 7.0,
+      "currency": "€",
+      "value": [
+        700,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 7.0,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 7.0,
+      "currency": "straße",
+      "value": [
+        700,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": 1e+16,
+      "currency": "EUR",
+      "value": [
+        1000000000000000000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 1e+16,
+      "currency": "€",
+      "value": [
+        1000000000000000000,
+        "EUR"
+      ]
+    },
+    {
+      "amount": 1e+16,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": 1e+16,
+      "currency": "straße",
+      "value": [
+        1000000000000000000,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": true,
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": true,
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": true,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": true,
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": false,
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": false,
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": false,
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": false,
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": [
+        1
+      ],
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": [
+        1
+      ],
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": [
+        1
+      ],
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": [
+        1
+      ],
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": {},
+      "currency": "EUR",
+      "value": null
+    },
+    {
+      "amount": {},
+      "currency": "€",
+      "value": null
+    },
+    {
+      "amount": {},
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": {},
+      "currency": "straße",
+      "value": null
+    },
+    {
+      "amount": "5",
+      "currency": "EUR",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "eur",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "€",
+      "value": [
+        500,
+        "EUR"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "£",
+      "value": [
+        500,
+        "GBP"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "R$",
+      "value": [
+        500,
+        "BRL"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "gbp",
+      "value": [
+        500,
+        "GBP"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": " usd ",
+      "value": [
+        500,
+        "USD"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "$",
+      "value": [
+        500,
+        "$"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "straße",
+      "value": [
+        500,
+        "STRASSE"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": "",
+      "value": null
+    },
+    {
+      "amount": "5",
+      "currency": null,
+      "value": null
+    },
+    {
+      "amount": "5",
+      "currency": 5,
+      "value": [
+        500,
+        "5"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": true,
+      "value": [
+        500,
+        "TRUE"
+      ]
+    },
+    {
+      "amount": "5",
+      "currency": [
+        "EUR"
+      ],
+      "value": [
+        500,
+        "['EUR']"
+      ]
+    }
+  ],
+  "key_words": [
+    {
+      "key": "alreadyApplied",
+      "words": "already applied"
+    },
+    {
+      "key": "already_applied",
+      "words": "already applied"
+    },
+    {
+      "key": "placeName",
+      "words": "place name"
+    },
+    {
+      "key": "startDatetime",
+      "words": "start datetime"
+    },
+    {
+      "key": "ABC",
+      "words": "abc"
+    },
+    {
+      "key": "aB",
+      "words": "a b"
+    },
+    {
+      "key": "a_b_C",
+      "words": "a b c"
+    },
+    {
+      "key": "x",
+      "words": "x"
+    },
+    {
+      "key": "",
+      "words": ""
+    },
+    {
+      "key": "éA",
+      "words": "éa"
+    },
+    {
+      "key": "aÉ",
+      "words": "aé"
+    }
+  ],
+  "moments": [
+    {
+      "input": "2026-09-18T14:00:00+00:00",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18T14:00:00",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18 14:00:00",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18T14:00",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18T14",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18",
+      "value": 1789689600000000
+    },
+    {
+      "input": "20260918",
+      "value": 1789689600000000
+    },
+    {
+      "input": "20260918T140000",
+      "value": 1789740000000000
+    },
+    {
+      "input": "20260918T1400",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18T14:00:00Z",
+      "value": 1789740000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00z"
+    },
+    {
+      "input": "2026-09-18T14:00:00.5+02:00",
+      "value": 1789732800500000
+    },
+    {
+      "input": "2026-09-18T14:00:00,25-03:30",
+      "value": 1789752600250000
+    },
+    {
+      "input": "2026-09-18T14:00:00.1234567",
+      "value": 1789740000123456
+    },
+    {
+      "input": "2026-09-18T14:00:00.123456789+05:45",
+      "value": 1789719300123456
+    },
+    {
+      "input": "2026-09-18T14:00:00+0530",
+      "value": 1789720200000000
+    },
+    {
+      "input": "2026-09-18T14:00:00+05",
+      "value": 1789722000000000
+    },
+    {
+      "input": "2026-09-18T14:00:00+05:30:15",
+      "value": 1789720185000000
+    },
+    {
+      "input": "2026-09-18T14:00:00+05:30:15.5",
+      "value": 1789720184500000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00+24:00"
+    },
+    {
+      "input": "2026-09-18T14:00:00+23:59",
+      "value": 1789653660000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00Z "
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00+"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00."
+    },
+    {
+      "input": "2026-09-18T14:00:00:00",
+      "value": 1789740000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T1400:00"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:0000"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T24:00"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T23:60"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T23:59:60"
+    },
+    {
+      "input": "2026-09-18X14:00",
+      "value": 1789740000000000
+    },
+    {
+      "input": "2026-09-18é14:00",
+      "value": 1789740000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00 "
+    },
+    {
+      "error": "ValueError",
+      "input": " 2026-09-18"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-9-18"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09"
+    },
+    {
+      "error": "ValueError",
+      "input": "202609"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-02-29"
+    },
+    {
+      "input": "2028-02-29",
+      "value": 1835395200000000
+    },
+    {
+      "error": "ValueError",
+      "input": "0000-01-01"
+    },
+    {
+      "input": "0001-01-01T00:00:00",
+      "value": -62135596800000000
+    },
+    {
+      "input": "9999-12-30T21:59:59.999999",
+      "value": 253402207199999999
+    },
+    {
+      "input": "2026-W38",
+      "value": 1789344000000000
+    },
+    {
+      "input": "2026-W38-5",
+      "value": 1789689600000000
+    },
+    {
+      "input": "2026W385",
+      "value": 1789689600000000
+    },
+    {
+      "input": "2026W38",
+      "value": 1789344000000000
+    },
+    {
+      "input": "2026-W53-1",
+      "value": 1798416000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-W00-1"
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-W38-8"
+    },
+    {
+      "input": "2020-W53-7",
+      "value": 1609632000000000
+    },
+    {
+      "input": "2026-W38T14:00",
+      "value": 1789394400000000
+    },
+    {
+      "input": "2026W38T14:00",
+      "value": 1789394400000000
+    },
+    {
+      "input": "2026-W38-5T14:00",
+      "value": 1789740000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-W38-"
+    },
+    {
+      "input": "2026W3851200",
+      "value": 1789387200000000
+    },
+    {
+      "input": "2026W38512000",
+      "value": 1789761600000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00+05:00X"
+    },
+    {
+      "input": "2026-W38-14:00",
+      "value": 1789394400000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-261"
+    },
+    {
+      "input": "2026-09-18T14:00:00-00:00",
+      "value": 1789740000000000
+    },
+    {
+      "error": "ValueError",
+      "input": "2026-09-18T14:00:00−02:00"
+    },
+    {
+      "error": "ValueError",
+      "input": "２０２６-09-18"
+    },
+    {
+      "error": "ValueError",
+      "input": "bad"
+    },
+    {
+      "input": "",
+      "value": null
+    },
+    {
+      "error": "ValueError",
+      "input": "Infinity"
+    },
+    {
+      "input": null,
+      "value": null
+    },
+    {
+      "input": 0,
+      "value": null
+    },
+    {
+      "error": "ValueError",
+      "input": 5
+    },
+    {
+      "error": "ValueError",
+      "input": true
+    },
+    {
+      "input": false,
+      "value": null
+    },
+    {
+      "input": [],
+      "value": null
+    },
+    {
+      "input": {},
+      "value": null
+    },
+    {
+      "error": "ValueError",
+      "input": [
+        1
+      ]
+    }
+  ],
+  "whole_numbers": [
+    {
+      "number": 0,
+      "value": null
+    },
+    {
+      "number": 1,
+      "value": true
+    },
+    {
+      "number": 0,
+      "value": false
+    },
+    {
+      "number": 0,
+      "value": 0
+    },
+    {
+      "number": 1,
+      "value": 1
+    },
+    {
+      "number": -3,
+      "value": -3
+    },
+    {
+      "number": 1,
+      "value": 1.9
+    },
+    {
+      "number": 0,
+      "value": -0.5
+    },
+    {
+      "number": 0,
+      "value": ""
+    },
+    {
+      "number": 0,
+      "value": " "
+    },
+    {
+      "number": 0,
+      "value": "x"
+    },
+    {
+      "number": 12,
+      "value": "12"
+    },
+    {
+      "number": 7,
+      "value": " 7 "
+    },
+    {
+      "number": 4,
+      "value": "+4"
+    },
+    {
+      "number": 1000,
+      "value": "1_000"
+    },
+    {
+      "number": 3,
+      "value": "٣"
+    },
+    {
+      "number": 0,
+      "value": []
+    },
+    {
+      "number": 0,
+      "value": [
+        1
+      ]
+    },
+    {
+      "number": 0,
+      "value": {}
+    },
+    {
+      "number": 0,
+      "value": {
+        "a": 1
+      }
+    },
+    {
+      "number": -12,
+      "value": "-12"
+    },
+    {
+      "number": 3,
+      "value": " +3 "
+    },
+    {
+      "number": 10,
+      "value": "1_0"
+    },
+    {
+      "number": 0,
+      "value": "3.0"
+    }
+  ]
+}

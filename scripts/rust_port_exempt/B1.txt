@@ -1,0 +1,19 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/16 02:52:23.750400
+#+ Revised: 	2026/12/16 02:52:23.750400
+# ------------------------------------------------------------------------------
+
+# Batch B1 (model/entries, platform/tcg-plus write side, platform/sign-in): the Python tests with no Rust counterpart.
+# The Rust window answers on its own standard output, a pipe only the app holds: there is no local port, so no
+# one-time secret to check, and no packaged Python whose PYTHONINSPECT could leak into the child.
+test_a_secret_outside_ascii_is_ignored_not_a_crash  # no secret in Rust: the answer comes on the child's own stdout pipe, not a port any local process can reach
+test_the_packaged_pythons_inspect_flag_is_not_passed_on  # no packaged Python in Rust: the child is the app's own executable, with no PYTHONINSPECT to pass on
+test_a_message_without_the_secret_is_ignored  # no secret in Rust: only the window's own stdout pipe can answer; garbage on it is test_garbage_on_the_port_is_ignored
+test_each_window_gets_a_new_secret  # no secret in Rust: each window answers on a pipe of its own
+# scripts/tcg_plus_messages.py, the tool that refreshes TCG+'s catalogs from its site, stays a Python script; the
+# Rust app ships the catalogs it wrote (messages/*.json), held to that format by test_the_shipped_catalogs_are_what_the_script_writes.
+test_the_script_reads_flat_catalogs_and_skips_nested_ones  # tests the Python tool script, not the app
+test_a_catalog_the_script_cannot_read_is_named_not_a_traceback  # tests the Python tool script, not the app
+test_a_site_that_cannot_be_reached_ends_the_refresh_with_a_reason  # tests the Python tool script, not the app
+test_the_shipped_catalogs_match_the_live_site  # runs the Python tool script against the live site (release gate, Python side)

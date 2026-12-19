@@ -1,0 +1,99 @@
+[
+  {
+    "argv": [
+      "C:\\x\\firefox.exe",
+      "https://x.test/a?b=1&c=2"
+    ],
+    "line": "C:\\x\\firefox.exe https://x.test/a?b=1&c=2"
+  },
+  {
+    "argv": [
+      "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "https://x.test/"
+    ],
+    "line": "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\" https://x.test/"
+  },
+  {
+    "argv": [
+      "cmd",
+      "/c",
+      "echo %MARK%> out.txt"
+    ],
+    "line": "cmd /c \"echo %MARK%> out.txt\""
+  },
+  {
+    "argv": [
+      "a",
+      ""
+    ],
+    "line": "a \"\""
+  },
+  {
+    "argv": [
+      ""
+    ],
+    "line": "\"\""
+  },
+  {
+    "argv": [
+      "say \"hi\""
+    ],
+    "line": "\"say \\\"hi\\\"\""
+  },
+  {
+    "argv": [
+      "a\\\"b"
+    ],
+    "line": "a\\\\\\\"b"
+  },
+  {
+    "argv": [
+      "a\\\\\"b c"
+    ],
+    "line": "\"a\\\\\\\\\\\"b c\""
+  },
+  {
+    "argv": [
+      "C:\\y z\\\\"
+    ],
+    "line": "\"C:\\y z\\\\\\\\\""
+  },
+  {
+    "argv": [
+      "C:\\y\\\\"
+    ],
+    "line": "C:\\y\\\\"
+  },
+  {
+    "argv": [
+      "tab\there",
+      "back\\slash"
+    ],
+    "line": "\"tab\there\" back\\slash"
+  },
+  {
+    "argv": [
+      "\""
+    ],
+    "line": "\\\""
+  },
+  {
+    "argv": [
+      "\\"
+    ],
+    "line": "\\"
+  },
+  {
+    "argv": [
+      "\\ \\"
+    ],
+    "line": "\"\\ \\\\\""
+  },
+  {
+    "argv": [
+      "José 😀",
+      "　"
+    ],
+    "line": "\"José 😀\" 　"
+  }
+]

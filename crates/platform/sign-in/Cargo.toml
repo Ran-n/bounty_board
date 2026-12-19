@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:52.195154
+#+ Revised: 	2026/12/16 02:52:24.819623
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-sign-in"
+description = "Bounty Board's web windows: TCG+ sign-in and the hidden page reader, in a WebView2 child process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The local fake TCG+ site (`test_site`), for the tests of this crate and the crates that drive its windows.
+test-support = []
+
+[dependencies]
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-official-site.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_UI_Input_KeyboardAndMouse"] }
+wry.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-events.workspace = true
+bounty-board-http.workspace = true
+bounty-board-products.workspace = true
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

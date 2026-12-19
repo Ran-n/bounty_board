@@ -1,13 +1,14 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/15 10:34:27.869263
++ Revised: 	2026/12/20 00:29:13.140429
 -->
 
 # Rust + gpui rewrite: plan
 
 Status: **approved** (2026-11-23). Phase 1 (scaffold) built on 2026-12-15 except the shared controls, which
-start phase 3 instead; waiting for the user's review, and phase 2 starts on their go. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+start phase 3 instead. Phase 2 (everything under the window: the rules, the database,
+the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 Decisions already taken (2026-11-23):
 
@@ -54,7 +55,8 @@ bounty_board/
 ├── crates/
 │   ├── app/
 │   │   └── bounty-board/           main, composition root, logging, startup, shutdown, single instance, CLI
-│   ├── model/                      no gpui, no ui/
+│   ├── model/                      no gpui, no ui/, no platform/: rules and ports (traits)
+│   │   ├── core/                   dates, places, tournament types and their diff, prices, clock, fan-out, failures
 │   │   ├── events/                 tournaments, Regionals, official-site rules, change detection
 │   │   ├── stores/                 store events, venues, distance, radius, favourites, event types
 │   │   ├── entries/                store entries, questionnaire, refusals, arming, auto-entry timer and rules
@@ -65,18 +67,21 @@ bounty_board/
 │   │   ├── licence/                Clavren licence rules (key format, claims, lock)
 │   │   ├── settings/               preferences, view state, persistence rules
 │   │   ├── i18n/                   the 7 locale files (include_str!), t(), plurals, number/date formats
-│   │   └── update/                 minisign updater (from orin-update): check, verify, download, install
-│   ├── platform/                   OS and outside services only
+│   │   ├── map/                    the map's pure layout: projection, dot sizes, clusters, labels
+│   │   └── update/                 minisign updater rules (from orin-update): check, verify, install steps
+│   ├── platform/                   OS and outside services: the model's ports implemented
 │   │   ├── database/               rusqlite: schema, migrations, Alembic hand-over, repositories
 │   │   ├── http/                   one ureq client: identity, retry, limits, Tor/proxy hooks
 │   │   ├── tcg-plus/               TCG+ API client and parser (one write at a time: firewall)
 │   │   ├── official-site/          en.onepiece-cardgame.com scraper (scraper crate)
 │   │   ├── notify/                 Telegram, SMTP (lettre), Windows toasts
-│   │   ├── vault/                  Windows Credential Manager (keyring crate), same entry names
+│   │   ├── vault/                  Windows Credential Manager (called directly, in python-keyring's layout), same entries
 │   │   ├── sign-in/                TCG+ sign-in and visit window: wry/WebView2 in a child process
 │   │   ├── geocode/                Nominatim (1 request/s)
 │   │   ├── clavren/                licence server client
 │   │   ├── map-tiles/              Esri canvas tiles: fetch, disk cache, decode
+│   │   ├── pictures/               prize, product and alert pictures: download, check, keep
+│   │   ├── releases/               GitHub and GitLab release feeds and downloads
 │   │   └── windows/                tray (tray-icon), autostart, browsers, self-launch, socket close
 │   ├── ui/                         gpui entities, one-way data flow
 │   │   ├── shared/                 theme (the 10 themes), controls, chips, inputs, icons, menus, flags
@@ -90,8 +95,11 @@ bounty_board/
 ├── docs/  packaging/windows/  .github/workflows/  .gitlab-ci.yml
 ```
 
-Dependency direction as the skeleton says: `app/` → all; `ui/` → `model/`, `platform/`, gpui; `model/` →
-`model/`, `platform/`; `platform/` → OS; `tools/` → `model/`. Package names `bounty-board`, `bounty-board-<name>`,
+Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisions.md), "Dependency direction"):
+`app/` → all; `ui/` → `model/`, gpui (inside `ui/`: a part → `ui/shared` only, `ui/workspace` → the parts);
+`platform/` → `model/`, `platform/`, the OS and third-party crates; `model/` → `model/` only; `tools/` → `model/`,
+`platform/`. Ports are traits in the model crates, implemented in `platform/`; `app/` wires them. Checked by
+`crates/app/bounty-board/tests/component_boundaries.rs`. Package names `bounty-board`, `bounty-board-<name>`,
 `bounty-board-ui-<name>`.
 
 ### Python → Rust map
@@ -124,14 +132,19 @@ Dependency direction as the skeleton says: `app/` → all; `ui/` → `model/`, `
 - **Toasts: the WinRT API through the `windows` crate**, with the app's own AppUserModelID registered by the
   installer (the Python app borrows PowerShell's). Clicking opens the link, as today.
 - **Map: drawn by the app** (a gpui element: tile images from `platform/map-tiles`, pan, zoom, the dots, labels
-  and clusters of `map_dots.py`/`map_clusters.py`, which move to `model/stores` as pure layout rules). There is no
+  and clusters of `map_dots.py`/`map_clusters.py`, which move to `model/map` as pure layout rules). There is no
   gpui map widget; the clustering and label placement are already pure Python and port as is.
-- **Tray: `tray-icon`**; **Credential Manager: `keyring`** with the same service/entry names
-  (`bounty_board`/`telegram_token`, `tcg_plus_token:<player>`), so sessions carry over.
+- **Tray: `tray-icon`**; **Credential Manager** called directly through `windows-sys`, in python-keyring's
+  layout (target `bounty_board` with the entry name as user, the previous one moved to `<name>@bounty_board`), with
+  the same entries (`telegram_token`, `smtp_password`, `tcg_plus_token_<id>`, `tcg_plus_account_<id>`), so secrets
+  and sessions carry over. keyring-rs names entries `<user>.<service>` and can't write that layout
+  (design-decisions.md).
 - **Logging: `tracing`** with one subscriber; module targets under `bounty_board::…`; files rotated in the data
   folder as today; no `propagate` question (item 48 resolved by construction).
-- **Updater: Orin's `orin-update`** ported to `model/update`: GitHub and GitLab check, minisign signature and
-  BLAKE3 proof before download, one-file self-replace with `self-replace`, restart. This resolves items 28–33.
+- **Updater: Orin's `orin-update`**, split along the dependency direction: `model/update` keeps the rules (which
+  release is newer, the minisign signature and BLAKE3 proof before anything is used, the install steps);
+  `platform/releases` checks GitHub and GitLab and downloads; `platform/windows` does the one-file self-replace with
+  `self-replace` and the restart. This resolves items 28–33.
 
 ## Data hand-over (the user keeps everything)
 
@@ -172,15 +185,20 @@ next one starts; steps inside a phase run in parallel.
 1. **Scaffold** (one agent; **built 2026-12-15, controls deferred to phase 3's first step**): workspace, lints (`reference_lint_configs.md`: Clippy limits,
    `deny(warnings)` in CI), CI on GitHub and GitLab (not Codeberg: see design-decisions.md), `docs/design-decisions.md`, `model/i18n` with the 7 locale files, `ui/shared`
    theme and controls from Orin, an empty window that opens and closes cleanly on every quit path, logging.
-2. **Model and platform, in parallel** (one agent per row):
-   - `model/settings` + `model/licence` + `platform/vault` + `platform/clavren`
-   - `platform/database` (schema, Alembic hand-over, every repository) + `model/players`
-   - `model/events` + `platform/official-site` + `model/products`
-   - `model/stores` + `platform/tcg-plus` (read side) + `platform/geocode`
-   - `model/entries` + `platform/tcg-plus` (write side) + `platform/sign-in`
-   - `model/alerts` + `platform/notify`
-   - `model/check` (scheduler, site check) – after the rows above it depends on
-   - `model/update` + `tools/release` + `platform/windows`
+2. **Model and platform**, in the waves and batches of [`rust-port-map.md`](rust-port-map.md), which maps every
+   Python source and test file to its crate and batch (checked by `scripts/rust_port_map_check.py`). The step that
+   opens the phase (2026-12-15) built every crate's skeleton, `platform/http` and the boundaries test; then:
+   - wave 2, A0: `model/core` (dates, places, tournament types and their diff, prices, the clock, the fan-out, the
+     failure kinds, the transaction port) + `model/settings`, the base every other batch imports
+   - wave 3: A1 `model/licence` + `platform/vault` + `platform/clavren`; A2 `model/events` + `model/products` +
+     `platform/official-site` + `platform/pictures`; A3 `model/stores` + `platform/tcg-plus` (read side) +
+     `platform/geocode`
+   - wave 4: A4 `model/alerts` + `model/players` + `platform/notify`; B2 `model/update` + `tools/release` +
+     `platform/releases` + `platform/windows`; B3 `model/map` + `platform/map-tiles`
+   - wave 5: B1 `model/entries` + `platform/tcg-plus` (write side) + `platform/sign-in` (starting with the
+     WebView2 spike)
+   - wave 6: C1 `platform/database` (schema, Alembic hand-over, every repository) and C2 `model/check` (scheduler,
+     site check, board, diagnostics), side by side
 3. **UI, in parallel** (one agent per tab): the shared controls from Orin first (deferred from phase 1),
    then the workspace shell, then tournaments, regionals, events, stores,
    map, products, players, alerts, settings, licence.
@@ -204,6 +222,22 @@ next one starts; steps inside a phase run in parallel.
 - Test harness: desktop tests on the real executable (every quit path, second launch, `LOG_LEVEL`), rendered
   baselines of the empty window dark and light, `scripts/rust_goldens.py`, `scripts/rust_port.py` (ported-test
   report, `docs/parity-checklist.md`), the coverage gate (`cargo coverage`, 99 % of lines).
+
+### Phase 2 as built (2026-12-20)
+
+- `model/*`: every rule of the Python app's `domain` and `application` in 13 crates, ports as traits; `model/check` is
+  the site check and its scheduler.
+- `platform/*`: HTTP, the official site, TCG+ (read and write), sign-in and page windows (WebView2 in a child
+  process), pictures, geocoding, map tiles, alerts (toasts, Telegram, email), Clavren, the vault, releases and
+  updates, Windows itself, and the database, which takes a 0.x file over in place after a backup.
+- `tools/release`: `bounty-board-sign` and the bridge files for 0.x copies.
+- Proof: 2,507 tests pass, 99.47 % of lines covered, every golden equal to Python's. Of 2,747 Python test functions
+  1,691 are ported and 83 exempt with a reason; the 973 left belong to the window (phase 3) and to wiring and
+  packaging (phase 4). 11 tests against the live sites are ignored until the release gate.
+- Left for phase 4: register the AppUserModelID (without it Windows may drop toasts silently), pass
+  `scheduler::STOP_TIMEOUT` when the app closes, and wire the scheduler's lookups as `bootstrap/container.py` does.
+- Left for the user before the first release: the release key pair (`bounty-board-sign keygen`); until its public half
+  is in `RELEASE_KEYS` a release build refuses every update.
 
 ## Tests (parity proof)
 
@@ -273,5 +307,6 @@ Per phase, one agent per row of the port order, each in its own crate folders of
 crate's section of this plan, the Python files it replaces, the Python tests to port, and the goldens. Each agent's
 work is checked by a second agent (tests run, clippy clean, ported-test list empty, file and function sizes) before
 it is accepted. Nothing is committed: each phase ends with a stop for the user (baselines to review, commit if
-asked). Phase 2 is about 8 builders and phase 3 about 11, run in batches of 4, each builder followed by its
-checker.
+asked). Phase 2 is 10 builders in 5 waves after its opening step
+([`rust-port-map.md`](rust-port-map.md)) and phase 3 about 11, run in batches of at most 4, each builder followed by
+its checker.

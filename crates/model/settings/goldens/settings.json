@@ -1,0 +1,5499 @@
+{
+  "defaults": {
+    "alerts": {
+      "changes": true,
+      "ended": false,
+      "new_events": true,
+      "new_products": true,
+      "new_regionals": true,
+      "new_store_events": true,
+      "product_releases": true,
+      "registration_opening": true,
+      "reminders": true,
+      "reminders_entered_only": false,
+      "removals": true,
+      "tournament_types": [
+        "Regional"
+      ]
+    },
+    "browser": "",
+    "check_interval_hours": 24,
+    "close_to_tray": false,
+    "debug_log": false,
+    "email": {
+      "enabled": false,
+      "recipient": "",
+      "sender": "",
+      "smtp_host": "smtp.gmail.com",
+      "smtp_port": 465
+    },
+    "event_keywords": [],
+    "home": {
+      "label": "",
+      "latitude": null,
+      "longitude": null
+    },
+    "language": "",
+    "regions": [
+      "Europe"
+    ],
+    "registration_lead_minutes": 30,
+    "release_remind_days_before": 1,
+    "remind_days_before": 14,
+    "start_at_logon": false,
+    "stores": {
+      "alert_kinds": [
+        "Store Tournament",
+        "Store Championship",
+        "Pre-release",
+        "Release Event",
+        "Pirates Party",
+        "Heroines Battle",
+        "Extra Grand Battle",
+        "Treasure Cup",
+        "Other"
+      ],
+      "alert_radius_km": 10,
+      "enabled": true,
+      "favourite_stores": [],
+      "known_kinds": [
+        "Store Tournament",
+        "Store Championship",
+        "Pre-release",
+        "Release Event",
+        "Pirates Party",
+        "Heroines Battle",
+        "Extra Grand Battle",
+        "Treasure Cup",
+        "Other"
+      ],
+      "radius_km": 25,
+      "remind_days_before": 1
+    },
+    "telegram": {
+      "chat_id": "",
+      "enabled": false
+    },
+    "theme": "gruvbox",
+    "toast_enabled": true,
+    "updates": {
+      "check": true,
+      "skipped": ""
+    },
+    "view": {
+      "alerts": {
+        "open": []
+      },
+      "events": {
+        "levels": null,
+        "order": "soon",
+        "query": "",
+        "show_removed": false
+      },
+      "map": {
+        "center_latitude": null,
+        "center_longitude": null,
+        "players_open": [],
+        "prizes_open": [],
+        "regions": null,
+        "selected": null,
+        "selected_store": null,
+        "shared_events": [],
+        "shared_stores": [],
+        "stores": false,
+        "types": null,
+        "zoom": null
+      },
+      "products": {
+        "categories": null,
+        "open_product": null,
+        "order": "coming_soon",
+        "picked_picture": "",
+        "query": "",
+        "upcoming_only": false
+      },
+      "regionals": {
+        "expanded": [],
+        "going": "",
+        "max_distance_km": 0,
+        "players_open": [],
+        "prizes_open": [],
+        "query": "",
+        "regions": null,
+        "show_past": false,
+        "show_removed": false,
+        "types": null
+      },
+      "stores": {
+        "favourites_only": false,
+        "history_open": [],
+        "more_details": [],
+        "open_details": [],
+        "open_store": null,
+        "query": "",
+        "radius_km": null,
+        "registered": "",
+        "show_past": false,
+        "types": null
+      },
+      "tab": "regionals",
+      "window": {
+        "height": 820,
+        "left": null,
+        "maximized": false,
+        "top": null,
+        "width": 1180
+      }
+    }
+  },
+  "files": {
+    "0.12.0": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe",
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [
+              41,
+              42
+            ],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "stores",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"view\": {\n    \"tab\": \"stores\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\"\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}\n",
+      "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"stores\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "0.13.0": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe",
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": [
+              7
+            ]
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": 41.15,
+            "center_longitude": -8.61,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": 3,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": 9.5
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "https://example.test/products/op18-2.webp",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [
+              3
+            ],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [
+              3,
+              4
+            ],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [
+              41
+            ],
+            "more_details": [],
+            "open_details": [
+              41,
+              42
+            ],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "map",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}\n",
+      "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "0.16.1": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe",
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": [
+              7
+            ]
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": 41.15,
+            "center_longitude": -8.61,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": 3,
+            "selected_store": null,
+            "shared_events": [
+              3,
+              5
+            ],
+            "shared_stores": [
+              41
+            ],
+            "stores": false,
+            "types": null,
+            "zoom": 9.5
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "https://example.test/products/op18-2.webp",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [
+              3
+            ],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [
+              3,
+              4
+            ],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [
+              41
+            ],
+            "more_details": [],
+            "open_details": [
+              41,
+              42
+            ],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "map",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}\n",
+      "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "0.18.0": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe",
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": false,
+          "skipped": "0.17.0"
+        },
+        "view": {
+          "alerts": {
+            "open": [
+              7
+            ]
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": 41.15,
+            "center_longitude": -8.61,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": 3,
+            "selected_store": null,
+            "shared_events": [
+              3,
+              5
+            ],
+            "shared_stores": [
+              41
+            ],
+            "stores": false,
+            "types": null,
+            "zoom": 9.5
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "https://example.test/products/op18-2.webp",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [
+              3
+            ],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [
+              3,
+              4
+            ],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [
+              41
+            ],
+            "more_details": [],
+            "open_details": [
+              41,
+              42
+            ],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "map",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": false,\n    \"skipped\": \"0.17.0\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}\n",
+      "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": false,\n    \"skipped\": \"0.17.0\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "alert_kinds_known_not_a_list": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Pre-release"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"stores\": {\"alert_kinds\": [\"Pre-release\"], \"known_kinds\": \"all\"}}",
+      "written": "{\n  \"regions\": [\n    \"Europe\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Pre-release\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "alert_kinds_without_known": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Heroines Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"stores\": {\"alert_kinds\": [\"Other\", \"Treasure Cup\"]}}",
+      "written": "{\n  \"regions\": [\n    \"Europe\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Heroines Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "current": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe",
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": false,
+          "skipped": "0.17.0"
+        },
+        "view": {
+          "alerts": {
+            "open": [
+              7
+            ]
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": 41.15,
+            "center_longitude": -8.61,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": 3,
+            "selected_store": null,
+            "shared_events": [
+              3,
+              5
+            ],
+            "shared_stores": [
+              41
+            ],
+            "stores": false,
+            "types": null,
+            "zoom": 9.5
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "https://example.test/products/op18-2.webp",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [
+              3
+            ],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [
+              3,
+              4
+            ],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [
+              41
+            ],
+            "more_details": [],
+            "open_details": [
+              41,
+              42
+            ],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "map",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": false,\n    \"skipped\": \"0.17.0\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}\n",
+      "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": false,\n    \"skipped\": \"0.17.0\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "unicode_home": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "A Coruña — 東京",
+          "latitude": 43.36,
+          "longitude": -8.41
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"home\": {\"label\": \"A Coru\\u00f1a \\u2014 \\u6771\\u4eac\", \"latitude\": 43.36, \"longitude\": -8.41}}",
+      "written": "{\n  \"regions\": [\n    \"Europe\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"A Coru\\u00f1a \\u2014 \\u6771\\u4eac\",\n    \"latitude\": 43.36,\n    \"longitude\": -8.41\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "unknown_and_missing": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": true,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "*"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"regions\": [\"*\"], \"email\": {\"enabled\": true}, \"obsolete\": 1}",
+      "written": "{\n  \"regions\": [\n    \"*\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": true,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    },
+    "window_moved": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 900,
+            "left": -10.0,
+            "maximized": true,
+            "top": 0.25,
+            "width": 1400.5
+          }
+        }
+      },
+      "text": "{\"view\": {\"window\": {\"width\": 1400.5, \"height\": 900, \"left\": -10.0, \"top\": 0.25, \"maximized\": true}}}",
+      "written": "{\n  \"regions\": [\n    \"Europe\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1400.5,\n      \"height\": 900,\n      \"left\": -10.0,\n      \"top\": 0.25,\n      \"maximized\": true\n    }\n  }\n}"
+    },
+    "window_set_whole": {
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1400.0
+          }
+        }
+      },
+      "text": "{\"view\": {\"window\": {\"width\": 1400.0, \"height\": 820, \"maximized\": false}}}",
+      "written": "{\n  \"regions\": [\n    \"Europe\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 14,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": false,\n  \"theme\": \"gruvbox\",\n  \"language\": \"\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": true,\n    \"skipped\": \"\"\n  },\n  \"view\": {\n    \"tab\": \"regionals\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [],\n      \"prizes_open\": [],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": []\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": null,\n      \"center_longitude\": null,\n      \"zoom\": null,\n      \"selected\": null,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [],\n      \"shared_stores\": []\n    },\n    \"alerts\": {\n      \"open\": []\n    },\n    \"window\": {\n      \"width\": 1400.0,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}"
+    }
+  },
+  "floats": [
+    [
+      0,
+      "0.0"
+    ],
+    [
+      9223372036854775808,
+      "-0.0"
+    ],
+    [
+      4630988164955321139,
+      "41.15"
+    ],
+    [
+      13844408654008491704,
+      "-8.61"
+    ],
+    [
+      4621537642612260864,
+      "9.5"
+    ],
+    [
+      4846369599423283200,
+      "1e+16"
+    ],
+    [
+      4831355200913801216,
+      "1000000000000000.0"
+    ],
+    [
+      4547007122018943789,
+      "0.0001"
+    ],
+    [
+      4532020583610935537,
+      "1e-05"
+    ],
+    [
+      4504762867522569078,
+      "1.5e-07"
+    ],
+    [
+      4862596447618666293,
+      "1.2345678901234568e+17"
+    ],
+    [
+      1,
+      "5e-324"
+    ],
+    [
+      9218868437227405311,
+      "1.7976931348623157e+308"
+    ],
+    [
+      4630251393337266312,
+      "35.914922788769275"
+    ],
+    [
+      4639284570141106324,
+      "144.3980175072835"
+    ],
+    [
+      4635630075320433052,
+      "84.26551379959568"
+    ],
+    [
+      4616707064432136064,
+      "4.459584705738848"
+    ],
+    [
+      4625321258145484856,
+      "16.442102660206928"
+    ],
+    [
+      4634930739739981644,
+      "74.32735746862926"
+    ],
+    [
+      4639633341155055984,
+      "154.31068592350812"
+    ],
+    [
+      13861374341122819234,
+      "-117.97691472528325"
+    ],
+    [
+      13845271739847419152,
+      "-10.143148432968275"
+    ],
+    [
+      13848929657741330320,
+      "-17.281831803563875"
+    ],
+    [
+      4627481175241139032,
+      "24.11566967101257"
+    ],
+    [
+      4631350343621394612,
+      "43.72343420225789"
+    ],
+    [
+      13863060125053577402,
+      "-155.86669049301946"
+    ],
+    [
+      4640537633342208436,
+      "180.01221570693963"
+    ],
+    [
+      13861914662180541087,
+      "-125.65533877613278"
+    ],
+    [
+      4639000527658275438,
+      "136.32504459437354"
+    ],
+    [
+      13859406369102074355,
+      "-90.01035025489527"
+    ],
+    [
+      13848888432497662056,
+      "-17.13537031647175"
+    ],
+    [
+      4636601673003516728,
+      "98.07274731552468"
+    ],
+    [
+      4640622047001613316,
+      "182.41139620650222"
+    ],
+    [
+      13856412074470659808,
+      "-55.729432136676905"
+    ],
+    [
+      13862945768308868953,
+      "-152.61647632350903"
+    ],
+    [
+      13841265715047327104,
+      "-5.513509440258872"
+    ],
+    [
+      4637501361577154136,
+      "110.8580909244132"
+    ],
+    [
+      4639487626505031310,
+      "150.16922648075382"
+    ],
+    [
+      13845939702995897888,
+      "-11.329689340235802"
+    ],
+    [
+      4635226354789608536,
+      "78.52829999050425"
+    ],
+    [
+      4639160778655843402,
+      "140.8796518831826"
+    ],
+    [
+      4638883884443412218,
+      "133.00984503450292"
+    ],
+    [
+      13852592254453631568,
+      "-30.293989243286262"
+    ],
+    [
+      4640426903722248452,
+      "176.8650906230979"
+    ],
+    [
+      4635331757667268924,
+      "80.02616497150024"
+    ],
+    [
+      13861693710194799684,
+      "-122.51542220772632"
+    ],
+    [
+      13854222247706973136,
+      "-40.16977714157076"
+    ],
+    [
+      13858168872354435093,
+      "-72.42446376365872"
+    ],
+    [
+      13863493576368411303,
+      "-168.18611781545516"
+    ],
+    [
+      13863451867180990975,
+      "-167.00067141001634"
+    ],
+    [
+      4631931127436623736,
+      "47.850151411838795"
+    ],
+    [
+      13858227666150681652,
+      "-73.25997386027376"
+    ],
+    [
+      4627817230990530000,
+      "25.309579528713414"
+    ],
+    [
+      4638838171409360686,
+      "131.7106024635081"
+    ],
+    [
+      4630888993114202336,
+      "40.445341687010796"
+    ],
+    [
+      13856431002580510000,
+      "-55.86392444623414"
+    ],
+    [
+      4639915029627298524,
+      "162.31675383148"
+    ],
+    [
+      13864489741426384322,
+      "-196.49883163788587"
+    ],
+    [
+      4623696915678158096,
+      "13.335639478739296"
+    ],
+    [
+      13863562021303324676,
+      "-170.13143986754596"
+    ],
+    [
+      4639307367154413404,
+      "145.04594759537838"
+    ],
+    [
+      4638971650048257322,
+      "135.50429355339412"
+    ],
+    [
+      4632733724916816624,
+      "53.55294950474297"
+    ],
+    [
+      4633951036331357032,
+      "62.20246733233836"
+    ],
+    [
+      13863649257058622133,
+      "-172.61082915655211"
+    ],
+    [
+      13863852700546337909,
+      "-178.39304084991787"
+    ],
+    [
+      13861581177627905612,
+      "-120.91623824886591"
+    ],
+    [
+      13845802718363854432,
+      "-11.086355752212683"
+    ],
+    [
+      13853943812365159092,
+      "-38.19137504652227"
+    ],
+    [
+      13855457072971060336,
+      "-48.943738354872835"
+    ],
+    [
+      13862663561643224231,
+      "-144.59568047323157"
+    ],
+    [
+      13859367721807621418,
+      "-89.46113916828895"
+    ],
+    [
+      13859437313673871290,
+      "-90.45009906892565"
+    ],
+    [
+      4634309994464305608,
+      "65.5060365408491"
+    ],
+    [
+      4625389114510791784,
+      "16.683176897426534"
+    ],
+    [
+      4632770124749056984,
+      "53.81158586855571"
+    ],
+    [
+      4640489428146549670,
+      "178.6421416428904"
+    ],
+    [
+      13853741688404099376,
+      "-36.75519792398188"
+    ],
+    [
+      4635891514795385688,
+      "87.98079219496628"
+    ],
+    [
+      13864007128344286050,
+      "-182.78214285117707"
+    ],
+    [
+      4638238499405936336,
+      "121.3334495143165"
+    ],
+    [
+      13855861100333468836,
+      "-51.814525428949565"
+    ],
+    [
+      4640654293761182986,
+      "183.32790423706348"
+    ],
+    [
+      4619328390559387520,
+      "6.787790002959696"
+    ],
+    [
+      13861301876719408627,
+      "-116.94713361639133"
+    ],
+    [
+      13856037129731215800,
+      "-53.06528952744287"
+    ],
+    [
+      13862137830432896003,
+      "-129.65350077478806"
+    ],
+    [
+      4633698584157509200,
+      "60.40868674979413"
+    ],
+    [
+      4630348314517005380,
+      "36.60358919081821"
+    ],
+    [
+      4631789167367842672,
+      "46.8414644554349"
+    ],
+    [
+      4631549064842040484,
+      "45.135433399970935"
+    ],
+    [
+      13862706960242246106,
+      "-145.82914284431791"
+    ],
+    [
+      13864206731015233392,
+      "-188.45519196637497"
+    ],
+    [
+      13862607712921640559,
+      "-143.0083643363209"
+    ],
+    [
+      4633778649241713120,
+      "60.97758338948529"
+    ],
+    [
+      4632770604893419868,
+      "53.814997499447344"
+    ],
+    [
+      4631445322113644772,
+      "44.39829697947587"
+    ],
+    [
+      4631109448753116840,
+      "42.01177321489132"
+    ],
+    [
+      13863729319529002033,
+      "-174.88634142596996"
+    ],
+    [
+      4630115982451692272,
+      "34.95277057789451"
+    ],
+    [
+      4638537740896460904,
+      "125.58592686092163"
+    ],
+    [
+      13863595361169330137,
+      "-171.07901585160178"
+    ],
+    [
+      13849922742003252376,
+      "-20.809975845095863"
+    ],
+    [
+      4639603982212484582,
+      "153.4762545885598"
+    ],
+    [
+      4624169461557777632,
+      "14.175049583931866"
+    ],
+    [
+      4640993197405007218,
+      "192.96012512674093"
+    ],
+    [
+      4635688059714955532,
+      "85.0895216059036"
+    ],
+    [
+      4635601056701068724,
+      "83.85313441577347"
+    ],
+    [
+      13861505590038197393,
+      "-119.84207399325011"
+    ],
+    [
+      13857670149331229724,
+      "-65.3371833377609"
+    ],
+    [
+      4637239789900096320,
+      "107.14093382413284"
+    ],
+    [
+      4640754824897389934,
+      "186.18517097904572"
+    ],
+    [
+      4639828746410161578,
+      "159.86443730529328"
+    ],
+    [
+      13857603114301776814,
+      "-64.38455827337631"
+    ],
+    [
+      4636073624753882796,
+      "90.56873035736015"
+    ],
+    [
+      4635005445467010376,
+      "75.38898970182811"
+    ],
+    [
+      13861562325598979677,
+      "-120.64833480471266"
+    ],
+    [
+      4625985384761392056,
+      "18.801554372995923"
+    ],
+    [
+      13857623288638147374,
+      "-64.67125283651396"
+    ],
+    [
+      4638424662371024724,
+      "123.9789843645388"
+    ],
+    [
+      4638828141148174624,
+      "131.4255252945668"
+    ],
+    [
+      13863564136431342536,
+      "-170.1915554214777"
+    ],
+    [
+      13855196721496613580,
+      "-47.0938298657471"
+    ],
+    [
+      13845710022796291328,
+      "-10.921695346789875"
+    ],
+    [
+      13861773740839389187,
+      "-123.65272607075171"
+    ],
+    [
+      4632927444502760784,
+      "54.92940995041374"
+    ],
+    [
+      4632471157959617868,
+      "51.68729906386088"
+    ],
+    [
+      13861509896177516952,
+      "-119.90326791350378"
+    ],
+    [
+      4632702303484637504,
+      "53.329686800922445"
+    ],
+    [
+      4627850225453592424,
+      "25.426799408959965"
+    ],
+    [
+      4630682812800133912,
+      "38.98034244283025"
+    ],
+    [
+      13862381607232534567,
+      "-136.58205413998914"
+    ],
+    [
+      4620664950240825920,
+      "7.974893468654557"
+    ],
+    [
+      13860604900585716396,
+      "-107.04250704052782"
+    ],
+    [
+      13858411876633876805,
+      "-75.87776227397724"
+    ],
+    [
+      4624306168292165792,
+      "14.417889526554347"
+    ],
+    [
+      4637589122578551240,
+      "112.10524976492809"
+    ],
+    [
+      4631054178145259160,
+      "41.619051925748124"
+    ],
+    [
+      13863342808093958939,
+      "-163.90102572764667"
+    ],
+    [
+      4634064280454305832,
+      "63.00711522162629"
+    ],
+    [
+      13851795818941383128,
+      "-27.464481904638745"
+    ],
+    [
+      13864367224961514244,
+      "-193.0167042729082"
+    ],
+    [
+      4630421958846976636,
+      "37.12686362772817"
+    ],
+    [
+      4628974973973889920,
+      "29.422708862231502"
+    ],
+    [
+      4628722332056714424,
+      "28.525144467243734"
+    ],
+    [
+      4640806581054401400,
+      "187.65616943485998"
+    ],
+    [
+      4629884895958085192,
+      "33.31080228424668"
+    ],
+    [
+      4599823767855312896,
+      "0.34151281455046956"
+    ],
+    [
+      13848743811650341480,
+      "-16.62157385395622"
+    ],
+    [
+      13862507903813037718,
+      "-140.17161885310333"
+    ],
+    [
+      13863153492084403261,
+      "-158.5203411135316"
+    ],
+    [
+      4639748716840157994,
+      "157.58986012081124"
+    ],
+    [
+      4641105502291024980,
+      "196.1520219647524"
+    ],
+    [
+      4640276734943215024,
+      "172.59703721989126"
+    ],
+    [
+      4625104610909560896,
+      "15.836208530832778"
+    ],
+    [
+      13851727101488182080,
+      "-27.22034846867905"
+    ],
+    [
+      13862331683090538654,
+      "-135.16312468261907"
+    ],
+    [
+      4639019060756562586,
+      "136.85178692873598"
+    ],
+    [
+      13856348699130917788,
+      "-55.2791232638767"
+    ],
+    [
+      4623922446587280448,
+      "13.736262851654942"
+    ],
+    [
+      13858867377828129077,
+      "-82.35082356809728"
+    ],
+    [
+      13860715847542494258,
+      "-108.61915812439182"
+    ],
+    [
+      4631273046491516568,
+      "43.1742050609584"
+    ],
+    [
+      13862583159709906758,
+      "-142.31052008683963"
+    ],
+    [
+      13864046580025057328,
+      "-183.9034270585994"
+    ],
+    [
+      13860304084005389337,
+      "-102.7676463215761"
+    ],
+    [
+      4635315510483561800,
+      "79.7952786043071"
+    ],
+    [
+      4634657767575144908,
+      "70.44818969284023"
+    ],
+    [
+      4637610388586169780,
+      "112.40745790956754"
+    ],
+    [
+      4634443010080285856,
+      "67.3963021343975"
+    ],
+    [
+      13857822574505173258,
+      "-67.50327533961186"
+    ],
+    [
+      4635562001323825564,
+      "83.29812412392351"
+    ],
+    [
+      4633976517321415600,
+      "62.383520656199266"
+    ],
+    [
+      13864159487106106581,
+      "-187.11243930881633"
+    ],
+    [
+      13864063205870965345,
+      "-184.37596202003172"
+    ],
+    [
+      4638404543057898412,
+      "123.69307172873113"
+    ],
+    [
+      13862592370784419448,
+      "-142.5723145701811"
+    ],
+    [
+      4640318117341438032,
+      "173.77319571771886"
+    ],
+    [
+      13859944474699812934,
+      "-97.65729072579515"
+    ],
+    [
+      13859958612366211768,
+      "-97.85819904900097"
+    ],
+    [
+      13858114740010620800,
+      "-71.65519689032044"
+    ],
+    [
+      13850591123219198680,
+      "-23.18454293364161"
+    ],
+    [
+      4640552892808976288,
+      "180.44591583747842"
+    ],
+    [
+      4631234203189476116,
+      "42.89820679998061"
+    ],
+    [
+      4637543344250544396,
+      "111.45470059651797"
+    ],
+    [
+      13859325578163922484,
+      "-88.86224197051416"
+    ],
+    [
+      4627644573080593496,
+      "24.69617541032889"
+    ],
+    [
+      13853289326672403788,
+      "-33.54097450006029"
+    ],
+    [
+      13848675350021198632,
+      "-16.378349287627458"
+    ],
+    [
+      13861224160572954865,
+      "-115.84272075011155"
+    ],
+    [
+      4640815860652669716,
+      "187.91991148047293"
+    ],
+    [
+      4640202076756888860,
+      "170.47512394152807"
+    ],
+    [
+      13859645591038668818,
+      "-93.40989844052845"
+    ],
+    [
+      13863064258338343462,
+      "-155.98416551163353"
+    ],
+    [
+      13862234701681483766,
+      "-132.4067472543099"
+    ],
+    [
+      4625698351963916880,
+      "17.78180902714149"
+    ],
+    [
+      4638349149919988628,
+      "122.90588789367604"
+    ],
+    [
+      4640631513164960394,
+      "182.6804407505736"
+    ],
+    [
+      13862314871836075854,
+      "-134.6853200931168"
+    ],
+    [
+      4638295042091640720,
+      "122.13696940606883"
+    ],
+    [
+      4640295676048726868,
+      "173.13537581703952"
+    ],
+    [
+      4634680789783873928,
+      "70.77535495631139"
+    ],
+    [
+      13859264443829644508,
+      "-87.99347082797925"
+    ],
+    [
+      13857068679568281824,
+      "-60.394891960460654"
+    ],
+    [
+      13859811045485931755,
+      "-95.7611475525661"
+    ],
+    [
+      13856521394095813368,
+      "-56.5061947919657"
+    ],
+    [
+      13863529335692558578,
+      "-169.20245893579664"
+    ],
+    [
+      4636953870795538224,
+      "103.07777896895709"
+    ],
+    [
+      13855551054332456876,
+      "-49.6115160912444"
+    ],
+    [
+      13862828078204499008,
+      "-149.27152237427254"
+    ],
+    [
+      13855275890978190912,
+      "-47.65636286603376"
+    ],
+    [
+      13834049881275675904,
+      "-1.7761404010337287"
+    ],
+    [
+      4627728990359880280,
+      "24.99608583317817"
+    ],
+    [
+      7183327995931251577,
+      "1.575536245173968e+172"
+    ],
+    [
+      5411663720789831180,
+      "6.247727128674461e+53"
+    ],
+    [
+      11660363559945679151,
+      "-8.975898701518518e-146"
+    ],
+    [
+      3675871839150217377,
+      "5.870589777637625e-63"
+    ],
+    [
+      6762212023558225348,
+      "1.1805650652079859e+144"
+    ],
+    [
+      11738923919159593435,
+      "-1.642440802094617e-140"
+    ],
+    [
+      12366734350104460592,
+      "-1.438622804034588e-98"
+    ],
+    [
+      18219966713562611016,
+      "-2.6270218699170258e+293"
+    ],
+    [
+      15671552639115671175,
+      "-1.1791349940654193e+123"
+    ],
+    [
+      13987285023921077692,
+      "-30943987133.247787"
+    ],
+    [
+      1069801281406583429,
+      "3.7927916640374773e-237"
+    ],
+    [
+      465457706389016107,
+      "1.5258095470186623e-277"
+    ],
+    [
+      17618037916686341171,
+      "-1.4591773677619851e+253"
+    ],
+    [
+      7351602590145930312,
+      "2.939727042343849e+183"
+    ],
+    [
+      2889730834050230671,
+      "1.67416996804146e-115"
+    ],
+    [
+      6849025576350959043,
+      "7.320848985844125e+149"
+    ],
+    [
+      9502288802430218065,
+      "-4.9561333193231433e-290"
+    ],
+    [
+      9799260143370275194,
+      "-3.5450813549638377e-270"
+    ],
+    [
+      7602900230052428212,
+      "1.8110220395897482e+200"
+    ],
+    [
+      13113143820824997725,
+      "-1.1651297382820585e-48"
+    ],
+    [
+      6097664960000399162,
+      "4.2730283452728797e+99"
+    ],
+    [
+      13764518794476416830,
+      "-4.080620430554773e-05"
+    ],
+    [
+      5921250036544125067,
+      "7.088348195045271e+87"
+    ],
+    [
+      11252521284123821662,
+      "-5.051196082580308e-173"
+    ],
+    [
+      15329004097728571011,
+      "-1.5071546610798349e+100"
+    ],
+    [
+      8609877156932336883,
+      "3.666635961118556e+267"
+    ],
+    [
+      11196720388424911431,
+      "-9.249986752885264e-177"
+    ],
+    [
+      4436196232772774780,
+      "3.759632367084131e-12"
+    ],
+    [
+      8622230172291632749,
+      "2.508890835220476e+268"
+    ],
+    [
+      8108156669529025632,
+      "1.0909412828683641e+234"
+    ],
+    [
+      2331785286626444304,
+      "8.402711008595431e-153"
+    ],
+    [
+      677409964260233602,
+      "2.2471919110196937e-263"
+    ],
+    [
+      5761594800639422154,
+      "1.5412404674638242e+77"
+    ],
+    [
+      8715444670996656349,
+      "4.215157982775283e+274"
+    ],
+    [
+      14102023264176754628,
+      "-1.47364620981815e+18"
+    ],
+    [
+      15774846630350824098,
+      "-9.535697899046286e+129"
+    ],
+    [
+      9588980337705021261,
+      "-3.1777734681283614e-284"
+    ],
+    [
+      13893104846515232366,
+      "-15474.498162790402"
+    ],
+    [
+      17150103314664967798,
+      "-7.86505457477783e+221"
+    ],
+    [
+      8809867786413713941,
+      "8.593999853908208e+280"
+    ],
+    [
+      55068067668883308,
+      "5.593964491729069e-305"
+    ],
+    [
+      5330461598392401657,
+      "2.338752916960445e+48"
+    ],
+    [
+      6159639884694936296,
+      "6.145159616656296e+103"
+    ],
+    [
+      440984086868118454,
+      "3.3814558112135066e-279"
+    ],
+    [
+      3030822956209703858,
+      "4.311940490195875e-106"
+    ],
+    [
+      1660340009076157015,
+      "1.1167347271168689e-197"
+    ],
+    [
+      17617021630264154743,
+      "-1.2937327258899409e+253"
+    ],
+    [
+      6816849622043178759,
+      "5.257503771374546e+147"
+    ],
+    [
+      8417745605234417852,
+      "5.231787997709736e+254"
+    ],
+    [
+      15323350520339783670,
+      "-6.418760293471231e+99"
+    ],
+    [
+      4432509050309033685,
+      "2.2095644499042594e-12"
+    ],
+    [
+      18357992944252425623,
+      "-4.4344701665027004e+302"
+    ],
+    [
+      6229959161441407208,
+      "3.120792001960407e+108"
+    ],
+    [
+      3532766948717720292,
+      "1.6207870491769333e-72"
+    ],
+    [
+      2329624854709215561,
+      "6.112882256703814e-153"
+    ],
+    [
+      10236696449496336505,
+      "-6.018096547229367e-241"
+    ],
+    [
+      6109379145673636421,
+      "2.7203777577699416e+100"
+    ],
+    [
+      16474125626368548193,
+      "-5.041813863117023e+176"
+    ],
+    [
+      4690758481535724274,
+      "408319.12020270445"
+    ],
+    [
+      1466718636115261770,
+      "1.2752218754655572e-210"
+    ],
+    [
+      12281405643412827867,
+      "-2.845927028105333e-104"
+    ],
+    [
+      16503538483008228367,
+      "-4.933003513180432e+178"
+    ],
+    [
+      15857634340880570390,
+      "-3.2043477892619656e+135"
+    ],
+    [
+      14473448865495840586,
+      "-9.763462726773083e+42"
+    ],
+    [
+      17586659006095942907,
+      "-1.1716186588295587e+251"
+    ],
+    [
+      3151222468615351084,
+      "5.0092417632564545e-98"
+    ],
+    [
+      715142883375470739,
+      "7.29094710420007e-261"
+    ],
+    [
+      10590381889128892547,
+      "-2.7869098766700834e-217"
+    ],
+    [
+      499279208263392826,
+      "2.68938514647844e-275"
+    ],
+    [
+      2152814039606637921,
+      "8.862754747347078e-165"
+    ],
+    [
+      9441384535316915393,
+      "-4.410733298074885e-294"
+    ],
+    [
+      17549240810823278320,
+      "-3.8354709652473473e+248"
+    ],
+    [
+      6287335932280895798,
+      "2.0567214537282593e+112"
+    ],
+    [
+      13261148539402612463,
+      "-9.206990641234257e-39"
+    ],
+    [
+      6474716125175261802,
+      "7.08983696869729e+124"
+    ],
+    [
+      13395593415769420223,
+      "-8.956712460774573e-30"
+    ],
+    [
+      15139211668131761117,
+      "-3.1436273767849343e+87"
+    ],
+    [
+      9953648791296710613,
+      "-7.505585814991917e-260"
+    ],
+    [
+      12464945265777688746,
+      "-5.4424877995349535e-92"
+    ],
+    [
+      13199615739758788452,
+      "-6.8283353942467135e-43"
+    ],
+    [
+      10345109461711202796,
+      "-1.0826598185093031e-233"
+    ],
+    [
+      8680327371803097813,
+      "1.9202694975676016e+272"
+    ],
+    [
+      13188487401051457696,
+      "-1.2846875855235945e-43"
+    ],
+    [
+      12720058920025426495,
+      "-6.280863011587633e-75"
+    ],
+    [
+      9672143456453415920,
+      "-1.1615809267295817e-278"
+    ],
+    [
+      14264368784837521486,
+      "-1.0506694886096889e+29"
+    ],
+    [
+      2731554997376413985,
+      "4.5117510596203526e-126"
+    ],
+    [
+      10290601362031741517,
+      "-2.4233351341618063e-237"
+    ],
+    [
+      10146444817656395734,
+      "-5.6159994899030366e-247"
+    ],
+    [
+      10780481934885734066,
+      "-1.3936946365357795e-204"
+    ],
+    [
+      10105477445431844667,
+      "-1.0429153043245287e-249"
+    ],
+    [
+      11345979292181608223,
+      "-8.90982086418361e-167"
+    ],
+    [
+      17735875262504648754,
+      "-1.1369581812564883e+261"
+    ],
+    [
+      9811485601822667144,
+      "-2.4038775202683466e-269"
+    ],
+    [
+      199529129125518681,
+      "2.5529007472598283e-295"
+    ],
+    [
+      15654318327264304626,
+      "-8.0852447812048985e+121"
+    ],
+    [
+      15090089735359381050,
+      "-1.6250557104664724e+84"
+    ],
+    [
+      17696771413625111216,
+      "-2.8302583838984306e+258"
+    ],
+    [
+      2247983078946909824,
+      "2.0985954356958593e-158"
+    ],
+    [
+      11588851453773578922,
+      "-1.51762222941951e-150"
+    ],
+    [
+      6985338680325478280,
+      "9.285754033550391e+158"
+    ],
+    [
+      13638102167088818758,
+      "-1.440420895107856e-13"
+    ],
+    [
+      17181458839109285454,
+      "-9.718635964509746e+223"
+    ],
+    [
+      2181472209687366120,
+      "7.691495204048501e-163"
+    ],
+    [
+      5912461970245383522,
+      "1.820483851274297e+87"
+    ],
+    [
+      16979385748308525999,
+      "-3.1061111779462143e+210"
+    ],
+    [
+      13899861212453246597,
+      "-45521.024842065795"
+    ],
+    [
+      4733205946202854513,
+      "266132864.09390596"
+    ],
+    [
+      5336131312594072001,
+      "5.4343574640244875e+48"
+    ],
+    [
+      6278964358218943431,
+      "5.820647220071264e+111"
+    ],
+    [
+      15804821653547882885,
+      "-9.762494382037386e+131"
+    ],
+    [
+      10743910580809772357,
+      "-5.068880115154433e-207"
+    ],
+    [
+      12352327938575913539,
+      "-1.6164374806098102e-99"
+    ],
+    [
+      10003614305631418743,
+      "-1.6631149084198104e-256"
+    ],
+    [
+      8269273850055364251,
+      "6.268939283223349e+244"
+    ],
+    [
+      1376143829880484569,
+      "1.1351789062578524e-216"
+    ],
+    [
+      16734032210842509436,
+      "-1.2421307063357698e+194"
+    ],
+    [
+      4289235670885079859,
+      "5.936176182486515e-22"
+    ],
+    [
+      12987092346167532284,
+      "-4.3683577597764006e-57"
+    ],
+    [
+      7775374953938144234,
+      "6.228252515213989e+211"
+    ],
+    [
+      2292513637157739730,
+      "1.9396997133545346e-155"
+    ],
+    [
+      10558742564140922205,
+      "-2.141379160143622e-219"
+    ],
+    [
+      15887168395444460811,
+      "-3.0888291874700395e+137"
+    ],
+    [
+      17405015835547687138,
+      "-8.8031591121151e+238"
+    ],
+    [
+      3478773442304807345,
+      "3.98749069582456e-76"
+    ],
+    [
+      17737839544934906718,
+      "-1.5661489755444088e+261"
+    ],
+    [
+      7867088795706723163,
+      "8.139441659033147e+217"
+    ],
+    [
+      10551278018627186358,
+      "-6.566394951847056e-220"
+    ],
+    [
+      798211260183494997,
+      "2.6394962646581654e-255"
+    ],
+    [
+      5859557819898776038,
+      "5.260752968639556e+83"
+    ],
+    [
+      987627516536588196,
+      "1.2160307760238984e-242"
+    ],
+    [
+      5097431864607127913,
+      "6.027103018362609e+32"
+    ],
+    [
+      14386372178142533595,
+      "-1.506096774444563e+37"
+    ],
+    [
+      5009232607604979983,
+      "7.879954640173345e+26"
+    ],
+    [
+      134476606026873798,
+      "1.1108404546924034e-299"
+    ],
+    [
+      5364139138634639540,
+      "4.033859759354167e+50"
+    ],
+    [
+      17817062889604251163,
+      "-3.050824166567178e+266"
+    ],
+    [
+      4304282982764542479,
+      "5.904884848934029e-21"
+    ],
+    [
+      2312524989427732535,
+      "4.426369066429267e-154"
+    ],
+    [
+      16860617654721937140,
+      "-3.5451963126304303e+202"
+    ],
+    [
+      11513241889473819561,
+      "-1.3548511827293344e-155"
+    ],
+    [
+      14938514850810738549,
+      "-1.1495850096732178e+74"
+    ],
+    [
+      8084604863932787901,
+      "2.8389792636666403e+232"
+    ],
+    [
+      10981009079497829047,
+      "-3.573730022604724e-191"
+    ],
+    [
+      4336701995368315421,
+      "8.418965347578193e-19"
+    ],
+    [
+      2306126581874890061,
+      "1.58559219385742e-154"
+    ],
+    [
+      26147110534504816,
+      "6.428949790534044e-307"
+    ],
+    [
+      987668961688741969,
+      "1.2246565376061845e-242"
+    ],
+    [
+      9162991027542047145,
+      "3.4951496088717087e+304"
+    ],
+    [
+      11382573080736175024,
+      "-2.4987676332732843e-164"
+    ],
+    [
+      2505392815843305964,
+      "3.434928715768456e-141"
+    ],
+    [
+      15507974398401197016,
+      "-1.4064366037072393e+112"
+    ],
+    [
+      13347807237139954666,
+      "-5.573131538477605e-33"
+    ],
+    [
+      12075177447212278171,
+      "-4.869698368662831e-118"
+    ],
+    [
+      11129889876437871059,
+      "-3.2100143996129264e-181"
+    ],
+    [
+      17289170424691428388,
+      "-1.5269142993781533e+231"
+    ],
+    [
+      3692087274875803209,
+      "7.032241788166403e-62"
+    ],
+    [
+      15465512432928582777,
+      "-1.941959382660482e+109"
+    ],
+    [
+      9606590538530241673,
+      "-4.698161203759092e-283"
+    ],
+    [
+      2680028499583691193,
+      "1.5665326168315372e-129"
+    ],
+    [
+      6600542486070706735,
+      "1.8339601624264844e+133"
+    ],
+    [
+      7883968136030988463,
+      "1.1243741022394467e+219"
+    ],
+    [
+      15003562528664245571,
+      "-2.705114678466645e+78"
+    ],
+    [
+      16017972822190293649,
+      "-1.7026735875582007e+146"
+    ],
+    [
+      14355155007990334160,
+      "-1.2334591015631455e+35"
+    ],
+    [
+      4073463142637330446,
+      "2.2426764833557957e-36"
+    ],
+    [
+      9143727076325423590,
+      "1.8039283960170194e+303"
+    ],
+    [
+      12983158965537173698,
+      "-2.3455451374378974e-57"
+    ],
+    [
+      8273191146854574176,
+      "1.111561958474926e+245"
+    ],
+    [
+      1037480068238821862,
+      "2.6238251443609148e-239"
+    ],
+    [
+      11527018871490443702,
+      "-1.1279631177430519e-154"
+    ],
+    [
+      3784749420264448216,
+      "1.128216792460582e-55"
+    ],
+    [
+      5379060915403044720,
+      "4.1648434614308344e+51"
+    ],
+    [
+      9457884659883023153,
+      "-5.372487593909516e-293"
+    ],
+    [
+      16069217943760023894,
+      "-4.431965381341286e+149"
+    ],
+    [
+      16555971943514415062,
+      "-1.5459426540045093e+182"
+    ],
+    [
+      15516554384856281817,
+      "-5.260738014170917e+112"
+    ],
+    [
+      12720934490071202276,
+      "-7.140514049613296e-75"
+    ],
+    [
+      8350878189538925543,
+      "1.8149166091301303e+250"
+    ],
+    [
+      4972784210559242589,
+      "2.8528362322686394e+24"
+    ],
+    [
+      1373871345522086004,
+      "7.692436605321612e-217"
+    ],
+    [
+      13296738281224817362,
+      "-2.2103031996959417e-36"
+    ],
+    [
+      15640906743557809837,
+      "-1.0220330910487179e+121"
+    ],
+    [
+      1543863558141390737,
+      "1.8006473513885517e-205"
+    ],
+    [
+      16166930583381576724,
+      "-1.5271722665482338e+156"
+    ],
+    [
+      4947361932457909942,
+      "5.799163184787661e+22"
+    ],
+    [
+      6494999476779921684,
+      "1.596983025080452e+126"
+    ],
+    [
+      8637055811990656279,
+      "2.3927060103703837e+269"
+    ],
+    [
+      16373627910590310017,
+      "-1.0118691271849551e+170"
+    ],
+    [
+      18254002697275596670,
+      "-4.916492465607421e+295"
+    ],
+    [
+      3106374194425439307,
+      "5.0109445919918296e-101"
+    ],
+    [
+      13549754906753278508,
+      "-1.7889065890903918e-19"
+    ],
+    [
+      6154333497413140758,
+      "2.7531838447693615e+103"
+    ],
+    [
+      5799319442472158451,
+      "5.0617837445361496e+79"
+    ],
+    [
+      12335229962238821880,
+      "-1.1265647339787864e-100"
+    ],
+    [
+      3486933791964115951,
+      "1.3871330875784664e-75"
+    ],
+    [
+      17877969375856903800,
+      "-3.6064489460192266e+270"
+    ],
+    [
+      264839928515585366,
+      "5.7921340884440575e-291"
+    ],
+    [
+      11193235364833335232,
+      "-5.518003167614575e-177"
+    ],
+    [
+      17535317998889320724,
+      "-4.538475619657139e+247"
+    ],
+    [
+      1148286854625215927,
+      "6.347433197838651e-232"
+    ],
+    [
+      9924789832957154540,
+      "-8.871913756368115e-262"
+    ],
+    [
+      76636355488424262,
+      "1.4825611153850172e-303"
+    ],
+    [
+      1104621607978733408,
+      "8.02167417675141e-235"
+    ],
+    [
+      1421536268350399947,
+      "1.2211981686750036e-213"
+    ],
+    [
+      7798676725806961392,
+      "2.2273923707164613e+213"
+    ],
+    [
+      15238454004117502873,
+      "-1.3487581774796959e+94"
+    ],
+    [
+      11279243488958458154,
+      "-3.095147815452369e-171"
+    ],
+    [
+      4708332629776988177,
+      "6123090.909971253"
+    ],
+    [
+      3323425503506371564,
+      "1.5673532070718089e-86"
+    ],
+    [
+      12964793420597205697,
+      "-1.4038588869893713e-58"
+    ],
+    [
+      17338130066845308179,
+      "-2.9223958004407462e+234"
+    ],
+    [
+      6043174767474177349,
+      "9.902188854122351e+95"
+    ],
+    [
+      16531093344330491100,
+      "-3.4027907824404426e+180"
+    ],
+    [
+      9509399618033559398,
+      "-1.5503669340340443e-289"
+    ],
+    [
+      15063384774532317530,
+      "-2.645855984337224e+82"
+    ],
+    [
+      2303104116776534588,
+      "1.0380844640162978e-154"
+    ],
+    [
+      16024021371728868778,
+      "-4.185619661102486e+146"
+    ],
+    [
+      5475940382781748163,
+      "1.194544316307036e+58"
+    ],
+    [
+      15489425391176428549,
+      "-8.076530469956333e+110"
+    ],
+    [
+      5906826867027032815,
+      "7.852923132302993e+86"
+    ],
+    [
+      17409677510643962384,
+      "-1.7972015109553042e+239"
+    ],
+    [
+      11061343038650340653,
+      "-8.174848247367237e-186"
+    ],
+    [
+      7592635235031439832,
+      "3.6429533477862574e+199"
+    ],
+    [
+      15905820921552503919,
+      "-5.363964757830682e+138"
+    ],
+    [
+      10422170967822523088,
+      "-1.565610162717161e-228"
+    ],
+    [
+      14860957525093007894,
+      "-7.744805304456786e+68"
+    ],
+    [
+      12604329874755949745,
+      "-1.1355577173081431e-82"
+    ],
+    [
+      5101349142578844359,
+      "1.1209227479949912e+33"
+    ],
+    [
+      13256115347656630452,
+      "-4.257920338837876e-39"
+    ],
+    [
+      8987652231857307101,
+      "6.624948520090238e+292"
+    ],
+    [
+      13275513112365081031,
+      "-8.256974244381867e-38"
+    ],
+    [
+      6144536736836745168,
+      "6.097625228264897e+102"
+    ],
+    [
+      10038059078624498471,
+      "-3.2340703781429546e-254"
+    ],
+    [
+      209325559391863030,
+      "1.1583553998603238e-294"
+    ],
+    [
+      15384114176498854430,
+      "-7.0222428145061624e+103"
+    ],
+    [
+      12810245978538634117,
+      "-6.704423950344799e-69"
+    ],
+    [
+      4513737141792272858,
+      "5.965139316107033e-07"
+    ],
+    [
+      11382554318860958006,
+      "-2.4915332947465526e-164"
+    ],
+    [
+      1478956943549923590,
+      "8.482884900455323e-210"
+    ],
+    [
+      8699345361697504205,
+      "3.5546378656482207e+273"
+    ],
+    [
+      9633338400421042995,
+      "-2.8393998377303123e-281"
+    ],
+    [
+      15114735415532102210,
+      "-7.120760435500805e+85"
+    ],
+    [
+      10892444257296132340,
+      "-4.303571046704787e-197"
+    ],
+    [
+      4338817497157321757,
+      "1.2238621558124421e-18"
+    ],
+    [
+      9465820539255931926,
+      "-1.83820511247e-292"
+    ],
+    [
+      11088370734882081466,
+      "-5.238276607124493e-184"
+    ],
+    [
+      11482415387495386453,
+      "-1.1714753887463898e-157"
+    ],
+    [
+      14507323415685135263,
+      "-1.8167383863864e+45"
+    ],
+    [
+      12556094388578235585,
+      "-6.51821005956552e-86"
+    ],
+    [
+      187155630381824739,
+      "3.8089425374120664e-296"
+    ],
+    [
+      4330308407610798540,
+      "3.2994864901927557e-19"
+    ],
+    [
+      17982324204479729535,
+      "-3.3291902835754537e+277"
+    ],
+    [
+      16402461108716828177,
+      "-8.331917263976845e+171"
+    ],
+    [
+      7172110438123807623,
+      "2.953335054185778e+171"
+    ],
+    [
+      2285359794550614653,
+      "6.767571086786912e-156"
+    ],
+    [
+      12947785107736876283,
+      "-9.886274875292301e-60"
+    ],
+    [
+      2000557377007307733,
+      "6.130324053472963e-175"
+    ],
+    [
+      4739460524253914813,
+      "736393438.2824322"
+    ],
+    [
+      3054498409838635993,
+      "1.722981855785538e-104"
+    ],
+    [
+      15360528269527964032,
+      "-1.9289029407660062e+102"
+    ],
+    [
+      14654904056543636490,
+      "-1.27795593855582e+55"
+    ],
+    [
+      11616968077492155593,
+      "-1.1614327987779334e-148"
+    ],
+    [
+      10283667590551728900,
+      "-8.802003144791218e-238"
+    ],
+    [
+      2479183516803666368,
+      "6.106626980627251e-143"
+    ],
+    [
+      18022926728700565422,
+      "-1.7186781209955756e+280"
+    ],
+    [
+      13867791378574962398,
+      "-324.67400663879914"
+    ],
+    [
+      1102519196410227429,
+      "5.687708567605404e-235"
+    ],
+    [
+      16504800069196563344,
+      "-5.8411263140932956e+178"
+    ],
+    [
+      1936252590348265303,
+      "2.9835832958719613e-179"
+    ],
+    [
+      17458399215018374995,
+      "-3.293159114149746e+242"
+    ],
+    [
+      12531047635605265722,
+      "-1.4593341296473048e-87"
+    ],
+    [
+      16783909775434345631,
+      "-2.6560761941041375e+197"
+    ],
+    [
+      10701018486724282885,
+      "-6.712661122386443e-210"
+    ],
+    [
+      16004874496753674046,
+      "-2.2427072466422452e+145"
+    ],
+    [
+      6935556777966810680,
+      "4.3032185732910605e+155"
+    ],
+    [
+      15697715469582053886,
+      "-6.739723334950091e+124"
+    ],
+    [
+      5824038247791409162,
+      "2.2694921980348593e+81"
+    ],
+    [
+      306191142675369189,
+      "3.2640775733988094e-288"
+    ],
+    [
+      13637556822548556306,
+      "-1.3027565790474482e-13"
+    ],
+    [
+      9317874304606361682,
+      "-2.3141656237246275e-302"
+    ],
+    [
+      9525355484444143930,
+      "-1.730136658742728e-288"
+    ],
+    [
+      17989501873572015818,
+      "-1.0436274945852647e+278"
+    ],
+    [
+      2121715663968377633,
+      "7.566906035249707e-167"
+    ],
+    [
+      12150485793728144757,
+      "-5.06728853041947e-113"
+    ],
+    [
+      17490348118943109635,
+      "-4.472201501474047e+244"
+    ],
+    [
+      7423494183786598005,
+      "1.8752583333466265e+188"
+    ],
+    [
+      3157992068600154595,
+      "1.422177672744882e-97"
+    ],
+    [
+      3335785788757782746,
+      "1.089504743983842e-85"
+    ],
+    [
+      8374830898545232291,
+      "7.267491569707546e+251"
+    ],
+    [
+      16532965112452979448,
+      "-4.380671113736657e+180"
+    ],
+    [
+      11728700715546839078,
+      "-3.397557096432789e-141"
+    ],
+    [
+      12259406749630688541,
+      "-9.898661626341781e-106"
+    ],
+    [
+      2733585474214193921,
+      "5.843830340429943e-126"
+    ],
+    [
+      7733141791261214052,
+      "9.060698086152532e+208"
+    ],
+    [
+      6985237988203138863,
+      "9.089294354212069e+158"
+    ],
+    [
+      8449785924281085160,
+      "7.383656363212721e+256"
+    ],
+    [
+      16493925626525514498,
+      "-1.1242588919874291e+178"
+    ],
+    [
+      16472678836762357311,
+      "-4.228191148480288e+176"
+    ],
+    [
+      10099784785100796646,
+      "-4.4770496527688855e-250"
+    ],
+    [
+      15570416365628481589,
+      "-2.091380353493874e+116"
+    ],
+    [
+      16701965639194382368,
+      "-9.018586784704033e+191"
+    ],
+    [
+      16326526284634502100,
+      "-7.176889324850652e+166"
+    ],
+    [
+      8537718881135166737,
+      "5.524446590347389e+262"
+    ],
+    [
+      88800996155536843,
+      "1.0019647163732425e-302"
+    ],
+    [
+      283644918259095184,
+      "1.0168085971961837e-289"
+    ],
+    [
+      8588656414733531098,
+      "1.3733857872175688e+266"
+    ],
+    [
+      9246017201458316971,
+      "-3.660643905601752e-307"
+    ],
+    [
+      1137117742348882408,
+      "1.2003562635555188e-232"
+    ],
+    [
+      12278259834898134465,
+      "-1.8436171848532723e-104"
+    ],
+    [
+      8224056863077260761,
+      "5.907631637122284e+241"
+    ],
+    [
+      4479634585640211400,
+      "3.1268070954588564e-09"
+    ],
+    [
+      11236131161444927334,
+      "-3.8861066359468572e-174"
+    ],
+    [
+      9373592408827739334,
+      "-1.29551745327314e-298"
+    ],
+    [
+      16972691399357124158,
+      "-1.114199543812453e+210"
+    ],
+    [
+      246355768293129638,
+      "3.4110329038244478e-292"
+    ],
+    [
+      11148157342529949454,
+      "-5.352693310265749e-180"
+    ],
+    [
+      8713639872358738516,
+      "3.1449572362982663e+274"
+    ],
+    [
+      12715901587895904984,
+      "-3.310417456887361e-75"
+    ],
+    [
+      14508161271754630765,
+      "-2.0822655737366095e+45"
+    ],
+    [
+      5570441260346594834,
+      "2.4833018970817916e+64"
+    ],
+    [
+      12023774431378538483,
+      "-1.7564560061908554e-121"
+    ],
+    [
+      11129066149181242990,
+      "-2.7692299508554934e-181"
+    ],
+    [
+      3601697178905795663,
+      "6.444475470176553e-68"
+    ],
+    [
+      1735072679066577285,
+      "1.1077645895694351e-192"
+    ],
+    [
+      4862381699520028181,
+      "1.2002081943413589e+17"
+    ],
+    [
+      18317549182228603509,
+      "-8.792875726302997e+299"
+    ],
+    [
+      6162337606344373642,
+      "9.416382975562591e+103"
+    ],
+    [
+      1658686959700950366,
+      "8.712192407203967e-198"
+    ],
+    [
+      15136751521015195482,
+      "-2.056951448828185e+87"
+    ],
+    [
+      15092462637982378175,
+      "-2.3310157793047253e+84"
+    ],
+    [
+      2720207544200793247,
+      "7.441112048289591e-127"
+    ],
+    [
+      13644561774447116008,
+      "-3.868373328928145e-13"
+    ],
+    [
+      234711979425892662,
+      "5.594278948372896e-293"
+    ],
+    [
+      3563836998979373985,
+      "1.9281764190060934e-70"
+    ],
+    [
+      11750511845614593233,
+      "-9.554166980749706e-140"
+    ],
+    [
+      17229339450983412618,
+      "-1.5937109086012147e+227"
+    ],
+    [
+      6367137126272565187,
+      "4.509979367741634e+117"
+    ],
+    [
+      17520531354396586318,
+      "-4.682707827834161e+246"
+    ],
+    [
+      4878157858394876435,
+      "1.3473437644799393e+18"
+    ],
+    [
+      5138705273764787917,
+      "3.3954542274145836e+35"
+    ],
+    [
+      12792956598275068305,
+      "-4.656774115749073e-70"
+    ],
+    [
+      13267027748158331348,
+      "-2.2004488639041034e-38"
+    ],
+    [
+      2940746237182835561,
+      "4.1100049251831515e-112"
+    ],
+    [
+      11136143123838872106,
+      "-8.292535804946155e-181"
+    ],
+    [
+      6648772944042966493,
+      "3.079846161232783e+136"
+    ],
+    [
+      6593557031690266950,
+      "6.040519008644831e+132"
+    ],
+    [
+      10606642337741206686,
+      "-3.329310580464365e-216"
+    ],
+    [
+      4508920320240150875,
+      "2.8167513517616935e-07"
+    ],
+    [
+      16523348165799385640,
+      "-9.960473901397307e+179"
+    ],
+    [
+      9329214790213303259,
+      "-1.4015868315005412e-301"
+    ],
+    [
+      16029079312906803899,
+      "-9.354923173368158e+146"
+    ],
+    [
+      6558753174879353210,
+      "2.962891508599485e+130"
+    ],
+    [
+      6991734903229862577,
+      "2.5956875531240952e+159"
+    ],
+    [
+      11244444895466604806,
+      "-1.4299288762198712e-173"
+    ],
+    [
+      14673483499509746231,
+      "-2.290841073038878e+56"
+    ],
+    [
+      5939011367844434964,
+      "1.0983652267498547e+89"
+    ],
+    [
+      1338532880508747316,
+      "3.439089606438793e-219"
+    ],
+    [
+      11786192807284739184,
+      "-2.279833175882123e-137"
+    ],
+    [
+      17607085387456170801,
+      "-2.8562266009920658e+252"
+    ],
+    [
+      12004238150243775129,
+      "-8.933086253313008e-123"
+    ],
+    [
+      13929106856859227802,
+      "-3948998.012125802"
+    ],
+    [
+      15265640615149773482,
+      "-8.827710381915368e+95"
+    ],
+    [
+      14831822041067793554,
+      "-8.937663299085865e+66"
+    ],
+    [
+      16733548829066189129,
+      "-1.163779135767236e+194"
+    ],
+    [
+      922665113205811923,
+      "5.357070922296298e-247"
+    ],
+    [
+      5025639168184443839,
+      "9.487887369645971e+27"
+    ],
+    [
+      16608804273204813146,
+      "-5.1543551307362506e+185"
+    ],
+    [
+      9551831053131900582,
+      "-1.0153258073999985e-286"
+    ],
+    [
+      6802159882060564796,
+      "5.525859150852853e+146"
+    ],
+    [
+      6981069224712455835,
+      "4.871295372199007e+158"
+    ],
+    [
+      2142078164987169935,
+      "1.7765788538884396e-165"
+    ],
+    [
+      11123788568890731958,
+      "-1.1912463130335916e-181"
+    ],
+    [
+      15060260521080427765,
+      "-1.592984653867107e+82"
+    ],
+    [
+      17861451424836230398,
+      "-2.7442920194748447e+269"
+    ],
+    [
+      12795399058840958704,
+      "-6.661090226780426e-70"
+    ],
+    [
+      1904796460929701493,
+      "2.3494039212138703e-181"
+    ],
+    [
+      6091557201750504737,
+      "1.7469705408648258e+99"
+    ],
+    [
+      2616633534877907012,
+      "8.887667224664678e-134"
+    ],
+    [
+      13822820173026956037,
+      "-0.32066106738084016"
+    ],
+    [
+      2225050272256000160,
+      "6.034003419491871e-160"
+    ],
+    [
+      14319551437160159357,
+      "-5.1246073763416866e+32"
+    ],
+    [
+      5198668769229478579,
+      "3.6378988941250556e+39"
+    ],
+    [
+      8317810136618158434,
+      "1.0766805027713108e+248"
+    ],
+    [
+      10780336588088181047,
+      "-1.3679605573707628e-204"
+    ],
+    [
+      17905957045098204778,
+      "-2.5982392403319576e+272"
+    ],
+    [
+      4480697706136453190,
+      "3.5665034271083377e-09"
+    ]
+  ],
+  "unreadable": {
+    "email_not_an_object": {
+      "text": "{\"email\": \"nope\"}",
+      "unreadable": true
+    },
+    "not_an_object": {
+      "text": "[\"not\", \"an\", \"object\"]",
+      "unreadable": true
+    },
+    "stores_a_number": {
+      "text": "{\"stores\": 3}",
+      "unreadable": true
+    },
+    "view_window_a_list": {
+      "text": "{\"view\": {\"window\": [1, 2]}}",
+      "unreadable": true
+    }
+  },
+  "written": "{\n  \"regions\": [\n    \"Europe\",\n    \"Asia\"\n  ],\n  \"event_keywords\": [],\n  \"remind_days_before\": 7,\n  \"release_remind_days_before\": 1,\n  \"check_interval_hours\": 24,\n  \"registration_lead_minutes\": 30,\n  \"toast_enabled\": true,\n  \"alerts\": {\n    \"new_events\": true,\n    \"new_regionals\": true,\n    \"changes\": true,\n    \"removals\": true,\n    \"ended\": false,\n    \"reminders\": true,\n    \"reminders_entered_only\": false,\n    \"registration_opening\": true,\n    \"tournament_types\": [\n      \"Regional\"\n    ],\n    \"new_store_events\": true,\n    \"new_products\": true,\n    \"product_releases\": true\n  },\n  \"email\": {\n    \"enabled\": false,\n    \"sender\": \"\",\n    \"recipient\": \"\",\n    \"smtp_host\": \"smtp.gmail.com\",\n    \"smtp_port\": 465\n  },\n  \"telegram\": {\n    \"enabled\": false,\n    \"chat_id\": \"\"\n  },\n  \"home\": {\n    \"label\": \"\",\n    \"latitude\": null,\n    \"longitude\": null\n  },\n  \"stores\": {\n    \"enabled\": true,\n    \"radius_km\": 25,\n    \"alert_radius_km\": 10,\n    \"favourite_stores\": [],\n    \"remind_days_before\": 1,\n    \"alert_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ],\n    \"known_kinds\": [\n      \"Store Tournament\",\n      \"Store Championship\",\n      \"Pre-release\",\n      \"Release Event\",\n      \"Pirates Party\",\n      \"Heroines Battle\",\n      \"Extra Grand Battle\",\n      \"Treasure Cup\",\n      \"Other\"\n    ]\n  },\n  \"start_at_logon\": false,\n  \"close_to_tray\": true,\n  \"theme\": \"gruvbox\",\n  \"language\": \"es\",\n  \"browser\": \"\",\n  \"debug_log\": false,\n  \"updates\": {\n    \"check\": false,\n    \"skipped\": \"0.17.0\"\n  },\n  \"view\": {\n    \"tab\": \"map\",\n    \"regionals\": {\n      \"query\": \"\",\n      \"regions\": null,\n      \"show_past\": false,\n      \"show_removed\": false,\n      \"max_distance_km\": 0,\n      \"types\": null,\n      \"going\": \"\",\n      \"expanded\": [\n        3\n      ],\n      \"prizes_open\": [\n        3,\n        4\n      ],\n      \"players_open\": []\n    },\n    \"events\": {\n      \"query\": \"\",\n      \"show_removed\": false,\n      \"order\": \"soon\",\n      \"levels\": null\n    },\n    \"stores\": {\n      \"query\": \"\",\n      \"favourites_only\": false,\n      \"show_past\": false,\n      \"types\": null,\n      \"open_store\": null,\n      \"registered\": \"\",\n      \"open_details\": [\n        41,\n        42\n      ],\n      \"more_details\": [],\n      \"radius_km\": null,\n      \"history_open\": [\n        41\n      ]\n    },\n    \"products\": {\n      \"query\": \"\",\n      \"categories\": null,\n      \"upcoming_only\": false,\n      \"order\": \"coming_soon\",\n      \"open_product\": null,\n      \"picked_picture\": \"https://example.test/products/op18-2.webp\"\n    },\n    \"map\": {\n      \"regions\": null,\n      \"types\": null,\n      \"stores\": false,\n      \"center_latitude\": 41.15,\n      \"center_longitude\": -8.61,\n      \"zoom\": 9.5,\n      \"selected\": 3,\n      \"selected_store\": null,\n      \"prizes_open\": [],\n      \"players_open\": [],\n      \"shared_events\": [\n        3,\n        5\n      ],\n      \"shared_stores\": [\n        41\n      ]\n    },\n    \"alerts\": {\n      \"open\": [\n        7\n      ]\n    },\n    \"window\": {\n      \"width\": 1180,\n      \"height\": 820,\n      \"left\": null,\n      \"top\": null,\n      \"maximized\": false\n    }\n  }\n}",
+  "wrong_types": {
+    "days_a_word": {
+      "bad": [
+        "/remind_days_before"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Asia"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": "x",
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"remind_days_before\": \"x\", \"regions\": [\"Asia\"]}"
+    },
+    "days_not_whole": {
+      "bad": [
+        "/remind_days_before"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": true,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 7.5,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"remind_days_before\": 7.5, \"close_to_tray\": true}"
+    },
+    "kinds_not_a_list": {
+      "bad": [
+        "/stores/alert_kinds"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": "Other",
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"stores\": {\"alert_kinds\": \"Other\", \"radius_km\": 25}}"
+    },
+    "kinds_not_names": {
+      "bad": [
+        "/stores/alert_kinds"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            1
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"stores\": {\"alert_kinds\": [1], \"radius_km\": 25}}"
+    },
+    "port_null": {
+      "bad": [
+        "/email/smtp_port"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": true,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": null
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"email\": {\"smtp_port\": null, \"enabled\": true}}"
+    },
+    "theme_a_number": {
+      "bad": [
+        "/theme"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "es",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": 5,
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"theme\": 5, \"language\": \"es\"}"
+    },
+    "two_bad": {
+      "bad": [
+        "/theme",
+        "/debug_log"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": "yes",
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "fr",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": [],
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "regionals",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": false,
+            "top": null,
+            "width": 1180
+          }
+        }
+      },
+      "text": "{\"theme\": [], \"debug_log\": \"yes\", \"language\": \"fr\"}"
+    },
+    "width_a_word": {
+      "bad": [
+        "/view/window/width"
+      ],
+      "loaded": {
+        "alerts": {
+          "changes": true,
+          "ended": false,
+          "new_events": true,
+          "new_products": true,
+          "new_regionals": true,
+          "new_store_events": true,
+          "product_releases": true,
+          "registration_opening": true,
+          "reminders": true,
+          "reminders_entered_only": false,
+          "removals": true,
+          "tournament_types": [
+            "Regional"
+          ]
+        },
+        "browser": "",
+        "check_interval_hours": 24,
+        "close_to_tray": false,
+        "debug_log": false,
+        "email": {
+          "enabled": false,
+          "recipient": "",
+          "sender": "",
+          "smtp_host": "smtp.gmail.com",
+          "smtp_port": 465
+        },
+        "event_keywords": [],
+        "home": {
+          "label": "",
+          "latitude": null,
+          "longitude": null
+        },
+        "language": "",
+        "regions": [
+          "Europe"
+        ],
+        "registration_lead_minutes": 30,
+        "release_remind_days_before": 1,
+        "remind_days_before": 14,
+        "start_at_logon": false,
+        "stores": {
+          "alert_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "alert_radius_km": 10,
+          "enabled": true,
+          "favourite_stores": [],
+          "known_kinds": [
+            "Store Tournament",
+            "Store Championship",
+            "Pre-release",
+            "Release Event",
+            "Pirates Party",
+            "Heroines Battle",
+            "Extra Grand Battle",
+            "Treasure Cup",
+            "Other"
+          ],
+          "radius_km": 25,
+          "remind_days_before": 1
+        },
+        "telegram": {
+          "chat_id": "",
+          "enabled": false
+        },
+        "theme": "gruvbox",
+        "toast_enabled": true,
+        "updates": {
+          "check": true,
+          "skipped": ""
+        },
+        "view": {
+          "alerts": {
+            "open": []
+          },
+          "events": {
+            "levels": null,
+            "order": "soon",
+            "query": "",
+            "show_removed": false
+          },
+          "map": {
+            "center_latitude": null,
+            "center_longitude": null,
+            "players_open": [],
+            "prizes_open": [],
+            "regions": null,
+            "selected": null,
+            "selected_store": null,
+            "shared_events": [],
+            "shared_stores": [],
+            "stores": false,
+            "types": null,
+            "zoom": null
+          },
+          "products": {
+            "categories": null,
+            "open_product": null,
+            "order": "coming_soon",
+            "picked_picture": "",
+            "query": "",
+            "upcoming_only": false
+          },
+          "regionals": {
+            "expanded": [],
+            "going": "",
+            "max_distance_km": 0,
+            "players_open": [],
+            "prizes_open": [],
+            "query": "",
+            "regions": null,
+            "show_past": false,
+            "show_removed": false,
+            "types": null
+          },
+          "stores": {
+            "favourites_only": false,
+            "history_open": [],
+            "more_details": [],
+            "open_details": [],
+            "open_store": null,
+            "query": "",
+            "radius_km": null,
+            "registered": "",
+            "show_past": false,
+            "types": null
+          },
+          "tab": "map",
+          "window": {
+            "height": 820,
+            "left": null,
+            "maximized": true,
+            "top": null,
+            "width": "wide"
+          }
+        }
+      },
+      "text": "{\"view\": {\"tab\": \"map\", \"window\": {\"width\": \"wide\", \"maximized\": true}}}"
+    }
+  }
+}

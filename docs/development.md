@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/15 10:34:27.820148
++ Revised: 	2026/12/15 12:17:41.105140
 -->
 
 # Development
@@ -31,11 +31,21 @@ cargo test --locked --workspace             # unit, golden, desktop and rendered
 cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
 uv run python scripts/rust_goldens.py       # rewrite the goldens after changing Python code a golden reads
 uv run python scripts/rust_port.py tests    # Python tests with no Rust counterpart yet
+uv run python scripts/rust_port.py tests --path tests/adapters/tcg_plus   # only those under a folder or glob
+uv run python scripts/rust_port_map_check.py  # docs/rust-port-map.md still places every Python file (--write: totals)
 uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md from the user guide
 ```
 
 - **Crates** live in `crates/<app|model|platform|ui|tools>/<name>`, named `bounty-board`, `bounty-board-<name>`
-  and `bounty-board-ui-<name>`. The toolchain is pinned in `rust-toolchain.toml`.
+  and `bounty-board-ui-<name>`. The toolchain is pinned in `rust-toolchain.toml`. `model/` holds the rules and
+  the ports (traits); `platform/` implements them; `app/` wires them (`docs/design-decisions.md`, "Dependency
+  direction"; `tests/component_boundaries.rs` checks it). Every crate and every third-party crate is in the root
+  `[workspace.dependencies]`: a crate's manifest names them with `x.workspace = true`.
+- **The port map** (`docs/rust-port-map.md`) says which crate and build batch each Python file goes to; after
+  moving a file between crates, edit its row and run `scripts/rust_port_map_check.py --write`.
+- **HTTP** goes through `platform/http` only: one client with the app's User-Agent, timeouts, retries of reads
+  (stopped at shutdown through its `Stopper`), body limits and the route out (`Route::Direct` by default, or a
+  `socks5h://`/`http://` proxy). Its tests use local servers on 127.0.0.1, never the network.
 - **Goldens.** `scripts/rust_goldens.py` writes what the Python app computes to
   `crates/<group>/<crate>/goldens/*.json`; the crate's tests compare their own output with it. CI fails when a
   golden is out of date.

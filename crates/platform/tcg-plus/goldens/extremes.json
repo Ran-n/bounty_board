@@ -1,0 +1,1511 @@
+{
+  "base": {
+    "id": 1,
+    "organizer_id": 2,
+    "organizer_name": "Store",
+    "start_datetime": "2026-10-10T17:00:00",
+    "timezone": "Europe/Madrid"
+  },
+  "events": [
+    {
+      "field": "id",
+      "input": 9223372036854775807,
+      "value": 9223372036854775807
+    },
+    {
+      "field": "id",
+      "input": 9223372036854775808,
+      "value": 9223372036854775808
+    },
+    {
+      "field": "id",
+      "input": -9223372036854775809,
+      "value": -9223372036854775809
+    },
+    {
+      "field": "id",
+      "input": 18446744073709551617,
+      "value": 18446744073709551617
+    },
+    {
+      "field": "id",
+      "input": 1000000000000000000000000000000,
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "field": "id",
+      "input": -1000000000000000000000000000000,
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "field": "id",
+      "input": 1e+20,
+      "value": 100000000000000000000
+    },
+    {
+      "field": "id",
+      "input": -1e+20,
+      "value": -100000000000000000000
+    },
+    {
+      "field": "id",
+      "input": "99999999999999999999",
+      "value": 99999999999999999999
+    },
+    {
+      "field": "id",
+      "input": " -99_999999999999999999 ",
+      "value": -99999999999999999999
+    },
+    {
+      "field": "organizer_id",
+      "input": 9223372036854775807,
+      "value": 9223372036854775807
+    },
+    {
+      "field": "organizer_id",
+      "input": 9223372036854775808,
+      "value": 9223372036854775808
+    },
+    {
+      "field": "organizer_id",
+      "input": -9223372036854775809,
+      "value": -9223372036854775809
+    },
+    {
+      "field": "organizer_id",
+      "input": 18446744073709551617,
+      "value": 18446744073709551617
+    },
+    {
+      "field": "organizer_id",
+      "input": 1000000000000000000000000000000,
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "field": "organizer_id",
+      "input": -1000000000000000000000000000000,
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "field": "organizer_id",
+      "input": 1e+20,
+      "value": 100000000000000000000
+    },
+    {
+      "field": "organizer_id",
+      "input": -1e+20,
+      "value": -100000000000000000000
+    },
+    {
+      "field": "organizer_id",
+      "input": "99999999999999999999",
+      "value": 99999999999999999999
+    },
+    {
+      "field": "organizer_id",
+      "input": " -99_999999999999999999 ",
+      "value": -99999999999999999999
+    },
+    {
+      "field": "max_join_count",
+      "input": 9223372036854775807,
+      "value": 9223372036854775807
+    },
+    {
+      "field": "max_join_count",
+      "input": 9223372036854775808,
+      "value": 9223372036854775808
+    },
+    {
+      "field": "max_join_count",
+      "input": -9223372036854775809,
+      "value": null
+    },
+    {
+      "field": "max_join_count",
+      "input": 18446744073709551617,
+      "value": 18446744073709551617
+    },
+    {
+      "field": "max_join_count",
+      "input": 1000000000000000000000000000000,
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "field": "max_join_count",
+      "input": -1000000000000000000000000000000,
+      "value": null
+    },
+    {
+      "field": "max_join_count",
+      "input": 1e+20,
+      "value": 100000000000000000000
+    },
+    {
+      "field": "max_join_count",
+      "input": -1e+20,
+      "value": null
+    },
+    {
+      "field": "max_join_count",
+      "input": "99999999999999999999",
+      "value": 99999999999999999999
+    },
+    {
+      "field": "max_join_count",
+      "input": " -99_999999999999999999 ",
+      "value": null
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-30T22:00:00",
+      "value": 253402203600000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-30T22:00:01",
+      "value": 253402203601000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T23:59:59",
+      "value": 253402297199000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T00:00:00+00:00",
+      "value": 253402210800000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T12:00:00+05:00",
+      "value": 253402254000000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T23:59:59.999999-05:00",
+      "value": 253402297199999999
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T12:00:00+23:00",
+      "value": 253402254000000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T20:00:00+23:59",
+      "value": 253402282800000000
+    },
+    {
+      "field": "start_datetime",
+      "input": "9999-12-31T23:59:59+23:59:59.999999",
+      "value": 253402297199000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-30T22:00:00",
+      "value": 253402207200000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-30T22:00:01",
+      "value": 253402207201000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T23:59:59",
+      "value": 253402300799000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T00:00:00+00:00",
+      "value": 253402214400000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T12:00:00+05:00",
+      "value": 253402239600000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T23:59:59.999999-05:00",
+      "value": 253402318799999999
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T12:00:00+23:00",
+      "value": 253402174800000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T20:00:00+23:59",
+      "value": 253402200060000000
+    },
+    {
+      "field": "apply_start_datetime",
+      "input": "9999-12-31T23:59:59+23:59:59.999999",
+      "value": 253402214399000001
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-30T22:00:00",
+      "value": 253402207200000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-30T22:00:01",
+      "value": 253402207201000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T23:59:59",
+      "value": 253402300799000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T00:00:00+00:00",
+      "value": 253402214400000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T12:00:00+05:00",
+      "value": 253402239600000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T23:59:59.999999-05:00",
+      "value": 253402318799999999
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T12:00:00+23:00",
+      "value": 253402174800000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T20:00:00+23:59",
+      "value": 253402200060000000
+    },
+    {
+      "field": "event_created_at",
+      "input": "9999-12-31T23:59:59+23:59:59.999999",
+      "value": 253402214399000001
+    }
+  ],
+  "masters": [
+    {
+      "input": 9223372036854775807,
+      "value": [
+        [
+          9223372036854775807,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": 9223372036854775808,
+      "value": [
+        [
+          9223372036854775808,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": -9223372036854775809,
+      "value": [
+        [
+          -9223372036854775809,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": 18446744073709551617,
+      "value": [
+        [
+          18446744073709551617,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": 1000000000000000000000000000000,
+      "value": [
+        [
+          1000000000000000000000000000000,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": -1000000000000000000000000000000,
+      "value": [
+        [
+          -1000000000000000000000000000000,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": 1e+20,
+      "value": [
+        [
+          100000000000000000000,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": -1e+20,
+      "value": [
+        [
+          -100000000000000000000,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": "99999999999999999999",
+      "value": [
+        [
+          99999999999999999999,
+          "A"
+        ]
+      ]
+    },
+    {
+      "input": " -99_999999999999999999 ",
+      "value": [
+        [
+          -99999999999999999999,
+          "A"
+        ]
+      ]
+    }
+  ],
+  "moments": [
+    {
+      "input": "9999-12-30T22:00:00",
+      "value": 253402207200000000
+    },
+    {
+      "input": "9999-12-30T22:00:01",
+      "value": 253402207201000000
+    },
+    {
+      "input": "9999-12-31T23:59:59",
+      "value": 253402300799000000
+    },
+    {
+      "input": "9999-12-31T00:00:00+00:00",
+      "value": 253402214400000000
+    },
+    {
+      "input": "9999-12-31T12:00:00+05:00",
+      "value": 253402239600000000
+    },
+    {
+      "input": "9999-12-31T23:59:59.999999-05:00",
+      "value": 253402318799999999
+    },
+    {
+      "input": "9999-12-31T12:00:00+23:00",
+      "value": 253402174800000000
+    },
+    {
+      "input": "9999-12-31T20:00:00+23:59",
+      "value": 253402200060000000
+    },
+    {
+      "input": "9999-12-31T23:59:59+23:59:59.999999",
+      "value": 253402214399000001
+    }
+  ],
+  "pages": [
+    {
+      "body": {
+        "event": {
+          "id": 9223372036854775807
+        }
+      },
+      "field": "id",
+      "value": 9223372036854775807
+    },
+    {
+      "body": {
+        "event": {
+          "id": 9223372036854775808
+        }
+      },
+      "field": "id",
+      "value": 9223372036854775808
+    },
+    {
+      "body": {
+        "event": {
+          "id": -9223372036854775809
+        }
+      },
+      "field": "id",
+      "value": -9223372036854775809
+    },
+    {
+      "body": {
+        "event": {
+          "id": 18446744073709551617
+        }
+      },
+      "field": "id",
+      "value": 18446744073709551617
+    },
+    {
+      "body": {
+        "event": {
+          "id": 1000000000000000000000000000000
+        }
+      },
+      "field": "id",
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": -1000000000000000000000000000000
+        }
+      },
+      "field": "id",
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 1e+20
+        }
+      },
+      "field": "id",
+      "value": 100000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": -1e+20
+        }
+      },
+      "field": "id",
+      "value": -100000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": "99999999999999999999"
+        }
+      },
+      "field": "id",
+      "value": 99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "id": " -99_999999999999999999 "
+        }
+      },
+      "field": "id",
+      "value": -99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": 9223372036854775807
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": 9223372036854775808
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": -9223372036854775809
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": 18446744073709551617
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": 1000000000000000000000000000000
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": -1000000000000000000000000000000
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": 1e+20
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": -1e+20
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": "99999999999999999999"
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "status_id": " -99_999999999999999999 "
+        }
+      },
+      "field": "status_id",
+      "value": "unknown"
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": 9223372036854775807
+        }
+      },
+      "field": "max_join_count",
+      "value": 9223372036854775807
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": 9223372036854775808
+        }
+      },
+      "field": "max_join_count",
+      "value": 9223372036854775808
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": -9223372036854775809
+        }
+      },
+      "field": "max_join_count",
+      "value": -9223372036854775809
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": 18446744073709551617
+        }
+      },
+      "field": "max_join_count",
+      "value": 18446744073709551617
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": 1000000000000000000000000000000
+        }
+      },
+      "field": "max_join_count",
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": -1000000000000000000000000000000
+        }
+      },
+      "field": "max_join_count",
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": 1e+20
+        }
+      },
+      "field": "max_join_count",
+      "value": 100000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": -1e+20
+        }
+      },
+      "field": "max_join_count",
+      "value": -100000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": "99999999999999999999"
+        }
+      },
+      "field": "max_join_count",
+      "value": 99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "max_join_count": " -99_999999999999999999 "
+        }
+      },
+      "field": "max_join_count",
+      "value": -99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": 9223372036854775807
+        }
+      },
+      "field": "team_count",
+      "value": 9223372036854775807
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": 9223372036854775808
+        }
+      },
+      "field": "team_count",
+      "value": 9223372036854775808
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": -9223372036854775809
+        }
+      },
+      "field": "team_count",
+      "value": 1
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": 18446744073709551617
+        }
+      },
+      "field": "team_count",
+      "value": 18446744073709551617
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": 1000000000000000000000000000000
+        }
+      },
+      "field": "team_count",
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": -1000000000000000000000000000000
+        }
+      },
+      "field": "team_count",
+      "value": 1
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": 1e+20
+        }
+      },
+      "field": "team_count",
+      "value": 100000000000000000000
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": -1e+20
+        }
+      },
+      "field": "team_count",
+      "value": 1
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": "99999999999999999999"
+        }
+      },
+      "field": "team_count",
+      "value": 99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5,
+          "team_count": " -99_999999999999999999 "
+        }
+      },
+      "field": "team_count",
+      "value": 1
+    },
+    {
+      "body": {
+        "count_applicants": 9223372036854775807,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 9223372036854775807
+    },
+    {
+      "body": {
+        "count_applicants": 9223372036854775808,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 9223372036854775808
+    },
+    {
+      "body": {
+        "count_applicants": -9223372036854775809,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": -9223372036854775809
+    },
+    {
+      "body": {
+        "count_applicants": 18446744073709551617,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 18446744073709551617
+    },
+    {
+      "body": {
+        "count_applicants": 1000000000000000000000000000000,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "count_applicants": -1000000000000000000000000000000,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "body": {
+        "count_applicants": 1e+20,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 100000000000000000000
+    },
+    {
+      "body": {
+        "count_applicants": -1e+20,
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": -100000000000000000000
+    },
+    {
+      "body": {
+        "count_applicants": "99999999999999999999",
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": 99999999999999999999
+    },
+    {
+      "body": {
+        "count_applicants": " -99_999999999999999999 ",
+        "event": {
+          "id": 5
+        }
+      },
+      "field": "count_applicants",
+      "value": -99999999999999999999
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-30T22:00:00",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402207200000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-30T22:00:01",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402207201000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T23:59:59",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402300799000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T00:00:00+00:00",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402214400000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T12:00:00+05:00",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402239600000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T23:59:59.999999-05:00",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402318799999999
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T12:00:00+23:00",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402174800000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T20:00:00+23:59",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402200060000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_start_datetime": "9999-12-31T23:59:59+23:59:59.999999",
+          "id": 5
+        }
+      },
+      "field": "apply_start_datetime",
+      "value": 253402214399000001
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-30T22:00:00",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402207200000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-30T22:00:01",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402207201000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T23:59:59",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402300799000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T00:00:00+00:00",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402214400000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T12:00:00+05:00",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402239600000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T23:59:59.999999-05:00",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402318799999999
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T12:00:00+23:00",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402174800000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T20:00:00+23:59",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402200060000000
+    },
+    {
+      "body": {
+        "event": {
+          "apply_end_datetime": "9999-12-31T23:59:59+23:59:59.999999",
+          "id": 5
+        }
+      },
+      "field": "apply_end_datetime",
+      "value": 253402214399000001
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-30T22:00:00",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402207200000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-30T22:00:01",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402207201000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T23:59:59",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402300799000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T00:00:00+00:00",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402214400000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T12:00:00+05:00",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402239600000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T23:59:59.999999-05:00",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402318799999999
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T12:00:00+23:00",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402174800000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T20:00:00+23:59",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402200060000000
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "id": 5
+        },
+        "event_change_log": [
+          {
+            "updated_at": "9999-12-31T23:59:59+23:59:59.999999",
+            "value": [
+              {
+                "item_name": "place_name"
+              }
+            ]
+          }
+        ]
+      },
+      "field": "updated_at",
+      "value": [
+        253402214399000001
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            9223372036854775807
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 9223372036854775807"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            9223372036854775808
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 9223372036854775808"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            -9223372036854775809
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format -9223372036854775809"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            18446744073709551617
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 18446744073709551617"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            1000000000000000000000000000000
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 1000000000000000000000000000000"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            -1000000000000000000000000000000
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format -1000000000000000000000000000000"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            1e+20
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 100000000000000000000"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            -1e+20
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format -100000000000000000000"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            "99999999999999999999"
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format 99999999999999999999"
+      ]
+    },
+    {
+      "body": {
+        "event": {
+          "game_format_ids": [
+            " -99_999999999999999999 "
+          ],
+          "id": 5
+        }
+      },
+      "field": "game_format_ids",
+      "value": [
+        "format -99999999999999999999"
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "input": 9223372036854775807,
+      "value": 9223372036854775807
+    },
+    {
+      "input": 9223372036854775808,
+      "value": 9223372036854775808
+    },
+    {
+      "input": -9223372036854775809,
+      "value": -9223372036854775809
+    },
+    {
+      "input": 18446744073709551617,
+      "value": 18446744073709551617
+    },
+    {
+      "input": 1000000000000000000000000000000,
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "input": -1000000000000000000000000000000,
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "input": 1e+20,
+      "value": 100000000000000000000
+    },
+    {
+      "input": -1e+20,
+      "value": -100000000000000000000
+    },
+    {
+      "input": "99999999999999999999",
+      "value": 99999999999999999999
+    },
+    {
+      "input": " -99_999999999999999999 ",
+      "value": -99999999999999999999
+    }
+  ],
+  "whole_numbers": [
+    {
+      "input": 9223372036854775807,
+      "value": 9223372036854775807
+    },
+    {
+      "input": 9223372036854775808,
+      "value": 9223372036854775808
+    },
+    {
+      "input": -9223372036854775809,
+      "value": -9223372036854775809
+    },
+    {
+      "input": 18446744073709551617,
+      "value": 18446744073709551617
+    },
+    {
+      "input": 1000000000000000000000000000000,
+      "value": 1000000000000000000000000000000
+    },
+    {
+      "input": -1000000000000000000000000000000,
+      "value": -1000000000000000000000000000000
+    },
+    {
+      "input": 1e+20,
+      "value": 100000000000000000000
+    },
+    {
+      "input": -1e+20,
+      "value": -100000000000000000000
+    },
+    {
+      "input": "99999999999999999999",
+      "value": 99999999999999999999
+    },
+    {
+      "input": " -99_999999999999999999 ",
+      "value": -99999999999999999999
+    }
+  ]
+}
