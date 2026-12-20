@@ -1,96 +1,172 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.797755
-+ Revised: 	2026/12/16 01:19:58.953373
++ Revised: 	2026/12/20 13:58:34.175824
 */
 
-//! The window and what it draws: the page in the theme's colours, with the app's name until the tabs arrive.
+//! Opening the window: where it was left, while that is still on a screen, and the [`Workspace`] in it.
 
-use crate::{LaunchOptions, Stop, TITLE, session_end, test_window};
-use bounty_board_core::APP_USER_MODEL_ID;
-use bounty_board_ui_shared::theme::{self, Brightness, Palette};
-use gpui::{
-    App, AppContext, Bounds, Context, Hsla, IntoElement, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowAppearance, WindowBounds, WindowOptions, div, px, size,
+use crate::{
+    LaunchOptions, Stop, TITLE,
+    session_end::{self, Leave},
+    workspace::{Setup, Workspace},
 };
+use bounty_board_core::APP_USER_MODEL_ID;
+use bounty_board_settings::{Frame, LEAST_HEIGHT, LEAST_WIDTH, view_state::WindowPlacement};
+use bounty_board_ui_shared::{install, pictures::read_with, root};
+use gpui::{
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, IntoElement, Pixels, Render,
+    TitlebarOptions, Window, WindowBounds, WindowOptions, point, px, size,
+};
+use std::sync::Arc;
 
-/// The size the window opens at the first time (`WindowPlacement` in the Python app).
-const OPENING_WIDTH: f32 = 1180.0;
-const OPENING_HEIGHT: f32 = 820.0;
-/// The smallest the window may be made (`MIN_WIDTH`, `MIN_HEIGHT` in the Python app).
-const LEAST_WIDTH: f32 = 760.0;
-const LEAST_HEIGHT: f32 = 520.0;
+/// The window's root: the workspace, with the messages over it.
+struct Root(Entity<Workspace>);
 
-pub struct Workspace {
-    forced: Option<Brightness>,
+impl Render for Root {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        root(self.0.clone(), window, cx)
+    }
+}
+
+/// The open window and what it shows.
+#[derive(Clone)]
+pub struct Opened {
+    pub window: AnyWindowHandle,
+    pub workspace: Entity<Workspace>,
+}
+
+/// What ends with the window, and how it is told to go.
+pub struct Ending {
+    pub stop: Stop,
+    pub quit: async_channel::Sender<&'static str>,
 }
 
 pub fn open(
     options: LaunchOptions,
-    stop: Stop,
-    quit: async_channel::Sender<&'static str>,
+    setup: Setup,
+    ending: Ending,
     cx: &mut App,
-) -> Result<gpui::AnyWindowHandle, String> {
-    let bounds = Bounds::centered(None, size(px(OPENING_WIDTH), px(OPENING_HEIGHT)), cx);
+) -> Result<Opened, String> {
+    install(cx);
+    read_with(Arc::clone(&setup.services.pictures), cx);
+    let placement = setup
+        .services
+        .settings
+        .current()
+        .view
+        .window
+        .on(&screens(cx));
     let window_options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        window_min_size: Some(size(px(LEAST_WIDTH), px(LEAST_HEIGHT))),
+        window_bounds: Some(opening_bounds(&placement, cx)),
+        window_min_size: Some(size(pixels(LEAST_WIDTH), pixels(LEAST_HEIGHT))),
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
             ..Default::default()
         }),
         app_id: Some(APP_USER_MODEL_ID.into()),
-        focus: test_window::takes_focus(options.runner),
+        focus: options.runner.takes_focus(),
         ..Default::default()
     };
-    let handle = cx.open_window(window_options, move |window, cx| {
-        session_end::watch(window, stop, quit);
-        cx.new(|cx| {
-            cx.observe_window_appearance(window, |_, _, cx| cx.notify())
-                .detach();
-            Workspace {
-                forced: options.appearance,
-            }
-        })
+    let mut workspace = None;
+    let opened = cx.open_window(window_options, |window, cx| {
+        let view = cx.new(|cx| Workspace::new(setup, placement, window, cx));
+        workspace = Some(view.clone());
+        cx.new(|_| Root(view))
     });
-    handle.map(Into::into).map_err(|error| format!("{error:#}"))
+    let window: AnyWindowHandle = opened.map_err(|error| format!("{error:#}"))?.into();
+    let workspace = workspace.ok_or("the window was made without its view")?;
+    let opened = Opened { window, workspace };
+    watch_session(&opened, ending, cx);
+    #[cfg(feature = "test-driver")]
+    if options.runner == crate::Runner::TestDriver {
+        crate::workspace::driven::attach(&opened, cx);
+    }
+    Ok(opened)
 }
 
-/// Whether the system shows windows dark or light, as the window sees it.
-fn system_brightness(appearance: WindowAppearance) -> Brightness {
-    match appearance {
-        WindowAppearance::Light | WindowAppearance::VibrantLight => Brightness::Light,
-        WindowAppearance::Dark | WindowAppearance::VibrantDark => Brightness::Dark,
+/// The session's end saves what the window remembers before the shutdown steps run: Windows ends the process as soon
+/// as it is answered, so no other way out will.
+fn watch_session(opened: &Opened, ending: Ending, cx: &mut App) {
+    let leave = leaving(opened.clone(), cx);
+    let watched = opened.window.update(cx, |_, window, _| {
+        session_end::watch(window, leave, ending);
+    });
+    if let Err(error) = watched {
+        tracing::error!(target: "bounty_board::exit", "the session's end is not watched: {error:#}");
     }
 }
 
-impl Workspace {
-    fn palette(&self, window: &Window) -> &'static Palette {
-        let brightness = self
-            .forced
-            .unwrap_or_else(|| system_brightness(window.appearance()));
-        let default = theme::get(theme::DEFAULT_THEME);
-        match default.resolve(brightness) {
-            Ok(palette) => palette,
-            Err(error) => {
-                tracing::error!(target: "bounty_board::window", %error, "the default theme can't be drawn");
-                &theme::catalogue::GRUVBOX_DARK
-            }
+/// Saves what the window remembers, and what is being typed in it, before it returns.
+pub fn leaving(opened: Opened, cx: &App) -> Leave {
+    let Opened { window, workspace } = opened;
+    let mut later = cx.to_async();
+    Box::new(move || {
+        let left = later.update_window(window, |_, _, cx| {
+            workspace.update(cx, |workspace, cx| workspace.leave(cx));
+        });
+        if let Err(error) = left {
+            tracing::warn!(target: "bounty_board::exit", "the window state was not saved: {error:#}");
         }
+    })
+}
+
+/// Every connected screen, each measured in its own scale, as the window's position is. None (logged) when Windows
+/// lists none.
+pub fn screens(cx: &App) -> Vec<Frame> {
+    let displays = cx.displays();
+    listed(displays.iter().map(|display| frame(display.bounds())))
+}
+
+fn listed(screens: impl Iterator<Item = Frame>) -> Vec<Frame> {
+    let screens: Vec<Frame> = screens.collect();
+    if screens.is_empty() {
+        tracing::warn!(target: "bounty_board::window", "could not list the monitors");
+    }
+    screens
+}
+
+fn frame(bounds: Bounds<Pixels>) -> Frame {
+    Frame {
+        left: f32::from(bounds.origin.x).into(),
+        top: f32::from(bounds.origin.y).into(),
+        width: f32::from(bounds.size.width).into(),
+        height: f32::from(bounds.size.height).into(),
     }
 }
 
-impl Render for Workspace {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = self.palette(window);
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(Hsla::from(palette.bg))
-            .text_color(Hsla::from(palette.fg_dim))
-            .text_xl()
-            .child(TITLE)
+/// The remembered place, or the middle of the main screen when there is none.
+fn opening_bounds(placement: &WindowPlacement, cx: &App) -> WindowBounds {
+    let (width, height) = placement.opening_size();
+    let size = size(pixels(width), pixels(height));
+    let bounds = match placement.position() {
+        Some((left, top)) => Bounds::new(point(pixels(left), pixels(top)), size),
+        None => Bounds::centered(None, size, cx),
+    };
+    if placement.maximized {
+        WindowBounds::Maximized(bounds)
+    } else {
+        WindowBounds::Windowed(bounds)
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a window's place is far inside what an f32 holds exactly"
+)]
+fn pixels(value: f64) -> Pixels {
+    px(value as f32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::listed;
+    use bounty_board_core::log_capture::logs_at;
+
+    #[test]
+    fn test_windows_listing_no_monitor_is_a_warning_and_an_empty_list() {
+        let (screens, log) = logs_at(tracing::Level::WARN, || listed(std::iter::empty()));
+        assert_eq!(screens, []);
+        assert!(log.contains("could not list the monitors"), "{log}");
     }
 }

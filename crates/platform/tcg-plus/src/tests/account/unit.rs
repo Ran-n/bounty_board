@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.826596
-+ Revised: 	2026/12/16 03:56:15.179144
++ Revised: 	2026/12/20 01:12:08.577052
 */
 
 //! The account's small pieces the use case tests pass by: values sent with a message code that are not an
@@ -10,9 +10,9 @@
 use super::fake::{FakeApi, event, ok};
 use super::{EVENT, TOKEN, account, english, is_layout};
 use crate::TcgPlusAccounts;
-use crate::test_server::{Reply, Server};
 use bounty_board_core::failures::Refusal;
 use bounty_board_entries::TcgPlusAccountApi;
+use bounty_board_http::testing::{Reply, Server};
 use serde_json::{Map, Value, json};
 
 fn reason(message: &str) -> String {
@@ -100,7 +100,7 @@ fn unit_json_bytes_that_are_not_utf8_are_named_as_python_names_them() {
         ),
     ];
     for (bytes, expected) in cases {
-        let refused = crate::json::read_json_bytes(bytes).unwrap_err();
+        let refused = bounty_board_core::python::json::read_json_bytes(bytes).unwrap_err();
         let shown = refused.to_string();
         assert_eq!(
             shown,

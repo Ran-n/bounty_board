@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.381481
-+ Revised: 	2026/12/16 03:56:14.693516
++ Revised: 	2026/12/20 01:12:00.048177
 */
 
 //! What TCG+ says about entering an event.
 
 use super::TcgPlusAccounts;
 use super::request::{Call, Failure};
-use crate::values::{moment, truthy, whole_number};
+use crate::values::{moment, whole_number};
+use bounty_board_core::python::values::truthy;
 use bounty_board_entries::EntryConditions;
 use serde_json::{Map, Value};
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:05.345662
-+ Revised: 	2026/12/15 13:51:29.714415
++ Revised: 	2026/12/20 01:11:24.159999
 */
 
 //! The background writer of the settings file. A change is applied in memory at once (so the window reads it
@@ -9,8 +9,8 @@
 //! newest state, and the file is never written on the thread that changed the setting (the window's).
 
 use crate::preferences::Settings;
-use crate::python_json::python_float;
 use bounty_board_core::panics::panic_text;
+use bounty_board_core::python::repr::float_json;
 use std::{
     backtrace::Backtrace,
     io,
@@ -247,7 +247,7 @@ impl SettingsWriter {
             tracing::error!(
                 target: TARGET,
                 "the settings writer did not finish within {} s: the last change may be lost",
-                python_float(timeout.as_secs_f64())
+                float_json(timeout.as_secs_f64())
             );
         }
     }

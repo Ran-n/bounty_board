@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:52.117184
-#+ Revised: 	2026/12/15 20:49:50.803006
+#+ Revised: 	2026/12/20 01:11:55.495380
 # ------------------------------------------------------------------------------
 
 [package]
@@ -23,6 +23,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-http = { workspace = true, features = ["test-support"] }
 bounty-board-update = { workspace = true, features = ["test-support"] }
 blake3.workspace = true
 tempfile.workspace = true

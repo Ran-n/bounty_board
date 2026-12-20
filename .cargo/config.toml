@@ -1,11 +1,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:31:42.505297
-#+ Revised: 	2026/12/15 10:34:27.901316
+#+ Revised: 	2026/12/20 12:26:05.515768
 # ------------------------------------------------------------------------------
 
 [alias]
 # The domain coverage gate (docs/rust-rewrite.md, "Goal"): at least 99 % of lines in the model, platform and tools
 # crates. The app and the interface crates are left out of the run (add each new `ui/` crate to the excludes) and
 # out of the report, and so are the tests themselves (`tests.rs` and `tests/` folders beside the code).
-coverage = ["llvm-cov", "--locked", "--workspace", "--exclude", "bounty-board", "--exclude", "bounty-board-ui-shared", "--exclude", "bounty-board-ui-workspace", "--ignore-filename-regex", '([\\/]tests(\.rs|[\\/]))|crates[\\/](app|ui)[\\/]', "--fail-under-lines", "99", "--show-missing-lines"]
+coverage = ["llvm-cov", "--locked", "--workspace", "--exclude", "bounty-board", "--exclude", "bounty-board-ui-alerts", "--exclude", "bounty-board-ui-events", "--exclude", "bounty-board-ui-licence", "--exclude", "bounty-board-ui-map", "--exclude", "bounty-board-ui-players", "--exclude", "bounty-board-ui-products", "--exclude", "bounty-board-ui-settings", "--exclude", "bounty-board-ui-shared", "--exclude", "bounty-board-ui-stores", "--exclude", "bounty-board-ui-tournaments", "--exclude", "bounty-board-ui-workspace", "--ignore-filename-regex", '([\\/]tests(\.rs|[\\/]))|crates[\\/](app|ui)[\\/]', "--fail-under-lines", "99", "--show-missing-lines"]

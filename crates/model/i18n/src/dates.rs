@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.016477
-+ Revised: 	2026/12/15 10:34:29.175685
++ Revised: 	2026/12/20 03:03:02.071255
 */
 
 //! Dates in a language's own patterns: `date.<style>` in the catalog, with the tokens the Python app uses.
@@ -31,7 +31,7 @@ impl From<DateTime> for Moment {
 }
 
 impl Moment {
-    fn date(self) -> Date {
+    pub fn date(self) -> Date {
         match self {
             Self::Date(date) => date,
             Self::DateTime(moment) => moment.date(),

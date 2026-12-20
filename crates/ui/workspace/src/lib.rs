@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.660881
-+ Revised: 	2026/12/15 10:34:29.837473
++ Revised: 	2026/12/20 11:52:11.422821
 */
 
 //! Bounty Board's one window: where it opens, its theme, and every way it closes.
@@ -11,19 +11,32 @@
 //! (Windows sign-out, shutdown, restart), or a quit asked from outside the window (Ctrl+C, the console closed,
 //! later the tray's Quit) through [`Hooks::quit_requests`].
 
+mod parts;
+mod rail;
+mod services;
 mod session_end;
-mod test_window;
+mod visibility;
 mod window;
+mod workspace;
 
-pub use test_window::{Runner, SHOW_WINDOW_ENV};
+pub use bounty_board_ui_shared::{Runner, TITLE};
+pub use parts::{
+    Acted, AnyTab, MakeLock, MakeParts, MapDoor, Offer, Parts, Progress, ShellTab, UpdateNotice,
+    empty, tab,
+};
+pub use rail::{icon_of, name_of};
+pub use services::{FromModel, Services, ShellData, Told};
+pub use window::screens;
+pub use workspace::{Setup, Tray, Workspace};
 
-use bounty_board_ui_shared::theme::Brightness;
 use gpui::{App, AppContext, Application, AsyncApp};
 use std::sync::{Arc, Mutex};
+use window::{Ending, Opened};
 
-pub const TITLE: &str = "Bounty Board";
 const NO_WINDOW: &str =
     "Bounty Board couldn't open its window. Check your graphics driver and display session.";
+#[cfg(not(feature = "test-driver"))]
+const NO_DRIVER: &str = "This build of Bounty Board has no test driver (--test-driver).";
 const TARGET: &str = "bounty_board::window";
 
 /// Runs the shutdown steps, once, for the reason given; every later call waits for the first one to finish.
@@ -33,8 +46,6 @@ pub type Stop = Arc<dyn Fn(&'static str) + Send + Sync>;
 #[derive(Clone, Copy, Debug)]
 pub struct LaunchOptions {
     pub runner: Runner,
-    /// The look a test-driver run is drawn in, whatever the system's; `None` follows the system.
-    pub appearance: Option<Brightness>,
 }
 
 /// What the window is wired to.
@@ -49,12 +60,17 @@ pub struct Hooks {
 }
 
 /// Open the window and run until it quits. `Err` carries what to tell the user when the window can't open.
-pub fn run(options: LaunchOptions, hooks: Hooks) -> Result<(), String> {
-    test_window::hide_if_asked(options.runner);
+pub fn run(options: LaunchOptions, setup: Setup, hooks: Hooks) -> Result<(), String> {
+    #[cfg(not(feature = "test-driver"))]
+    if options.runner == Runner::TestDriver {
+        return Err(NO_DRIVER.to_owned());
+    }
+    #[cfg(feature = "test-driver")]
+    bounty_board_ui_shared::driver::hide_if_asked(options.runner);
     let failure = Arc::new(Mutex::new(None));
     let failed = failure.clone();
     Application::new().run(move |cx: &mut App| {
-        if let Err(message) = open(options, hooks, cx) {
+        if let Err(message) = open(options, setup, hooks, cx) {
             tracing::error!(target: TARGET, "{message}");
             *failed
                 .lock()
@@ -69,14 +85,7 @@ pub fn run(options: LaunchOptions, hooks: Hooks) -> Result<(), String> {
     failure.map_or(Ok(()), Err)
 }
 
-fn open(options: LaunchOptions, hooks: Hooks, cx: &mut App) -> Result<(), String> {
-    let stop = hooks.stop.clone();
-    cx.on_app_quit(move |_| {
-        // Here and not in the future, which gpui waits for only a tenth of a second.
-        stop("the application was told to quit");
-        std::future::ready(())
-    })
-    .detach();
+fn open(options: LaunchOptions, setup: Setup, hooks: Hooks, cx: &mut App) -> Result<(), String> {
     cx.on_window_closed(|cx| {
         if cx.windows().is_empty() {
             tracing::info!(target: TARGET, reason = "the window was closed", "Bounty Board is quitting");
@@ -84,18 +93,37 @@ fn open(options: LaunchOptions, hooks: Hooks, cx: &mut App) -> Result<(), String
         }
     })
     .detach();
-    let handle = window::open(options, hooks.stop.clone(), hooks.quit_sender.clone(), cx).map_err(
-        |error| {
-            tracing::error!(target: TARGET, %error, "the window couldn't be created");
-            NO_WINDOW.to_owned()
-        },
-    )?;
+    let ending = Ending {
+        stop: hooks.stop.clone(),
+        quit: hooks.quit_sender.clone(),
+    };
+    let opened = window::open(options, setup, ending, cx);
+    stop_on_quit(opened.as_ref().ok().cloned(), hooks.stop, cx);
+    let opened = opened.map_err(|error| {
+        tracing::error!(target: TARGET, %error, "the window couldn't be created");
+        NO_WINDOW.to_owned()
+    })?;
     listen_for_quit(hooks.quit_requests, cx);
-    listen_for_show(hooks.show_requests, handle, cx);
-    if test_window::takes_focus(options.runner) {
+    listen_for_show(hooks.show_requests, opened, options.runner, cx);
+    if options.runner.takes_focus() {
         cx.activate(true);
     }
     Ok(())
+}
+
+/// Every way out ends here: what the window remembers is saved, then the shutdown steps run, which write it to disk.
+fn stop_on_quit(opened: Option<Opened>, stop: Stop, cx: &mut App) {
+    cx.on_app_quit(move |cx| {
+        if let Some(opened) = &opened {
+            opened
+                .workspace
+                .update(cx, |workspace, cx| workspace.leave(cx));
+        }
+        // Here and not in the future, which gpui waits for only a tenth of a second.
+        stop("the application was told to quit");
+        std::future::ready(())
+    })
+    .detach();
 }
 
 fn listen_for_quit(requests: async_channel::Receiver<&'static str>, cx: &mut App) {
@@ -112,12 +140,19 @@ fn listen_for_quit(requests: async_channel::Receiver<&'static str>, cx: &mut App
 
 fn listen_for_show(
     requests: async_channel::Receiver<()>,
-    handle: gpui::AnyWindowHandle,
+    opened: Opened,
+    runner: Runner,
     cx: &mut App,
 ) {
     cx.spawn(async move |cx: &mut AsyncApp| {
         while requests.recv().await.is_ok() {
-            let shown = cx.update_window(handle, |_, window, _| window.activate_window());
+            let workspace = opened.workspace.clone();
+            let shown = cx.update_window(opened.window, |_, window, cx| {
+                workspace.read(cx).bring_back(window);
+                if runner.takes_focus() {
+                    window.activate_window();
+                }
+            });
             if let Err(error) = shown {
                 tracing::warn!(target: TARGET, %error, "the window couldn't be shown for a second launch");
             }

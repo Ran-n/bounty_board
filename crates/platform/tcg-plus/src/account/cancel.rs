@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.332712
-+ Revised: 	2026/12/16 03:56:14.644053
++ Revised: 	2026/12/20 01:11:59.500902
 */
 
 //! Withdrawing an entry, and the entry list that says which IDs a withdraw may use.
@@ -9,8 +9,9 @@
 use super::request::{Call, Failure};
 use super::{CANCEL_REASON, ENTRIES_PAGE, MAX_ENTRY_PAGES, TARGET, TcgPlusAccounts};
 use crate::source::ONE_PIECE_EN;
-use crate::values::{python_int, truthy, whole_number};
+use crate::values::whole_number;
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::python::values::{python_int, truthy};
 use bounty_board_entries::{EntryOutcome, EntryResult};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;

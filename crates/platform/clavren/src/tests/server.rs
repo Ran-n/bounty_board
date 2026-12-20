@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:44.857167
-+ Revised: 	2026/12/15 16:30:04.415101
++ Revised: 	2026/12/20 01:11:33.858868
 */
 
 //! Ported from `tests/adapters/test_clavren.py`, "the HTTPS API": only HTTPS or this computer, JSON sent and
 //! read, `Retry-After`, and no answer at all. Against a server on 127.0.0.1 instead of a mocked
 //! clavren.breren.com: the tests never reach a live service.
 
-use super::local_server::{LocalServer, Reply, refused};
 use crate::server::{HttpLicenceServer, LICENCE_SERVER};
+use bounty_board_http::testing::{Reply, Server, refused_url};
 use bounty_board_http::{Client, LICENCE_USER_AGENT, Route};
 use bounty_board_licence::LicenceServer;
 use serde_json::{Value, json};
@@ -21,6 +21,14 @@ fn client() -> Client {
 
 fn server_at(url: &str) -> HttpLicenceServer {
     HttpLicenceServer::new(client(), url).expect("a local server may be plain HTTP")
+}
+
+/// An answer with `headers` (raw lines: a header need not be text).
+fn answering(status: u16, headers: &[&[u8]], body: &[u8]) -> Reply {
+    let reply = Reply::new(status, body);
+    headers
+        .iter()
+        .fold(reply, |reply, line| reply.raw_header(line))
 }
 
 #[test]
@@ -53,20 +61,20 @@ fn test_this_computer_may_be_plain_http() {
 
 #[test]
 fn test_a_post_sends_json_and_reads_the_answer() {
-    let local = LocalServer::start(vec![Reply::json(
+    let local = Server::scripted(vec![Reply::json(
         201,
         r#"{"activation": "a", "token": "t"}"#,
     )]);
-    let answer =
-        server_at(&format!("{}/", local.url())).post("/api/v1/activations", &json!({"key": "K"}));
+    let answer = server_at(&format!("{}/", local.origin()))
+        .post("/api/v1/activations", &json!({"key": "K"}));
     let answer = answer.expect("an answer");
     let body = answer.body.map(Value::Object);
     assert_eq!(
         (answer.status, body, answer.retry_after),
         (201, Some(json!({"activation": "a", "token": "t"})), None)
     );
-    let sent = &local.seen()[0];
-    assert_eq!(sent.line.trim(), "POST /api/v1/activations HTTP/1.1");
+    let sent = &local.requests()[0];
+    assert_eq!(sent.line(), "POST /api/v1/activations HTTP/1.1");
     assert_eq!(
         serde_json::from_slice::<Value>(&sent.body).expect("JSON"),
         json!({"key": "K"})
@@ -84,12 +92,12 @@ fn test_a_post_sends_json_and_reads_the_answer() {
 
 #[test]
 fn test_retry_after_is_read_in_seconds() {
-    let local = LocalServer::start(vec![
-        Reply::answer(429, &[b"retry-after: 90"], br#"{"error": "rate_limited"}"#),
-        Reply::answer(429, &[b"retry-after: soon"], b""),
-        Reply::answer(429, &[b"retry-after: 99999999999999999999999"], b""),
+    let local = Server::scripted(vec![
+        answering(429, &[b"retry-after: 90"], br#"{"error": "rate_limited"}"#),
+        answering(429, &[b"retry-after: soon"], b""),
+        answering(429, &[b"retry-after: 99999999999999999999999"], b""),
     ]);
-    let server = server_at(&local.url());
+    let server = server_at(&local.origin());
     assert_eq!(
         server
             .post("/x", &json!({}))
@@ -119,11 +127,11 @@ fn regression_a_retry_after_longer_than_python_reads_fails_unexpectedly() {
     // int() refuses more than 4300 digits with ValueError, which the Python app's post doesn't catch.
     let longest = format!("retry-after: {}", "9".repeat(4300));
     let too_long = format!("retry-after: {}", "9".repeat(4301));
-    let local = LocalServer::start(vec![
-        Reply::answer(429, &[longest.as_bytes()], b""),
-        Reply::answer(200, &[too_long.as_bytes()], b"{}"),
+    let local = Server::scripted(vec![
+        answering(429, &[longest.as_bytes()], b""),
+        answering(200, &[too_long.as_bytes()], b"{}"),
     ]);
-    let server = server_at(&local.url());
+    let server = server_at(&local.origin());
     let answer = server.post("/x", &json!({})).expect("an answer");
     assert_eq!(answer.retry_after, Some(u64::MAX));
     let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -144,13 +152,13 @@ fn regression_an_answer_is_read_as_json_loads_reads_it() {
     let utf16: Vec<u8> = r#"{"token": "t"}"#.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let utf32: Vec<u8> =
         r#"{"token": "t"}"#.chars().flat_map(|c| u32::from(c).to_be_bytes()).collect();
-    let local = LocalServer::start(vec![
+    let local = Server::scripted(vec![
         Reply::json(200, r#"{"token": "t", "n": NaN, "i": -Infinity}"#),
-        Reply::answer(200, &[], "\u{feff}{\"token\": \"t\"}".as_bytes()),
-        Reply::answer(200, &[], &utf16),
-        Reply::answer(200, &[], &utf32),
+        answering(200, &[], "\u{feff}{\"token\": \"t\"}".as_bytes()),
+        answering(200, &[], &utf16),
+        answering(200, &[], &utf32),
     ]);
-    let server = server_at(&local.url());
+    let server = server_at(&local.origin());
     let first = server.post("/x", &json!({})).expect("an answer");
     assert_eq!(
         first.body.map(Value::Object),
@@ -166,8 +174,8 @@ fn regression_an_answer_is_read_as_json_loads_reads_it() {
 fn regression_a_retry_after_of_digits_int_cant_read_is_none_not_a_crash() {
     // "²".isdigit() is true but int("²") raises: a latin-1 header like that used to raise out of the check.
     for header in [&b"retry-after: \xb2"[..], b"retry-after: \xb9\xb2"] {
-        let local = LocalServer::start(vec![Reply::answer(429, &[header], b"")]);
-        let answer = server_at(&local.url())
+        let local = Server::scripted(vec![answering(429, &[header], b"")]);
+        let answer = server_at(&local.origin())
             .post("/x", &json!({}))
             .expect("an answer");
         assert_eq!(answer.retry_after, None);
@@ -176,13 +184,13 @@ fn regression_a_retry_after_of_digits_int_cant_read_is_none_not_a_crash() {
 
 #[test]
 fn test_a_body_that_isnt_a_json_object_is_none() {
-    let local = LocalServer::start(vec![
-        Reply::answer(200, &[b"content-type: text/html"], b"<html>proxy</html>"),
+    let local = Server::scripted(vec![
+        answering(200, &[b"content-type: text/html"], b"<html>proxy</html>"),
         Reply::json(200, "[1]"),
-        Reply::answer(200, &[], b""),
-        Reply::answer(200, &[], b"{\"token\": \"\xff\"}"),
+        answering(200, &[], b""),
+        answering(200, &[], b"{\"token\": \"\xff\"}"),
     ]);
-    let server = server_at(&local.url());
+    let server = server_at(&local.origin());
     for _ in 0..4 {
         assert_eq!(server.post("/x", &json!({})).expect("an answer").body, None);
     }
@@ -190,8 +198,8 @@ fn test_a_body_that_isnt_a_json_object_is_none() {
 
 #[test]
 fn test_no_answer_is_unreachable() {
-    let silent = LocalServer::start(vec![Reply::Hang(Duration::from_secs(2))]);
-    for url in [refused(), silent.url()] {
+    let silent = Server::scripted(vec![Reply::hang(Duration::from_secs(2))]);
+    for url in [refused_url(""), silent.origin()] {
         let server = server_at(&url).with_timeout(Duration::from_millis(300));
         let error = server.post("/x", &json!({})).expect_err("no answer");
         assert!(

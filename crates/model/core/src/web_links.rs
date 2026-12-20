@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:03.045733
-+ Revised: 	2026/12/15 12:57:03.045733
++ Revised: 	2026/12/20 02:48:22.437644
 */
 
 //! What may be handed to a browser or to Windows as a link: web addresses only. Links come from scraped pages, so
@@ -109,4 +109,29 @@ fn nfkc_netloc_ok(netloc: &str) -> bool {
         .collect();
     let normalized: String = bare.nfkc().collect();
     normalized == bare || !normalized.contains(['/', '?', '#', '@', ':'])
+}
+
+/// `scheme://host` of a link, for the logs; never the path or the query (map links carry venue addresses).
+pub fn link_origin(url: &str) -> String {
+    let Some((scheme, netloc)) = scheme_and_netloc(url) else {
+        return "<unparsable link>".to_owned();
+    };
+    let or_unknown = |part: String| {
+        if part.is_empty() {
+            "?".to_owned()
+        } else {
+            part
+        }
+    };
+    let host = host_of(&netloc).to_lowercase();
+    format!("{}://{}", or_unknown(scheme), or_unknown(host))
+}
+
+/// The host of `netloc`, without who signs in, the port or an IPv6 address's brackets.
+fn host_of(netloc: &str) -> &str {
+    let host = netloc.rsplit_once('@').map_or(netloc, |(_, host)| host);
+    match host.strip_prefix('[') {
+        Some(bracketed) => bracketed.split(']').next().unwrap_or(bracketed),
+        None => host.split(':').next().unwrap_or(host),
+    }
 }

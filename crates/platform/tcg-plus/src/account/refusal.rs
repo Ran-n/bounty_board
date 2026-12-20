@@ -1,16 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.430392
-+ Revised: 	2026/12/16 03:56:14.746318
++ Revised: 	2026/12/20 01:12:01.260138
 */
 
 //! A TCG+ error answer: the fields it found fault with, its message codes with the values sent beside them, and
 //! the refusal in words.
 
 use super::{TARGET, TERMS};
-use crate::python_text::{python_repr, python_str, quoted};
 use crate::refusals;
 use bounty_board_core::failures::Refusal;
+use bounty_board_core::python::json::{python_repr, python_str};
+use bounty_board_core::python::repr::quoted;
+use bounty_board_core::python::values::truthy;
 use bounty_board_entries::{EntryOutcome, EntryResult};
 use bounty_board_i18n::Translator;
 use serde::de::{Deserializer, MapAccess, Visitor};
@@ -36,11 +38,7 @@ impl Refusal for TcgPlusRefusal {
     /// a bare code, and never TCG+'s own sentences (server internals, in English): those are logged.
     fn reason(&self, translator: &Translator) -> String {
         let mut found = self.codes();
-        if let Some(message) = self
-            .error
-            .get("message")
-            .filter(|m| crate::values::truthy(m))
-        {
+        if let Some(message) = self.error.get("message").filter(|m| truthy(m)) {
             found.push((python_str(message), Vec::new()));
         }
         let (mut codes, sentences): (Vec<_>, Vec<_>) =
@@ -92,7 +90,7 @@ impl TcgPlusRefusal {
     /// and exception messages.
     pub fn codes(&self) -> Vec<(String, Vec<(String, Value)>)> {
         let mut found: Vec<String> = Vec::new();
-        if let Some(alert) = self.error.get("alert").filter(|a| crate::values::truthy(a)) {
+        if let Some(alert) = self.error.get("alert").filter(|a| truthy(a)) {
             found.push(python_str(alert));
         }
         if let Some(Value::Object(fields)) = self.error.get("validations") {
@@ -105,11 +103,7 @@ impl TcgPlusRefusal {
         }
         if let Some(Value::Array(exceptions)) = self.error.get("exception") {
             let messages = exceptions.iter().filter_map(|e| e.get("message"));
-            found.extend(
-                messages
-                    .filter(|m| crate::values::truthy(m))
-                    .map(python_str),
-            );
+            found.extend(messages.filter(|m| truthy(m)).map(python_str));
         }
         found.iter().map(|message| code(message)).collect()
     }

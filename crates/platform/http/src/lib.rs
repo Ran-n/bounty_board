@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.786860
-+ Revised: 	2026/12/15 19:25:14.396822
++ Revised: 	2026/12/20 01:11:34.935921
 */
 
 //! The one HTTP client every Bounty Board service uses (the Python app's `adapters/http_*.py` and the official
@@ -36,6 +36,8 @@ mod redirect;
 mod request;
 mod retry;
 mod safe;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 
 pub use answer::{Response, Stream};
 pub use client::{Client, MAX_REDIRECTS, PAGE_TIMEOUT, Route};

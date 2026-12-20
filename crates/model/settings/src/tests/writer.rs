@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:05.197116
-+ Revised: 	2026/12/15 13:51:29.774095
++ Revised: 	2026/12/20 01:11:23.027086
 */
 
 //! Ported from `tests/adapters/test_settings_writer.py`: the background writer of the settings file. Bursts
@@ -331,7 +331,8 @@ fn test_a_writer_that_hangs_at_close_is_logged_not_waited_for() {
 /// The close timeout is logged as Python's `%s` of a float writes it: the default reads "10.0 s", not "10 s".
 #[test]
 fn unit_the_close_timeout_is_logged_in_python_seconds() {
-    let seconds = |timeout: Duration| crate::python_json::python_float(timeout.as_secs_f64());
+    let seconds =
+        |timeout: Duration| bounty_board_core::python::repr::float_json(timeout.as_secs_f64());
     assert_eq!(seconds(crate::writer::CLOSE_TIMEOUT), "10.0");
     assert_eq!(seconds(Duration::from_millis(50)), "0.05");
     assert_eq!(seconds(Duration::from_millis(1500)), "1.5");

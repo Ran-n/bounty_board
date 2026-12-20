@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:01.311918
-+ Revised: 	2026/12/15 12:57:01.311918
++ Revised: 	2026/12/20 02:48:22.174011
 */
 
 //! Port: persistence, as repositories sharing one transaction.
@@ -100,7 +100,8 @@ pub trait RunLog {
         now: Timestamp,
     ) -> Result<(), StoreError>;
 
-    /// The latest check, finished or not.
+    /// The latest check that finished; one still running (or cut off by the app closing) is not it. Its outcome is
+    /// `None` when it was finished without a verdict.
     fn last(&mut self) -> Result<Option<RunRecord>, StoreError>;
 
     /// The latest check that went well.

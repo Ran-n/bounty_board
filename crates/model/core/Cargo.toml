@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:50.797830
-#+ Revised: 	2026/12/15 13:51:29.654750
+#+ Revised: 	2026/12/20 02:48:21.960725
 # ------------------------------------------------------------------------------
 
 [package]
@@ -23,14 +23,16 @@ test-support = ["dep:tracing-subscriber"]
 bounty-board-i18n.workspace = true
 jiff.workspace = true
 regex.workspace = true
+# The JSON values `python` reads and writes as Python does.
+serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, optional = true }
 unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-serde_json.workspace = true
 tracing-subscriber.workspace = true
 
 [lints]

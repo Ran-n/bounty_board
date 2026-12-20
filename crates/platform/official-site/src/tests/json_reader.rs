@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:49:05.105786
-+ Revised: 	2026/12/15 15:51:24.702362
++ Revised: 	2026/12/20 01:11:47.472615
 */
 
 //! The structured-data reader against Python's `json.loads`: what it reads and how, what it refuses, how deep
 //! it goes, and the values written back as Python's `repr` writes them.
 
 use crate::json_reader::{MAX_NESTING, loads};
-use crate::python_json::{Json, float_repr};
+use crate::python_json::Json;
 use proptest::prelude::*;
 
 fn read(text: &str) -> Json {
@@ -205,15 +205,6 @@ fn unit_truth_follows_python() {
     ] {
         assert_eq!(read(block).truthy(), truth, "{block}");
     }
-}
-
-#[test]
-fn unit_floats_far_from_one_are_written_in_scientific_notation() {
-    assert_eq!(float_repr(1.5e-7), "1.5e-07");
-    assert_eq!(float_repr(-2.5e300), "-2.5e+300");
-    assert_eq!(float_repr(123.456), "123.456");
-    assert_eq!(float_repr(1e15), "1000000000000000.0");
-    assert_eq!(float_repr(f64::NEG_INFINITY), "-inf");
 }
 
 /// Ordinary JSON, as `serde_json` writes it.

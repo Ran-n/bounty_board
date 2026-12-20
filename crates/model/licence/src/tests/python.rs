@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:55:22.540684
-+ Revised: 	2026/12/15 16:22:10.215039
++ Revised: 	2026/12/20 01:11:18.948446
 */
 
 //! The invariants of the Python readers and writers (`python_json`, `python_time`): what they write reads back
@@ -85,4 +85,18 @@ fn unit_a_server_answer_is_read_as_json_loads_reads_it() {
     for not_an_object in [&b"[1]"[..], b"", b"{", b"\"text\""] {
         assert_eq!(ServerAnswer::body_from(not_an_object), None);
     }
+}
+
+/// The port's own `repr` kept the characters Python doesn't count as printable (the one difference it named); the
+/// shared one escapes them all.
+#[test]
+fn regression_text_in_a_repr_is_escaped_as_python_escapes_it() {
+    let value = loads(
+        r#"["a\u200b", "\ud800x", "\u00a0\u00e9", "\ud83d\ude00", {"it's": 1e16}]"#.as_bytes(),
+    )
+    .expect("JSON");
+    assert_eq!(
+        value.python_str(),
+        "['a\\u200b', '\\ud800x', '\\xa0\u{e9}', '\u{1f600}', {\"it's\": 1e+16}]"
+    );
 }

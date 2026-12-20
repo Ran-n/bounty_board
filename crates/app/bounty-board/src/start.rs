@@ -1,16 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/15 10:34:28.846063
++ Revised: 	2026/12/20 11:52:10.372393
 */
 
 //! A run of the app, once the log is open: take the one-copy lock (or hand over to the copy that has it), wire
 //! every quit path to the shutdown steps, and open the window.
 //!
-//! The shutdown steps of this phase, in the Python app's order (docs/architecture.md): release the instance
-//! lock, then the installer's mark. The later phases add theirs before these.
+//! The shutdown steps run in the Python app's order (docs/architecture.md): the tray, what works behind the window
+//! ([`composition::hold`]), the instance lock, then the installer's mark.
 
+#[cfg(feature = "test-driver")]
+use crate::demo;
 use crate::{
+    composition::{self, Services},
     console,
     instance::{self, Instance},
     options::{Options, Start},
@@ -18,34 +21,45 @@ use crate::{
     running_mark::RunningMark,
     shutdown::Shutdown,
 };
-use bounty_board_ui_workspace::{Hooks, LaunchOptions};
+use bounty_board_ui_workspace::{Hooks, LaunchOptions, Runner, Setup, Tray, empty};
+use bounty_board_windows::tray::{TrayIcon, TrayMenu};
 use std::{
+    fmt::Display,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
 
 /// How long a quit path that arrives second waits for the steps the first one runs.
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(4);
+/// Until phase 4 gives the app its real adapters, a person's run would show made-up data or touch the user's own.
+pub const NOT_YET: &str =
+    "This build of Bounty Board isn't finished: only its tests can open the window so far.";
 const TARGET: &str = "bounty_board::startup";
 
 /// Run until the window quits; `Err` says why the app couldn't start.
 pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
     let lock = instance::acquire(&data.instance_lock(), data.instance_port())
         .map_err(|error| format!("Bounty Board couldn't take its instance lock: {error}"))?;
-    let Some(instance) = lock else {
+    let Some(mut instance) = lock else {
         instance::ask_existing_to_show(&data.instance_port());
         return Ok(());
     };
     if options.start == Start::Minimized {
-        tracing::info!(target: TARGET, "started minimized: the tray isn't ported yet, so the window shows");
+        tracing::info!(target: TARGET, "started minimized: starting hidden isn't ported yet (batch U8), so the window shows");
     }
     let shutdown = Arc::new(Shutdown::new());
     let _steps_on_any_exit = RunOnDrop(shutdown.clone());
     let (quit_sender, quit_requests) = async_channel::unbounded();
     let (show_sender, show_requests) = async_channel::unbounded();
     console::watch(quit_sender.clone(), shutdown.clone());
-    hold_instance(instance, show_sender, &shutdown);
-    hold_running_mark(&shutdown);
+    // At once: a second launch while this one still opens must be heard too.
+    listen(&mut instance, show_sender.clone());
+    let services = services(options.runner, data)?;
+    let tray = hold_tray(&services, (show_sender, quit_sender.clone()), &shutdown);
+    composition::hold(&services, &shutdown);
+    hold_instance(instance, &shutdown);
+    hold_running_mark(options.runner, &shutdown);
+    composition::start(&services).map_err(|error| cannot_start(&error))?;
     let stop_with = shutdown.clone();
     let hooks = Hooks {
         stop: Arc::new(move |reason| stop_with.run(reason, SHUTDOWN_WAIT)),
@@ -53,17 +67,78 @@ pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
         show_requests,
         quit_sender,
     };
-    bounty_board_ui_workspace::run(
-        LaunchOptions {
-            runner: options.runner,
-            appearance: options.appearance,
-        },
-        hooks,
-    )
+    let setup = Setup {
+        services: services.for_the_frame(),
+        make_parts: empty::make_parts(),
+        make_lock: empty::make_lock(),
+        tray,
+        appearance: options.appearance,
+    };
+    let launch = LaunchOptions {
+        runner: options.runner,
+    };
+    bounty_board_ui_workspace::run(launch, setup, hooks)
 }
 
-/// Listen for second launches, and release the lock as a shutdown step.
-fn hold_instance(mut instance: Instance, show: async_channel::Sender<()>, shutdown: &Shutdown) {
+fn cannot_start(error: &dyn Display) -> String {
+    format!("Bounty Board couldn't start: {error}")
+}
+
+/// The app's use cases: on the demo world for the UI tests, and on the real one (phase 4) for a person.
+fn services(runner: Runner, data: &DataFolder) -> Result<Services, String> {
+    match runner {
+        Runner::Person => Err(NOT_YET.to_owned()),
+        #[cfg(feature = "test-driver")]
+        Runner::TestDriver => {
+            let twists = demo::Twist::asked_for()?;
+            demo::open(data, &twists).map_err(|error| cannot_start(&error))
+        }
+        #[cfg(not(feature = "test-driver"))]
+        Runner::TestDriver => Err(format!("No demo world for {}.", data.root().display())),
+    }
+}
+
+/// Show the tray icon, whose menu opens the window, checks and quits. Without it the window can't be hidden.
+fn hold_tray(
+    services: &Services,
+    (show, quit): (
+        async_channel::Sender<()>,
+        async_channel::Sender<&'static str>,
+    ),
+    shutdown: &Shutdown,
+) -> Tray {
+    let scheduler = services.scheduler.clone();
+    let menu = TrayMenu::new(
+        Arc::new(move || tell(&show, ())),
+        Arc::new(move || scheduler.check_now()),
+        Arc::new(move || tell(&quit, "Quit in the tray menu")),
+    );
+    let icon = Arc::new(TrayIcon::new(menu, services.tray.clone()));
+    if let Err(error) = icon.start() {
+        tracing::error!(target: TARGET, %error, "no tray icon");
+        return Tray::None;
+    }
+    let labelled = Arc::downgrade(&icon);
+    services.settings.subscribe(Box::new(move |_| {
+        if let Some(icon) = labelled.upgrade() {
+            icon.relabel();
+        }
+    }));
+    shutdown.add("tray", move || {
+        icon.stop();
+        Ok(())
+    });
+    Tray::Shown
+}
+
+fn tell<T>(window: &async_channel::Sender<T>, asked: T) {
+    if window.try_send(asked).is_err() {
+        tracing::debug!(target: TARGET, "the window has quit; the tray can't reach it");
+    }
+}
+
+/// Hear the second launches, which ask for this copy's window.
+fn listen(instance: &mut Instance, show: async_channel::Sender<()>) {
     let listened = instance.listen(move || {
         if show.try_send(()).is_err() {
             tracing::debug!(target: TARGET, "the window has quit; a second launch can't show it");
@@ -72,6 +147,9 @@ fn hold_instance(mut instance: Instance, show: async_channel::Sender<()>, shutdo
     if let Err(error) = listened {
         tracing::warn!(target: TARGET, %error, "second launches can't reach this copy");
     }
+}
+
+fn hold_instance(instance: Instance, shutdown: &Shutdown) {
     let held = Mutex::new(Some(instance));
     shutdown.add("instance lock", move || {
         if let Some(mut instance) = held.lock().unwrap_or_else(PoisonError::into_inner).take() {
@@ -81,8 +159,8 @@ fn hold_instance(mut instance: Instance, show: async_channel::Sender<()>, shutdo
     });
 }
 
-fn hold_running_mark(shutdown: &Shutdown) {
-    let held = Mutex::new(RunningMark::hold());
+fn hold_running_mark(runner: Runner, shutdown: &Shutdown) {
+    let held = Mutex::new(RunningMark::hold(runner));
     shutdown.add("running mark", move || {
         if let Some(mark) = held.lock().unwrap_or_else(PoisonError::into_inner).take() {
             mark.release();

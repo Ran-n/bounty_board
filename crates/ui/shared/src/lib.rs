@@ -1,12 +1,50 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.400641
-+ Revised: 	2026/12/15 10:34:29.586911
++ Revised: 	2026/12/20 13:58:33.935772
 */
 
-//! What every tab of Bounty Board draws with: the colour themes, for now. Controls, chips, inputs, icons, menus
-//! and flags join it as the tabs are ported (docs/rust-rewrite.md, phase 3).
+//! What every tab of Bounty Board draws with: the colour themes, the controls and fields, icons, flags, pictures and
+//! messages, and the way out of the UI thread (background work, reading, settings, links, the clipboard). How a part
+//! of the window is made of them is in docs/rust-port-map.md, "Phase 3: the window".
 
+pub mod background;
+pub mod clipboard;
+pub mod controls;
+#[cfg(feature = "test-driver")]
+pub mod driver;
+pub mod favourites;
+pub mod fields;
+pub mod flags;
+#[cfg(all(windows, feature = "test-harness"))]
+pub mod harness;
+pub mod history;
+pub mod icons;
+pub mod links;
+pub mod loader;
+mod located;
+pub mod messages;
+pub mod motion;
+pub mod native;
+pub mod pick;
+pub mod pictures;
+mod root;
+mod runner;
+pub mod settings;
+pub mod style;
+pub mod tab;
+pub mod telegram_chat;
 pub mod theme;
 
+#[cfg(test)]
+mod tests;
+
+pub use icons::{Icon, icon};
+pub use loader::Loader;
+pub use located::{Located, begin_frame};
+pub use root::{install, root};
+pub use runner::Runner;
 pub use theme::{Color, Palette, Role, Theme};
+
+/// The window's title.
+pub const TITLE: &str = "Bounty Board";

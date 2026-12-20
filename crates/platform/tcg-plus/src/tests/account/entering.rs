@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.652406
-+ Revised: 	2026/12/16 03:56:15.006586
++ Revised: 	2026/12/20 01:12:05.976453
 */
 
 //! Entering an event: what is sent, and what the answer means.
@@ -9,11 +9,11 @@
 use super::fake::{FakeApi, body, ok};
 use super::{EVENT, TOKEN, account, noticed, played};
 use crate::account::AUTH_HEADER;
-use crate::test_server::Reply;
 use bounty_board_core::failures::SourceError;
 use bounty_board_entries::{
     Answer, EntryOutcome, EntryResult, Question, QuestionKind, TcgPlusAccountApi,
 };
+use bounty_board_http::testing::Reply;
 use serde_json::{Value, json};
 
 pub(super) fn apply_path() -> String {

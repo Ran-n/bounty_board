@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.854954
-+ Revised: 	2026/12/15 14:29:26.935293
++ Revised: 	2026/12/20 01:11:21.934505
 */
 
 //! Ported from `tests/adapters/test_settings_golden.py`: `settings.json` outlives app versions. The current
@@ -245,7 +245,7 @@ fn golden_floats_are_written_as_python_writes_them() {
     for case in floats {
         let value = f64::from_bits(case[0].as_u64().unwrap_or_else(|| panic!("bits: {case}")));
         assert_eq!(
-            crate::python_json::python_float(value),
+            bounty_board_core::python::repr::float_json(value),
             case[1].as_str().unwrap_or_default(),
             "{value:e}"
         );
@@ -254,10 +254,10 @@ fn golden_floats_are_written_as_python_writes_them() {
 
 #[test]
 fn unit_floats_json_cannot_hold_are_written_as_python_writes_them() {
-    use crate::python_json::python_float;
-    assert_eq!(python_float(f64::NAN), "NaN");
-    assert_eq!(python_float(f64::INFINITY), "Infinity");
-    assert_eq!(python_float(f64::NEG_INFINITY), "-Infinity");
+    use bounty_board_core::python::repr::float_json;
+    assert_eq!(float_json(f64::NAN), "NaN");
+    assert_eq!(float_json(f64::INFINITY), "Infinity");
+    assert_eq!(float_json(f64::NEG_INFINITY), "-Infinity");
     assert_eq!(python_json(&[1.5_f64, -0.0]), "[\n  1.5,\n  -0.0\n]");
     assert_eq!(
         python_json("\u{7f}\u{1f600}\n\""),

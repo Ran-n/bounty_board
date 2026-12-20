@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:34.849542
-+ Revised: 	2026/12/15 19:35:34.849542
++ Revised: 	2026/12/20 01:11:42.859253
 */
 
 //! The tiles' addresses and where they are kept: the Python app's (`goldens/tiles.json`, from `ui/views/map.py`).
 
-use super::{client, light};
+use super::light;
 use crate::{ESRI_BASE, EsriTiles, service};
+use bounty_board_http::testing::direct;
 use bounty_board_map::{
     ESRI_ATTRIBUTION, ESRI_TERMS, OSM_COPYRIGHT, Shade, TILE_MAX_ZOOM, TileKey, TileLayer,
 };
@@ -24,7 +25,7 @@ fn template(tiles: &EsriTiles, layer: TileLayer) -> String {
 fn golden_tiles() {
     let golden: Value =
         serde_json::from_str(include_str!("../../goldens/tiles.json")).expect("the golden is JSON");
-    let tiles = EsriTiles::new("cache", client());
+    let tiles = EsriTiles::new("cache", direct());
     for (name, shade) in [("light", Shade::Light), ("dark", Shade::Dark)] {
         let [base, names] = TileLayer::for_shade(shade);
         assert_eq!(template(&tiles, base), golden[name][0], "{name} base");
@@ -42,7 +43,7 @@ fn golden_tiles() {
 
 #[test]
 fn unit_the_address_is_zoom_row_column() {
-    let tiles = EsriTiles::new("cache", client()).with_base("http://127.0.0.1:9/x");
+    let tiles = EsriTiles::new("cache", direct()).with_base("http://127.0.0.1:9/x");
     assert_eq!(
         tiles.url(light(3, 5, 2)),
         "http://127.0.0.1:9/x/World_Light_Gray_Base/MapServer/tile/3/2/5"
@@ -52,7 +53,7 @@ fn unit_the_address_is_zoom_row_column() {
 
 #[test]
 fn unit_a_tile_is_kept_by_service_zoom_column_and_row() {
-    let tiles = EsriTiles::new("cache", client());
+    let tiles = EsriTiles::new("cache", direct());
     let key = TileKey::new(TileLayer::Reference(Shade::Dark), 4, 9, 6);
     assert_eq!(
         tiles.path_for(key),

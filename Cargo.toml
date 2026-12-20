@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.751889
-#+ Revised: 	2026/12/15 18:41:58.741596
+#+ Revised: 	2026/12/20 12:26:05.477037
 # ------------------------------------------------------------------------------
 
 # The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
@@ -52,7 +52,16 @@ bounty-board-tcg-plus = { path = "crates/platform/tcg-plus" }
 bounty-board-vault = { path = "crates/platform/vault" }
 bounty-board-windows = { path = "crates/platform/windows" }
 bounty-board-release = { path = "crates/tools/release" }
+bounty-board-ui-alerts = { path = "crates/ui/alerts" }
+bounty-board-ui-events = { path = "crates/ui/events" }
+bounty-board-ui-licence = { path = "crates/ui/licence" }
+bounty-board-ui-map = { path = "crates/ui/map" }
+bounty-board-ui-players = { path = "crates/ui/players" }
+bounty-board-ui-products = { path = "crates/ui/products" }
+bounty-board-ui-settings = { path = "crates/ui/settings" }
 bounty-board-ui-shared = { path = "crates/ui/shared" }
+bounty-board-ui-stores = { path = "crates/ui/stores" }
+bounty-board-ui-tournaments = { path = "crates/ui/tournaments" }
 bounty-board-ui-workspace = { path = "crates/ui/workspace" }
 
 # Third-party crates. Versions as Orin's where it has them; the others checked to resolve and build together on the
@@ -70,7 +79,9 @@ getrandom = "0.4"
 gpui = "=0.2.2"
 # HTML entities as Python's html.unescape reads them (the site's links, the ticket pages).
 htmlize = { version = "1", features = ["unescape"] }
-image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp", "gif"] }
+# The formats both PIL and the crate read (platform/pictures judges a prize picture as PIL did); AVIF, PCX, SGI and the
+# rarer ones PIL knows have no pure-Rust decoder here.
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp", "gif", "bmp", "tiff", "pnm", "qoi"] }
 jiff = "1"
 # rustls on the same provider as ureq (aws-lc-rs); the system's certificates, as Python's ssl default context.
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls", "aws-lc-rs", "rustls-platform-verifier"] }
@@ -85,7 +96,6 @@ rpassword = "7"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 scraper = "0.29"
-self-replace = "1"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 # Objects keep their order, as Python's dicts do.
@@ -98,6 +108,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tray-icon = "0.28"
 unicode-normalization = "0.1"
+# Where a letter ends in a text field: accents and emoji of several code points are one.
+unicode-segmentation = "1"
 # Telegram's photos are multipart; gzip as httpx asks for it.
 ureq = { version = "3", default-features = false, features = ["rustls", "json", "socks-proxy", "multipart", "gzip"] }
 url = "2"

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:06.222920
-+ Revised: 	2026/12/15 19:09:10.646229
++ Revised: 	2026/12/20 01:12:03.361014
 */
 
 //! [`StoreEventDetailSource`] for Bandai TCG+: the event page its own app and site show, read without an account.
@@ -13,11 +13,11 @@
 
 use crate::TARGET;
 use crate::api::API_BASE_URL;
-use crate::json::read_json;
 use crate::page::{parse_event_details, parse_format_names};
 use crate::reader::PageReader;
-use crate::values::{Unreadable, by_text_key};
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::python::json::read_json;
+use bounty_board_core::python::values::{Unreadable, by_text_key};
 use bounty_board_stores::{StoreEventDetailSource, StoreEventDetails};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};

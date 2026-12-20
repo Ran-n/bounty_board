@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.436513
-+ Revised: 	2026/12/15 10:34:29.634960
++ Revised: 	2026/12/20 02:48:22.582042
 */
 
 //! Colour themes, as the Python app has them (`ui/themes.py`). A theme has a dark palette, a light one, or both;
@@ -16,6 +16,7 @@
 //! * Status colours are only for statuses, shown as tonal badges ([`Palette::tint`] with [`Palette::ink`]).
 //! * Text on a solid fill is whichever of `bg` and `fg` reads better on it ([`Palette::on`]).
 
+mod active;
 pub mod catalogue;
 mod color;
 mod palette;
@@ -23,6 +24,7 @@ mod palette;
 #[cfg(test)]
 mod tests;
 
+pub use active::{activate, active};
 pub use catalogue::{DEFAULT_THEME, RENAMED, THEMES, get};
 pub use color::{Color, READABLE, SOFT, contrast, mix, readable};
 pub use palette::{Palette, Role};

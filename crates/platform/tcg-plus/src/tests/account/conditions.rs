@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.628078
-+ Revised: 	2026/12/16 03:56:14.982060
++ Revised: 	2026/12/20 01:12:05.645846
 */
 
 //! What TCG+ says about entering an event, its questionnaire included.
@@ -247,7 +247,7 @@ fn unit_a_team_count_past_any_number_is_a_layout_error() {
     api.on(
         "GET",
         &format!("/user/event/{EVENT}"),
-        crate::test_server::Reply::new(200, page),
+        bounty_board_http::testing::Reply::new(200, page),
     );
     let error = account(&api).conditions(TOKEN, EVENT).unwrap_err();
     assert!(is_layout(&error, "team count"), "{error:?}");

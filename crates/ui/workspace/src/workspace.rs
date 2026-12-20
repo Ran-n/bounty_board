@@ -1,0 +1,305 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/20 11:03:38.983752
++ Revised: 	2026/12/20 13:58:34.203905
+*/
+
+//! The window's state: which tab is open, what the header says, whether the tabs may be used, and where the window
+//! is. Tabs ask it for what is outside them ([`Request`]); what the model changes by itself arrives as [`News`].
+
+mod draw;
+#[cfg(feature = "test-driver")]
+pub(crate) mod driven;
+mod news;
+mod saving;
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    parts::{Acted, AnyTab, MakeLock, MakeParts, Parts},
+    services::Services,
+};
+use bounty_board_check::CheckLog;
+use bounty_board_core::{store::StoreError, words::maps_link};
+use bounty_board_i18n::t;
+use bounty_board_settings::{Frame, SettingsRepository, view_state::WindowPlacement};
+use bounty_board_ui_shared::{
+    Loader,
+    fields::finish_editing,
+    links, messages,
+    settings::save,
+    tab::{MapTarget, Request, TabId, Taken},
+    theme::Brightness,
+};
+use gpui::{AnyView, Context, Keystroke, Subscription, Window};
+use std::sync::Arc;
+
+pub(crate) const TARGET: &str = "bounty_board::window";
+
+/// Whether the window can be put away into the tray and found again there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tray {
+    /// The header has "Hide to tray", and closing the window hides it when the setting says so.
+    Shown,
+    None,
+}
+
+/// What the window is made of.
+pub struct Setup {
+    pub services: Services,
+    pub make_parts: MakeParts,
+    pub make_lock: MakeLock,
+    pub tray: Tray,
+    /// The look a test asks for, whatever the system's.
+    pub appearance: Option<Brightness>,
+}
+
+pub struct Workspace {
+    services: Services,
+    make_parts: MakeParts,
+    /// Made the first time the app is licensed; kept, out of sight, when it no longer is.
+    parts: Option<Parts>,
+    /// Shown instead of the tabs while the app isn't licensed.
+    lock: AnyView,
+    licensed: bool,
+    tray: Tray,
+    open: TabId,
+    /// What the header reads of the database, as last read; none until the first read.
+    log: Option<CheckLog>,
+    log_loader: Loader<Self, (), CheckLog>,
+    /// Where the window is, saved when it is put away.
+    placement: WindowPlacement,
+    /// Where it opened: until it is moved from there, its position is the system's to choose.
+    opened_at: Option<Frame>,
+    /// Asks Windows; gpui's own test windows have none to ask about.
+    is_minimized: fn(&Window) -> bool,
+    theme_id: String,
+    language: &'static str,
+    /// The look a test asks for, whatever the system's.
+    forced: Option<Brightness>,
+    /// The window is going: nothing more is shown or asked.
+    leaving: bool,
+    heard: Vec<Subscription>,
+}
+
+/// Reads what the header says of the database.
+fn log_loader(services: &Services) -> Loader<Workspace, (), CheckLog> {
+    let data = Arc::clone(&services.data);
+    let read = move |()| -> Result<CheckLog, StoreError> { data.log() };
+    let show = |workspace: &mut Workspace, log, cx: &mut Context<Workspace>| {
+        workspace.log = Some(log);
+        cx.notify();
+    };
+    Loader::new("the check log", read, show)
+}
+
+impl Workspace {
+    /// The window's view, its first tab read. `placement` is where the window opened.
+    pub fn new(
+        setup: Setup,
+        placement: WindowPlacement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let Setup {
+            services,
+            make_parts,
+            make_lock,
+            tray,
+            appearance,
+        } = setup;
+        let settings = services.settings.current();
+        let mut workspace = Self {
+            lock: make_lock(window, cx),
+            make_parts,
+            parts: None,
+            licensed: services.data.licensed(),
+            tray,
+            open: TabId::from_key(&settings.view.tab).unwrap_or(TabId::Regionals),
+            log: None,
+            log_loader: log_loader(&services),
+            placement,
+            opened_at: None,
+            is_minimized: crate::visibility::is_minimized,
+            theme_id: settings.theme.clone(),
+            language: bounty_board_i18n::language(),
+            forced: appearance,
+            leaving: false,
+            heard: Vec::new(),
+            services,
+        };
+        workspace.listen(window, cx);
+        workspace.watch_window(window, cx);
+        workspace.apply_theme(window, cx);
+        if workspace.licensed {
+            workspace.open_tabs(window, cx);
+        }
+        tracing::info!(target: TARGET, licensed = workspace.licensed, "window ready");
+        workspace
+    }
+
+    /// The tabs come on screen: made the first time, and the open one read.
+    fn open_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.parts.is_none() {
+            let parts = (self.make_parts)(window, cx);
+            for tab in &parts.tabs {
+                let heard = tab.heard_by(window, cx);
+                self.heard.push(heard);
+            }
+            self.parts = Some(parts);
+        }
+        self.show_tab(self.open, cx);
+    }
+
+    fn tab(&self) -> Option<&dyn AnyTab> {
+        let tabs = &self.parts.as_ref()?.tabs;
+        let open = tabs.iter().find(|tab| tab.id() == self.open);
+        open.map(AsRef::as_ref)
+    }
+
+    /// Open `tab` and read it again; whatever was open keeps its state, out of sight.
+    fn show_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        self.open = tab;
+        if let Some(tab) = self.tab() {
+            tab.refresh(cx);
+        }
+        self.refresh_status(cx);
+        cx.notify();
+    }
+
+    /// [`show_tab`](Self::show_tab), remembered for the next start. What is being typed in the tab shown until then is
+    /// saved first: the other one may read it.
+    pub(crate) fn go_to(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if tab != self.open {
+            finish_editing(cx);
+        }
+        // gpui tells the field's view that it was left only once this update is over.
+        let workspace = cx.entity();
+        cx.defer(move |cx| {
+            workspace.update(cx, |workspace, cx| {
+                workspace.show_tab(tab, cx);
+                workspace.save(|settings| settings.view.tab = tab.key().to_owned(), cx);
+            });
+        });
+    }
+
+    /// Change a setting; a refusal is told as a message, and nothing else depends on it.
+    fn save(
+        &self,
+        change: impl FnMut(&mut bounty_board_settings::Settings),
+        cx: &mut Context<Self>,
+    ) {
+        let settings: &dyn SettingsRepository = &*self.services.settings;
+        let _told_already = save(settings, change, cx);
+    }
+
+    /// Read again what the open tab shows, unless it is edited in place, and the header.
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tab()
+            && tab.refreshes_itself(cx)
+        {
+            tab.refresh(cx);
+        }
+        self.refresh_status(cx);
+    }
+
+    /// The header: the scheduler's state as it is now, and the log's figures once they are read again.
+    fn refresh_status(&mut self, cx: &mut Context<Self>) {
+        self.log_loader.clone().request((), cx);
+        cx.notify();
+    }
+
+    fn check_now(&mut self, cx: &mut Context<Self>) {
+        tracing::info!(target: TARGET, "check requested from the UI");
+        self.services.data.check_now();
+        self.refresh_status(cx);
+    }
+
+    /// Do what a tab asks of the window.
+    pub(crate) fn act_on(&mut self, asked: &Request, cx: &mut Context<Self>) {
+        match asked {
+            Request::ShowOnMap(target) => self.show_on_map(target, cx),
+            Request::PickHomeOnMap => {
+                if let Some(parts) = &self.parts {
+                    parts.map.pick_home(cx);
+                }
+                self.go_to(TabId::Map, cx);
+            }
+            Request::OpenUpdates => self.open_updates(cx),
+            Request::RefreshHeader => self.refresh_status(cx),
+            Request::CheckNow => self.check_now(cx),
+        }
+    }
+
+    /// The Map tab looking at `target`; Google Maps when nobody knows where it is.
+    fn show_on_map(&mut self, target: &MapTarget, cx: &mut Context<Self>) {
+        let (located, address, unknown) = match target {
+            MapTarget::Tournament {
+                located, address, ..
+            } => (*located, address, "shell.venue_not_on_map"),
+            MapTarget::Store {
+                located, address, ..
+            } => (*located, address, "shell.store_not_on_map"),
+        };
+        if !located {
+            messages::show(t(unknown), cx);
+            links::open(&self.services.browsers, &maps_link(address), cx);
+            return;
+        }
+        if let Some(parts) = &self.parts {
+            parts.map.focus(target, cx);
+        }
+        self.go_to(TabId::Map, cx);
+    }
+
+    /// The Settings tab at its Updates section.
+    fn open_updates(&mut self, cx: &mut Context<Self>) {
+        if let Some(parts) = &self.parts {
+            parts.updates.reveal(cx);
+        }
+        self.go_to(TabId::Settings, cx);
+    }
+
+    /// Install, or restart to update, straight from the header when the app can; else the Updates section (release
+    /// notes, and why an install failed).
+    fn click_update(&mut self, cx: &mut Context<Self>) {
+        tracing::info!(target: TARGET, "new-version notice clicked");
+        let acted = self.parts.as_ref().map(|parts| parts.updates.act(cx));
+        if acted == Some(Acted::No) {
+            self.open_updates(cx);
+        }
+        cx.notify();
+    }
+
+    /// A key nothing in the window took goes to the tab shown, and to no other.
+    fn hear_key(&mut self, key: &Keystroke, cx: &mut Context<Self>) {
+        if !self.licensed {
+            return;
+        }
+        let taken = self.tab().map(|tab| tab.on_key(key, cx));
+        if taken == Some(Taken::Yes) {
+            tracing::debug!(target: TARGET, "key {} taken by the {} tab", key.key, self.open.key());
+            cx.notify();
+        }
+    }
+
+    /// The licence was looked at again: follow what it says now.
+    fn apply_licence(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let licensed = self.services.data.licensed();
+        if licensed == self.licensed {
+            return; // the background check and an activation can both report the same
+        }
+        if licensed {
+            tracing::info!(target: TARGET, "licensed: opening the tabs");
+            self.licensed = true;
+            self.open_tabs(window, cx);
+            self.services.data.resume();
+        } else {
+            tracing::warn!(target: TARGET, "the licence no longer holds: showing the licence screen");
+            self.persist(cx); // what is typed, the tabs' filters and the open tab, as they are now
+            self.licensed = false;
+            self.bring_back(window); // alerts stopped: say why, even from the tray
+        }
+        cx.notify();
+    }
+}

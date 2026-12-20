@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.740885
-+ Revised: 	2026/12/15 19:32:35.451733
++ Revised: 	2026/12/20 01:11:34.170885
 */
 
 //! The geocoder: Nominatim's search, one request at a time and at least [`MIN_INTERVAL`] apart, each fallback
@@ -9,17 +9,17 @@
 //!
 //! Each query is sent once, as the Python app sent it (a plain `httpx` get, no `http_retry`): a 429 is Nominatim
 //! asking for fewer requests, and a second try within the same second would break the interval its policy asks
-//! for. The app's HTTP client tries every read again, so the geocoder has a client of its own whose retries are
-//! stopped from the start ([`bounty_board_http::Stopper`]).
+//! for. The app's HTTP client tries every read again, so each query opts out ([`Request::once`]).
 
 use crate::TARGET;
 use crate::queries::candidate_queries;
 use bounty_board_core::geo::{Coordinates, Place};
-use bounty_board_http::{Client, Error, GEOCODER_USER_AGENT, Request, Response, Route, Timeouts};
+use bounty_board_core::python::json::python_str;
+use bounty_board_core::python::json::{as_text, read_json_bytes};
+use bounty_board_core::python::values::type_name;
+use bounty_board_core::python::values::{Unreadable, python_float_of, truthy};
+use bounty_board_http::{Client, GEOCODER_USER_AGENT, Request, Response, Timeouts};
 use bounty_board_stores::{GeocodeError, Geocoder};
-use bounty_board_tcg_plus::json::{as_text, read_json_bytes};
-use bounty_board_tcg_plus::python_text::{python_str, type_name};
-use bounty_board_tcg_plus::values::{Unreadable, python_float_of, truthy};
 use serde_json::Value;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -44,17 +44,15 @@ pub struct NominatimGeocoder {
 }
 
 impl NominatimGeocoder {
-    /// A geocoder going out by `route` (the app's proxy setting); `Err` when the proxy address can't be used.
-    pub fn new(route: &Route) -> Result<Self, Error> {
-        let client = Client::new(route)?;
-        client.stopper().stop(); // one try per query: never a second one
-        Ok(Self {
+    /// A geocoder going out by the app's `client` (its connections and its proxy).
+    pub fn new(client: Client) -> Self {
+        Self {
             client,
             url: NOMINATIM_URL.to_owned(),
             min_interval: MIN_INTERVAL,
             last_request: Mutex::new(None),
             sleep: Arc::new(std::thread::sleep),
-        })
+        }
     }
 
     /// The same geocoder asking another address (tests serve one on 127.0.0.1).
@@ -113,7 +111,8 @@ impl NominatimGeocoder {
             .map_err(|error| failed(&format!("InvalidURL: {error}")))?;
         let request = Request::get(url.as_str())
             .header("user-agent", GEOCODER_USER_AGENT)
-            .timeouts(Timeouts::all(TIMEOUT));
+            .timeouts(Timeouts::all(TIMEOUT))
+            .once();
         let answer = self
             .client
             .send(&request)

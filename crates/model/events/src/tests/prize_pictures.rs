@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:25.934460
-+ Revised: 	2026/12/15 18:57:23.307778
++ Revised: 	2026/12/20 01:11:16.880700
 */
 
 //! `tests/application/test_prize_pictures.py`, on the stores in memory: what Python's `seed` stored by running
@@ -19,7 +19,7 @@ use bounty_board_core::testing::{FakePictureFiles, REG_URL, page, regional};
 use jiff::Timestamp;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 type Download = Box<dyn Fn(&FakePictureFiles, &str) -> Result<(), PictureError> + Send + Sync>;
@@ -238,37 +238,20 @@ fn regression_failed_downloads_finished_before_a_stop_are_not_called_interrupted
     assert!(!logged.contains("interrupted"), "{logged}");
 }
 
-/// Python ran one download at a time (`DOWNLOADS_AT_ONCE` set to 1), so the downloads after the first never
-/// started. Core runs up to `DOWNLOADS_AT_ONCE` side by side, a number no test can change: the gallery is larger
-/// than that, so those queued behind the first workers never start either, and the few that started beside the
-/// first wait for the stop it sets and fail, unsaved (whatever order the threads run in).
 #[test]
 fn test_a_stop_mid_way_is_logged_as_interrupted() {
-    let urls: Vec<String> = (0..=DOWNLOADS_AT_ONCE + 1)
-        .map(|n| format!("https://img.test/{n}.webp"))
-        .collect();
-    let refs: Vec<&str> = urls.iter().map(String::as_str).collect();
-    let world = seeded(vec![PrizePicture::new("Many", &refs)]);
-    let stop = StopSignal::new();
-    let started = Arc::new(Mutex::new(Vec::new()));
-    let (setter, first, seen) = (stop.clone(), urls[0].clone(), started.clone());
     let files = Arc::new(FakePictureFiles::default());
+    let stop = StopSignal::new();
+    let setter = stop.clone();
     let hooked = Hooked {
         files: files.clone(),
         download: Box::new(move |files, url| {
-            seen.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(url.to_owned());
-            if url != first {
-                assert!(setter.wait(Duration::from_secs(5)), "the first never ran");
-                return Err(PictureError("stopped".to_owned()));
-            }
             let downloaded = files.download(url);
             setter.set();
             downloaded
         }),
     };
-    let pictures = PrizePictures::new(world, Arc::new(hooked));
+    let pictures = PrizePictures::new(seed(), Arc::new(hooked)).with_downloads_at_once(1);
     let (saved, logged) = logs_at(tracing::Level::INFO, || pictures.fill_missing(&stop));
     assert_eq!(saved, Ok(1));
     assert!(
@@ -276,12 +259,6 @@ fn test_a_stop_mid_way_is_logged_as_interrupted() {
         "{logged}"
     );
     assert_eq!(files.downloaded().len(), 1);
-    let started = started.lock().unwrap_or_else(PoisonError::into_inner).len();
-    assert!(
-        started <= DOWNLOADS_AT_ONCE && started < urls.len(),
-        "{started} of {} downloads started",
-        urls.len()
-    );
 }
 
 #[test]

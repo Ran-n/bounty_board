@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:00.448992
-+ Revised: 	2026/12/15 13:04:06.361367
++ Revised: 	2026/12/20 02:48:22.069613
 */
 
 //! The looser periods event pages give: `January 2027`, `Sep – Oct, 2026`, `August 2026 onwards`,
@@ -9,6 +9,7 @@
 //! to the month, with an open end when the period runs on ("onwards", "starting", a trailing dash).
 
 use crate::dates::{ZERO_WIDTH_SPACE, calendar_date, compiled, month_number, parse_date_range};
+use crate::python::numbers::parse_int;
 use crate::text;
 use jiff::civil::Date;
 use regex::Regex;
@@ -65,7 +66,7 @@ fn months(text: &str) -> Vec<(i64, i8)> {
     let mut last = None;
     for found in MONTH_OR_YEAR.captures_iter(text) {
         // Four digits always make a year.
-        if let Some(year) = found.get(2).and_then(|year| text::parse_int(year.as_str())) {
+        if let Some(year) = found.get(2).and_then(|year| parse_int(year.as_str())) {
             last = Some(year);
             with_year(&mut named, year);
         } else if let Some(month) = found.get(1).and_then(|word| month_number(word.as_str())) {

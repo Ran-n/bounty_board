@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.151495
-+ Revised: 	2026/12/19 23:21:45.602140
++ Revised: 	2026/12/20 02:48:21.923247
 */
 
 //! The board and its filters (Python's `tests/application/test_board.py`): views enriched for the window,
@@ -299,6 +299,46 @@ fn test_filter_by_who_is_going() {
         shown(Some(&[])).is_empty(),
         "no players to go: nothing is someone's"
     );
+}
+
+/// Python's `test_going_marks_show_on_the_tournament_and_go_with_the_player` read the marks through the board; its
+/// port in `model/players` reads the attendance store, which is all that crate has. This is the board's side.
+#[test]
+fn unit_going_marks_show_through_the_boards_regionals_and_go_with_the_player() {
+    let w = World::new();
+    seed(
+        &w,
+        &[
+            regional(),
+            Regional {
+                organizer: "B".to_owned(),
+                ..regional()
+            },
+        ],
+    );
+    let going = || -> BTreeMap<i64, BTreeSet<i64>> {
+        let views = w.board.regionals().unwrap();
+        views.into_iter().map(|v| (v.id, v.going)).collect()
+    };
+    let ids: Vec<i64> = w.board.regionals().unwrap().iter().map(|v| v.id).collect();
+    let [first, second] = ids[..] else {
+        panic!("two tournaments: {ids:?}");
+    };
+    let (ana, bo) = (
+        w.players.add().unwrap().id.unwrap(),
+        w.players.add().unwrap().id.unwrap(),
+    );
+    w.players.set_going(first, ana, Going::Yes).unwrap();
+    w.players.set_going(first, bo, Going::Yes).unwrap();
+    w.players.set_going(second, bo, Going::Yes).unwrap();
+    w.players.set_going(second, bo, Going::No).unwrap();
+    let marked = BTreeMap::from([
+        (first, BTreeSet::from([ana, bo])),
+        (second, BTreeSet::new()),
+    ]);
+    assert_eq!(going(), marked);
+    w.players.delete(ana).unwrap();
+    assert_eq!(going()[&first], BTreeSet::from([bo]));
 }
 
 #[test]

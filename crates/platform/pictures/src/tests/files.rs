@@ -1,20 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:23.103427
-+ Revised: 	2026/12/15 18:57:23.070620
++ Revised: 	2026/12/20 01:11:55.137220
 */
 
 //! `tests/adapters/test_picture_files.py`: `HttpPictureFiles` against a local stand-in and a temporary folder.
 
-use super::server::{Answer, Server};
 use crate::fetch::Limits;
 use crate::files::{HttpPictureFiles, resolved_or_kept, without_verbatim};
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::pictures::PictureFiles;
+use bounty_board_http::testing::{Reply, Server, direct, refused_url};
 use bounty_board_http::{Request, USER_AGENT};
 use image::{ImageFormat, Rgb, RgbImage};
 use std::io::Cursor;
-use std::net::TcpListener;
 use std::path::Path;
 use tempfile::TempDir;
 
@@ -35,7 +34,7 @@ pub(super) fn folder() -> TempDir {
 }
 
 /// The stand-in answering every picture with `answer`.
-pub(super) fn host(answer: impl Fn() -> Answer + Send + Sync + 'static) -> Server {
+pub(super) fn host(answer: impl Fn() -> Reply + Send + Sync + 'static) -> Server {
     Server::start(move |_| answer())
 }
 
@@ -67,7 +66,7 @@ fn picture_lines(logged: &str) -> Vec<&str> {
 
 #[test]
 fn test_download_saves_under_the_urls_blake3_name() {
-    let (dir, server) = (folder(), host(|| Answer::status(200).body(&png())));
+    let (dir, server) = (folder(), host(|| Reply::ok(png())));
     let files = files(&server, dir.path());
     assert!(!files.has(URL) && files.local_path(URL).is_none());
     assert!(files.download(URL).is_ok());
@@ -78,11 +77,8 @@ fn test_download_saves_under_the_urls_blake3_name() {
     let resolved = std::fs::canonicalize(&path).map(without_verbatim).ok();
     assert!(files.has(URL) && files.local_path(URL) == resolved);
     assert!(resolved.is_some_and(|resolved| !resolved.to_string_lossy().starts_with(r"\\?\")));
-    assert_eq!(
-        server.seen()[0].header("user-agent").as_deref(),
-        Some(USER_AGENT)
-    );
-    assert_eq!(server.seen()[0].target, "/prizes/Playmat.WEBP?v=2");
+    assert_eq!(server.requests()[0].header("user-agent"), Some(USER_AGENT));
+    assert_eq!(server.requests()[0].target, "/prizes/Playmat.WEBP?v=2");
     assert!(
         !listed(&dir.path().join("pictures"))
             .iter()
@@ -92,7 +88,7 @@ fn test_download_saves_under_the_urls_blake3_name() {
 
 #[test]
 fn test_url_without_a_usable_extension_gets_a_generic_one() {
-    let files = HttpPictureFiles::new("pictures", host(|| Answer::status(200)).client());
+    let files = HttpPictureFiles::new("pictures", host(|| Reply::status(200)).client());
     for url in [
         "https://img.test/picture",
         "https://img.test/picture.toolongext",
@@ -106,7 +102,7 @@ fn test_url_without_a_usable_extension_gets_a_generic_one() {
 
 #[test]
 fn test_http_failure_raises_and_saves_nothing() {
-    let (dir, server) = (folder(), host(|| Answer::status(404)));
+    let (dir, server) = (folder(), host(|| Reply::status(404)));
     let files = files(&server, dir.path());
     assert!(files.download(URL).is_err());
     assert!(!files.has(URL));
@@ -114,7 +110,7 @@ fn test_http_failure_raises_and_saves_nothing() {
 
 #[test]
 fn test_missing_picture_logs_one_line_with_the_status() {
-    let (dir, server) = (folder(), host(|| Answer::status(404)));
+    let (dir, server) = (folder(), host(|| Reply::status(404)));
     let (found, logged) = logs_at(tracing::Level::DEBUG, || {
         files(&server, dir.path()).download(URL)
     });
@@ -139,12 +135,7 @@ fn test_missing_picture_logs_one_line_with_the_status() {
 #[test]
 fn test_network_error_raises() {
     let dir = folder();
-    let address = TcpListener::bind("127.0.0.1:0").and_then(|listener| listener.local_addr());
-    let url = format!(
-        "http://{}/offline.png",
-        address.unwrap_or_else(|error| panic!("{error}"))
-    );
-    let client = host(|| Answer::status(200)).client();
+    let (url, client) = (refused_url("/offline.png"), direct());
     // the transport's own reason, as the client gives it for this dead address ("offline" in Python's test)
     let reason = client
         .open(&Request::get(&url))
@@ -163,7 +154,7 @@ fn test_network_error_raises() {
 
 #[test]
 fn test_unwritable_folder_raises() {
-    let (dir, server) = (folder(), host(|| Answer::status(200).body(&png())));
+    let (dir, server) = (folder(), host(|| Reply::ok(png())));
     let blocker = dir.path().join("pictures");
     assert!(std::fs::write(&blocker, "a file where the folder should be").is_ok());
     let (found, logged) = logs_at(tracing::Level::ERROR, || {
@@ -176,7 +167,7 @@ fn test_unwritable_folder_raises() {
 #[test]
 fn test_a_half_written_copy_is_not_a_saved_picture() {
     let dir = folder();
-    let files = files(&host(|| Answer::status(200)), dir.path());
+    let files = files(&host(|| Reply::status(200)), dir.path());
     let path = files.path_for(URL);
     let half = path.with_file_name(format!(
         "{}.part",
@@ -189,7 +180,7 @@ fn test_a_half_written_copy_is_not_a_saved_picture() {
 
 #[test]
 fn test_the_kind_of_picture_is_named_in_the_log() {
-    let (dir, server) = (folder(), host(|| Answer::status(404)));
+    let (dir, server) = (folder(), host(|| Reply::status(404)));
     let files = HttpPictureFiles::new(dir.path().join("products"), server.proxied())
         .with_kind("product picture");
     let (found, logged) = logs_at(tracing::Level::WARN, || files.download(URL));
@@ -210,7 +201,7 @@ fn regression_a_2xx_answer_that_is_not_a_picture_is_refused_and_not_saved() {
         Vec::new(),
     ];
     for body in bodies {
-        let (dir, server) = (folder(), host(move || Answer::status(200).body(&body)));
+        let (dir, server) = (folder(), host(move || Reply::ok(&body)));
         let files = files(&server, dir.path());
         let (found, logged) = logs_at(tracing::Level::WARN, || files.download(URL));
         let error = found
@@ -224,7 +215,7 @@ fn regression_a_2xx_answer_that_is_not_a_picture_is_refused_and_not_saved() {
 }
 
 fn refused_with(limits: Limits) -> String {
-    let (dir, server) = (folder(), host(|| Answer::status(200).body(&png())));
+    let (dir, server) = (folder(), host(|| Reply::ok(png())));
     let files = files(&server, dir.path()).with_limits(limits);
     let error = files
         .download(URL)
@@ -260,16 +251,16 @@ fn regression_a_decompression_bomb_is_a_picture_error() {
 /// the download as a raw error.
 #[test]
 fn regression_an_address_httpx_cannot_parse_is_a_picture_error() {
-    let (dir, server) = (folder(), host(|| Answer::status(200)));
+    let (dir, server) = (folder(), host(|| Reply::status(200)));
     let files = files(&server, dir.path());
     assert!(files.download("https://img.test/a\x00b.png").is_err());
-    assert!(!files.has("https://img.test/a\x00b.png") && server.seen().is_empty());
+    assert!(!files.has("https://img.test/a\x00b.png") && server.requests().is_empty());
 }
 
 /// Queries can carry tokens: log lines and errors show the address without one.
 #[test]
 fn test_a_failed_download_names_the_picture_without_its_query() {
-    let (dir, server) = (folder(), host(|| Answer::status(404)));
+    let (dir, server) = (folder(), host(|| Reply::status(404)));
     let (found, logged) = logs_at(tracing::Level::WARN, || {
         files(&server, dir.path()).download(URL)
     });
@@ -295,7 +286,7 @@ fn unit_a_path_that_cannot_be_made_absolute_is_kept_with_a_warning() {
 fn unit_a_picture_cut_short_is_refused() {
     let (dir, server) = (
         folder(),
-        host(|| Answer::status(200).body(&png()).cut_short()),
+        host(|| Reply::ok(png()).declaring(png().len() + 10)),
     );
     let error = files(&server, dir.path())
         .download(URL)
@@ -306,7 +297,7 @@ fn unit_a_picture_cut_short_is_refused() {
     // chunk begun and cut short, an OSError
     for (cut, kind) in [(40, "UnidentifiedImageError"), (45, "OSError")] {
         let start = png()[..cut].to_vec();
-        let (dir, server) = (folder(), host(move || Answer::status(200).body(&start)));
+        let (dir, server) = (folder(), host(move || Reply::ok(&start)));
         let error = files(&server, dir.path())
             .download(URL)
             .err()
@@ -337,7 +328,7 @@ fn regression_the_local_path_follows_links_as_python_resolves_it() {
     let dir = folder();
     let (real, link) = (dir.path().join("real"), dir.path().join("link"));
     linked_folder(&real, &link);
-    let server = host(|| Answer::status(200).body(&png()));
+    let server = host(|| Reply::ok(png()));
     let files = HttpPictureFiles::new(link.join("pictures"), server.proxied());
     assert!(files.download(URL).is_ok());
     let name = files.path_for(URL).file_name().map(ToOwned::to_owned);

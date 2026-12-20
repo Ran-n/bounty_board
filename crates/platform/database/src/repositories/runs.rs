@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:15.903180
-+ Revised: 	2026/12/16 04:46:15.903180
++ Revised: 	2026/12/20 01:11:33.960026
 */
 
 //! Check runs: when the site was last checked and how it went (Python's `SqlRunLog`).
@@ -53,8 +53,6 @@ impl RunLog for Work {
         )
     }
 
-    /// The latest finished check (Python's: the port's "finished or not" means the outcome may be missing, for a
-    /// run finished without a verdict).
     fn last(&mut self) -> Result<Option<RunRecord>, StoreError> {
         first(self.reading(), "WHERE finished_at IS NOT NULL")
     }

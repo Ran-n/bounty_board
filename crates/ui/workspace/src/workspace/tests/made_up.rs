@@ -1,0 +1,146 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/20 11:12:48.279026
++ Revised: 	2026/12/20 13:58:34.391067
+*/
+
+//! What a window under test is made of: the made-up model and tabs, settings in memory, and doors that write down who
+//! knocked.
+
+mod model;
+mod tabs;
+
+pub use model::{FakeData, Licensed, checked, went_well};
+pub use tabs::MadeUp;
+
+use crate::{Acted, MakeParts, MapDoor, Offer, Parts, Progress, Services, UpdateNotice};
+use bounty_board_core::testing::FakePictureReader;
+use bounty_board_settings::{
+    Browsers, Settings, SettingsRepository,
+    testing::{FakeBrowserCatalog, FakeSettings},
+};
+use bounty_board_ui_shared::tab::{MapTarget, TabId};
+use gpui::App;
+use std::{cell::RefCell, rc::Rc, sync::Arc};
+use tabs::{Diary, Seen, made_up};
+
+/// The settings, in memory.
+pub struct Remembered(pub Arc<FakeSettings>);
+
+impl Remembered {
+    pub fn now(&self) -> Arc<Settings> {
+        self.0.current()
+    }
+
+    pub fn change(&self, mut change: impl FnMut(&mut Settings)) {
+        let changed = self.0.update(&mut change);
+        changed.expect("the settings take a change");
+    }
+}
+
+/// What the window asked of the Map tab and of the update notice, and what the notice offers.
+#[derive(Default)]
+pub struct Doors {
+    pub asked: RefCell<Vec<String>>,
+    pub offer: RefCell<Option<Offer>>,
+    pub installs: RefCell<bool>,
+}
+
+impl MapDoor for Doors {
+    fn focus(&self, target: &MapTarget, _: &mut App) {
+        self.asked.borrow_mut().push(format!("focus {target:?}"));
+    }
+
+    fn pick_home(&self, _: &mut App) {
+        self.asked.borrow_mut().push("pick home".to_owned());
+    }
+}
+
+impl UpdateNotice for Doors {
+    fn offer(&self, _: &App) -> Option<Offer> {
+        self.offer.borrow().clone()
+    }
+
+    fn act(&self, _: &mut App) -> Acted {
+        self.asked.borrow_mut().push("act".to_owned());
+        if *self.installs.borrow() {
+            Acted::Yes
+        } else {
+            Acted::No
+        }
+    }
+
+    fn reveal(&self, _: &mut App) {
+        self.asked.borrow_mut().push("reveal updates".to_owned());
+    }
+}
+
+pub fn version_out(progress: Progress) -> Offer {
+    let label = match progress {
+        Progress::Waiting => {
+            bounty_board_i18n::t_with("shell.update_install", &[("version", &"1.2.0")])
+        }
+        Progress::UnderWay => {
+            bounty_board_i18n::t_with("shell.update_downloading", &[("percent", &42)])
+        }
+    };
+    Offer {
+        label: label.into(),
+        progress,
+    }
+}
+
+/// Everything a window is made of, and what it did with it.
+pub struct World {
+    pub settings: Remembered,
+    pub data: Arc<FakeData>,
+    pub doors: Rc<Doors>,
+    pub browsers: Arc<FakeBrowserCatalog>,
+    diaries: Rc<Vec<(TabId, Diary)>>,
+}
+
+impl World {
+    pub fn new(settings: Settings, data: Arc<FakeData>) -> Self {
+        let diaries = TabId::ALL.map(|id| (id, Diary::default()));
+        Self {
+            settings: Remembered(Arc::new(FakeSettings::new(settings))),
+            data,
+            doors: Rc::default(),
+            browsers: Arc::default(),
+            diaries: Rc::new(diaries.into()),
+        }
+    }
+
+    pub fn services(&self) -> Services {
+        let settings: Arc<dyn SettingsRepository> = self.settings.0.clone();
+        Services {
+            data: self.data.clone(),
+            browsers: Arc::new(Browsers::new(self.browsers.clone(), Arc::clone(&settings))),
+            settings,
+            pictures: Arc::new(FakePictureReader::default()),
+        }
+    }
+
+    pub fn make_parts(&self) -> MakeParts {
+        let (diaries, doors) = (Rc::clone(&self.diaries), Rc::clone(&self.doors));
+        let settings = Arc::clone(&self.settings.0);
+        Rc::new(move |window, cx| {
+            let tabs = diaries.iter();
+            let tabs = tabs.map(|(id, seen)| made_up((*id, seen), &settings, window, cx));
+            Parts {
+                tabs: tabs.collect(),
+                map: doors.clone(),
+                updates: doors.clone(),
+            }
+        })
+    }
+
+    pub fn seen(&self, tab: TabId) -> std::cell::Ref<'_, Seen> {
+        let diary = self.diaries.iter().find(|(id, _)| *id == tab);
+        diary.expect("a made-up tab").1.borrow()
+    }
+
+    pub fn asked(&self) -> Vec<String> {
+        self.doors.asked.borrow().clone()
+    }
+}

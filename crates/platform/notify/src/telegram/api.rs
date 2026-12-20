@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.642458
-+ Revised: 	2026/12/16 01:05:19.847981
++ Revised: 	2026/12/20 01:59:01.919491
 */
 
 //! One Bot API call: the token from the credential store, a rate limit waited out, and Telegram's refusal in words
@@ -9,6 +9,10 @@
 
 use super::{Sleep, TARGET};
 use bounty_board_alerts::NotifyError;
+use bounty_board_core::python::{
+    json::{python_str, read_json_bytes},
+    values::truthy,
+};
 use bounty_board_http::{Client, Method, Request, Timeouts};
 use bounty_board_settings::SecretVault;
 use bounty_board_settings::ports::TELEGRAM_TOKEN;
@@ -150,12 +154,12 @@ impl Call<'_> {
             .get("error_code")
             .cloned()
             .unwrap_or_else(|| Value::from(answer.status));
-        let reason = match answer.data.get("description") {
-            Some(Value::String(text)) => text.clone(),
-            Some(other) => other.to_string(),
-            None => String::new(),
-        };
-        tracing::error!(target: TARGET, "telegram {method} refused: {code} {reason}");
+        let reason = answer
+            .data
+            .get("description")
+            .map(python_str)
+            .unwrap_or_default();
+        tracing::error!(target: TARGET, "telegram {method} refused: {} {reason}", python_str(&code));
         Err(NotifyError(bounty_board_i18n::t(&format!(
             "notify.telegram.{}",
             refusal(&code, &reason)
@@ -175,7 +179,7 @@ impl Call<'_> {
             failed()
         })?;
         let status = response.status();
-        let data: Value = serde_json::from_slice(response.bytes()).map_err(|error| {
+        let data: Value = read_json_bytes(response.bytes()).map_err(|error| {
             tracing::error!(target: TARGET, "telegram {method} answered no JSON (HTTP {status}): {error}");
             failed()
         })?;
@@ -185,18 +189,6 @@ impl Call<'_> {
             return Err(failed());
         };
         Ok(Answer { status, data })
-    }
-}
-
-/// Python's truth of a JSON value.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
     }
 }
 

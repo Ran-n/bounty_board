@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/16 00:48:14.249229
++ Revised: 	2026/12/20 01:12:17.917384
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
@@ -13,7 +13,7 @@
 //! waits for. Any failure puts the old program back where it was: the app keeps running and says why. The next
 //! start deletes what was moved aside.
 //!
-//! Not the `self-replace` crate the plan names (`docs/rust-rewrite.md`, "Updater"): it replaces only the running
+//! Not the `self-replace` crate the plan first named (`docs/design-decisions.md`, "Updates"): it replaces only the running
 //! program and gives no way to put the old one back. The swap here takes any target folder (the one the
 //! installer was handed, as the 0.x bridge's does), and the tests hold it to the Python app's promise: a copy or
 //! a start that fails leaves the old program in place, byte for byte.

@@ -1,18 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.169492
-+ Revised: 	2026/12/15 12:17:40.854348
++ Revised: 	2026/12/20 01:11:41.894318
 */
 
 //! Answers whose body the caller reads (downloads), and redirects.
 
 use std::io::Read;
 
-use super::{
-    client,
-    server::{Reply, Server},
-};
+use super::client;
 use crate::Request;
+use crate::testing::{Reply, Server};
 
 fn read_all(reader: impl Read) -> std::io::Result<Vec<u8>> {
     let mut body = Vec::new();
@@ -23,7 +21,7 @@ fn read_all(reader: impl Read) -> std::io::Result<Vec<u8>> {
 
 #[test]
 fn test_a_stream_leaves_the_body_for_the_caller_to_read() {
-    let server = Server::start(vec![Reply::status(200).body(&[b'x'; 1000])]);
+    let server = Server::scripted(vec![Reply::status(200).body([b'x'; 1000])]);
     let (client, _) = client();
     let stream = client.open(&Request::get(server.url("/zip"))).unwrap();
     assert_eq!(stream.status(), 200);
@@ -33,7 +31,7 @@ fn test_a_stream_leaves_the_body_for_the_caller_to_read() {
 
 #[test]
 fn test_a_stream_is_tried_again_and_the_dropped_try_closed() {
-    let server = Server::start(vec![Reply::status(503), Reply::text(200, "ok")]);
+    let server = Server::scripted(vec![Reply::status(503), Reply::new(200, "ok")]);
     let (client, pauses) = client();
     let stream = client.open(&Request::get(server.url("/zip"))).unwrap();
     assert_eq!((stream.status(), pauses.taken().len()), (200, 1));
@@ -47,7 +45,7 @@ fn test_a_stream_is_tried_again_and_the_dropped_try_closed() {
 #[test]
 fn test_a_stream_follows_redirects_when_asked() {
     let moved = Reply::status(302).header("location", "/files/zip");
-    let server = Server::start(vec![moved, Reply::text(200, "zip")]);
+    let server = Server::scripted(vec![moved, Reply::new(200, "zip")]);
     let (client, _) = client();
     let read = Request::get(server.url("/latest")).follow_redirects();
     let stream = client.open(&read).unwrap();
@@ -58,17 +56,17 @@ fn test_a_stream_follows_redirects_when_asked() {
 #[test]
 fn unit_a_redirect_is_the_answer_unless_followed() {
     let moved = Reply::status(302).header("location", "/files/zip");
-    let server = Server::start(vec![moved, Reply::text(200, "zip")]);
+    let server = Server::scripted(vec![moved, Reply::new(200, "zip")]);
     let (client, _) = client();
     let answer = client.send(&Request::get(server.url("/latest"))).unwrap();
     assert_eq!(answer.status(), 302);
     assert_eq!(answer.header("location"), Some("/files/zip"));
-    assert_eq!(server.count(), 1);
+    assert_eq!(server.total(), 1);
 }
 
 #[test]
 fn unit_a_stream_over_the_limit_fails_while_read() {
-    let server = Server::start(vec![Reply::status(200).body(&[b'x'; 100])]);
+    let server = Server::scripted(vec![Reply::status(200).body([b'x'; 100])]);
     let (client, _) = client();
     let stream = client
         .open(&Request::get(server.url("/zip")).limit(10))
@@ -79,7 +77,7 @@ fn unit_a_stream_over_the_limit_fails_while_read() {
 #[test]
 fn unit_a_stream_honours_retry_after() {
     let first = Reply::status(429).header("retry-after", "2");
-    let server = Server::start(vec![first, Reply::text(200, "ok")]);
+    let server = Server::scripted(vec![first, Reply::new(200, "ok")]);
     let (client, pauses) = client();
     let stream = client.open(&Request::get(server.url("/zip"))).unwrap();
     assert_eq!(stream.status(), 200);

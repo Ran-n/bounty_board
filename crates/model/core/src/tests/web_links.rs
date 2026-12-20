@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.694234
-+ Revised: 	2026/12/15 13:04:06.399792
++ Revised: 	2026/12/20 14:36:28.247544
 */
 
 //! Ported from `tests/domain/test_web_links.py`: what may be handed to a browser is a web address with a host,
@@ -96,4 +96,25 @@ fn unit_tabs_and_newlines_inside_are_dropped_as_urlsplit_drops_them() {
     assert!(is_web_link("ht\ttps://a.test/"));
     assert!(!is_web_link("1http://a.test/"));
     assert!(!is_web_link("ht_tp://a.test/"));
+}
+
+#[test]
+fn test_link_origin_keeps_scheme_and_host_only() {
+    let cases = [
+        (
+            "https://www.google.com/maps/search/?q=Rua+X+12",
+            "https://www.google.com",
+        ),
+        ("http://[bad", "<unparsable link>"),
+        ("-flag", "?://?"),
+        ("file:///c:/secret", "file://?"),
+        (
+            "https://ana:pw@Tienda.test:8443/x",
+            "https://tienda.test",
+        ),
+        ("http://[::1]:80/x", "http://::1"),
+    ];
+    for (url, origin) in cases {
+        assert_eq!(crate::web_links::link_origin(url), origin, "{url}");
+    }
 }

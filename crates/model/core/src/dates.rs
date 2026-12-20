@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:56:59.233895
-+ Revised: 	2026/12/15 12:56:59.233895
++ Revised: 	2026/12/20 02:48:21.999693
 */
 
 //! The free-text dates the official site uses, read into date ranges.
@@ -12,7 +12,7 @@
 //!
 //! Event pages give looser periods: [`crate::period`] reads those.
 
-use crate::text;
+use crate::python::numbers::parse_int;
 use jiff::civil::Date;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -142,12 +142,12 @@ struct Ends<'a> {
 
 impl Ends<'_> {
     fn build(&self, year: &str) -> Option<DateRange> {
-        let year = text::parse_int(year)?;
+        let year = parse_int(year)?;
         let (m1, m2) = (month_number(self.month1)?, month_number(self.month2)?);
         // A range like "December 30 - January 2, 2027" names only the end year.
         let start_year = if m2 < m1 { year - 1 } else { year };
-        let start = calendar_date(start_year, m1, text::parse_int(self.day1)?)?;
-        let end = calendar_date(year, m2, text::parse_int(self.day2)?)?;
+        let start = calendar_date(start_year, m1, parse_int(self.day1)?)?;
+        let end = calendar_date(year, m2, parse_int(self.day2)?)?;
         (end >= start).then_some(DateRange { start, end })
     }
 }

@@ -1,16 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.696000
-+ Revised: 	2026/12/16 00:48:14.454653
++ Revised: 	2026/12/20 01:11:32.655123
 */
 
 //! The version reading held to the Python app's (`goldens/versions.json`, from `domain/updates.py`), and Python's
 //! `str()` of JSON values (`goldens/python_str.json`).
 
-use crate::{
-    python_text::python_str,
-    version::{parse_version, version_or_none},
-};
+use crate::version::{parse_version, version_or_none};
+use bounty_board_core::python::repr::str_of;
 use serde_json::Value;
 
 #[test]
@@ -35,6 +33,6 @@ fn golden_json_values_are_written_as_pythons_str_writes_them() {
     for case in cases {
         let json = case["json"].as_str().unwrap();
         let value: Value = serde_json::from_str(json).unwrap();
-        assert_eq!(python_str(&value), case["str"].as_str().unwrap(), "{json}");
+        assert_eq!(str_of(&value), case["str"].as_str().unwrap(), "{json}");
     }
 }

@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.726952
-+ Revised: 	2026/12/16 03:56:15.081294
++ Revised: 	2026/12/20 01:12:06.968958
 */
 
 //! A local fake of TCG+'s API on 127.0.0.1: each route answers as a test sets it (the latest setting of a route
 //! wins), and every request is remembered. A request no route takes is answered 599, so a test sees it.
 
 use super::{EVENT, MASTER};
-use crate::test_server::{Gate, Reply, Seen, Server};
+use bounty_board_http::testing::{Gate, Reply, Seen, Server};
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

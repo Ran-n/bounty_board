@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:00.521290
-+ Revised: 	2026/12/15 14:29:26.414638
++ Revised: 	2026/12/20 13:05:18.076743
 */
 
 //! Local copies of pictures from the official site (prizes, products), so they show without it.
 //!
 //! [`SavedPictures::fill_missing`] downloads the pictures a [`WantedPictures`] wants that have no copy yet, as a
 //! background lookup after each check; [`SavedPictures::image`] gives the window the saved copy when there is
-//! one, else the URL. Downloads run side by side ([`DOWNLOADS_AT_ONCE`]). Saved copies are never deleted, so
+//! one, else the URL. Downloads run side by side ([`DOWNLOADS_AT_ONCE`], or as many as
+//! [`SavedPictures::with_downloads_at_once`] says). Saved copies are never deleted, so
 //! pictures stay viewable offline and after the site drops them.
 
 use crate::fan_out::{Plan, fan_out};
@@ -39,12 +40,18 @@ pub trait PictureFiles: Send + Sync {
     fn local_path(&self, url: &str) -> Option<PathBuf>;
 }
 
+/// Port: a picture read from its address, for the window to show while it has no saved copy. It is kept nowhere.
+pub trait PictureReader: Send + Sync {
+    /// The picture's bytes (the adapter logs a failure). It waits on the network: never on the UI thread.
+    fn read(&self, url: &str) -> Result<Vec<u8>, PictureError>;
+}
+
 /// What the window shows for a picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageSource {
     /// The saved copy.
     File(PathBuf),
-    /// No copy yet: the picture's address.
+    /// No copy yet: the picture's address, read through [`PictureReader`].
     Url(String),
 }
 
@@ -53,12 +60,24 @@ pub enum ImageSource {
 pub struct SavedPictures {
     files: Arc<dyn PictureFiles>,
     kind: &'static str,
+    downloads_at_once: usize,
 }
 
 impl SavedPictures {
     /// `kind` names the pictures in the log ("prize", "product").
     pub fn new(files: Arc<dyn PictureFiles>, kind: &'static str) -> Self {
-        Self { files, kind }
+        Self {
+            files,
+            kind,
+            downloads_at_once: DOWNLOADS_AT_ONCE,
+        }
+    }
+
+    /// The same pictures, downloaded at most `count` at a time (0 counts as 1, as any fan-out's workers).
+    #[must_use]
+    pub fn with_downloads_at_once(mut self, count: usize) -> Self {
+        self.downloads_at_once = count;
+        self
     }
 
     /// Downloads every picture `wanted` names without a local copy; returns how many were saved.
@@ -84,7 +103,7 @@ impl SavedPictures {
         let total = missing.len();
         let name = format!("{}-picture", self.kind);
         let plan = Plan {
-            workers: DOWNLOADS_AT_ONCE,
+            workers: self.downloads_at_once,
             name: &name,
             stop,
         };

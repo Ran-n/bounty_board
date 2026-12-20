@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:55:22.141484
-+ Revised: 	2026/12/15 16:22:10.018117
++ Revised: 	2026/12/20 01:11:17.211628
 */
 
 //! JSON as Python's `json` module reads and writes it, for the files and tokens the Python app made: `json.loads`
@@ -17,6 +17,7 @@ mod dump;
 mod repr;
 mod value;
 
+use bounty_board_core::python::repr::str_of;
 use decode::decode;
 pub(crate) use dump::{dumps, quoted};
 
@@ -71,7 +72,7 @@ impl Json {
 
     /// The value as Python's `str()` writes it (`None`, `True`, `5`, `1.5`, `inf`, `[1, 'a']`).
     pub(crate) fn python_str(&self) -> String {
-        repr::python_str(self)
+        str_of(self)
     }
 }
 

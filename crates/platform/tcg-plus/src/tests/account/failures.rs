@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.701662
-+ Revised: 	2026/12/16 04:26:14.617372
++ Revised: 	2026/12/20 01:12:06.472592
 */
 
 //! Answers that aren't what TCG+ sends, no answer at all, and the retries of reads (never of writes).
 
 use super::fake::{FakeApi, json_reply, ok, refused, too_slow};
 use super::{EVENT, TOKEN, account, account_on, is_layout};
-use crate::test_server::Reply;
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_entries::TcgPlusAccountApi;
+use bounty_board_http::testing::{Reply, direct, refused_url};
 use serde_json::json;
 use std::sync::PoisonError;
 
@@ -25,13 +25,8 @@ fn renewing(reply: Reply) -> Result<String, SourceError> {
 
 #[test]
 fn test_network_failure_is_a_source_error() {
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}/api", closed.local_addr().unwrap());
-    drop(closed);
-    let client = bounty_board_http::Client::new(&bounty_board_http::Route::Direct)
-        .unwrap()
-        .with_pause(|_| ());
-    let account = crate::TcgPlusAccounts::at(client, &address, super::english());
+    let address = refused_url("/api");
+    let account = crate::TcgPlusAccounts::at(direct(), &address, super::english());
     let error = account.renew(TOKEN).unwrap_err();
     // the kind of failure, then its words (Python's `ConnectError: …`, in the HTTP client's own names)
     assert!(

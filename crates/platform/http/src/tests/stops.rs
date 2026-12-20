@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.136689
-+ Revised: 	2026/12/15 12:07:53.136689
++ Revised: 	2026/12/20 01:11:41.337940
 */
 
 //! The stop at shutdown: waits end at once, and no read is tried again until the retries resume.
@@ -11,10 +11,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{
-    HANG, SHORT, client, logs,
-    server::{Reply, Server},
-};
+use super::{HANG, SHORT, client, logs};
+use crate::testing::{Reply, Server};
 use crate::{Request, Stopper};
 
 #[test]
@@ -40,7 +38,7 @@ fn regression_a_pause_ends_at_once_when_the_retries_are_stopped() {
 /// Stopping before the wait between tries: the read gives up with the last answer.
 #[test]
 fn regression_a_read_is_not_tried_again_once_the_retries_are_stopped() {
-    let server = Server::start(vec![Reply::status(503), Reply::status(200)]);
+    let server = Server::scripted(vec![Reply::status(503), Reply::status(200)]);
     let (client, pauses) = client();
     client.stopper().stop();
     assert_eq!(
@@ -50,12 +48,12 @@ fn regression_a_read_is_not_tried_again_once_the_retries_are_stopped() {
             .status(),
         503
     );
-    assert_eq!((server.count(), pauses.taken()), (1, vec![]));
+    assert_eq!((server.total(), pauses.taken()), (1, vec![]));
 }
 
 #[test]
 fn test_a_stop_during_the_wait_gives_up_with_the_last_response() {
-    let server = Server::start(vec![Reply::status(503), Reply::status(200)]);
+    let server = Server::scripted(vec![Reply::status(503), Reply::status(200)]);
     let (client, _) = client();
     let stopper = client.stopper().clone();
     let client = client.with_pause(move |_| stopper.stop());
@@ -66,18 +64,18 @@ fn test_a_stop_during_the_wait_gives_up_with_the_last_response() {
             .status(),
         503
     );
-    assert_eq!(server.count(), 1);
+    assert_eq!(server.total(), 1);
 }
 
 #[test]
 fn regression_stopped_retries_raise_the_last_error() {
-    let server = Server::start(vec![Reply::Hang(HANG), Reply::text(200, "ok")]);
+    let server = Server::scripted(vec![Reply::hang(HANG), Reply::new(200, "ok")]);
     let (client, _) = client();
     client.stopper().stop();
     let read = Request::get(server.url("/page?token=secret")).timeouts(SHORT);
     let (sent, log) = logs::logged(|| client.send(&read));
     let error = sent.unwrap_err();
-    assert_eq!(server.count(), 1);
+    assert_eq!(server.total(), 1);
     assert!(
         log.contains("shutting down") && !log.contains("secret"),
         "{log}"
@@ -87,18 +85,18 @@ fn regression_stopped_retries_raise_the_last_error() {
 
 #[test]
 fn test_a_stop_during_the_wait_after_an_error_raises_it() {
-    let server = Server::start(vec![Reply::Hang(HANG), Reply::text(200, "ok")]);
+    let server = Server::scripted(vec![Reply::hang(HANG), Reply::new(200, "ok")]);
     let (client, _) = client();
     let stopper = client.stopper().clone();
     let client = client.with_pause(move |_| stopper.stop());
     let read = Request::get(server.url("/")).timeouts(SHORT);
     assert!(client.send(&read).is_err());
-    assert_eq!(server.count(), 1);
+    assert_eq!(server.total(), 1);
 }
 
 #[test]
 fn test_retries_work_again_after_resume() {
-    let server = Server::start(vec![Reply::status(503), Reply::status(200)]);
+    let server = Server::scripted(vec![Reply::status(503), Reply::status(200)]);
     let (client, _) = client();
     client.stopper().stop();
     client.stopper().resume();
@@ -110,5 +108,5 @@ fn test_retries_work_again_after_resume() {
             .status(),
         200
     );
-    assert_eq!(server.count(), 2);
+    assert_eq!(server.total(), 2);
 }

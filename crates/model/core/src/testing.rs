@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:01.519049
-+ Revised: 	2026/12/15 12:57:01.519049
++ Revised: 	2026/12/20 13:05:18.114693
 */
 
 //! In-memory fakes of this crate's ports and the shared test values (`tests/fakes.py`'s part for the base), for
@@ -9,7 +9,7 @@
 
 use crate::clock::Clock;
 use crate::events::{EventPage, Regional};
-use crate::pictures::{PictureError, PictureFiles};
+use crate::pictures::{PictureError, PictureFiles, PictureReader};
 use crate::store::{DataCounts, RunLog, RunOutcome, RunRecord, StatsStore, StoreError};
 use jiff::{Span, Timestamp};
 use std::{
@@ -135,6 +135,34 @@ impl PictureFiles for FakePictureFiles {
     }
 }
 
+/// Pictures read from their addresses: each answers the bytes it was given, any other fails. What was asked is kept.
+#[derive(Debug, Default)]
+pub struct FakePictureReader {
+    pub pictures: Mutex<BTreeMap<String, Vec<u8>>>,
+    pub asked: Mutex<Vec<String>>,
+}
+
+impl FakePictureReader {
+    pub fn with(pictures: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
+        Self {
+            pictures: Mutex::new(pictures.into_iter().collect()),
+            asked: Mutex::default(),
+        }
+    }
+
+    pub fn asked(&self) -> Vec<String> {
+        locked(&self.asked).clone()
+    }
+}
+
+impl PictureReader for FakePictureReader {
+    fn read(&self, url: &str) -> Result<Vec<u8>, PictureError> {
+        locked(&self.asked).push(url.to_owned());
+        let picture = locked(&self.pictures).get(url).cloned();
+        picture.ok_or_else(|| PictureError(format!("{url}: HTTP 404")))
+    }
+}
+
 /// The run log in memory.
 #[derive(Debug, Default)]
 pub struct MemoryRunLog {
@@ -170,7 +198,8 @@ impl RunLog for MemoryRunLog {
     }
 
     fn last(&mut self) -> Result<Option<RunRecord>, StoreError> {
-        Ok(self.runs.values().next_back().cloned())
+        let finished = |run: &&RunRecord| run.finished_at.is_some();
+        Ok(self.runs.values().rev().find(finished).cloned())
     }
 
     fn last_successful(&mut self) -> Result<Option<RunRecord>, StoreError> {

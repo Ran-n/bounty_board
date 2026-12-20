@@ -1,20 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:17:40.499920
-+ Revised: 	2026/12/15 12:17:40.499920
++ Revised: 	2026/12/20 01:11:35.948344
 */
 
 //! Header names in any case, and answers read in the charset they declare (as httpx's `.text`).
 
-use super::{
-    client,
-    server::{Reply, Server},
-};
+use super::client;
+use crate::testing::{Reply, Server};
 use crate::{Reason, Request};
 
 #[test]
 fn unit_header_names_may_be_in_any_case() {
-    let server = Server::start(vec![Reply::status(200)]);
+    let server = Server::scripted(vec![Reply::status(200)]);
     let (client, _) = client();
     let read = Request::get(server.url("/v1")).header("X-Accept-Version", "v1");
     assert_eq!(client.send(&read).unwrap().status(), 200);
@@ -30,7 +28,7 @@ fn unit_header_names_may_be_in_any_case() {
 
 /// The text of a 200 answer whose `content-type` is `declared` and whose body is `body`.
 fn text_of(declared: &str, body: &[u8]) -> String {
-    let server = Server::start(vec![
+    let server = Server::scripted(vec![
         Reply::status(200)
             .header("content-type", declared)
             .body(body),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.251597
-+ Revised: 	2026/12/15 15:33:10.288319
++ Revised: 	2026/12/20 01:59:01.891083
 */
 
 //! `tests/adapters/tcg_plus/test_details.py`, its parser cases: one event's page and the master data's format
@@ -270,6 +270,32 @@ fn test_unreadable_change_log_entry_is_skipped_with_a_warning() {
         3,
         "{logs}"
     );
+}
+
+#[test]
+fn regression_an_unreadable_change_log_entry_is_named_in_pythons_words() {
+    let dated = |value: serde_json::Value| json!({"updated_at": "2026-10-01T10:00:00+00:00", "value": value});
+    for (entry, why) in [
+        (json!("x"), "string indices must be integers, not 'str'"),
+        (
+            json!([]),
+            "list indices must be integers or slices, not str",
+        ),
+        (json!(5), "'int' object is not subscriptable"),
+        (
+            dated(json!("x")),
+            "string indices must be integers, not 'str'",
+        ),
+        (
+            dated(json!({"a": 1})),
+            "string indices must be integers, not 'str'",
+        ),
+        (dated(json!(5)), "'int' object is not iterable"),
+        (dated(json!([5])), "'int' object is not subscriptable"),
+    ] {
+        let (_, logs) = logs_at(tracing::Level::WARN, || parsed(&with_log(json!([entry]))));
+        assert!(logs.contains(why), "{entry}: {logs}");
+    }
 }
 
 #[test]

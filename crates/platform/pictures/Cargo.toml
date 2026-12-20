@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:52.044817
-#+ Revised: 	2026/12/15 16:23:24.028564
+#+ Revised: 	2026/12/20 01:11:51.767484
 # ------------------------------------------------------------------------------
 
 [package]
@@ -18,14 +18,13 @@ repository.workspace = true
 bounty-board-core.workspace = true
 bounty-board-http.workspace = true
 blake3.workspace = true
-# PIL opens more formats than the workspace's five: these are the ones both read (AVIF, PCX, SGI and the rarer
-# ones PIL knows have no pure-Rust decoder here).
-image = { workspace = true, features = ["bmp", "tiff", "pnm", "qoi"] }
+image.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-http = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
 base64.workspace = true
 serde_json.workspace = true

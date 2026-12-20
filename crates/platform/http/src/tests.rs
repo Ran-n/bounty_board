@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.203908
-+ Revised: 	2026/12/15 19:25:15.652310
++ Revised: 	2026/12/20 01:11:35.410417
 */
 
 //! The client against a local server on 127.0.0.1 and fake proxies: no test reaches the network. The waits
@@ -18,12 +18,11 @@ mod privacy;
 mod proxy;
 mod redirects;
 mod retry;
-mod server;
 mod stops;
 mod streams;
+mod testing;
 
 use std::{
-    net::{SocketAddr, TcpListener},
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -63,9 +62,3 @@ fn client() -> (Client, Pauses) {
 const SHORT: Timeouts = Timeouts::all(Duration::from_millis(300));
 /// Longer than [`SHORT`] by far.
 const HANG: Duration = Duration::from_secs(3);
-
-/// An address on 127.0.0.1 that nothing listens on (until a test binds it again).
-fn refused_address() -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
-    listener.local_addr().expect("its address")
-}

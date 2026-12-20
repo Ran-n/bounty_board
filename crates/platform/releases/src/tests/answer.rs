@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.177945
-+ Revised: 	2026/12/15 20:49:51.177945
++ Revised: 	2026/12/20 01:59:01.588394
 */
 
 //! Reading a forge's answer as the Python app read it: values written as Python's `str()` writes them, and the
 //! type names its errors give.
 
-use crate::answer::{field, items, kind, text};
+use crate::answer::{field, items, json as read};
+use bounty_board_core::python::json::python_str;
 use serde_json::{Value, json};
 
 #[test]
@@ -21,23 +22,7 @@ fn unit_values_are_written_as_python_writes_them() {
         (json!(1.5), "1.5"),
     ];
     for (value, written) in cases {
-        assert_eq!(text(&value), written, "{value}");
-    }
-}
-
-#[test]
-fn unit_json_values_have_pythons_type_names() {
-    let cases = [
-        (Value::Null, "NoneType"),
-        (json!(true), "bool"),
-        (json!(1.5), "float"),
-        (json!(2), "int"),
-        (json!("x"), "str"),
-        (json!([]), "list"),
-        (json!({}), "dict"),
-    ];
-    for (value, name) in cases {
-        assert_eq!(kind(&value), name, "{value}");
+        assert_eq!(python_str(&value), written, "{value}");
     }
 }
 
@@ -53,6 +38,37 @@ fn unit_a_field_of_what_isnt_a_mapping_is_pythons_type_error() {
     assert_eq!(
         field(&json!(true), "a").unwrap_err(),
         "TypeError: 'bool' object is not subscriptable"
+    );
+    assert_eq!(
+        field(&json!("hello"), "a").unwrap_err(),
+        "TypeError: string indices must be integers, not 'str'"
+    );
+}
+
+/// `serde_json`'s words and type names stood here, not Python's.
+#[test]
+fn regression_an_answer_that_isnt_json_is_refused_in_pythons_words() {
+    for (body, words) in [
+        (
+            b"<html>".as_slice(),
+            "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+        ),
+        (
+            b"{\"tag_name\": }",
+            "JSONDecodeError: Expecting value: line 1 column 14 (char 13)",
+        ),
+        (
+            b"\"\xff\"",
+            "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte",
+        ),
+    ] {
+        assert_eq!(read(body), Err(words.to_owned()));
+    }
+    let nan = read(b"NaN").expect("Python reads it");
+    assert_eq!(python_str(&nan), "nan");
+    assert_eq!(
+        items(Some(&nan)).unwrap_err(),
+        "TypeError: 'float' object is not iterable"
     );
 }
 

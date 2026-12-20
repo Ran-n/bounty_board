@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/15 12:17:41.105140
++ Revised: 	2026/12/20 14:36:28.214347
 -->
 
 # Development
@@ -24,7 +24,7 @@ decision; [`docs/design-decisions.md`](design-decisions.md): where it departs fr
 app stays beside it until 1.0 ships: the goldens, the ported-test report and the bridge test read it.
 
 ```powershell
-cargo run                                   # the window (BOUNTY_BOARD_HOME as for the Python app)
+cargo run -p bounty-board --features test-driver -- --test-driver   # the window on demo data, see "Seeing the window"
 cargo fmt --all
 cargo clippy --locked --workspace --all-targets -- -D warnings   # the clean-code limits (clippy.toml)
 cargo test --locked --workspace             # unit, golden, desktop and rendered tests
@@ -51,13 +51,22 @@ uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md
   golden is out of date.
 - **Ported tests.** A Python test counts as ported when a Rust test has its name, `test_` taken off, after a type
   prefix (`test_`, `unit_`, `regression_`, `lifecycle_`, `entry_point_`, `property_`, `rendered_`, `golden_`).
-  One with no Rust counterpart goes in `scripts/rust_port_exempt.txt` with its reason.
-- **Desktop and rendered tests** (`crates/app/bounty-board/tests/desktop`) start the real executable with
-  `--test-driver` on a scratch data folder: the window is cloaked (`BOUNTY_BOARD_SHOW_TEST_WINDOW=1` shows it),
-  found by its process, captured with `PrintWindow` and closed by each way out. Baselines are kept per display
-  scale (`…@96dpi.png`); a missing one is written and the test fails until it has been looked at.
-  `BOUNTY_BOARD_UPDATE_BASELINES=1` rewrites them all; review each before keeping it. A capture that differs is
-  saved beside its baseline as `*.actual.png` (ignored by git).
+  One with no Rust counterpart goes in `scripts/rust_port_exempt/<batch>.txt` (or `rust_port_exempt.txt`, for no batch) with its reason.
+- **Desktop and rendered tests** start a real window in a process of its own, cloaked, and drive it without the mouse,
+  the keyboard or the focus: see [A rendered test](#a-rendered-test). Those of the whole app
+  (`crates/app/bounty-board/tests/desktop`, a folder for each tab, baselines in `tests/baselines/<tab>/`) run on the demo
+  world of `crates/app/bounty-board/src/demo.rs`.
+- **Features for tests only**: `test-support` (a model crate's fakes), `test-driver` (the window's half of the UI tests,
+  and in the app the demo world) and `test-harness` (the tests' half). A crate turns them on in its dev-dependencies,
+  `test-driver` through one on itself; a build for the user has none. Check both: `cargo clippy` covers the tests'
+  build, `cargo clippy -p bounty-board` the user's.
+- **Seeing the window**: until phase 4 a plain `cargo run` is refused, since there are no real adapters yet. The demo
+  world, on a folder that is not yours, until its input closes (Ctrl+C):
+
+  ```powershell
+  $env:BOUNTY_BOARD_HOME = "$env:PUBLIC\bounty-board-tests\look"; $env:BOUNTY_BOARD_SHOW_TEST_WINDOW = "1"
+  cargo run -p bounty-board --features test-driver -- --test-driver
+  ```
 - **Logs** are the Python app's: the same folder, file names, rotation and line format, and `LOG_LEVEL`.
 - **A development build is a console program** (the log shows in the terminal, Ctrl+C quits through the
   shutdown steps); a release build has no console. The desktop tests start it with `CREATE_NO_WINDOW`.
@@ -65,6 +74,84 @@ uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md
   since the app logs its data folder; the helper refuses a path that names the user.
 - **CI**: `.github/workflows/rust.yml` (Windows: format, lint, every test, the coverage gate, the goldens) and
   the `rust` job in `.gitlab-ci.yml` (Linux: format, and the crates that need no window). No Codeberg CI.
+
+### A rendered test
+
+A window under test is either **a page** (one view of a crate on made-up services, served by the crate's own test binary)
+or **the app** on its demo world. Test a tab on pages of its own; in the whole app only what needs more than one tab, the
+header, a restart or the tray. The rules are in [`rust-port-map.md`](rust-port-map.md), "The UI tests"; this is one test
+from start to end, for a Products tab whose chips filter its tiles.
+
+**1. The view names what a test touches and says what it shows.** `.located(name)` is the last call on an element; the
+shared controls do it with their ID. `Inspect` tells what a person would see, never how it is drawn, and nothing of the PC.
+
+```rust
+// crates/ui/products/src/lib.rs
+div().child(tile).located(format!("product-{id}"))
+
+#[cfg(feature = "test-driver")]
+impl Inspect for ProductsTab {
+    fn inspect(&self, _: &Window, _: &App) -> Value {
+        json!({"shown": self.shown().len(), "category": self.category})
+    }
+}
+```
+
+**2. The test binary serves the page**, in an ignored test the others start by its full path:
+
+```rust
+// crates/ui/products/tests/products/filtering.rs
+#[test]
+#[ignore = "the window the other tests start"]
+fn page() {
+    driver::serve("filtering::page", |window, cx| ProductsTab::new(demo_services(), window, cx));
+}
+```
+
+**3. A test drives it**, by name, and waits for what it did, never for a time:
+
+```rust
+#[test]
+fn rendered_a_category_chip_narrows_the_tiles() {
+    let app = App::page("filtering::page");
+    app.click("category-decks");
+    let state = app.wait_for("the decks alone", |state| state.page()["shown"] == 1);
+    assert!(state.visible("product-1").is_none());
+    app.look("gruvbox", Appearance::Light, "es");
+    app.resize(760.0, 820.0);
+    app.assert_looks(env!("CARGO_MANIFEST_DIR"), "decks_narrow_spanish");
+    app.close();
+}
+```
+
+**4. The first run fails** and writes `decks_narrow_spanish` (its name ends in the scale, 96 dpi) to the
+crate's `tests/baselines`. Open it and look as a user would: cut or overlapping words, uneven gaps, colours that can't be read. Fix the view before keeping it. Later a
+capture that differs is saved beside it as `….actual.png` (ignored by git); `BOUNTY_BOARD_UPDATE_BASELINES=1` rewrites
+them all, each to be looked at again. Take each look dark and light, at 1180 and at 760 wide, and in Spanish at 760. A
+baseline passes with up to 60 pixels changed, which one digit of small text is not over: assert the words on the state.
+
+What a test can ask of `App`:
+
+| To | Call |
+|---|---|
+| show a tab, a theme, a look, a language, a width | `show(Show { tab: Some("map"), ..Show::default() })` on the app; `look` and `resize` on a page |
+| click, hover, drag | `click(name)`, `click_at`, `double_click(point)`, `right_click(name)`, `hover(name)`, `drag(from, to)` |
+| type, press a key, a shortcut | `type_text(text)` (into a focused field), `press(Key::Right)`, `shortcut("ctrl-a")` |
+| maximize, minimize, go back to the normal place | `maximize()`, `minimize()`, `restore()` |
+| scroll | `wheel(name, Notches::Down(3))` |
+| know what is shown | `state()`, `wait_for(what, \|state\| …)`: `page()`, `visible(name)`, `messages()`, `links()` |
+| compare the look | `assert_looks(env!("CARGO_MANIFEST_DIR"), "events/list_dark")` |
+| quit | `close()`, `post_close()` and `exit()`; `close_and_keep()` then `App::start_in` for a restart |
+
+Every answer is checked: a command the window refuses fails the test, and so does a state that holds this PC's user name or
+profile folder.
+
+**In the whole app**, start it with `on_tab("products")` (`crates/app/bounty-board/tests/desktop.rs`) in the tab's folder,
+`tests/desktop/products/`. The clock stands at 2026-10-04 10:00 UTC; there are four tournaments, four store events, three
+products, two players (Ana is signed in to TCG+) and six alerts. What is asked of the world outside is in
+`outside.jsonl`: `bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
+`app().environment(TWISTS_ENV, "new-version")`. A new kind of world is a new `Twist`, and new data goes in
+`src/demo/data.rs`: every name invented, every address `.test`.
 
 ## Backlog
 
@@ -180,9 +267,11 @@ None of these change the app; they only steer its test harness.
 | Variable | Read by | What it does |
 |---|---|---|
 | `BOUNTY_BOARD_LICENCE_TEST_KEY` | `tests/adapters/test_live_clavren.py` | a test licence's key for the two live licence tests (skipped without it) |
-| `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
+| `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py`, `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
 | `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
 | `BOUNTY_BOARD_TEST_UNLICENSED`, `BOUNTY_BOARD_TEST_LANGUAGE`, `BOUNTY_BOARD_TEST_QUESTIONNAIRE`, `BOUNTY_BOARD_TEST_CLASH`, `BOUNTY_BOARD_TEST_UPDATE`, `BOUNTY_BOARD_TEST_INSTALL` | `tests/desktop/world.py` | set by the desktop tests themselves to start their offline world in a given state |
+| `BOUNTY_BOARD_SHOW_TEST_WINDOW` | the Rust UI tests (`ui/shared`, `driver/cloak.rs`) | `1` shows the windows under test, which are cloaked |
+| `BOUNTY_BOARD_TEST_WORLD` | `crates/app/bounty-board/src/demo.rs` | set by the Rust desktop tests themselves: the demo world's twists (`unlicensed`, `new-version`) |
 
 ## Database migrations
 

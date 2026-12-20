@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:06.934657
-+ Revised: 	2026/12/15 15:07:06.934657
++ Revised: 	2026/12/20 01:12:09.863168
 */
 
 //! `tests/adapters/tcg_plus/test_details.py`, its reading cases: one event's page and the master data from a
@@ -9,9 +9,9 @@
 
 use super::{client, fixture};
 use crate::details::{MASTER_RETRY, Monotonic, TcgPlusEventDetails};
-use crate::test_server::{Reply, Seen, Server};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::{Reply, Seen, Server};
 use bounty_board_stores::StoreEventDetailSource;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};

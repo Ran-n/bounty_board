@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.825110
-+ Revised: 	2026/12/20 00:11:08.783676
++ Revised: 	2026/12/20 11:52:10.850020
 */
 
 //! Background worker: checks the site every N hours (sooner after a failure, and at start-up when an upgrade left
@@ -222,6 +222,13 @@ where
     pub fn resume(self: &Arc<Self>) {
         self.wake.set();
         self.start_lookups();
+    }
+
+    /// A check asked for by hand: shown as running at once, not when the worker wakes. Said before the worker is
+    /// asked, so a check that ends at once has the last word.
+    pub fn check_now(&self) {
+        self.state().checking.all = true;
+        self.trigger_check();
     }
 
     pub fn trigger_check(&self) {

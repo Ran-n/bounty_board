@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:16.769695
-+ Revised: 	2026/12/19 23:14:37.077377
++ Revised: 	2026/12/20 01:59:01.767915
 */
 
 //! The schema and its migrations as a whole: a new database, a migrated one opened again, one behind, one a newer
@@ -249,6 +249,25 @@ fn regression_a_failed_migrations_table_changes_are_rolled_back_too() {
     });
     assert!(matches!(outcome, Err(OpenError::BrokenReferences { .. })));
     assert!(!tables(&connection).contains("scratch"));
+}
+
+#[test]
+fn regression_a_table_named_with_an_apostrophe_is_quoted_as_python_quotes_it() {
+    let scratch = Scratch::new();
+    let mut connection = scratch.raw();
+    let (outcome, logged) = logs_at(Level::ERROR, || {
+        in_migration(&mut connection, &|work| {
+            work.execute_batch(
+                r#"CREATE TABLE "it's" (id INTEGER PRIMARY KEY, up INTEGER REFERENCES "it's" (id));
+                   INSERT INTO "it's" VALUES (1, 99);"#,
+            )
+        })
+    });
+    assert!(matches!(outcome, Err(OpenError::BrokenReferences { .. })));
+    assert!(
+        logged.contains(r#"1 broken reference(s) in ["it's"]"#),
+        "{logged}"
+    );
 }
 
 #[test]

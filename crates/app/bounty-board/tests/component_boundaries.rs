@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.279838
-+ Revised: 	2026/12/15 12:17:40.642708
++ Revised: 	2026/12/20 01:41:13.531685
 */
 
 //! The tree is the approved skeleton (docs/design-decisions.md, "Crates in group folders" and "Dependency
@@ -22,6 +22,21 @@ mod caught;
 mod rules;
 
 use rules::{Crate, dependencies, layout_violations, shell_gaps, violations};
+
+/// The crates of the window: the base, the shell, the eight tabs and the licence screen.
+const WINDOW: [&str; 11] = [
+    "alerts",
+    "events",
+    "licence",
+    "map",
+    "players",
+    "products",
+    "settings",
+    "shared",
+    "stores",
+    "tournaments",
+    "workspace",
+];
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -113,8 +128,19 @@ fn unit_domain_has_no_io_or_framework_imports() {
 
 #[test]
 fn unit_only_the_shell_knows_every_part_of_the_window() {
-    let gaps = shell_gaps(&crates());
+    let crates = crates();
+    let gaps = shell_gaps(&crates);
     assert!(gaps.is_empty(), "{gaps:#?}");
+    let mut window: Vec<&str> = crates
+        .iter()
+        .filter(|krate| krate.group == "ui")
+        .map(|krate| krate.folder.as_str())
+        .collect();
+    window.sort_unstable();
+    assert_eq!(
+        window, WINDOW,
+        "docs/rust-port-map.md, \"Phase 3: the window\""
+    );
 }
 
 #[test]

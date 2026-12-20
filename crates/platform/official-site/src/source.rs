@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:16.922546
-+ Revised: 	2026/12/15 18:57:23.159570
++ Revised: 	2026/12/20 01:11:46.890582
 */
 
 //! `EventSource` and `ProductSource` for the official English site: pages downloaded with the app's HTTP client,
@@ -13,10 +13,10 @@ use crate::parser::{
 };
 use crate::product_page::parse_product_page;
 use crate::products::{PRODUCTS_URL, page_count, page_url, parse_products};
-use crate::python_json::texts_repr;
 use bounty_board_core::events::EventPage;
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::fan_out::{Outcomes, Plan, fan_out};
+use bounty_board_core::python::repr::texts_repr;
 use bounty_board_events::ports::{EventSource, RegionalsPage};
 use bounty_board_http::Client;
 use bounty_board_products::{Product, ProductDetails, ProductSource};

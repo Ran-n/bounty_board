@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.277304
-+ Revised: 	2026/12/16 03:56:14.093059
++ Revised: 	2026/12/20 01:59:02.009563
 */
 
 //! [`SignInWindow`] as a window of the app's own (the Python `AppSignInWindow`): the TCG+ site in a frameless
@@ -29,6 +29,7 @@ use crate::process::{
     Listen, MAX_MESSAGE, Outcome, Shared, Spawner, SystemSpawner, WindowLog, end, file_name,
     listen, locked, reader, start,
 };
+use bounty_board_core::python::{repr::str_of, values::truthy};
 use bounty_board_core::stop::StopSignal;
 use bounty_board_entries::{Area, SignInWindow, SignInWindowError};
 use serde_json::{Value, json};
@@ -203,36 +204,16 @@ impl AppSignInWindow {
         if let Some(error) = message.get("error").filter(|e| truthy(e)) {
             return Err(SignInWindowError(format!(
                 "the TCG+ window failed: {}",
-                text_of(error)
+                str_of(error)
             )));
         }
         let token = message
             .get("token")
             .filter(|t| truthy(t))
-            .map(text_of)
+            .map(str_of)
             .unwrap_or_default();
         let token = bounty_board_core::text::strip(&token);
         Ok((!token.is_empty()).then(|| token.to_owned()))
-    }
-}
-
-/// Python's truth of a JSON value.
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
-}
-
-/// Python's `str()` of a JSON value.
-pub(crate) fn text_of(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
     }
 }
 

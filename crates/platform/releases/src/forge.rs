@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.049190
-+ Revised: 	2026/12/16 00:48:14.065316
++ Revised: 	2026/12/20 01:59:01.559651
 */
 
 //! The two forges' latest-release feeds: GitHub's `/releases/latest` (which leaves out drafts and pre-releases)
@@ -9,8 +9,11 @@
 //! requests without a User-Agent and allows 60 unauthenticated calls an hour per address, far more than one check
 //! a day. A request carries only the address, `Accept` and the app's name and version: nothing about the user.
 
-use crate::answer::{Answer, Unreadable, field, items, json, text, version};
-use bounty_board_core::SourceError;
+use crate::answer::{Answer, Unreadable, field, items, json, version};
+use bounty_board_core::{
+    SourceError,
+    python::{json::python_str, values::Unreadable as Refused},
+};
 use bounty_board_http::{Client, Request, Response, Timeouts, VERSION, safe_url};
 use bounty_board_update::{Release, ReleaseFeed};
 use serde_json::Value;
@@ -140,7 +143,7 @@ impl ReleaseFeed for ForgeFeed {
 /// GitHub's answer: `tag_name`, `html_url`, and `assets[]` of `name` and `browser_download_url`.
 pub fn parse_github(value: &Value) -> Result<Answer, Unreadable> {
     let version = version(field(value, "tag_name")?)?;
-    let page = text(field(value, "html_url")?);
+    let page = python_str(field(value, "html_url")?);
     let listed = items(value.get("assets"))?;
     let assets = assets(&listed, &["browser_download_url"])?;
     Ok(Answer {
@@ -154,7 +157,7 @@ pub fn parse_github(value: &Value) -> Result<Answer, Unreadable> {
 /// `url`).
 pub fn parse_gitlab(value: &Value) -> Result<Answer, Unreadable> {
     let version = version(field(value, "tag_name")?)?;
-    let page = text(field(field(value, "_links")?, "self")?);
+    let page = python_str(field(field(value, "_links")?, "self")?);
     let listed = items(Some(field(field(value, "assets")?, "links")?))?;
     let assets = assets(&listed, &["direct_asset_url", "url"])?;
     Ok(Answer {
@@ -171,12 +174,12 @@ fn assets(listed: &[&Value], urls: &[&str]) -> Result<Vec<(String, String)>, Unr
         .iter()
         .filter(|asset| asset.is_object())
         .map(|asset| {
-            let name = text(field(asset, "name")?);
+            let name = python_str(field(asset, "name")?);
             let url = urls
                 .iter()
                 .find_map(|url| field(asset, url).ok())
-                .ok_or_else(|| format!("KeyError: '{}'", urls[0]))?;
-            Ok((name, text(url)))
+                .ok_or_else(|| Refused::key(urls[0]).name_and_text())?;
+            Ok((name, python_str(url)))
         })
         .collect()
 }

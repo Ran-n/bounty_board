@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:37:53.390767
-+ Revised: 	2026/12/15 15:38:08.335046
++ Revised: 	2026/12/20 01:12:09.027487
 */
 
 //! Numbers and instants past what an `i64` and jiff hold (`values`): a quantity is read as the nearest `i64`, an
@@ -11,8 +11,9 @@
 use crate::isoformat::from_iso_format;
 use crate::page::parse_format_names;
 use crate::parser::parse_event;
-use crate::values::{LAST_INSTANT, Unreadable, clamped_int, moment, python_int};
+use crate::values::{LAST_INSTANT, clamped_int, moment};
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_core::python::values::{Unreadable, python_int};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::json;

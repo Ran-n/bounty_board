@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.306486
-+ Revised: 	2026/12/15 20:49:51.306486
++ Revised: 	2026/12/20 01:11:57.278749
 */
 
 //! `HttpDownloader`'s proof: a release's `.b3` read first, its `.minisig` checked against the release keys
@@ -10,13 +10,11 @@
 
 use super::{
     client,
-    release_world::{
-        B3, BUILD, SIG, World, checksum, nothing_but, offline, program, signed, signed_with,
-    },
-    server::Reply,
+    release_world::{B3, BUILD, SIG, World, checksum, nothing_but, program, signed, signed_with},
 };
 use crate::files::HttpDownloader;
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::{Reply, refused_url};
 use bounty_board_update::{
     UpdateProblem,
     download::MAX_SMALL_BYTES,
@@ -101,7 +99,7 @@ fn test_an_empty_or_huge_checksum_file_is_damaged() {
             "{text:.10?}: {error}"
         );
         assert!(
-            !world.build_asked() && world.server.asked(SIG) == 0,
+            !world.build_asked() && world.server.count(SIG) == 0,
             "{text:.10?}"
         );
     }
@@ -246,7 +244,7 @@ fn test_an_offline_signature_is_unreachable() {
     let world = World::new();
     world.serve(&program());
     let mut release = world.release();
-    release.signature_url = Some(offline(SIG));
+    release.signature_url = Some(refused_url(SIG));
     let error = world.fetch_release(&release).unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Unreachable, "{error}");
     assert!(!world.build_asked());
@@ -257,8 +255,8 @@ fn test_a_signed_release_downloads_and_unpacks() {
     let world = World::new();
     world.serve(&program());
     assert_eq!(std::fs::read(world.fetch().unwrap()).unwrap(), program());
-    assert_eq!(world.server.asked(BUILD), 1);
-    assert_eq!(world.server.asked(B3), 1);
+    assert_eq!(world.server.count(BUILD), 1);
+    assert_eq!(world.server.count(B3), 1);
 }
 
 #[test]

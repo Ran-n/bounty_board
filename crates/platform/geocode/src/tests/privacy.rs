@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:08.079431
-+ Revised: 	2026/12/15 16:19:27.670988
++ Revised: 	2026/12/20 01:11:34.732892
 */
 
 //! `tests/adapters/test_nominatim_privacy.py`: the place the geocoder is asked about can be the user's home, so it
@@ -10,11 +10,9 @@
 use super::{PATH, geocoder};
 use crate::NominatimGeocoder;
 use bounty_board_core::log_capture::logs_at;
-use bounty_board_http::Route;
+use bounty_board_http::testing::{Reply, direct, refused_url};
 use bounty_board_stores::Geocoder;
-use bounty_board_tcg_plus::test_server::Reply;
 use serde_json::json;
-use std::net::TcpListener;
 use std::time::Duration;
 
 const HOME: &str = "Rúa Secreta 12, Vigo, Spain";
@@ -76,14 +74,8 @@ fn test_an_unreadable_answer_is_logged_without_the_place() {
 
 #[test]
 fn test_a_network_failure_is_a_geocode_error_without_the_place() {
-    // a port nothing listens on any more: every connection to it is refused
-    let refused = TcpListener::bind("127.0.0.1:0")
-        .expect("a free port")
-        .local_addr()
-        .expect("its address");
-    let geocoder = NominatimGeocoder::new(&Route::Direct)
-        .expect("a direct client")
-        .at(&format!("http://{refused}{PATH}"))
+    let geocoder = NominatimGeocoder::new(direct())
+        .at(&refused_url(PATH))
         .with_min_interval(Duration::ZERO);
     let (failed, logs) = logs_at(tracing::Level::DEBUG, || geocoder.locate(HOME));
     let error = failed.expect_err("nothing listens");

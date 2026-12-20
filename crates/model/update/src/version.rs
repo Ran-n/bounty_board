@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.646219
-+ Revised: 	2026/12/16 00:37:09.366602
++ Revised: 	2026/12/20 01:11:33.055670
 */
 
 //! A release's version number, compared as numbers (`0.10.0` is newer than `0.9.0`): `v1.2.3` or `1.2.3` and
 //! nothing before or after (no `-rc1`), as the Python app's `domain/updates.py` reads them.
 
-use crate::python_text::quoted;
+use bounty_board_core::python::repr::quoted;
 use bounty_board_core::text::strip;
 use std::{cmp::Ordering, fmt};
 

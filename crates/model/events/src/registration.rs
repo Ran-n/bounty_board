@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:04.702806
-+ Revised: 	2026/12/15 15:19:04.702806
++ Revised: 	2026/12/20 01:11:16.429022
 */
 
 //! Registration-opening notes on Regionals pages.
@@ -10,6 +10,7 @@
 //! inferred as the latest year that still puts the opening on or before the event itself.
 
 use bounty_board_core::dates::{DAY_PATTERN, MONTH_PATTERN, calendar_date, month_number};
+use bounty_board_core::python::numbers::parse_int;
 use bounty_board_core::text;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
@@ -167,14 +168,14 @@ fn first_month(pattern: &Regex, text: &str, groups: (usize, usize)) -> Option<Fo
             start: whole.start(),
             end: whole.end(),
             month,
-            day: text::parse_int(found.get(groups.0)?.as_str())?,
+            day: parse_int(found.get(groups.0)?.as_str())?,
             year: number(&found, 3),
         })
     })
 }
 
 fn number(found: &Captures<'_>, group: usize) -> Option<i64> {
-    found.get(group).and_then(|m| text::parse_int(m.as_str()))
+    found.get(group).and_then(|m| parse_int(m.as_str()))
 }
 
 /// The first time of day the text names ("9AM", "18:30", "9:30 PM"); a bare number isn't one, nor is "25:61".

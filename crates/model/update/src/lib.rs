@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.465631
-+ Revised: 	2026/12/16 00:37:09.395402
++ Revised: 	2026/12/20 01:11:30.854520
 */
 
 //! Signed self-updates (`domain/updates.py`, `application/updates.py`, `application/ports/updates.py`, and the
@@ -18,7 +18,6 @@ pub mod feeds;
 pub mod install;
 pub mod names;
 pub mod ports;
-pub mod python_text;
 pub mod release;
 pub mod signature;
 pub mod version;

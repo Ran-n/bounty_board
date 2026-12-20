@@ -1,32 +1,32 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:34.686917
-+ Revised: 	2026/12/15 19:35:34.686917
++ Revised: 	2026/12/20 01:11:42.688594
 */
 
-//! The map tiles' tests, against a local tile server on 127.0.0.1 (`server`): addresses (`addresses`),
+//! The map tiles' tests, against a local tile server on 127.0.0.1: addresses (`addresses`),
 //! fetching and decoding (`fetch`), and the disk cache (`cache`).
 
 mod addresses;
 mod cache;
 mod fetch;
-mod server;
 
 use crate::EsriTiles;
-use bounty_board_http::{Client, Route};
+use bounty_board_http::testing::{Server, direct};
 use bounty_board_map::{Shade, TileKey, TileLayer};
 use std::io::Cursor;
 
-/// A client that goes straight to the local server and never waits between tries.
-fn client() -> Client {
-    Client::new(&Route::Direct)
-        .expect("a direct client")
-        .with_pause(|_| {})
+/// Where Esri's services are on a server.
+const CANVAS: &str = "/ArcGIS/rest/services/Canvas";
+
+/// The address the services are at on `server`.
+fn base(server: &Server) -> String {
+    server.url(CANVAS)
 }
 
 /// Tiles from `base`, kept in `dir`.
 fn tiles(base: &str, dir: &std::path::Path) -> EsriTiles {
-    EsriTiles::new(dir, client()).with_base(base)
+    EsriTiles::new(dir, direct()).with_base(base)
 }
 
 /// A light base tile.

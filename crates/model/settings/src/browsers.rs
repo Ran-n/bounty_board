@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:03.284981
-+ Revised: 	2026/12/15 12:57:03.284981
++ Revised: 	2026/12/20 02:48:22.473826
 */
 
 //! Use case: which browser opens the app's links. Empty in the settings means the Windows default browser; a saved
@@ -10,7 +10,7 @@
 
 use crate::ports::{BrowserCatalog, BrowserLaunchError, InstalledBrowser};
 use crate::repository::{SettingsLocked, SettingsRepository};
-use bounty_board_core::text;
+use bounty_board_core::{text, web_links::link_origin};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -77,7 +77,8 @@ impl Browsers {
             return Ok(false);
         };
         self.catalog.launch(&browser, url)?;
-        tracing::debug!(target: TARGET, "opened {url} in {}", browser.name);
+        // The host alone: a map link carries an address.
+        tracing::debug!(target: TARGET, "opened a link on {} in {}", link_origin(url), browser.name);
         Ok(true)
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.243275
-+ Revised: 	2026/12/16 00:48:14.129713
++ Revised: 	2026/12/20 01:11:57.171180
 */
 
 //! `HttpDownloader`: a release's checksum and signature first, then the build, streamed, checked against both
@@ -10,11 +10,11 @@
 
 use super::{
     client, client_pausing,
-    release_world::{B3, BUILD, SIG, World, checksum, nothing_but, offline, program, signed},
-    server::Reply,
+    release_world::{B3, BUILD, SIG, World, checksum, nothing_but, program, signed},
 };
 use crate::files::HttpDownloader;
 use bounty_board_core::{StopSignal, log_capture::logs_at};
+use bounty_board_http::testing::{Reply, refused_url};
 use bounty_board_update::{
     UpdateProblem,
     download::{CHUNK, PREFIX},
@@ -64,7 +64,11 @@ fn test_without_a_length_progress_has_no_total() {
     let world = World::new();
     let content = program();
     let b3 = checksum(&content);
-    world.serve_files(&b3, &signed(&b3, &content), Reply::Chunked(content.clone()));
+    world.serve_files(
+        &b3,
+        &signed(&b3, &content),
+        Reply::ok(content.clone()).chunked(),
+    );
     let mut seen = Vec::new();
     world
         .fetch_watching(
@@ -107,10 +111,7 @@ fn test_a_download_cut_short_is_refused() {
     let world = World::new();
     let content = program();
     let b3 = checksum(&content);
-    let cut = Reply::CutShort {
-        declared: content.len() + 10,
-        body: content.clone(),
-    };
+    let cut = Reply::ok(&content).declaring(content.len() + 10);
     world.serve_files(&b3, &signed(&b3, &content), cut);
     let error = world.fetch().unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Unreachable, "{error}");
@@ -157,7 +158,7 @@ fn test_a_missing_file_is_unreachable() {
 fn test_being_offline_is_unreachable() {
     let world = World::new();
     let mut release = world.release();
-    release.checksum_url = Some(offline(B3));
+    release.checksum_url = Some(refused_url(B3));
     let error = world.fetch_release(&release).unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Unreachable, "{error}");
 }
@@ -363,7 +364,7 @@ fn test_a_download_bigger_than_any_release_is_stopped_and_removed() {
     let limit = CHUNK as u64 * 2;
     let mut content = b"MZ".to_vec();
     content.resize(CHUNK * 4, 7);
-    for build in [Reply::ok(&content), Reply::Chunked(content.clone())] {
+    for build in [Reply::ok(&content), Reply::ok(content.clone()).chunked()] {
         let downloader = HttpDownloader::new(client(), vec![test_keys().1])
             .with_limits(limit, Duration::from_secs(60));
         let world = World::with(downloader);
@@ -421,10 +422,7 @@ fn test_an_encoding_the_client_does_not_undo_has_no_total_and_is_no_program() {
 fn unit_a_checksum_cut_short_is_refused_before_the_build() {
     let world = World::new();
     world.serve(&program());
-    let cut = Reply::CutShort {
-        declared: 200,
-        body: b"ab".to_vec(),
-    };
+    let cut = Reply::ok(b"ab").declaring(200);
     world.server.route(B3, vec![cut]);
     let error = world.fetch().unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Unreachable, "{error}");

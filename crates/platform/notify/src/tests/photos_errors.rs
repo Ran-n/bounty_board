@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.501096
-+ Revised: 	2026/12/16 01:05:20.160309
++ Revised: 	2026/12/20 01:11:44.049770
 */
 
 //! `test_photos_errors.py`: the error that reaches the screen is translated and carries no address.
 
 use super::photos::{SavedAt, URL, as_saved, folders, webp};
-use super::server::{Server, direct};
 use crate::photos::{BAD_ADDRESS, PhotoSource, SavedPhotos, plain};
 use bounty_board_alerts::NotifyError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::pictures::PictureFiles;
+use bounty_board_http::testing::{Reply, Server, direct};
 use bounty_board_i18n::t;
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ fn ours(logged: &str) -> Vec<&str> {
 #[test]
 fn regression_the_error_shown_to_the_user_has_no_url_or_exception_text() {
     // NotifyError carried 'picture <url>: <exception>' and the Alerts tab showed it as it was.
-    let server = Server::start(|_| (404, Vec::new()));
+    let server = Server::start(|_| Reply::new(404, Vec::new()));
     let dir = tempfile::tempdir().unwrap();
     let client = server.proxied();
     let photos = SavedPhotos::new(as_saved(&folders(dir.path(), &client)), client);
@@ -52,7 +52,7 @@ fn regression_the_error_shown_to_the_user_has_no_url_or_exception_text() {
 
 #[test]
 fn regression_an_unreadable_saved_copy_is_a_translated_error() {
-    let server = Server::start(|_| (200, webp((4, 4), [1, 2, 3, 255])));
+    let server = Server::start(|_| Reply::new(200, webp((4, 4), [1, 2, 3, 255])));
     let dir = tempfile::tempdir().unwrap();
     let client = server.proxied();
     let folder = Arc::new(bounty_board_pictures::HttpPictureFiles::new(

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:55:22.244979
-+ Revised: 	2026/12/15 15:55:22.244979
++ Revised: 	2026/12/20 01:11:17.740804
 */
 
-//! Values written as `json.dumps(value, separators=(",", ":"))` writes them (`ensure_ascii`), and Python's
-//! `repr` of a float.
+//! Values written as `json.dumps(value, separators=(",", ":"))` writes them (`ensure_ascii`).
 
 use super::Json;
+use bounty_board_core::python::repr::float_json;
 use std::fmt::Write;
 
 /// `value` as `json.dumps(value, separators=(",", ":"))` writes it.
@@ -71,49 +71,4 @@ pub(super) fn quoted_units(units: &[u16]) -> String {
     }
     out.push('"');
     out
-}
-
-/// A float as `json.dumps` writes it: Python's `repr`, `NaN`, `Infinity` and `-Infinity`.
-fn float_json(number: f64) -> String {
-    if number.is_nan() {
-        return "NaN".to_owned();
-    }
-    if number.is_infinite() {
-        return if number > 0.0 {
-            "Infinity"
-        } else {
-            "-Infinity"
-        }
-        .to_owned();
-    }
-    float_repr(number)
-}
-
-/// Python's `repr` of a finite float: the shortest digits that read back the same, positional from 1e-4 up to
-/// 1e16 (`1.0`, `0.0001`), scientific outside (`1e+16`, `1.5e-05`).
-pub(super) fn float_repr(number: f64) -> String {
-    let scientific = format!("{number:e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or_default();
-    let sign = if mantissa.starts_with('-') { "-" } else { "" };
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    if !(-4..16).contains(&exponent) {
-        let (first, rest) = digits.split_at(1);
-        let point = if rest.is_empty() { "" } else { "." };
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        return format!(
-            "{sign}{first}{point}{rest}e{exponent_sign}{:02}",
-            exponent.abs()
-        );
-    }
-    if exponent < 0 {
-        let zeros = "0".repeat(usize::try_from(-exponent - 1).unwrap_or_default());
-        return format!("{sign}0.{zeros}{digits}");
-    }
-    let whole = usize::try_from(exponent + 1).unwrap_or_default();
-    if digits.len() <= whole {
-        return format!("{sign}{digits:0<whole$}.0");
-    }
-    let (integer, fraction) = digits.split_at(whole);
-    format!("{sign}{integer}.{fraction}")
 }

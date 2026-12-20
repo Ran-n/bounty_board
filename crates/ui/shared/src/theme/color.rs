@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.514062
-+ Revised: 	2026/12/15 10:34:29.691899
++ Revised: 	2026/12/20 02:48:22.620877
 */
 
 //! Colours and the arithmetic the themes need: blending, WCAG contrast, and nudging a colour until it reads.
@@ -37,6 +37,13 @@ impl Color {
 impl From<Color> for gpui::Hsla {
     fn from(color: Color) -> Self {
         gpui::rgb(color.0).into()
+    }
+}
+
+/// So a palette's colour fills an element as it is.
+impl From<Color> for gpui::Fill {
+    fn from(color: Color) -> Self {
+        gpui::Hsla::from(color).into()
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:06.538100
-+ Revised: 	2026/12/15 19:09:10.615564
++ Revised: 	2026/12/20 01:59:01.801937
 */
 
 //! One store event's page as TCG+ answers it, and the master data's format names.
@@ -13,10 +13,13 @@
 //! "format_name": "..."}}`.
 
 use crate::TARGET;
-use crate::json::special;
-use crate::python_text::{clean_text, key_words, python_str, type_name};
-use crate::values::{Unreadable, is_set, key, moment, python_int, whole_number};
+use crate::values::{clean_text, key_words};
+use crate::values::{is_set, key, moment, whole_number};
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::python::json::python_str;
+use bounty_board_core::python::json::special;
+use bounty_board_core::python::values::{Unreadable, python_int};
+use bounty_board_core::python::values::{by_text_key, not_iterable, truthy};
 use bounty_board_core::text::{single_spaced, strip};
 use bounty_board_stores::{EventStatus, LoggedChange, StoreEventDetails};
 use serde_json::{Map, Value};
@@ -116,21 +119,15 @@ fn read_details(
 fn format_ids(value: Option<&Value>) -> Result<Vec<i64>, Unreadable> {
     let items: Vec<Value> = match value {
         None => Vec::new(),
-        Some(value) if !crate::values::truthy(value) => Vec::new(),
+        Some(value) if !truthy(value) => Vec::new(),
         Some(value) if special(value).is_some() => {
-            return Err(Unreadable::Type(format!(
-                "{} object is not iterable",
-                type_name(value)
-            )));
+            return Err(not_iterable(value));
         }
         Some(Value::Array(items)) => items.clone(),
         Some(Value::String(text)) => text.chars().map(|c| Value::String(c.to_string())).collect(),
         Some(Value::Object(map)) => map.keys().map(|k| Value::String(k.clone())).collect(),
         Some(other) => {
-            return Err(Unreadable::Type(format!(
-                "{} object is not iterable",
-                type_name(other)
-            )));
+            return Err(not_iterable(other));
         }
     };
     let ids: Vec<i64> = items
@@ -188,22 +185,15 @@ fn entry_changes(entry: &Value) -> Result<Vec<LoggedChange>, Unreadable> {
     let items: Vec<&Value> = match key(entry, "value")? {
         Value::Array(items) => items.iter().collect(),
         Value::Object(map) if !map.is_empty() => {
-            return Err(Unreadable::Type(
-                "string indices must be integers, not 'str'".to_owned(),
-            ));
+            return Err(by_text_key(&Value::from(""))); // its names are texts
         }
         Value::Object(_) => Vec::new(),
         Value::String(text) if text.is_empty() => Vec::new(),
         text @ Value::String(_) if special(text).is_none() => {
-            return Err(Unreadable::Type(
-                "string indices must be integers, not 'str'".to_owned(),
-            ));
+            return Err(by_text_key(text));
         }
         other => {
-            return Err(Unreadable::Type(format!(
-                "{} object is not iterable",
-                type_name(other)
-            )));
+            return Err(not_iterable(other));
         }
     };
     items
@@ -222,12 +212,7 @@ fn entry_changes(entry: &Value) -> Result<Vec<LoggedChange>, Unreadable> {
 
 /// `value` as an object to read keys from, or Python's `TypeError` for anything else.
 fn subscript(value: &Value) -> Result<&Map<String, Value>, Unreadable> {
-    value.as_object().ok_or_else(|| {
-        Unreadable::Type(format!(
-            "{} object is not subscriptable by a key",
-            type_name(value)
-        ))
-    })
+    value.as_object().ok_or_else(|| by_text_key(value))
 }
 
 /// `startDatetime` → `starts_at`; an unknown `placeName` → "place name".
@@ -240,7 +225,7 @@ fn field_name(item: &str) -> String {
 
 /// Text with its line breaks kept, each line's spaces collapsed and blank runs cut to one empty line.
 pub fn paragraphs(value: Option<&Value>) -> String {
-    let Some(value) = value.filter(|value| crate::values::truthy(value)) else {
+    let Some(value) = value.filter(|value| truthy(value)) else {
         return String::new();
     };
     let text = python_str(value).replace("\r\n", "\n");

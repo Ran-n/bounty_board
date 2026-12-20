@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:45.133068
-+ Revised: 	2026/12/15 15:10:45.133068
++ Revised: 	2026/12/20 01:11:33.748722
 */
 
 //! The ported Python tests of the Clavren adapters (`tests/adapters/test_clavren.py`, `test_live_clavren.py`):
@@ -10,7 +10,6 @@
 
 mod crypto;
 mod live;
-mod local_server;
 mod server;
 mod store;
 #[cfg(windows)]

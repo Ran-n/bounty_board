@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.432457
-+ Revised: 	2026/12/16 00:48:14.424114
++ Revised: 	2026/12/20 01:59:01.648332
 */
 
 //! GitLab's feed: its permalink redirected to the numbered release, its assets' links read, and the two forges
@@ -10,7 +10,7 @@
 use super::{
     client, client_pausing,
     github::{answer, files},
-    server::{Reply, Server},
+    server::Server,
 };
 use crate::{
     answer::Answer,
@@ -18,6 +18,7 @@ use crate::{
     forges,
 };
 use bounty_board_core::{SourceError, log_capture::logs_at};
+use bounty_board_http::testing::Reply;
 use bounty_board_update::{Forges, ReleaseFeed, Version};
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -62,7 +63,7 @@ fn test_gitlab_follows_its_permalink_to_the_latest_release() {
     let [_, _, build] = files();
     assert_eq!(release.binary_url, Some(format!("{DOWNLOAD}{build}")));
     assert!(release.installable() && feed.name() == "GitLab");
-    let (_, head) = server.heads().remove(0);
+    let head = server.requests().remove(0).head;
     assert!(
         head.to_ascii_lowercase()
             .contains("accept: application/json\r\n"),
@@ -105,7 +106,7 @@ fn test_gitlab_answers_missing_a_field_are_layout_errors() {
         ),
         (
             json!({"tag_name": "v1.0.0", "_links": "p", "assets": {"links": []}}),
-            "TypeError: 'str' object is not subscriptable",
+            "TypeError: string indices must be integers, not 'str'",
         ),
     ];
     for (value, why) in cases {
@@ -133,7 +134,7 @@ fn test_both_forges_are_asked_and_the_newest_wins() {
         Box::new(ForgeFeed::gitlab(client(), server.url("/gitlab"))),
     ]);
     assert_eq!(both.latest().unwrap().version, Version::new(0, 18, 0));
-    assert_eq!((server.asked("/github"), server.asked("/gitlab")), (1, 1));
+    assert_eq!((server.count("/github"), server.count("/gitlab")), (1, 1));
 }
 
 #[test]

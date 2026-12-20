@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.089721
-+ Revised: 	2026/12/15 16:19:28.169366
++ Revised: 	2026/12/20 01:12:11.659194
 */
 
 //! The differential goldens of the read side (`scripts/goldens/a3.py`): what the Python app's parsers make of the
@@ -11,7 +11,7 @@
 use crate::fee::entry_fee;
 use crate::page::{paragraphs, parse_event_details, parse_format_names};
 use crate::parser::{parse_event, parse_event_list};
-use crate::python_text::{clean_text, key_words};
+use crate::values::{clean_text, key_words};
 use crate::values::{moment, whole_number};
 use bounty_board_core::money::Money;
 use bounty_board_stores::{StoreEvent, StoreEventDetails};

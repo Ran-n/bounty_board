@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.600816
-+ Revised: 	2026/12/16 03:56:14.464294
++ Revised: 	2026/12/20 01:59:02.072817
 */
 
 //! The real child process waited for and ended, and the small text helpers of the window.
@@ -9,7 +9,6 @@
 use crate::child::look::html_escape;
 use crate::child::worker::{log_calls, url_path};
 use crate::process::{Spawner, SystemSpawner};
-use crate::sign_in::{text_of, truthy};
 use bounty_board_core::log_capture::logs_at;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -73,29 +72,6 @@ fn unit_the_small_text_helpers_follow_python() {
     );
     assert_eq!(url_path("/api/user?x=1"), "/api/user");
     assert_eq!(url_path("a/b//c"), "a/b//c");
-    let truth: Vec<bool> = [
-        json!(null),
-        json!(0),
-        json!(2),
-        json!(""),
-        json!("a"),
-        json!([]),
-        json!([1]),
-        json!({}),
-        json!({"a": 1}),
-        json!(true),
-        json!(false),
-    ]
-    .iter()
-    .map(truthy)
-    .collect();
-    assert_eq!(
-        truth,
-        [
-            false, false, true, false, true, false, true, false, true, true, false
-        ]
-    );
-    assert_eq!(text_of(&json!(5)), "5");
 }
 
 #[test]

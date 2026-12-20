@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.491946
-+ Revised: 	2026/12/15 14:29:26.898616
++ Revised: 	2026/12/20 12:26:05.443241
 */
 
 //! The ported Python tests of the settings (`tests/domain/test_preferences.py`,
@@ -15,6 +15,7 @@ mod disk;
 mod golden;
 mod golden_reading;
 mod json_file;
+mod placement;
 mod preferences;
 mod python_floats;
 mod robustness;

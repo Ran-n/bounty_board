@@ -1,0 +1,232 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/20 11:03:38.864742
++ Revised: 	2026/12/20 11:52:11.451441
+*/
+
+//! What is plugged into the window: the tabs, and what the window asks of two of them. The shell knows them only by
+//! these traits, so it is built and tested on made-up ones.
+
+use crate::workspace::Workspace;
+use bounty_board_settings::ViewState;
+#[cfg(feature = "test-driver")]
+use bounty_board_ui_shared::driver::Inspect;
+use bounty_board_ui_shared::tab::{MapTarget, Tab, TabId, Taken};
+use gpui::{
+    AnyView, App, AppContext, Context, Entity, Keystroke, SharedString, Subscription, Window,
+};
+use std::rc::Rc;
+
+/// Everything the window holds beside its own frame.
+pub struct Parts {
+    /// In the rail's order; the first is opened when the saved one is no more.
+    pub tabs: Vec<Box<dyn AnyTab>>,
+    pub map: Rc<dyn MapDoor>,
+    pub updates: Rc<dyn UpdateNotice>,
+}
+
+/// What the window asks of the Map tab, before it opens it.
+pub trait MapDoor {
+    /// Look at `target`, which has coordinates.
+    fn focus(&self, target: &MapTarget, cx: &mut App);
+
+    /// The next click on the map sets the home.
+    fn pick_home(&self, cx: &mut App);
+}
+
+/// What the header says of a new version, and what the Settings tab's Updates section does about it.
+pub trait UpdateNotice {
+    /// What the header offers now, if anything.
+    fn offer(&self, cx: &App) -> Option<Offer>;
+
+    /// The notice was clicked: install, or restart to update, when the app can.
+    fn act(&self, cx: &mut App) -> Acted;
+
+    /// The Settings tab is about to open at its Updates section.
+    fn reveal(&self, cx: &mut App);
+}
+
+/// The header's notice of a new version.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub label: SharedString,
+    pub progress: Progress,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    /// A click does something.
+    Waiting,
+    /// It is being downloaded: the notice only tells how far.
+    UnderWay,
+}
+
+/// Whether a click on the notice could do what it offers; if not, the Updates section says why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Acted {
+    Yes,
+    No,
+}
+
+/// One tab, whatever its type.
+pub trait AnyTab {
+    fn id(&self) -> TabId;
+    fn view(&self) -> AnyView;
+    fn refresh(&self, cx: &mut App);
+    fn refreshes_itself(&self, cx: &App) -> bool;
+    fn save_into(&self, view: &mut ViewState, cx: &App);
+    fn on_key(&self, key: &Keystroke, cx: &mut App) -> Taken;
+    /// Have `workspace` act on what the tab asks for.
+    fn heard_by(&self, window: &mut Window, workspace: &mut Context<Workspace>) -> Subscription;
+    /// What the tab says of itself, for the UI tests.
+    #[cfg(feature = "test-driver")]
+    fn told(&self, window: &Window, cx: &App) -> serde_json::Value;
+}
+
+/// What the window needs of a tab: in the tests' build it also says what it shows.
+#[cfg(feature = "test-driver")]
+pub trait ShellTab: Tab + Inspect {}
+#[cfg(feature = "test-driver")]
+impl<T: Tab + Inspect> ShellTab for T {}
+#[cfg(not(feature = "test-driver"))]
+pub trait ShellTab: Tab {}
+#[cfg(not(feature = "test-driver"))]
+impl<T: Tab> ShellTab for T {}
+
+/// `view` as the tab `id` of the window.
+pub fn tab<T: ShellTab>(id: TabId, view: Entity<T>) -> Box<dyn AnyTab> {
+    Box::new(Plugged { id, view })
+}
+
+struct Plugged<T> {
+    id: TabId,
+    view: Entity<T>,
+}
+
+impl<T: ShellTab> AnyTab for Plugged<T> {
+    fn id(&self) -> TabId {
+        self.id
+    }
+
+    fn view(&self) -> AnyView {
+        self.view.clone().into()
+    }
+
+    fn refresh(&self, cx: &mut App) {
+        self.view.update(cx, |tab, cx| tab.refresh(cx));
+    }
+
+    fn refreshes_itself(&self, cx: &App) -> bool {
+        self.view.read(cx).refreshes_itself()
+    }
+
+    fn save_into(&self, view: &mut ViewState, cx: &App) {
+        self.view.read(cx).save_into(view);
+    }
+
+    fn on_key(&self, key: &Keystroke, cx: &mut App) -> Taken {
+        self.view.update(cx, |tab, cx| tab.on_key(key, cx))
+    }
+
+    fn heard_by(&self, window: &mut Window, workspace: &mut Context<Workspace>) -> Subscription {
+        workspace.subscribe_in(&self.view, window, |workspace, _, asked, _, cx| {
+            workspace.act_on(asked, cx);
+        })
+    }
+
+    #[cfg(feature = "test-driver")]
+    fn told(&self, window: &Window, cx: &App) -> serde_json::Value {
+        self.view.read(cx).inspect(window, cx)
+    }
+}
+
+/// Makes the tabs, the first time they may be used.
+pub type MakeParts = Rc<dyn Fn(&mut Window, &mut App) -> Parts>;
+/// Makes what is shown instead of the tabs while the app isn't licensed.
+pub type MakeLock = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+
+/// Stand-ins for what the batches after U0 build: a tab that shows its icon alone, a map that can't be asked, no new
+/// version and no licence screen.
+pub mod empty {
+    use super::{
+        Acted, AnyTab, App, AppContext, MakeLock, MakeParts, MapDoor, MapTarget, Offer, Parts, Rc,
+        Tab, TabId, UpdateNotice, ViewState, tab,
+    };
+    use crate::rail::icon_of;
+    #[cfg(feature = "test-driver")]
+    use bounty_board_ui_shared::driver::Inspect;
+    use bounty_board_ui_shared::{Icon, Located, icon, style::column, tab::Request, theme};
+    use gpui::{Context, EventEmitter, IntoElement, ParentElement, Render, Styled, Window};
+
+    /// A place nothing is built in yet.
+    pub struct Empty(Icon);
+
+    impl Render for Empty {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let dim = theme::active(cx).outline;
+            column()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .child(icon(self.0, 64.0, dim).located("nothing-yet"))
+        }
+    }
+
+    impl EventEmitter<Request> for Empty {}
+
+    impl Tab for Empty {
+        fn refresh(&mut self, _: &mut Context<Self>) {}
+
+        fn save_into(&self, _: &mut ViewState) {}
+    }
+
+    #[cfg(feature = "test-driver")]
+    impl Inspect for Empty {
+        fn inspect(&self, _: &Window, _: &App) -> serde_json::Value {
+            serde_json::json!("nothing yet")
+        }
+    }
+
+    struct Nowhere;
+
+    impl MapDoor for Nowhere {
+        fn focus(&self, target: &MapTarget, _: &mut App) {
+            tracing::warn!(target: "bounty_board::window", "no map to show {target:?} on");
+        }
+
+        fn pick_home(&self, _: &mut App) {
+            tracing::warn!(target: "bounty_board::window", "no map to pick the home on");
+        }
+    }
+
+    impl UpdateNotice for Nowhere {
+        fn offer(&self, _: &App) -> Option<Offer> {
+            None
+        }
+
+        fn act(&self, _: &mut App) -> Acted {
+            Acted::No
+        }
+
+        fn reveal(&self, _: &mut App) {}
+    }
+
+    /// An empty tab.
+    pub fn tab_of(id: TabId, cx: &mut App) -> Box<dyn AnyTab> {
+        tab(id, cx.new(|_| Empty(icon_of(id))))
+    }
+
+    /// Every tab, empty.
+    pub fn make_parts() -> MakeParts {
+        Rc::new(|_, cx| Parts {
+            tabs: TabId::ALL.map(|id| tab_of(id, cx)).into(),
+            map: Rc::new(Nowhere),
+            updates: Rc::new(Nowhere),
+        })
+    }
+
+    /// A lock without a way to open it.
+    pub fn make_lock() -> MakeLock {
+        Rc::new(|_, cx| cx.new(|_| Empty(Icon::Key)).into())
+    }
+}

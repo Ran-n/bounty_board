@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.135229
-+ Revised: 	2026/12/15 10:34:28.343476
++ Revised: 	2026/12/20 11:52:10.235511
 */
 
 //! Logging as the Python app does it (`bootstrap/logging_setup.py`), so the log folder reads the same after
@@ -76,9 +76,14 @@ pub fn filter(level: &str) -> EnvFilter {
     EnvFilter::new(format!("warn,bounty_board={level}"))
 }
 
+/// What `LOG_LEVEL` asks of this run.
+pub fn asked() -> Asked {
+    asked_level(std::env::var(LEVEL_ENV).ok().as_deref())
+}
+
 /// Start logging to the console and to the two files in `folder`. Returns what `LOG_LEVEL` asked for.
 pub fn init(folder: &Path) -> io::Result<Asked> {
-    let asked = asked_level(std::env::var(LEVEL_ENV).ok().as_deref());
+    let asked = asked();
     let level = match &asked {
         Asked::Level { tracing, .. } => tracing,
         Asked::Nothing | Asked::Unknown(_) => "info",

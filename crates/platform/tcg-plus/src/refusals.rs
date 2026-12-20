@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.579058
-+ Revised: 	2026/12/16 03:56:14.932558
++ Revised: 	2026/12/20 01:12:04.406934
 */
 
 //! TCG+ refusals in words. TCG+ refuses with message codes (`EVEventAppliedUser002`, `penaltyUserMessage`); none
@@ -24,7 +24,7 @@ mod fill;
 
 pub use fill::fill;
 
-use crate::python_text::quoted;
+use bounty_board_core::python::repr::quoted;
 use bounty_board_entries::EntryOutcome;
 use bounty_board_i18n::Translator;
 use serde_json::Value;

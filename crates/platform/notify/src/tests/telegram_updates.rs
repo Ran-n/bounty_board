@@ -1,16 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.870769
-+ Revised: 	2026/12/15 20:31:38.527266
++ Revised: 	2026/12/20 01:11:44.414900
 */
 
 //! `test_telegram_updates.py`: which updates `find_chat_id` reads, and answers that are not JSON objects.
 
+use super::json;
 use super::message;
-use super::server::{Server, json};
 use super::telegram::{TOKEN, telegram};
 use bounty_board_alerts::{ChatFinder, Notifier};
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::{Reply, Server};
 use serde_json::json as value;
 
 #[test]
@@ -54,7 +55,7 @@ fn regression_a_json_answer_that_is_not_an_object_is_a_notify_error() {
         b"<html>not JSON</html>",
     ];
     for body in bodies {
-        let server = Server::start(move |_| (200, body.to_vec()));
+        let server = Server::start(move |_| Reply::new(200, body));
         let (sent, logged) = logs_at(tracing::Level::TRACE, || {
             telegram(&server).send(&message("t", &["h"], "b", ""), &settings)
         });

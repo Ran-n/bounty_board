@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:15.513554
-+ Revised: 	2026/12/15 15:20:15.513554
++ Revised: 	2026/12/20 01:11:45.449450
 */
 
 //! HTML parsing for the official site's product list (/products/).
@@ -16,7 +16,8 @@
 
 use crate::html_text::{compiled, text_of, unescape};
 use crate::urls::urljoin;
-use bounty_board_core::text::{casefold, parse_int, strip};
+use bounty_board_core::python::numbers::parse_int;
+use bounty_board_core::text::{casefold, strip};
 use bounty_board_products::Product;
 use jiff::civil::Date;
 use regex::Regex;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:33:10.221274
-+ Revised: 	2026/12/15 16:19:28.326935
++ Revised: 	2026/12/20 01:12:10.993820
 */
 
 //! The golden of the extremes (`extremes.json` from `scripts/goldens/a3.py`): numbers past a 64-bit integer and
@@ -12,7 +12,7 @@
 use crate::page::{parse_event_details, parse_format_names};
 use crate::parser::{parse_event, parse_event_list};
 use crate::values::{LAST_INSTANT, clamped_int, moment, whole_number};
-use bounty_board_stores::python_numbers::parse_whole;
+use bounty_board_core::python::numbers::parse_whole;
 use bounty_board_stores::{StoreEvent, StoreEventDetails};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};

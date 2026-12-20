@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.395448
-+ Revised: 	2026/12/15 15:07:07.395448
++ Revised: 	2026/12/20 01:12:14.450001
 */
 
 //! `tests/adapters/tcg_plus/test_tcg_plus.py`: reading the event list JSON, and the paged, radius-limited search
@@ -10,11 +10,11 @@
 use super::{client, fixture};
 use crate::parser::{parse_event, parse_event_list};
 use crate::source::{EVENT_LIST_PATH, MAX_PAGES, PAGE_SIZE, TcgPlusEvents};
-use crate::test_server::{Reply, Server};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::geo::Coordinates;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::money::Money;
+use bounty_board_http::testing::{Reply, Server};
 use bounty_board_stores::testing::{in_madrid, utc};
 use bounty_board_stores::{StoreEventSource, StoreSearch};
 use jiff::civil::{DateTime, date};

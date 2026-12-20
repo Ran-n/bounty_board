@@ -1,19 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.371309
-+ Revised: 	2026/12/16 00:08:22.024268
++ Revised: 	2026/12/20 01:59:01.617827
 */
 
 //! GitHub's feed: the latest release read from its API, this system's build, checksum and signature picked by
 //! name, and every way the read can fail turned into a `SourceError` with a readable text
 //! (`tests/adapters/test_github_releases.py`).
 
-use super::{
-    client, client_pausing,
-    server::{Reply, Server},
-};
+use super::{client, client_pausing, server::Server};
 use crate::forge::{ForgeFeed, GITHUB_URL, RELEASES_ENV, user_agent};
 use bounty_board_core::{SourceError, log_capture::logs_at};
+use bounty_board_http::testing::{Reply, refused_url};
 use bounty_board_update::{ReleaseFeed, Version, names};
 use serde_json::{Value, json};
 use tracing::Level;
@@ -134,7 +132,7 @@ fn test_the_signature_asset_is_named_after_the_zip() {
 fn test_the_user_agent_and_accept_headers_are_sent() {
     let (server, feed) = serving(&answer("v0.17.0", &files()));
     feed.latest().unwrap();
-    let (_, head) = server.heads().pop().unwrap();
+    let head = server.requests().pop().unwrap().head;
     let head = head.to_ascii_lowercase();
     assert!(
         head.contains(&format!("user-agent: {}\r\n", user_agent())),
@@ -182,7 +180,7 @@ fn test_a_429_is_tried_again_then_reported() {
         .latest()
         .unwrap_err();
     assert!(error.to_string().contains("HTTP 429"), "{error}");
-    assert_eq!(server.asked(PATH), 3);
+    assert_eq!(server.count(PATH), 3);
     assert_eq!(*pauses.lock().unwrap(), [2.0, 2.0]);
 }
 
@@ -209,9 +207,7 @@ fn test_a_503_then_200_succeeds() {
 
 #[test]
 fn test_being_offline_is_a_feed_error() {
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}{PATH}", closed.local_addr().unwrap());
-    drop(closed);
+    let url = refused_url(PATH);
     let (client, _) = client_pausing();
     let error = ForgeFeed::github(client, &url).latest().unwrap_err();
     let SourceError::Unreachable(text) = &error else {
@@ -243,6 +239,30 @@ fn test_an_answer_the_app_doesnt_understand_is_a_layout_error() {
         assert!(
             text.starts_with(&server.url(PATH)) && text.contains("unexpected answer"),
             "{text}"
+        );
+    }
+}
+
+#[test]
+fn regression_an_unexpected_answer_is_reported_in_pythons_words() {
+    for (body, why) in [
+        (
+            r#""hello""#,
+            "TypeError: string indices must be integers, not 'str'",
+        ),
+        (
+            "<html>",
+            "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+        ),
+        ("{}", "KeyError: 'tag_name'"),
+    ] {
+        let server = Server::start();
+        server.route(PATH, vec![Reply::ok(body)]);
+        let url = server.url(PATH);
+        let error = ForgeFeed::github(client(), &url).latest().unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("{url}: unexpected answer ({why})")
         );
     }
 }

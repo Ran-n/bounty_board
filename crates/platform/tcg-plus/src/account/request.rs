@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.480208
-+ Revised: 	2026/12/16 03:56:14.798906
++ Revised: 	2026/12/20 01:12:02.248530
 */
 
 //! One call to TCG+'s API and what its answer means: the `success` object, a refusal, or why there is none.
 
 use super::refusal::TcgPlusRefusal;
 use super::{AUTH_HEADER, BLOCKED_STATUSES, TARGET, TcgPlusAccounts, VERSION_HEADER};
-use crate::json::read_json_bytes;
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::python::json::read_json_bytes;
 use bounty_board_http::{Method, Request, Response, Timeouts, USER_AGENT};
 use serde_json::{Map, Value};
 use std::sync::Arc;

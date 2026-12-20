@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.552284
-+ Revised: 	2026/12/15 10:34:29.721134
++ Revised: 	2026/12/20 02:48:22.658573
 */
 
 //! One palette: the page, surfaces, text, accent and the status colours.
@@ -89,5 +89,12 @@ impl Palette {
     /// Selected chips, the selected tab and tonal buttons: primary tinted into the page.
     pub fn primary_soft(&self) -> Color {
         mix(self.primary, self.bg, SOFT)
+    }
+
+    /// Words that open something: the primary colour, made readable on a card and on the page.
+    pub fn link(&self) -> Color {
+        let toward = if self.dark { WHITE } else { BLACK };
+        let on_card = readable(self.primary, self.surface, toward, READABLE);
+        readable(on_card, self.bg, toward, READABLE)
     }
 }

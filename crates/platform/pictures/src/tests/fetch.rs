@@ -1,18 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.983399
-+ Revised: 	2026/12/15 19:25:17.646849
++ Revised: 	2026/12/20 01:11:54.414067
 */
 
 //! Which answers are pictures, and how a picture that can't be decoded is named, as PIL named it.
 
 use super::files::{URL, host, png};
-use super::server::Answer;
 use crate::fetch::{Limits, fetch_picture, kind_of, webp_complete};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::pictures::PictureError;
+use bounty_board_http::testing::Reply;
 use image::error::{
     ImageFormatHint, LimitError, LimitErrorKind, UnsupportedError, UnsupportedErrorKind,
 };
@@ -66,7 +66,7 @@ fn golden_pictures_in_every_format_pil_reads_are_judged_as_pil_judged_them() {
         let content = STANDARD
             .decode(&golden["content"])
             .unwrap_or_else(|error| panic!("{name}: {error}"));
-        let server = host(move || Answer::status(200).body(&content));
+        let server = host(move || Reply::ok(&content));
         let found = fetch_picture(&server.proxied(), URL, &Limits::default());
         let verdict = found.map_or_else(|error| error.to_string(), |_| "ok".to_owned());
         // an exception the Python app let through is refused as not a picture (docs/design-decisions.md)
@@ -84,7 +84,7 @@ fn golden_pictures_in_every_format_pil_reads_are_judged_as_pil_judged_them() {
 /// httpx's `raise_for_status` fails every final answer outside 2xx: a 304 with a picture is no picture.
 #[test]
 fn regression_a_final_answer_outside_2xx_is_a_picture_error() {
-    let server = host(|| Answer::status(304).body(&png()));
+    let server = host(|| Reply::status(304).body(png()));
     let found = fetch_picture(&server.proxied(), URL, &Limits::default());
     assert_eq!(found, Err(PictureError("HTTP 304 Not Modified".to_owned())));
 }
@@ -97,8 +97,8 @@ fn regression_a_picture_download_is_asked_once() {
     let counted = std::sync::Arc::clone(&asked);
     let server = host(
         move || match counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
-            0 => Answer::status(503),
-            _ => Answer::status(200).body(&png()),
+            0 => Reply::status(503),
+            _ => Reply::ok(png()),
         },
     );
     let (found, logged) = logs_at(tracing::Level::INFO, || {
@@ -106,7 +106,7 @@ fn regression_a_picture_download_is_asked_once() {
     });
     let expected = PictureError("HTTP 503 Service Unavailable".to_owned());
     assert_eq!(found, Err(expected));
-    assert_eq!(server.seen().len(), 1);
+    assert_eq!(server.requests().len(), 1);
     assert!(!logged.contains("trying again"), "{logged}");
 }
 
@@ -114,10 +114,10 @@ fn regression_a_picture_download_is_asked_once() {
 /// (`HTTP 302 Found`); the HTTP client failed it as a request, in its own words (`Request: the request failed`).
 #[test]
 fn regression_a_redirect_without_a_location_is_no_picture() {
-    let server = host(|| Answer::status(302).body(b"not the picture"));
+    let server = host(|| Reply::status(302).body(b"not the picture"));
     let found = fetch_picture(&server.proxied(), URL, &Limits::default());
     assert_eq!(found, Err(PictureError("HTTP 302 Found".to_owned())));
-    assert_eq!(server.seen().len(), 1);
+    assert_eq!(server.requests().len(), 1);
 }
 
 /// A RIFF container of `declared` bytes holding `chunks`.

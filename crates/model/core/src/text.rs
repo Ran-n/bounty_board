@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.788252
-+ Revised: 	2026/12/15 12:57:02.788252
++ Revised: 	2026/12/20 02:48:22.398688
 */
 
 //! Python's own string rules, where Rust's differ and the result would show: `str.casefold`, `str.split()` and
-//! `str.strip()` (Python's whitespace), `str.isdigit`, and `int()` of any decimal digits. Every rule here was
+//! `str.strip()` (Python's whitespace), `str.isdigit`, and the value of any decimal digit. Every rule here was
 //! ported from Python code that used them, so text compares, cuts and counts exactly as it did there.
 
 use crate::unicode_tables::{DIGIT_ZEROS, DIGITS, FOLDS, SPACES};
@@ -58,17 +58,4 @@ pub fn decimal_value(c: char) -> Option<u32> {
     let zero = DIGIT_ZEROS.get(at.checked_sub(1)?)?;
     let value = code - zero;
     (value < 10).then_some(value)
-}
-
-/// Python's `int(text)` for a run of decimal digits of any script; `None` when it has anything else, is empty or
-/// is too big for an `i64`.
-pub fn parse_int(text: &str) -> Option<i64> {
-    if text.is_empty() {
-        return None;
-    }
-    text.chars().try_fold(0_i64, |total, c| {
-        total
-            .checked_mul(10)?
-            .checked_add(i64::from(decimal_value(c)?))
-    })
 }

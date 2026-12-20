@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/20 00:32:08.479975
++ Revised: 	2026/12/20 14:22:44.127943
 -->
 
 # Changelog
@@ -16,6 +16,7 @@ All notable changes to this project are documented here.
 
 - Changed the app to a Rust rewrite, which ships as 1.0.0 once it does everything 0.x does and keeps your data, settings and TCG+ sign-ins
 - Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, and data from an older 0.x version is left untouched with a message asking to update that version first
+- Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
 
 ## [0.19.0] - 2026-11-30
 

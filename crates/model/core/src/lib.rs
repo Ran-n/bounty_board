@@ -1,26 +1,32 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.839076
-+ Revised: 	2026/12/16 01:19:58.894096
++ Revised: 	2026/12/20 13:05:18.038665
 */
 
 //! The shared base every model crate builds on: dates and periods, places and distances, the tournament types and
 //! their change detection, prices, the store event kinds, web links, the clock, the bounded fan-out, the failure
-//! kinds every source reports, saved pictures, and the transaction (`UnitOfWork`) the repositories share.
+//! kinds every source reports, saved pictures, and the transaction (`UnitOfWork`) the repositories share; and what
+//! every part of the window decides alike: its words, its filters, a field's text under edit, a text's selection, the picture enlarged.
 
 pub mod clock;
 pub mod dates;
 pub mod diff;
+pub mod enlarged;
 pub mod events;
 pub mod failures;
 pub mod fan_out;
 pub mod geo;
 pub mod identity;
+pub mod line_edit;
 pub mod money;
+pub mod option_filter;
 pub mod panics;
 pub mod period;
 pub mod pictures;
 pub mod pricing;
+pub mod python;
+pub mod selection;
 pub mod stop;
 pub mod store;
 pub mod store_event_kinds;
@@ -28,6 +34,7 @@ pub mod text;
 pub mod tracking;
 mod unicode_tables;
 pub mod web_links;
+pub mod words;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod log_capture;
@@ -49,7 +56,9 @@ pub use geo::{Coordinates, Place, distance_km};
 pub use identity::APP_USER_MODEL_ID;
 pub use money::{Money, TicketPrice};
 pub use period::{Period, parse_period};
-pub use pictures::{ImageSource, PictureError, PictureFiles, SavedPictures, WantedPictures};
+pub use pictures::{
+    ImageSource, PictureError, PictureFiles, PictureReader, SavedPictures, WantedPictures,
+};
 pub use stop::StopSignal;
 pub use store::{
     DataCounts, RunLog, RunOutcome, RunRecord, Runs, Stats, StatsStore, StoreError, UnitOfWork,

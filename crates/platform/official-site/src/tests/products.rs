@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:20.752346
-+ Revised: 	2026/12/15 15:20:20.752346
++ Revised: 	2026/12/20 01:11:48.110417
 */
 
 //! `tests/adapters/official_site/test_products.py`: the product list and a product's own page, parsed and read
@@ -9,11 +9,11 @@
 
 use super::barrier::Barrier;
 use super::fixtures::fixture_html;
-use super::server::Answer;
 use super::source::{serving, site_on};
 use crate::product_page::parse_product_page;
 use crate::products::{PRODUCTS_URL, page_count, page_url, parse_products};
 use bounty_board_core::failures::SourceError;
+use bounty_board_http::testing::Reply;
 use bounty_board_products::{Product, ProductDetails, ProductSource};
 use jiff::civil::date;
 use std::collections::BTreeSet;
@@ -218,8 +218,8 @@ fn test_relative_links_become_absolute() {
 #[test]
 fn test_fetch_products_reads_every_page_in_order() {
     let server = serving(|seen| match seen.target.as_str() {
-        "/products/?page=18" => Answer::page(fixture_html("products_last.html")),
-        _ => Answer::page(fixture_html("products.html")),
+        "/products/?page=18" => Reply::page(fixture_html("products_last.html")),
+        _ => Reply::page(fixture_html("products.html")),
     });
     let products = site_on(&server).fetch_products().unwrap_or_default();
     assert_eq!(products.len(), 17 * 12 + 4);
@@ -229,12 +229,12 @@ fn test_fetch_products_reads_every_page_in_order() {
 
 #[test]
 fn test_fetch_products_stops_at_the_page_limit() {
-    let server = serving(|_| Answer::page(fixture_html("products.html")));
+    let server = serving(|_| Reply::page(fixture_html("products.html")));
     let site = site_on(&server).with_max_product_pages(2);
     let (found, logged) =
         bounty_board_core::log_capture::logs_at(tracing::Level::WARN, || site.fetch_products());
     assert_eq!(found.map(|all| all.len()).ok(), Some(24));
-    assert_eq!(server.seen().len(), 2);
+    assert_eq!(server.requests().len(), 2);
     assert!(
         logged.contains("the product list has 18 pages; reading the first 2"),
         "{logged}"
@@ -243,7 +243,7 @@ fn test_fetch_products_stops_at_the_page_limit() {
 
 #[test]
 fn test_an_empty_product_list_is_a_layout_error() {
-    let server = serving(|_| Answer::page("<html>redesigned</html>"));
+    let server = serving(|_| Reply::page("<html>redesigned</html>"));
     let found = site_on(&server).fetch_products();
     assert!(matches!(found, Err(SourceError::Layout(_))), "{found:?}");
 }
@@ -253,8 +253,8 @@ fn test_a_page_that_fails_fails_the_whole_read() {
     let two_pages =
         fixture_html("products.html").replace(r#"class="pageMax">18<"#, r#"class="pageMax">2<"#);
     let server = serving(move |seen| match seen.target.as_str() {
-        "/products/?page=2" => Answer::status(503),
-        _ => Answer::page(&two_pages),
+        "/products/?page=2" => Reply::status(503),
+        _ => Reply::page(&two_pages),
     });
     let found = site_on(&server).fetch_products();
     assert!(
@@ -399,8 +399,8 @@ fn test_a_page_without_anything_known_is_empty_not_an_error() {
 #[test]
 fn test_fetch_details_reads_the_product_page() {
     let server = serving(|seen| match seen.target.as_str() {
-        "/products/op18.html" => Answer::page(fixture_html("product_page.html")),
-        _ => Answer::status(404),
+        "/products/op18.html" => Reply::page(fixture_html("product_page.html")),
+        _ => Reply::status(404),
     });
     let details = site_on(&server)
         .fetch_details(OP18_PAGE)
@@ -413,7 +413,7 @@ fn test_fetch_details_reads_the_product_page() {
 
 #[test]
 fn test_an_unreachable_product_page_is_a_source_error() {
-    let server = serving(|_| Answer::status(404));
+    let server = serving(|_| Reply::status(404));
     assert!(site_on(&server).fetch_details(OP18_PAGE).is_err());
 }
 
@@ -438,13 +438,13 @@ fn regression_the_pages_after_the_first_are_read_side_by_side() {
         "/products/?page=2" | "/products/?page=3" => {
             together.wait(); // fails unless pages 2 and 3 are asked for at the same time
             let last = seen.target.ends_with("page=3");
-            Answer::page(if last {
+            Reply::page(if last {
                 fixture_html("products_last.html")
             } else {
                 &three_pages
             })
         }
-        _ => Answer::page(&three_pages),
+        _ => Reply::page(&three_pages),
     });
     let products = site_on(&server).fetch_products().unwrap_or_default();
     assert_eq!(products.len(), 2 * 12 + 4);

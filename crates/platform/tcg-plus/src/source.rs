@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:06.851014
-+ Revised: 	2026/12/15 19:09:10.677420
++ Revised: 	2026/12/20 01:12:04.901234
 */
 
 //! [`StoreEventSource`] for Bandai TCG+: its public event search, the one the TCG+ website itself uses. No account
@@ -14,11 +14,11 @@
 
 use crate::TARGET;
 use crate::api::API_BASE_URL;
-use crate::json::read_json;
 use crate::parser::parse_event_list;
 use crate::reader::PageReader;
 use bounty_board_core::failures::SourceError;
-use bounty_board_settings::python_json::python_float;
+use bounty_board_core::python::json::read_json;
+use bounty_board_core::python::repr::float_repr;
 use bounty_board_stores::{StoreEvent, StoreEventSource, StoreListing, StoreSearch};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -68,8 +68,8 @@ impl TcgPlusEvents {
 fn query(search: &StoreSearch) -> String {
     format!(
         "game_title_id={ONE_PIECE_EN}&current_lat={}&current_lng={}&start_date={}&end_date={}&limit={PAGE_SIZE}&order=1&distance={}",
-        python_float(search.centre.latitude),
-        python_float(search.centre.longitude),
+        float_repr(search.centre.latitude),
+        float_repr(search.centre.longitude),
         search.first_day,
         search.last_day,
         search.radius_km

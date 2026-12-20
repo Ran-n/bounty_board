@@ -1,18 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.796627
-+ Revised: 	2026/12/15 20:31:37.992672
++ Revised: 	2026/12/20 01:11:44.307592
 */
 
 //! `test_notifiers.py`'s Telegram photo cases: a picture as a photo with the text as its caption, uploaded from a
 //! photo source, and the text alone when the picture can't be had or sent.
 
-use super::server::{Server, json};
+use super::json;
 use super::telegram::{ok, telegram};
 use super::telegram_settings;
 use crate::photos::PhotoSource;
 use bounty_board_alerts::{Message, Notifier, NotifyError};
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::Server;
 use serde_json::json as value;
 use std::sync::Arc;
 

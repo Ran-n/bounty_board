@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:01.876868
-+ Revised: 	2026/12/15 15:19:01.876868
++ Revised: 	2026/12/20 01:11:16.010513
 */
 
 //! Use case: keep a local copy of every prize picture (see [`SavedPictures`]).
@@ -28,6 +28,13 @@ where
             uow,
             saved: SavedPictures::new(files, "prize"),
         }
+    }
+
+    /// The same pictures, downloaded at most `count` at a time ([`SavedPictures::with_downloads_at_once`]).
+    #[must_use]
+    pub fn with_downloads_at_once(mut self, count: usize) -> Self {
+        self.saved = self.saved.with_downloads_at_once(count);
+        self
     }
 
     /// Downloads every prize picture without a local copy, until `stop` is set; returns how many were saved.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.178455
-+ Revised: 	2026/12/16 03:56:13.994734
++ Revised: 	2026/12/20 01:59:02.040855
 */
 
 //! The hidden page reader (the Python `adapters/page_window.py`): reads a web page in a hidden WebView2 window, for
@@ -18,7 +18,8 @@ use crate::process::{
     Listen, Outcome, Shared, Spawner, SystemSpawner, WindowLog, end, file_name, listen, locked,
     reader, start,
 };
-use crate::sign_in::{Command, text_of, truthy};
+use crate::sign_in::Command;
+use bounty_board_core::python::{repr::str_of, values::truthy};
 use bounty_board_core::stop::StopSignal;
 use bounty_board_official_site::{Browser, BrowserError};
 use serde_json::json;
@@ -160,9 +161,9 @@ impl Browser for PageWindow {
             Some(Outcome::Message(message)) => message,
         };
         if let Some(error) = message.get("error").filter(|e| truthy(e)) {
-            return Err(BrowserError(text_of(error)));
+            return Err(BrowserError(str_of(error)));
         }
-        let page = message.get("html").map(text_of).unwrap_or_default();
+        let page = message.get("html").map(str_of).unwrap_or_default();
         let characters = page.chars().count();
         tracing::info!(target: TARGET, "read {url} in the page window ({characters} characters)");
         Ok(page)

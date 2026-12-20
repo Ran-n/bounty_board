@@ -1,17 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.714329
-+ Revised: 	2026/12/16 01:05:20.080049
++ Revised: 	2026/12/20 01:59:01.979283
 */
 
 //! `test_notifiers.py`'s Telegram cases: messages, refusals, the token, rate limits and finding the chat, against
 //! a local stand-in for the Bot API.
 
-use super::server::{Answer, Seen, Server, direct, json};
+use super::json;
 use super::{locked_vault, message, msg, telegram_settings, vault_with};
 use crate::telegram::TelegramNotifier;
 use bounty_board_alerts::{Batching, ChatFinder, Notifier, NotifyError, PersonalNotifier};
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::{Reply, Seen, Server, direct, refused_url};
 use bounty_board_settings::ports::TELEGRAM_TOKEN;
 use bounty_board_settings::testing::FakeVault;
 use serde_json::json as value;
@@ -20,7 +21,7 @@ use std::time::Duration;
 
 pub(super) const TOKEN: &str = "123:abc";
 
-pub(super) fn ok() -> Answer {
+pub(super) fn ok() -> Reply {
     json(200, &value!({"ok": true, "result": {}}))
 }
 
@@ -67,12 +68,8 @@ fn test_telegram_rejection_and_network_errors() {
         .send(&msg(), &telegram_settings())
         .unwrap_err();
     assert!(shown.contains("Telegram can't find that chat"), "{shown}");
-    let closed = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
     let offline = TelegramNotifier::new(vault_with(TELEGRAM_TOKEN, TOKEN), direct())
-        .with_api(&format!("http://{closed}"));
+        .with_api(&refused_url(""));
     let (sent, logged) = logs_at(tracing::Level::TRACE, || {
         offline.send(&msg(), &telegram_settings())
     });
@@ -137,6 +134,22 @@ fn unit_a_refusal_without_an_error_code_goes_by_the_http_status() {
         .send(&msg(), &telegram_settings())
         .unwrap_err();
     assert!(shown.contains("Telegram refused the message."), "{shown}");
+}
+
+/// JSON's own forms (`true`, `null`) were logged, and an answer with one of the numbers only Python reads was none.
+#[test]
+fn regression_odd_values_in_a_refusal_are_read_and_logged_as_python_does() {
+    for (description, written) in [("true", "True"), ("null", "None"), ("NaN", "nan")] {
+        let body = format!(r#"{{"ok": false, "error_code": 400, "description": {description}}}"#);
+        let server = Server::start(move |_| Reply::status(400).body(body.as_str()));
+        let (_, logged) = logs_at(tracing::Level::ERROR, || {
+            telegram(&server)
+                .send(&msg(), &telegram_settings())
+                .unwrap_err()
+        });
+        let line = format!("telegram sendMessage refused: 400 {written}");
+        assert!(logged.contains(&line), "{logged}");
+    }
 }
 
 #[test]
@@ -258,7 +271,7 @@ fn test_telegram_without_a_picture_sends_text_without_preview() {
 }
 
 /// A 429 that asks to wait `seconds`.
-fn limited(seconds: i64) -> Answer {
+fn limited(seconds: i64) -> Reply {
     let body = value!({"ok": false, "error_code": 429, "description": "Too Many Requests", "parameters": {"retry_after": seconds}});
     json(429, &body)
 }
@@ -319,7 +332,7 @@ fn unit_the_api_address_may_end_with_a_slash() {
     let notifier = TelegramNotifier::new(vault_with(TELEGRAM_TOKEN, TOKEN), direct())
         .with_api(&format!("{}/", server.origin()));
     notifier.send(&msg(), &telegram_settings()).unwrap();
-    assert_eq!(server.seen()[0].target, path("sendMessage"));
+    assert_eq!(server.requests()[0].target, path("sendMessage"));
 }
 
 #[test]

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.743584
-+ Revised: 	2026/12/15 20:31:36.186392
++ Revised: 	2026/12/20 01:59:01.950817
 */
 
 //! Which chat wrote to the bot last: the most recent private chat, else the most recent group (players sharing
 //! one chat, a family's group).
 
 use super::TARGET;
+use bounty_board_core::python::json::python_str;
 use serde_json::{Value, json};
 
 /// How many of the bot's latest updates are looked through (Telegram's own cap per call).
@@ -51,8 +52,5 @@ pub(super) fn newest(result: &Value) -> String {
         .filter(|kind| !kind.is_empty())
         .unwrap_or("unknown");
     tracing::info!(target: TARGET, "found a telegram {kind} chat");
-    match &chat["id"] {
-        Value::String(id) => id.clone(),
-        id => id.to_string(),
-    }
+    python_str(&chat["id"])
 }

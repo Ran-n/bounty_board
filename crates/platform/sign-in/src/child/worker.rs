@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.053154
-+ Revised: 	2026/12/16 03:56:13.846367
++ Revised: 	2026/12/20 01:11:59.087158
 */
 
 //! The TCG+ window's work, on the engine's worker thread (the Python `_watch`, `_visit`, `_start_clean`,
@@ -16,6 +16,7 @@
 use super::site::Site;
 use super::view::{Flags, View};
 use crate::TARGET;
+use bounty_board_core::python::repr::str_of;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
@@ -174,22 +175,9 @@ pub fn log_calls(recorded: &Value) {
         .flatten()
         .filter_map(Value::as_object)
     {
-        let shown = |name: &str| call.get(name).map_or_else(|| "None".to_owned(), python_str);
-        let url = call
-            .get("url")
-            .map_or_else(|| "None".to_owned(), python_str);
+        let shown = |name: &str| call.get(name).map_or_else(|| "None".to_owned(), str_of);
+        let url = call.get("url").map_or_else(|| "None".to_owned(), str_of);
         tracing::info!(target: TARGET, "TCG+ site called {} {}: HTTP {}", shown("method"), url_path(&url), shown("status"));
-    }
-}
-
-/// Python's `str()` of a JSON value.
-fn python_str(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Null => "None".to_owned(),
-        Value::Bool(true) => "True".to_owned(),
-        Value::Bool(false) => "False".to_owned(),
-        other => other.to_string(),
     }
 }
 

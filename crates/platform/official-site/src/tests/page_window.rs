@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:20.536079
-+ Revised: 	2026/12/15 18:57:23.248201
++ Revised: 	2026/12/20 01:11:47.819779
 */
 
 //! `tests/adapters/test_ticket_pages.py`, the page window: pages behind a bot wall read in a real browser.
 
 use super::logged::all_records;
-use super::server::{Answer, Server};
 use super::ticket_pages::{EVENTBRITE, HUMANITIX, URL, error_text, levels, pages, read, sites};
 use crate::ticket_pages::{Browser, BrowserError};
+use bounty_board_http::testing::{Reply, Server};
 use bounty_board_products::TicketPages;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -57,7 +57,7 @@ impl Browser for FakeBrowser {
 }
 
 fn walled() -> Server {
-    sites(|_| Answer::status(403).header("X-DataDome", "protected"))
+    sites(|_| Reply::status(403).header("X-DataDome", "protected"))
 }
 
 #[test]
@@ -93,9 +93,9 @@ fn test_a_page_the_window_cannot_read_either_is_a_warning() {
 
 #[test]
 fn test_only_a_bot_wall_sends_the_page_to_the_window() {
-    let answers: [fn() -> Answer; 2] = [
-        || Answer::status(403),
-        || Answer::status(500).header("X-DataDome", "x"),
+    let answers: [fn() -> Reply; 2] = [
+        || Reply::status(403),
+        || Reply::status(500).header("X-DataDome", "x"),
     ];
     for answer in answers {
         let server = sites(move |_| answer());
@@ -114,8 +114,8 @@ fn test_only_a_bot_wall_sends_the_page_to_the_window() {
 fn test_a_linked_page_behind_a_bot_wall_is_read_in_the_window_too() {
     let linked = "http://www.eventbrite.com/e/regional-1";
     let server = sites(move |url| match url {
-        URL => Answer::page(&format!(r#"<a href="{linked}">Tickets</a>"#)),
-        _ => Answer::status(403).header("X-DataDome", "protected"),
+        URL => Reply::page(&format!(r#"<a href="{linked}">Tickets</a>"#)),
+        _ => Reply::status(403).header("X-DataDome", "protected"),
     });
     let reader = pages(&server).with_browser(FakeBrowser::with(linked, EVENTBRITE));
     let text = reader.read(URL).map(|page| page.text).unwrap_or_default();

@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.242570
-+ Revised: 	2026/12/15 12:07:53.242570
++ Revised: 	2026/12/20 01:11:42.148133
 */
 
 //! The route out against the proxy variables: [`Route::Direct`] ignores them, [`Route::Environment`] follows
-//! them. Alone in its test binary, since it sets the process's environment.
+//! them. Alone in its test binary, since it sets the process's environment; so it can't see the crate's own test
+//! server (`testing`, built for unit tests and other crates' tests only) and keeps a small listener here.
 
 use std::{
     io::{BufRead, BufReader, Write},

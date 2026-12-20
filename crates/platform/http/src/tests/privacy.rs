@@ -1,21 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:17:40.534342
-+ Revised: 	2026/12/15 12:17:40.534342
++ Revised: 	2026/12/20 01:11:39.293158
 */
 
 //! What `{:?}` shows of requests, answers and routes: never a query, a header's value, a body or a password,
 //! since panics and log lines may print them.
 
-use super::{
-    client,
-    server::{Reply, Server},
-};
+use super::client;
+use crate::testing::{Reply, Server};
 use crate::{Method, Request, Route};
 
 #[test]
 fn unit_debug_output_never_shows_a_secret() {
-    let server = Server::start(vec![Reply::text(200, "ok"), Reply::text(200, "ok")]);
+    let server = Server::scripted(vec![Reply::new(200, "ok"), Reply::new(200, "ok")]);
     let (client, _) = client();
     let request = Request::new(Method::Post, server.url("/api?token=secret"))
         .header("x-authentication", "secret-token")

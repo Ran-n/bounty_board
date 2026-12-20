@@ -1,18 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:21.650240
-+ Revised: 	2026/12/15 15:49:05.316746
++ Revised: 	2026/12/20 01:11:50.953492
 */
 
 //! `tests/adapters/test_ticket_pages_resilience.py`: structured data that can't be followed, reads that fail for a
 //! moment, and URLs kept out of messages.
 
 use super::offer_lines::ld;
-use super::server::{Answer, Server};
 use super::ticket_pages::{records, sites};
 use crate::offers::offer_lines;
 use crate::ticket_pages::HttpTicketPages;
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_http::testing::{Reply, Server};
 use bounty_board_products::TicketPages;
 use proptest::prelude::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -143,8 +143,8 @@ fn pause_count(pauses: &Mutex<Vec<Duration>>) -> usize {
 fn regression_a_page_that_fails_for_a_moment_is_tried_again() {
     let calls = AtomicUsize::new(0);
     let server = sites(move |_| match calls.fetch_add(1, Ordering::SeqCst) {
-        0 => Answer::status(503),
-        _ => Answer::page("<p>Price: 5</p>"),
+        0 => Reply::status(503),
+        _ => Reply::page("<p>Price: 5</p>"),
     });
     let (pages, pauses) = counting_pauses(&server);
     assert_eq!(
@@ -156,7 +156,7 @@ fn regression_a_page_that_fails_for_a_moment_is_tried_again() {
 
 #[test]
 fn test_a_page_that_stays_down_is_a_ticket_page_error_after_three_tries() {
-    let server = sites(|_| Answer::status(502));
+    let server = sites(|_| Reply::status(502));
     let (pages, _) = counting_pauses(&server);
     let error = pages
         .read(URL)
@@ -169,7 +169,7 @@ fn test_a_page_that_stays_down_is_a_ticket_page_error_after_three_tries() {
 
 #[test]
 fn test_a_forbidden_page_is_not_tried_again() {
-    let server = sites(|_| Answer::status(403));
+    let server = sites(|_| Reply::status(403));
     let (pages, pauses) = counting_pauses(&server);
     assert!(pages.read(URL).is_err());
     assert_eq!((server.count("/event"), pause_count(&pauses)), (1, 0));
@@ -177,7 +177,7 @@ fn test_a_forbidden_page_is_not_tried_again() {
 
 #[test]
 fn test_the_query_stays_out_of_the_message_and_the_log() {
-    let server = sites(|_| Answer::status(404));
+    let server = sites(|_| Reply::status(404));
     let (pages, _) = counting_pauses(&server);
     let (found, logged) = logs_at(tracing::Level::WARN, || {
         pages.read(&format!("{URL}?token=s3cret"))

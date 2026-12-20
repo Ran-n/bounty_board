@@ -1,16 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:06.305550
-+ Revised: 	2026/12/15 15:07:06.305550
++ Revised: 	2026/12/20 01:12:03.576708
 */
 
 //! The entry fee: TCG+'s `entryFee` ("7.000", sometimes a number) in its currency (`"eur"`, `"EUR"` or `"€"`),
 //! read as the Python app read it, `int((Decimal(str(amount)) * 100).to_integral_value())`: Python's decimal
 //! grammar, its context of 28 significant digits and exponents up to 999999, and halves rounded to even.
 
-use crate::python_text::{clean_text, python_str};
+use crate::values::clean_text;
 use bounty_board_core::money::Money;
 use bounty_board_core::pricing::SYMBOLS;
+use bounty_board_core::python::json::python_str;
 use bounty_board_core::text::{decimal_value, strip};
 use serde_json::Value;
 

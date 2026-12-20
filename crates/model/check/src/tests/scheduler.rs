@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.072814
-+ Revised: 	2026/12/19 22:51:09.072814
++ Revised: 	2026/12/20 11:52:10.906016
 */
 
 //! The scheduler (Python's `tests/application/test_services_misc.py`, scheduler part): when a check is due, what an
@@ -99,6 +99,18 @@ fn test_trigger_forces_a_check() {
     seed(&w, &[regional()]);
     w.scheduler.trigger_check();
     w.scheduler.run_once().unwrap();
+    assert_eq!(last_run_id(&w), 2);
+}
+
+/// The flag was set after the trigger, so a check that finished first left the spinner on for good.
+#[test]
+fn regression_the_header_check_sets_checking_before_it_asks_the_scheduler() {
+    let w = World::new();
+    seed(&w, &[regional()]);
+    w.scheduler.check_now();
+    assert!(w.scheduler.checking(), "shown before the worker wakes");
+    w.scheduler.run_once().unwrap();
+    assert!(!w.scheduler.checking());
     assert_eq!(last_run_id(&w), 2);
 }
 

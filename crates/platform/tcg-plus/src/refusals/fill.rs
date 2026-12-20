@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.554074
-+ Revised: 	2026/12/16 03:56:14.906215
++ Revised: 	2026/12/20 01:12:04.657072
 */
 
 //! TCG+'s placeholders filled from the values it sends beside a code.
 
 use super::Values;
-use crate::python_text::python_str;
+use bounty_board_core::python::json::python_str;
 
 /// TCG+'s `{{ name }}` placeholders from `values` by name, its `%s` ones in order; a placeholder without a value
 /// reads "…".

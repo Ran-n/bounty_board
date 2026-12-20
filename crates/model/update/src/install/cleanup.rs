@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/16 00:37:09.336483
++ Revised: 	2026/12/20 01:11:29.600055
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -10,7 +10,8 @@
 use super::{
     CLEANUP_THREAD, FailedUpdate, InstallPhase, InstallState, RESULT_FILE, TARGET, UpdateInstall,
 };
-use crate::{ports::UpdateProblem, python_text::python_str, version::version_or_none};
+use crate::{ports::UpdateProblem, version::version_or_none};
+use bounty_board_core::python::repr::str_of;
 use serde_json::Value;
 use std::{
     fs, io,
@@ -144,7 +145,7 @@ fn remove(path: &Path) -> io::Result<()> {
 
 /// The record's fields as the Python app read them: any value is text (as Python's `str()` writes it), an unknown problem is a failed copy.
 fn failed_update(data: &Value) -> FailedUpdate {
-    let text = |name: &str| data.get(name).map(python_str).unwrap_or_default();
+    let text = |name: &str| data.get(name).map(str_of).unwrap_or_default();
     let problem = data
         .get("problem")
         .and_then(Value::as_str)

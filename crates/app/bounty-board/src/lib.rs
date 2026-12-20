@@ -1,13 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.060783
-+ Revised: 	2026/12/15 10:34:28.294710
++ Revised: 	2026/12/20 11:52:10.208345
 */
 
 //! Bounty Board's composition root: the command line, the data folder, the logs, the one running copy, the
 //! installer's mark and the shutdown every quit path ends in. The window is `bounty-board-ui-workspace`'s.
 
+pub mod composition;
 pub mod console;
+#[cfg(feature = "test-driver")]
+pub mod demo;
 pub mod failure;
 pub mod instance;
 pub mod logging;

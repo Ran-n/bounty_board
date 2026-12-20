@@ -1,18 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.492474
-+ Revised: 	2026/12/15 20:49:51.492474
++ Revised: 	2026/12/20 01:11:58.548586
 */
 
 //! The world the download tests run in: a local release server with version 0.17.0's three files, signed with
 //! the test key, and a downloader that trusts it.
 
-use super::{
-    client,
-    server::{Reply, Server},
-};
+use super::{client, server::Server};
 use crate::files::HttpDownloader;
 use bounty_board_core::StopSignal;
+use bounty_board_http::testing::Reply;
 use bounty_board_update::{
     Release, UpdateDownloader, UpdateError, Version, Watch, names,
     signature::{hashes::hashes_of, minisign, test_keys},
@@ -116,7 +114,7 @@ impl World {
     }
 
     pub fn build_asked(&self) -> bool {
-        self.server.asked(BUILD) > 0
+        self.server.count(BUILD) > 0
     }
 }
 
@@ -130,12 +128,4 @@ pub(crate) fn nothing_but(folder: &Path, names: &[&str]) -> bool {
     let mut wanted: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
     wanted.sort();
     found == wanted
-}
-
-/// An address nothing listens on: a port taken and let go at once.
-pub(crate) fn offline(path: &str) -> String {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    drop(listener);
-    format!("http://{address}{path}")
 }

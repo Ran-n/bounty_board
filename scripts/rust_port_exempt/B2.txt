@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 20:29:24.852727
-#+ Revised: 	2026/12/15 20:29:24.852727
+#+ Revised: 	2026/12/20 01:12:19.967682
 # ------------------------------------------------------------------------------
 
 test_zip_slip_and_absolute_entries_are_refused_with_nothing_written_outside  # the Rust updater downloads one signed program and unpacks no archive: no entry can land outside its folder (the 0.x zip is only written, by tools/release)
@@ -24,8 +24,5 @@ test_a_second_call_does_nothing  # socket_close.py: the proactor transport, no R
 test_an_already_closed_socket_is_not_shut_down  # socket_close.py: the proactor transport, no Rust counterpart
 test_server_wait_closed_returns_after_a_client_reset  # socket_close.py: Flet's server.wait_closed hanging on a reset; the Rust window has no socket to its UI
 test_a_transport_without_a_server_closes_cleanly  # socket_close.py: the proactor transport, no Rust counterpart
-test_ask_existing_without_listener_fails_cleanly  # SingleInstance is app/bounty-board's (P1, src/instance.rs): test_no_running_copy_to_ask_is_reported there
-test_unknown_message_is_ignored  # SingleInstance is app/bounty-board's (P1): test_other_messages_and_silent_connections_are_ignored there
-test_a_silent_connection_does_not_block_the_next_launch  # SingleInstance is app/bounty-board's (P1): test_other_messages_and_silent_connections_are_ignored there
 test_releasing_an_instance_that_never_acquired_is_harmless  # SingleInstance is app/bounty-board's (P1), where an instance exists only once acquired (acquire returns it): there is none that never acquired to release
 test_off_windows_the_lock_is_a_non_blocking_flock  # the POSIX flock branch of single_instance.py: the Rust app is Windows only (and the lock is app/bounty-board's)

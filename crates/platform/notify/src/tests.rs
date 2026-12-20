@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:24.154217
-+ Revised: 	2026/12/15 20:31:39.521201
++ Revised: 	2026/12/20 01:11:43.712691
 */
 
 //! The ports of `tests/adapters/notifiers/`: toasts, email, Telegram and the photos it uploads, against local
@@ -12,7 +12,6 @@ mod email_server;
 mod mail_server;
 mod photos;
 mod photos_errors;
-mod server;
 mod telegram;
 mod telegram_photos;
 mod telegram_updates;
@@ -20,6 +19,7 @@ mod toast;
 mod toast_safety;
 
 use bounty_board_alerts::Message;
+use bounty_board_http::testing::Reply;
 use bounty_board_settings::SecretVault;
 use bounty_board_settings::Settings;
 use bounty_board_settings::testing::FakeVault;
@@ -72,4 +72,9 @@ fn telegram_settings() -> Settings {
     s.telegram.enabled = true;
     s.telegram.chat_id = "42".to_owned();
     s
+}
+
+/// A JSON answer.
+fn json(status: u16, body: &serde_json::Value) -> Reply {
+    Reply::json(status, body.to_string())
 }

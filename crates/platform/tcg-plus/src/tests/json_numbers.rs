@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 16:19:35.068229
-+ Revised: 	2026/12/15 19:09:10.804294
++ Revised: 	2026/12/20 01:12:12.146582
 */
 
 //! The numbers only Python's `json.loads` reads (`NaN`, the infinities, a float past the largest, an integer of any
@@ -9,13 +9,13 @@
 //! answers carrying them, field by field; and the starts a change to summer time skips (`goldens/event_list.json`).
 
 use super::goldens::{cases, details_json, event_json, golden};
-use crate::json::{MARK, Special, as_text, read_json, special};
 use crate::page::{parse_event_details, parse_format_names};
 use crate::parser::{parse_event, parse_event_list};
-use crate::python_text::{python_repr, python_str, type_name};
-use crate::values::{python_float_of, whole_number};
-use bounty_board_settings::python_json::python_float;
-use proptest::prelude::*;
+use crate::values::whole_number;
+use bounty_board_core::python::json::read_json;
+use bounty_board_core::python::json::{python_repr, python_str};
+use bounty_board_core::python::repr::float_repr;
+use bounty_board_core::python::values::python_float_of;
 use serde_json::{Value, json};
 
 const JSON_NUMBERS: &str = include_str!("../../goldens/json_numbers.json");
@@ -119,17 +119,7 @@ fn golden_numbers_only_python_reads_on_their_own() {
         let outcome = clamped.unwrap_or_else(|| case["whole_number"].clone());
         same(case, &outcome, whole_number(Some(&value)), |n| json!(n));
         let float = python_float_of(&value);
-        same(case, &case["float"], float, |f| json!(repr(*f)));
-    }
-}
-
-/// Python's `repr` of a float.
-fn repr(number: f64) -> String {
-    match python_float(number).as_str() {
-        "NaN" => "nan".to_owned(),
-        "Infinity" => "inf".to_owned(),
-        "-Infinity" => "-inf".to_owned(),
-        finite => finite.to_owned(),
+        same(case, &case["float"], float, |f| json!(float_repr(*f)));
     }
 }
 
@@ -148,123 +138,5 @@ fn golden_starts_a_clock_change_skips() {
         assert_eq!(shown["starts_at"]["utc_us"], case["utc_us"], "{case}");
         assert_eq!(shown["starts_at"]["wall"], case["stored_wall"], "{case}");
         assert_eq!(shown["starts_at"]["zone"], case["zone"], "{case}");
-    }
-}
-
-#[test]
-fn unit_marked_numbers_read_as_numbers() {
-    let value = read_json(r#"[NaN, Infinity, -Infinity, 1e400, -1e400, 1e-400, 7, -7, 18446744073709551615, 18446744073709551616, -9223372036854775809, "NaN", "x\"NaN"]"#)
-        .expect("Python's JSON");
-    let items = value.as_array().expect("a list");
-    let specials: Vec<Option<String>> =
-        items.iter().map(|v| special(v).map(|s| s.repr())).collect();
-    let want = [
-        Some("nan"),
-        Some("inf"),
-        Some("-inf"),
-        Some("inf"),
-        Some("-inf"),
-        None,
-        None,
-        None,
-        None,
-        Some("18446744073709551616"),
-        Some("-9223372036854775809"),
-        None,
-        None,
-    ];
-    assert_eq!(specials, want.map(|w| w.map(str::to_owned)));
-    assert_eq!(items[5], json!(0.0));
-    assert_eq!(items[8], json!(u64::MAX));
-    assert_eq!(as_text(&items[11]), Some("NaN"));
-    assert_eq!(as_text(&items[12]), Some("x\"NaN"));
-    assert_eq!(as_text(&items[0]), None);
-    assert_eq!(as_text(&items[6]), None);
-    assert_eq!(type_name(&items[0]), "'float'");
-    assert_eq!(type_name(&items[9]), "'int'");
-    assert_eq!(Special::Int("5").type_name(), "'int'");
-}
-
-#[test]
-fn unit_text_that_only_looks_marked_stays_text() {
-    for text in [
-        format!("{MARK}"),
-        format!("{MARK}5"),
-        format!("{MARK}-"),
-        format!("{MARK}x"),
-        format!("{MARK}1.5"),
-    ] {
-        let value = Value::String(text.clone());
-        assert_eq!(special(&value), None, "{text:?}");
-        assert_eq!(python_str(&value), text);
-    }
-    assert_eq!(special(&json!(5)), None);
-}
-
-#[test]
-fn unit_json_python_refuses_stays_refused() {
-    for text in [
-        "NaNa",
-        "Inf",
-        "-",
-        "01",
-        "1.",
-        "1e",
-        "[1, -]",
-        "\"open",
-        "nan",
-        "{\"a\": Infinityx}",
-        "- 1",
-    ] {
-        assert!(read_json(text).is_err(), "{text}");
-    }
-    for (text, want) in [
-        ("1.5e3", json!(1500.0)),
-        ("-0", json!(0)),
-        ("[-0, -0.0]", json!([0, -0.0])),
-        ("[1E+2]", json!([100.0])),
-        ("\"\\\\\"", json!("\\")),
-    ] {
-        assert_eq!(read_json(text).expect("JSON"), want, "{text}");
-    }
-}
-
-/// JSON text of any value, with the numbers only Python reads and strings of any characters.
-fn any_json() -> impl Strategy<Value = String> {
-    let leaf = prop_oneof![
-        Just("null".to_owned()),
-        Just("NaN".to_owned()),
-        Just("Infinity".to_owned()),
-        Just("-Infinity".to_owned()),
-        "-?[1-9][0-9]{0,40}",
-        "-?[0-9]\\.[0-9]{1,5}[eE][-+]?[0-9]{1,4}",
-        any::<String>().prop_map(|s| Value::String(s).to_string()),
-    ];
-    leaf.prop_recursive(3, 24, 4, |inner| {
-        prop_oneof![
-            proptest::collection::vec(inner.clone(), 0..4)
-                .prop_map(|v| format!("[{}]", v.join(", "))),
-            proptest::collection::vec((any::<String>(), inner), 0..4).prop_map(|v| {
-                let items: Vec<String> = v
-                    .into_iter()
-                    .map(|(k, v)| format!("{}: {v}", Value::String(k)))
-                    .collect();
-                format!("{{{}}}", items.join(", "))
-            }),
-        ]
-    })
-}
-
-proptest! {
-    #[test]
-    fn property_python_json_always_reads(text in any_json()) {
-        let value = read_json(&text);
-        prop_assert!(value.is_ok(), "{text}: {value:?}");
-    }
-
-    #[test]
-    fn property_strings_read_back_unchanged(raw in any::<String>()) {
-        let value = read_json(&Value::String(raw.clone()).to_string()).expect("a string");
-        prop_assert_eq!(value, Value::String(raw));
     }
 }

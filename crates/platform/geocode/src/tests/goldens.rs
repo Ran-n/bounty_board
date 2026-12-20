@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.912692
-+ Revised: 	2026/12/15 19:09:10.929306
++ Revised: 	2026/12/20 01:11:34.510743
 */
 
 //! The differential goldens of the geocoder (`scripts/goldens/a3.py`): the fallback queries
@@ -10,9 +10,9 @@
 use crate::candidate_queries;
 use bounty_board_core::geo::Place;
 use bounty_board_core::log_capture::logs_at;
+use bounty_board_core::python::repr::float_repr;
+use bounty_board_http::testing::Reply;
 use bounty_board_stores::Geocoder;
-use bounty_board_tcg_plus::python_text::python_repr;
-use bounty_board_tcg_plus::test_server::Reply;
 use serde_json::{Value, json};
 
 #[test]
@@ -43,7 +43,7 @@ fn golden_nominatim_answers() {
     assert!(!cases.is_empty());
     for case in cases {
         let body = body(case);
-        let (geocoder, _server) = super::geocoder(move |_| Reply::bytes(200, body.clone()));
+        let (geocoder, _server) = super::geocoder(move |_| Reply::new(200, body.clone()));
         let (located, logs) = logs_at(tracing::Level::WARN, || geocoder.locate("Vigo"));
         match located {
             Ok(place) => assert_eq!(
@@ -72,21 +72,11 @@ fn body(case: &Value) -> Vec<u8> {
         .collect()
 }
 
-/// Python's `repr()` of a coordinate.
-fn python_float(number: f64) -> String {
-    match number {
-        nan if nan.is_nan() => "nan".to_owned(),
-        f64::INFINITY => "inf".to_owned(),
-        f64::NEG_INFINITY => "-inf".to_owned(),
-        finite => python_repr(&json!(finite)),
-    }
-}
-
 fn place_json(place: Option<&Place>) -> Value {
     place.map_or(Value::Null, |place| {
         json!([
-            python_float(place.coordinates.latitude),
-            python_float(place.coordinates.longitude),
+            float_repr(place.coordinates.latitude),
+            float_repr(place.coordinates.longitude),
             place.country
         ])
     })

@@ -1,19 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.038544
-+ Revised: 	2026/12/15 12:24:35.778994
++ Revised: 	2026/12/20 01:11:39.505604
 */
 
 //! The route out through a proxy: fake SOCKS5 and HTTP proxies on 127.0.0.1 that answer for any site.
 
 use std::{
-    io::{BufReader, Read, Write},
+    io::{Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     sync::mpsc::{self, Receiver},
     thread,
 };
 
-use super::server::{read_request, write_answer};
+use crate::testing::{Reply, Server, read_request, write_reply};
 use crate::{Client, Route};
 
 /// A proxy that serves one connection with `serve` and reports what the client asked it for.
@@ -56,28 +56,11 @@ fn socks5(mut stream: TcpStream) -> String {
     format!("{host}:{}", u16::from_be_bytes([port[0], port[1]]))
 }
 
-/// An HTTP proxy: a `CONNECT` tunnel, or a request in absolute form.
-fn http_proxy(mut stream: TcpStream) -> String {
-    let seen = read_request(&mut BufReader::new(
-        stream.try_clone().expect("the connection"),
-    ));
-    if seen.line.starts_with("CONNECT ") {
-        stream
-            .write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")
-            .expect("the tunnel");
-        site(stream);
-    } else {
-        write_answer(stream, 200, &[], b"ok");
-    }
-    seen.line
-}
-
 /// The site at the end of the tunnel: reads one request, answers `ok`.
-fn site(stream: TcpStream) {
-    read_request(&mut BufReader::new(
-        stream.try_clone().expect("the connection"),
-    ));
-    write_answer(stream, 200, &[], b"ok");
+fn site(mut stream: TcpStream) {
+    let asked = read_request(&mut stream).expect("the request");
+    assert!(asked.is_some(), "the connection closed first");
+    write_reply(&mut stream, &Reply::ok("ok")).expect("the answer");
 }
 
 #[test]
@@ -94,10 +77,10 @@ fn unit_a_socks5h_proxy_is_given_the_name_not_an_address() {
 
 #[test]
 fn unit_an_http_proxy_carries_the_request() {
-    let (address, asked) = proxy(http_proxy);
-    let client = Client::new(&Route::Proxy(format!("http://{address}"))).unwrap();
+    let proxy = Server::scripted(vec![Reply::ok("ok")]);
+    let client = Client::new(&Route::Proxy(proxy.origin())).unwrap();
     assert_eq!(client.fetch_text("http://bounty.test/page").unwrap(), "ok");
-    assert!(asked.recv().unwrap().contains("bounty.test"));
+    assert_eq!(proxy.requests()[0].host, "bounty.test");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:01.973206
-+ Revised: 	2026/12/15 10:34:28.203462
++ Revised: 	2026/12/20 11:52:10.155114
 */
 
 //! One running copy per user, by the Python app's own protocol, so a 0.x copy and this one also keep to one
@@ -94,8 +94,11 @@ impl Instance {
         Ok(())
     }
 
-    /// Stop listening, forget the port, and let the lock go.
+    /// Stop listening, forget the port, and let the lock go; once.
     pub fn release(&mut self) {
+        if self.lock.is_none() {
+            return;
+        }
         if let Some((stopping, thread)) = self.listening.take() {
             stopping.store(true, Ordering::SeqCst);
             if let Some(port) = self.port {
@@ -131,6 +134,13 @@ impl Instance {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => tracing::warn!(target: TARGET, %error, "could not read the port file"),
         }
+    }
+}
+
+/// A start that fails half-way leaves no port file behind.
+impl Drop for Instance {
+    fn drop(&mut self) {
+        self.release();
     }
 }
 

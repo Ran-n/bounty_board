@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:04.732225
-+ Revised: 	2026/12/15 16:19:28.361789
++ Revised: 	2026/12/20 01:11:25.055515
 */
 
 //! A store event's tracked fields in their stored form, and how a stored form is shown in the language in use.
@@ -10,9 +10,9 @@
 //! language never looks like a change; [`shown_value`] turns it into the language in use.
 
 use crate::TARGET;
-use crate::python_numbers::parse_int;
 use crate::store_events::StoreEvent;
 use bounty_board_core::money::Money;
+use bounty_board_core::python::numbers::parse_int;
 use bounty_board_core::text::split_whitespace;
 use bounty_board_i18n::{Moment, Translator};
 use jiff::ZonedDateTime;

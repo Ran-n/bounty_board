@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:03.623300
-#+ Revised: 	2026/12/15 10:34:29.807237
+#+ Revised: 	2026/12/20 13:58:34.058033
 # ------------------------------------------------------------------------------
 
 [package]
 name = "bounty-board-ui-workspace"
-description = "Bounty Board's window: opening, theme, and every way it closes"
+description = "Bounty Board's window: the rail, the header, the tabs, what it remembers, and every way it closes"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,15 +15,60 @@ license-file.workspace = true
 repository.workspace = true
 
 [dependencies]
+bounty-board-check.workspace = true
 bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-licence.workspace = true
+bounty-board-players.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-ui-alerts.workspace = true
+bounty-board-ui-events.workspace = true
+bounty-board-ui-licence.workspace = true
+bounty-board-ui-map.workspace = true
+bounty-board-ui-players.workspace = true
+bounty-board-ui-products.workspace = true
+bounty-board-ui-settings.workspace = true
 bounty-board-ui-shared.workspace = true
+bounty-board-ui-stores.workspace = true
+bounty-board-ui-tournaments.workspace = true
+bounty-board-update.workspace = true
 async-channel.workspace = true
 gpui.workspace = true
+serde_json = { workspace = true, optional = true }
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-raw-window-handle.workspace = true
 windows-sys.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+bounty-board-ui-workspace = { workspace = true, features = ["test-driver"] }
+gpui = { workspace = true, features = ["test-support"] }
+jiff.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys.workspace = true
+
+[features]
+# The app's half of the UI tests (`bounty_board_ui_shared::driver`), here and in every tab; never on in a build for
+# the user: the tests turn it on through a dev-dependency.
+test-driver = [
+    "bounty-board-ui-alerts/test-driver",
+    "bounty-board-ui-events/test-driver",
+    "bounty-board-ui-licence/test-driver",
+    "bounty-board-ui-map/test-driver",
+    "bounty-board-ui-players/test-driver",
+    "bounty-board-ui-products/test-driver",
+    "bounty-board-ui-settings/test-driver",
+    "bounty-board-ui-shared/test-driver",
+    "bounty-board-ui-stores/test-driver",
+    "bounty-board-ui-tournaments/test-driver",
+    "dep:serde_json",
+]
 
 [lints]
 workspace = true

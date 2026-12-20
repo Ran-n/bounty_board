@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.821259
-#+ Revised: 	2026/12/15 10:34:28.052862
+#+ Revised: 	2026/12/20 11:52:09.799389
 # ------------------------------------------------------------------------------
 
 [package]
@@ -21,10 +21,28 @@ name = "bounty-board"
 path = "src/main.rs"
 
 [dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-check.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-licence.workspace = true
+bounty-board-map.workspace = true
+bounty-board-players.workspace = true
+bounty-board-products.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
+bounty-board-update.workspace = true
+bounty-board-database.workspace = true
 bounty-board-ui-shared.workspace = true
 bounty-board-ui-workspace.workspace = true
+bounty-board-windows.workspace = true
 async-channel.workspace = true
 jiff.workspace = true
+serde_json = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
+thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
@@ -34,12 +52,33 @@ windows-sys.workspace = true
 [build-dependencies]
 winresource.workspace = true
 
+[features]
+# The demo world the UI tests drive (`--test-driver`): on through the dev-dependency on itself below, so the tests'
+# build has it and a build for the user doesn't.
+test-driver = [
+    "dep:image",
+    "dep:serde_json",
+    "bounty-board-alerts/test-support",
+    "bounty-board-core/test-support",
+    "bounty-board-entries/test-support",
+    "bounty-board-events/test-support",
+    "bounty-board-licence/test-support",
+    "bounty-board-players/test-support",
+    "bounty-board-products/test-support",
+    "bounty-board-settings/test-support",
+    "bounty-board-stores/test-support",
+    "bounty-board-update/test-support",
+    "bounty-board-ui-workspace/test-driver",
+]
+
 [dev-dependencies]
-image.workspace = true
+bounty-board = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+serde_json.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys.workspace = true
+windows-sys = { workspace = true, features = ["Win32_NetworkManagement_IpHelper"] }
 
 [lints]
 workspace = true

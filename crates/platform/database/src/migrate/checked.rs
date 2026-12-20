@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:26:01.131165
-+ Revised: 	2026/12/19 23:14:36.915382
++ Revised: 	2026/12/20 01:59:01.738513
 */
 
 //! A migration's transaction: foreign keys off while it runs, the references it leaves checked before it commits
@@ -9,6 +9,7 @@
 
 use super::TARGET;
 use crate::errors::OpenError;
+use bounty_board_core::python::repr::texts_repr;
 use rusqlite::{Connection, Transaction};
 use std::collections::BTreeSet;
 
@@ -46,7 +47,7 @@ fn checked(
             target: TARGET,
             "database already had {} broken reference(s) in {}",
             before.len(),
-            listed(&before)
+            texts_repr(&tables(&before))
         );
     }
     step(&work)?;
@@ -59,7 +60,7 @@ fn checked(
             target: TARGET,
             "migration left {} broken reference(s) in {}; rolled back",
             broken.len(),
-            listed(&broken)
+            texts_repr(&tables(&broken))
         );
         return Err(OpenError::BrokenReferences {
             tables: tables(&broken),
@@ -76,16 +77,8 @@ fn broken_references(connection: &Connection) -> rusqlite::Result<BTreeSet<Broke
     rows.collect()
 }
 
+/// The tables they are in, each once. A log line lists them as Python did (`['delivery', 'notification']`).
 fn tables(rows: &BTreeSet<BrokenReference>) -> Vec<String> {
     let names: BTreeSet<&String> = rows.iter().map(|row| &row.0).collect();
     names.into_iter().cloned().collect()
-}
-
-/// The tables as Python wrote the list (`['delivery', 'notification']`).
-fn listed(rows: &BTreeSet<BrokenReference>) -> String {
-    let quoted: Vec<String> = tables(rows)
-        .iter()
-        .map(|name| format!("'{name}'"))
-        .collect();
-    format!("[{}]", quoted.join(", "))
 }

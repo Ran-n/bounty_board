@@ -1,19 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.320219
-+ Revised: 	2026/12/15 16:19:28.203915
++ Revised: 	2026/12/20 01:12:13.845210
 */
 
 //! `tests/adapters/tcg_plus/test_robustness.py`: TCG+ answers that aren't shaped as expected, and what the search
 //! keeps out of its logs.
 
 use super::search::{PATH, page, raw, search, tcg};
-use crate::json::read_json;
 use crate::parser::{parse_event, parse_event_list};
-use crate::test_server::{Reply, Server};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::money::Money;
+use bounty_board_core::python::json::read_json;
+use bounty_board_http::testing::{Reply, Server};
 use bounty_board_stores::StoreEventSource;
 use proptest::prelude::*;
 use serde_json::{Value, json};

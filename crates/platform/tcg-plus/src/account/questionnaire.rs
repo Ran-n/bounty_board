@@ -1,16 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.406097
-+ Revised: 	2026/12/16 03:56:14.720200
++ Revised: 	2026/12/20 01:12:00.572371
 */
 
 //! The questions TCG+ asks before entering an event, and the answers as its site sends them.
 
 use super::request::{Call, Failure};
 use super::{TARGET, TcgPlusAccounts};
-use crate::python_text::{python_repr, python_str};
-use crate::values::{python_int, truthy, whole_number};
+use crate::values::whole_number;
 use bounty_board_core::failures::Refusal;
+use bounty_board_core::python::json::{python_repr, python_str};
+use bounty_board_core::python::values::{python_int, truthy};
 use bounty_board_entries::{Answer, Question, QuestionKind, Questionnaire, Required};
 use serde_json::{Map, Value};
 

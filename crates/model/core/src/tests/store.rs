@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.466621
-+ Revised: 	2026/12/15 12:57:02.466621
++ Revised: 	2026/12/20 02:48:22.281867
 */
 
 //! The run log and counts fakes, the outcomes of a run, and the fake clock (`tests/fakes.py`'s part for the
@@ -23,6 +23,12 @@ fn unit_the_run_log_keeps_each_run_and_the_last_good_one() -> Result<(), StoreEr
     assert_eq!((first, second), (1, 2));
     assert_eq!(runs.last()?.map(|r| r.id), Some(2));
     assert_eq!(runs.last_successful()?.map(|r| r.id), Some(1));
+    runs.start(start())?;
+    assert_eq!(
+        runs.last()?.map(|r| r.id),
+        Some(2),
+        "a running one is not the last"
+    );
     let missing = runs.finish(9, &RunOutcome::ok(), start());
     assert_eq!(missing, Err(StoreError::Missing("run 9".into())));
     assert_eq!(missing.unwrap_err().to_string(), "not stored: run 9");

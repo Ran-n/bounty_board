@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.132163
-+ Revised: 	2026/12/16 03:56:13.472370
++ Revised: 	2026/12/20 01:11:15.653648
 */
 
 //! The small pieces the use case tests pass by: the names the database and catalogs keep, an error's cause, the
@@ -108,7 +108,7 @@ fn unit_a_saved_account_reads_as_python_str_would() {
     assert_eq!(read_back(r#"{"name": [], "id": {}}"#), empty);
     let odd = (String::from("True"), String::from("12"));
     assert_eq!(read_back(r#"{"name": true, "id": 12}"#), odd);
-    let listed = (String::from("[1]"), String::from(r#"{"a":1}"#));
+    let listed = (String::from("[1]"), String::from("{'a': 1}"));
     assert_eq!(read_back(r#"{"name": [1], "id": {"a": 1}}"#), listed);
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.603674
-+ Revised: 	2026/12/16 03:56:14.957421
++ Revised: 	2026/12/20 01:12:05.443042
 */
 
 //! Withdrawing an entry, by the right ID only, and the entry list.
@@ -10,10 +10,10 @@ use super::fake::{FakeApi, body, ok, refused};
 use super::{EVENT, TOKEN, account};
 use crate::TcgPlusAccounts;
 use crate::account::CANCEL_REASON;
-use crate::test_server::{Gate, Reply};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_entries::{EntryOutcome, EntryResult, TcgPlusAccountApi};
+use bounty_board_http::testing::{Gate, Reply};
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

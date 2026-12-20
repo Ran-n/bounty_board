@@ -1,18 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.504829
-+ Revised: 	2026/12/16 03:56:14.824736
++ Revised: 	2026/12/20 01:59:01.862004
 */
 
 //! What the session token and the profile say about the account.
 
 use super::TARGET;
 use super::request::Failure;
-use crate::python_text::{clean_text, python_str};
-use crate::values::truthy;
+use crate::values::clean_text;
 use base64::Engine;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use bounty_board_core::python::json::{python_str, read_json_bytes};
+use bounty_board_core::python::values::truthy;
 use serde_json::{Map, Value};
 
 /// Base64url with or without its padding, as Python's `urlsafe_b64decode` of a padded payload reads it.
@@ -35,7 +36,7 @@ pub fn account_id(token: &str) -> String {
 fn named_account(token: &str) -> Option<String> {
     let payload = token.split('.').nth(1)?;
     let bytes = PAYLOAD.decode(payload).ok()?;
-    let data: Value = serde_json::from_slice(&bytes).ok()?;
+    let data: Value = read_json_bytes(&bytes).ok()?;
     let id = data.as_object()?.get("bnid")?.as_object()?.get("userID")?;
     Some(python_str(id))
 }

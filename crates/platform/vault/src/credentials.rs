@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:43.548631
-+ Revised: 	2026/12/15 15:21:30.679726
++ Revised: 	2026/12/20 01:59:01.678061
 */
 
 //! Generic credentials by target name ([`Credentials`]), and the Windows Credential Manager's
@@ -28,6 +28,8 @@ pub trait Credentials: Send + Sync {
     fn delete(&self, target: &str) -> Result<(), BackendError>;
 }
 
+#[cfg(all(test, windows))]
+pub(crate) use windows::worded;
 #[cfg(windows)]
 pub use windows::{COMMENT, CredentialManager, PERSIST};
 
@@ -35,6 +37,7 @@ pub use windows::{COMMENT, CredentialManager, PERSIST};
 mod windows {
     use super::{Credential, Credentials};
     use crate::backend::BackendError;
+    use bounty_board_core::python::repr::quoted;
     use std::{
         io, ptr,
         sync::{Mutex, MutexGuard, PoisonError},
@@ -85,7 +88,13 @@ mod windows {
     /// The last Windows error of `function`, as pywintypes words it: `(5, 'CredRead', 'Access is denied.')`.
     fn failure(function: &str, code: u32) -> BackendError {
         let message = io::Error::from_raw_os_error(i32::try_from(code).unwrap_or(i32::MAX));
-        BackendError::new("error", format!("({code}, '{function}', '{message}')"))
+        worded(function, code, &message.to_string())
+    }
+
+    /// [`failure`] with Windows' `message`, in the user's language, quoted as Python's `repr` quotes it.
+    pub(crate) fn worded(function: &str, code: u32, message: &str) -> BackendError {
+        let (function, message) = (quoted(function), quoted(message));
+        BackendError::new("error", format!("({code}, {function}, {message})"))
     }
 
     impl Credentials for CredentialManager {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.994187
-+ Revised: 	2026/12/15 19:32:35.600379
++ Revised: 	2026/12/20 01:11:34.600353
 */
 
 //! `tests/adapters/test_nominatim.py`: the fallback queries, what a match, no match and a failure become, the
@@ -11,9 +11,9 @@ use super::{PATH, geocoder};
 use crate::{NominatimGeocoder, candidate_queries};
 use bounty_board_core::geo::{Coordinates, Place};
 use bounty_board_core::log_capture::logs_at;
-use bounty_board_http::{Route, VERSION};
+use bounty_board_http::VERSION;
+use bounty_board_http::testing::{Reply, Server, direct};
 use bounty_board_stores::Geocoder;
-use bounty_board_tcg_plus::test_server::Reply;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -204,8 +204,7 @@ fn test_waits_out_the_minimum_interval_between_requests() {
     let slept: Arc<Mutex<Vec<Duration>>> = Arc::default();
     let record = Arc::clone(&slept);
     let (_, server) = geocoder(|_| found(json!([])));
-    let slow = NominatimGeocoder::new(&Route::Direct)
-        .expect("a direct client")
+    let slow = NominatimGeocoder::new(direct())
         .at(&server.url(PATH))
         .with_min_interval(Duration::from_secs(1000))
         .with_sleep(move |wait| record.lock().expect("slept").push(wait));
@@ -222,7 +221,7 @@ fn test_waits_out_the_minimum_interval_between_requests() {
 
 #[test]
 fn unit_the_real_geocoder_asks_nominatim_a_second_apart() {
-    let geocoder = NominatimGeocoder::new(&Route::Direct).expect("a client");
+    let geocoder = NominatimGeocoder::new(direct());
     assert_eq!(geocoder.url, crate::NOMINATIM_URL);
     assert_eq!(geocoder.min_interval, crate::MIN_INTERVAL);
 }
@@ -282,7 +281,9 @@ fn regression_each_query_is_sent_once_whatever_the_answer() {
             "{status}: {error}"
         );
         assert_eq!(server.count(PATH), 1, "{status}: {logs}");
-        assert!(!logs.contains("trying again in"), "{logs}");
+        assert!(!logs.contains("trying again"), "{logs}");
+        // a client of its own, stopped from the start, kept it to one try and logged that at every failure
+        assert!(!logs.contains("the app is shutting down"), "{logs}");
     }
 }
 
@@ -323,7 +324,7 @@ fn test_numbers_only_python_reads_are_read_as_python_reads_them() {
 
 #[test]
 fn test_an_answer_that_is_not_utf8_is_a_geocode_error() {
-    let (geocoder, _server) = geocoder(|_| Reply::bytes(200, [b'[', 0xff, b']']));
+    let (geocoder, _server) = geocoder(|_| Reply::new(200, [b'[', 0xff, b']']));
     let error = geocoder.locate("Vigo, Spain").expect_err("not UTF-8");
     assert_eq!(
         error.0,
@@ -331,23 +332,15 @@ fn test_an_answer_that_is_not_utf8_is_a_geocode_error() {
     );
 }
 
-fn geocoder_answering(
-    body: &str,
-) -> (
-    NominatimGeocoder,
-    bounty_board_tcg_plus::test_server::Server,
-) {
+fn geocoder_answering(body: &str) -> (NominatimGeocoder, Server) {
     let body = body.to_owned();
     geocoder(move |_| Reply::new(200, body.clone()))
 }
 
 #[test]
-fn unit_an_address_or_a_proxy_that_cant_be_used_is_an_error() {
-    let geocoder = NominatimGeocoder::new(&Route::Direct)
-        .expect("a direct client")
-        .at("not an address");
+fn unit_an_address_that_cant_be_used_is_an_error() {
+    let geocoder = NominatimGeocoder::new(direct()).at("not an address");
     let error = geocoder.locate("Vigo, Spain").expect_err("no address");
     assert!(error.0.starts_with("InvalidURL: "), "{error}");
     assert!(!error.0.contains("Vigo"), "{error}");
-    assert!(NominatimGeocoder::new(&Route::Proxy("socks9://[".to_owned())).is_err());
 }

@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.411163
-+ Revised: 	2026/12/15 20:31:37.222361
++ Revised: 	2026/12/20 01:11:43.934463
 */
 
 //! `test_photos.py`: the app's saved WebP copy (product or prize), or the picture fetched when there is none yet,
 //! made into a JPEG Telegram shows as a photo, with the real picture files.
 
-use super::server::{Answer, Server};
 use crate::photos::{MAX_SIDE, PhotoSource, SavedPhotos};
 use bounty_board_alerts::NotifyError;
 use bounty_board_core::pictures::{PictureError, PictureFiles};
 use bounty_board_http::Client;
+use bounty_board_http::testing::{Reply, Server};
 use bounty_board_pictures::{HttpPictureFiles, Limits};
 use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageFormat, RgbaImage};
@@ -30,8 +30,8 @@ pub(super) fn webp((width, height): (u32, u32), colour: [u8; 4]) -> Vec<u8> {
     out
 }
 
-fn red() -> Answer {
-    (200, webp((40, 30), [200, 0, 0, 255]))
+fn red() -> Reply {
+    Reply::new(200, webp((40, 30), [200, 0, 0, 255]))
 }
 
 /// The product and prize picture folders under `dir`.
@@ -69,7 +69,7 @@ fn test_a_saved_webp_in_either_folder_becomes_a_jpeg_without_fetching_again() {
         );
         assert_eq!((picture.width(), picture.height()), (40, 30));
         assert_eq!(picture.color(), image::ColorType::Rgb8);
-        assert_eq!(server.seen().len(), 1);
+        assert_eq!(server.requests().len(), 1);
     }
 }
 
@@ -89,7 +89,7 @@ fn test_a_picture_not_saved_yet_is_fetched_but_not_filed_anywhere() {
 
 #[test]
 fn test_transparency_turns_white_and_big_pictures_shrink() {
-    let server = Server::start(|_| (200, webp((MAX_SIDE * 2, 100), [0, 0, 0, 0])));
+    let server = Server::start(|_| Reply::new(200, webp((MAX_SIDE * 2, 100), [0, 0, 0, 0])));
     let dir = tempfile::tempdir().unwrap();
     let client = server.proxied();
     let picture = opened(
@@ -103,7 +103,10 @@ fn test_transparency_turns_white_and_big_pictures_shrink() {
 
 #[test]
 fn test_a_picture_that_cant_be_had_or_read_is_a_notify_error() {
-    let answers: [Answer; 2] = [(404, Vec::new()), (200, b"not a picture".to_vec())];
+    let answers: [Reply; 2] = [
+        Reply::new(404, Vec::new()),
+        Reply::new(200, b"not a picture"),
+    ];
     for answer in answers {
         let server = Server::start(move |_| answer.clone());
         let dir = tempfile::tempdir().unwrap();
@@ -142,8 +145,11 @@ fn regression_a_decompression_bomb_is_a_notify_error_not_a_crash() {
         max_pixels: 2,
         ..Limits::default()
     };
-    let photos = SavedPhotos::new(vec![Arc::new(SavedAt(path))], super::server::direct())
-        .with_limits(limits);
+    let photos = SavedPhotos::new(
+        vec![Arc::new(SavedAt(path))],
+        bounty_board_http::testing::direct(),
+    )
+    .with_limits(limits);
     let NotifyError(shown) = photos.jpeg(URL).unwrap_err();
     assert!(shown.contains("picture"), "{shown}");
 }
@@ -151,7 +157,7 @@ fn regression_a_decompression_bomb_is_a_notify_error_not_a_crash() {
 #[test]
 fn regression_a_fetched_challenge_page_is_a_notify_error() {
     // The fetch used to hand any 2xx body on; it is now checked to be a picture and capped in size.
-    let server = Server::start(|_| (200, b"<html>Just a moment</html>".to_vec()));
+    let server = Server::start(|_| Reply::new(200, b"<html>Just a moment</html>"));
     let dir = tempfile::tempdir().unwrap();
     let client = server.proxied();
     let NotifyError(shown) = SavedPhotos::new(as_saved(&folders(dir.path(), &client)), client)

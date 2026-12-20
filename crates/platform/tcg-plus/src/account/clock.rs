@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.357166
-+ Revised: 	2026/12/16 03:56:14.669079
++ Revised: 	2026/12/20 01:11:59.733172
 */
 
 //! TCG+'s clock by its answers: each answer's `Date` header and when it arrived, kept per thread and per account,
 //! so a thread reading it gets its own last answer's, never another thread's.
 
 use super::TARGET;
-use crate::python_text::quoted;
+use bounty_board_core::python::repr::quoted;
 use bounty_board_entries::ServerClock;
 use jiff::Timestamp;
 use std::cell::RefCell;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.061560
-+ Revised: 	2026/12/20 00:11:09.049388
++ Revised: 	2026/12/20 01:11:21.720059
 */
 
 //! JSON written as Python's `json.dumps(value, indent=2)` writes it, byte for byte: two-space indents, `": "`
@@ -10,6 +10,7 @@
 //! literal (`NaN`, `Infinity`, `-Infinity`; see [`crate::python_floats`]).
 
 use crate::python_floats::literal_for_null;
+use bounty_board_core::python::repr::float_json;
 use serde::Serialize;
 use serde_json::ser::{Formatter, PrettyFormatter};
 use std::io;
@@ -25,45 +26,6 @@ pub fn python_json<T: Serialize + ?Sized>(value: &T) -> String {
     String::from_utf8(out).unwrap_or_else(|error| panic!("the formatter writes ASCII: {error}"))
 }
 
-/// Python's float `repr`: the shortest digits that read back the same, in an exponent form below 1e-4 and from
-/// 1e16 on, always with a point or an exponent.
-pub fn python_float(value: f64) -> String {
-    if !value.is_finite() {
-        let name = if value.is_nan() { "NaN" } else { "Infinity" };
-        return if value < 0.0 {
-            format!("-{name}")
-        } else {
-            name.to_owned()
-        };
-    }
-    let scientific = format!("{value:e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or_default();
-    let (sign, mantissa) = mantissa
-        .strip_prefix('-')
-        .map_or(("", mantissa), |rest| ("-", rest));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let body = if !(-4..16).contains(&exponent) {
-        let (first, rest) = digits.split_at(1);
-        let point = if rest.is_empty() {
-            String::new()
-        } else {
-            format!(".{rest}")
-        };
-        let exp_sign = if exponent < 0 { '-' } else { '+' };
-        format!("{first}{point}e{exp_sign}{:02}", exponent.unsigned_abs())
-    } else if exponent >= 0 {
-        let point = usize::try_from(exponent).unwrap_or_default() + 1;
-        let whole = format!("{digits:0<point$}");
-        let fraction = digits.get(point..).filter(|f| !f.is_empty()).unwrap_or("0");
-        format!("{}.{fraction}", &whole[..point])
-    } else {
-        let zeros = "0".repeat(usize::try_from(-exponent - 1).unwrap_or_default());
-        format!("0.{zeros}{digits}")
-    };
-    format!("{sign}{body}")
-}
-
 /// serde_json's pretty printer with Python's escapes and floats.
 #[derive(Default)]
 struct PythonFormatter(PrettyFormatter<'static>);
@@ -75,7 +37,7 @@ impl Formatter for PythonFormatter {
     }
 
     fn write_f64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
-        writer.write_all(python_float(value).as_bytes())
+        writer.write_all(float_json(value).as_bytes())
     }
 
     fn write_string_fragment<W: ?Sized + io::Write>(

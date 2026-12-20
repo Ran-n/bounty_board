@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:43.765475
-+ Revised: 	2026/12/15 15:55:33.739413
++ Revised: 	2026/12/20 01:59:01.708641
 */
 
 //! The real Windows Credential Manager, under scratch service names (never the app's `bounty_board`), each test's
@@ -10,7 +10,7 @@
 use super::memory::utf16le;
 use super::scratch_service;
 use crate::backend::KeyringBackend;
-use crate::credentials::{Credential, CredentialManager, Credentials};
+use crate::credentials::{Credential, CredentialManager, Credentials, worded};
 use crate::vault::KeyringVault;
 use crate::win_vault::{WinVaultKeyring, compound_name};
 use bounty_board_settings::ports::SecretVault;
@@ -159,6 +159,20 @@ fn unit_a_target_windows_refuses_is_an_error_not_missing() {
             !error.detail.starts_with("(1168,"),
             "not \"not found\": {error}"
         );
+    }
+}
+
+/// French Windows' text holds an apostrophe, which Python's `repr` puts in double quotes.
+#[test]
+fn regression_a_windows_message_is_quoted_as_python_quotes_it() {
+    for (message, detail) in [
+        ("Access is denied.", "(5, 'CredRead', 'Access is denied.')"),
+        (
+            "L'accès est refusé.",
+            "(5, 'CredRead', \"L'accès est refusé.\")",
+        ),
+    ] {
+        assert_eq!(worded("CredRead", 5, message).detail, detail);
     }
 }
 

@@ -1,0 +1,8 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:19.793489
+#+ Revised: 	2026/12/20 01:20:19.793489
+# ------------------------------------------------------------------------------
+
+test_main_hands_the_running_loop_to_on_loop  # Python's asyncio loop, handed to the crash hooks; gpui has no such loop and a panic anywhere reaches the panic hook (logging/panic.rs)
+test_main_without_on_loop_still_runs  # as above

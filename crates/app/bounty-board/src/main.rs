@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.367490
-+ Revised: 	2026/12/15 10:34:28.572229
++ Revised: 	2026/12/20 11:52:10.262809
 */
 
 //! Bounty Board's entry point: restricts where libraries load from, answers `--help` and `--version`, opens the
@@ -16,10 +16,11 @@
 
 use bounty_board::{
     failure, logging,
-    options::{Answer, Options},
+    options::{self, Answer, Options},
     paths::DataFolder,
     run_header, start,
 };
+use bounty_board_ui_workspace::Runner;
 use std::{
     io::{self, Write},
     process::ExitCode,
@@ -29,17 +30,21 @@ use std::{
 fn main() -> ExitCode {
     let started = Instant::now();
     let search = restrict_library_search();
-    let options = Options::parse(std::env::args_os().skip(1));
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    let runner = options::runner(&arguments);
+    let options = Options::parse(arguments);
     // Answered before the log is opened: asking for the version leaves no trace.
     if let Some(answer) = options.as_ref().ok().and_then(answer) {
         return answered(&answer);
     }
-    let data = match DataFolder::locate() {
+    // Before the data folder is touched: a run that can't be isn't to leave a trace in anyone's.
+    if runner == Runner::Person {
+        return failed(options.err().unwrap_or(start::NOT_YET));
+    }
+    let data = match DataFolder::locate(runner) {
         Ok(data) => data,
         Err(error) => {
-            return failed(&format!(
-                "Bounty Board couldn't create its data folder: {error}"
-            ));
+            return failed(&format!("Bounty Board can't use its data folder: {error}"));
         }
     };
     let asked = match logging::init(&data.logs()) {

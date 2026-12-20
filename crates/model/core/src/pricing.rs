@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:00.605027
-+ Revised: 	2026/12/15 13:04:06.322253
++ Revised: 	2026/12/20 02:48:22.140349
 */
 
 //! Picking the Regional entry price out of a ticket page's text.
@@ -13,7 +13,7 @@
 
 use crate::dates::compiled;
 use crate::money::{Money, lookup};
-use crate::text;
+use crate::python::numbers::parse_int;
 use regex::{Captures, Regex};
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -219,6 +219,6 @@ fn minor(number: &str) -> Option<i64> {
         _ => (number, "00".to_owned()),
     };
     // The pattern starts every number with a digit, so the whole part is never empty.
-    let whole = text::parse_int(&SEPARATORS.replace_all(whole, ""))?;
-    whole.checked_mul(100)?.checked_add(text::parse_int(&frac)?)
+    let whole = parse_int(&SEPARATORS.replace_all(whole, ""))?;
+    whole.checked_mul(100)?.checked_add(parse_int(&frac)?)
 }

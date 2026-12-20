@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.985009
-+ Revised: 	2026/12/16 00:48:14.190598
++ Revised: 	2026/12/20 01:12:16.956603
 */
 
 //! The installed browsers, from the registry: those Windows lists under `SOFTWARE\Clients\StartMenuInternet`
@@ -12,9 +12,9 @@ use crate::{
     process::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS, Launch, Spawner},
     registry::{Hive, RegKey, Registry, is_missing},
 };
+use bounty_board_core::python::repr::quoted;
 use bounty_board_core::{text::strip, web_links::is_web_link};
 use bounty_board_settings::{BrowserCatalog, BrowserLaunchError, InstalledBrowser};
-use bounty_board_update::python_text::quoted;
 use std::{path::PathBuf, sync::Arc};
 
 const TARGET: &str = "bounty_board::browsers";

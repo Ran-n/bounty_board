@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.777353
-+ Revised: 	2026/12/16 03:56:15.130448
++ Revised: 	2026/12/20 01:12:07.590788
 */
 
 //! Who the token belongs to, renewing it, and TCG+'s clock by its answers.
@@ -9,11 +9,11 @@
 use super::fake::{FakeApi, ok, refused};
 use super::{TOKEN, account};
 use crate::account::{AUTH_HEADER, account_id};
-use crate::test_server::Reply;
 use base64::Engine;
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_entries::{TcgPlusAccount, TcgPlusAccountApi};
+use bounty_board_http::testing::Reply;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use std::sync::Arc;

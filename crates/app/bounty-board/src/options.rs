@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.405952
-+ Revised: 	2026/12/15 10:34:28.614472
++ Revised: 	2026/12/20 11:52:10.290043
 */
 
 //! The command line. The 0.x app's start-at-logon entry runs `bounty-board.exe --minimized`, so that option is
@@ -50,6 +50,8 @@ impl Default for Options {
     }
 }
 
+const TEST_DRIVER: &str = "--test-driver";
+
 pub const HELP: &str =
     "Bounty Board: One Piece Card Game events, store tournaments and products, with alerts.
 
@@ -60,6 +62,16 @@ Usage: bounty-board [--minimized]
   --version    Show the application version
 ";
 
+/// Who drives a run started with `arguments`, whatever else is wrong with them: a test's must not fall back on the
+/// user's data folder to say so.
+pub fn runner(arguments: &[OsString]) -> Runner {
+    if arguments.iter().any(|argument| argument == TEST_DRIVER) {
+        Runner::TestDriver
+    } else {
+        Runner::Person
+    }
+}
+
 impl Options {
     pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Self, &'static str> {
         let mut options = Self::default();
@@ -67,7 +79,7 @@ impl Options {
         while let Some(argument) = arguments.next() {
             match argument.to_str() {
                 Some("--minimized") => options.start = Start::Minimized,
-                Some("--test-driver") => options.runner = Runner::TestDriver,
+                Some(TEST_DRIVER) => options.runner = Runner::TestDriver,
                 Some("--appearance") => options.appearance = Some(appearance(arguments.next())?),
                 Some("--help" | "-h") => options.answer = Some(Answer::Help),
                 Some("--version" | "-V") => {
@@ -129,6 +141,16 @@ mod tests {
         assert!(parse(&["--appearance", "dark"]).is_err());
         assert!(parse(&["--test-driver", "--appearance", "blue"]).is_err());
         assert!(parse(&["--test-driver", "--appearance"]).is_err());
+    }
+
+    #[test]
+    fn entry_point_a_test_run_is_one_whatever_else_is_asked() {
+        let asked = |arguments: &[&str]| {
+            let arguments: Vec<_> = arguments.iter().map(OsString::from).collect();
+            runner(&arguments)
+        };
+        assert_eq!(asked(&["--nonsense", "--test-driver"]), Runner::TestDriver);
+        assert_eq!(asked(&["--minimized"]), Runner::Person);
     }
 
     #[test]

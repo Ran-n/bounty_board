@@ -1,17 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.600549
-+ Revised: 	2026/12/15 12:57:02.600549
++ Revised: 	2026/12/20 02:48:22.319944
 */
 
 //! Python's string rules as ported (`text.rs`), and the store event types (`domain/store_event_kinds.py`, tested
 //! in the Python suite through the settings and the store events).
 
+use crate::python::numbers::parse_int;
 use crate::store_event_kinds::{
     ALL_STORE_EVENT_KINDS, KINDS_KNOWN_UNTIL_0_18, OTHER_KIND, alert_kind, store_event_kind,
     store_event_kinds, upgrade_alert_kinds,
 };
-use crate::text::{casefold, decimal_value, is_digit, is_space, parse_int, single_spaced, strip};
+use crate::text::{casefold, decimal_value, is_digit, is_space, single_spaced, strip};
 
 #[test]
 fn unit_python_whitespace_digits_and_case_folding() {

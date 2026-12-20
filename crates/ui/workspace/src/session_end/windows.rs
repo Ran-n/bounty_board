@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.732570
-+ Revised: 	2026/12/15 10:34:29.922317
++ Revised: 	2026/12/20 13:58:34.118247
 */
 
 //! Windows' two session messages, taken from in front of the window's own procedure.
 
 use super::SessionEnd;
+use bounty_board_ui_shared::native;
 use gpui::Window;
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{cell::RefCell, rc::Rc};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
@@ -36,14 +36,11 @@ thread_local! {
 }
 
 pub(super) fn watch_window(window: &Window, session_end: SessionEnd) -> Result<(), &'static str> {
-    let handle = HasWindowHandle::window_handle(window).map_err(|_| "no window handle")?;
-    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
-        return Err("not a Win32 window");
-    };
+    let hwnd = native::handle_of(window).ok_or("the window has no handle")?;
     let answers = Answers {
         end: Box::new(move || session_end.end()),
     };
-    watch(handle.hwnd.get() as HWND, answers)
+    watch(hwnd, answers)
 }
 
 /// Put [`procedure`] before the window's own.

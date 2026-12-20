@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.801729
-+ Revised: 	2026/12/16 03:56:15.154754
++ Revised: 	2026/12/20 01:12:08.384390
 */
 
 //! Entries TCG+ refuses: codes with an outcome of their own, and the others in words.
@@ -149,11 +149,11 @@ fn test_two_codes_read_as_one_text_each_once() {
 #[test]
 fn regression_refusal_codes_are_read_in_the_order_tcg_plus_sent_them() {
     let body = r#"{"error": {"code": 400, "validations": {"z": ["EVAppliableEvent001"], "a": ["EVEventAppliedUser002"]}}}"#;
-    let found = entering(crate::test_server::Reply::new(400, body));
+    let found = entering(bounty_board_http::testing::Reply::new(400, body));
     assert_eq!(found, EntryResult::new(EntryOutcome::Closed));
     let body = r#"{"error": {"code": 400, "validations": {"z": ["ECEventApply025"], "a": ["ECEventApply011"]}}}"#;
     assert_eq!(
-        entering(crate::test_server::Reply::new(400, body)).detail,
+        entering(bounty_board_http::testing::Reply::new(400, body)).detail,
         "The account has reached TCG+'s limit of entries for this month. The event is full."
     );
 }

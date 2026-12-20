@@ -1,0 +1,30 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:18.524175
+#+ Revised: 	2026/12/20 12:26:05.610738
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-ui-licence"
+description = "Bounty Board's licence screen, shown in place of the tabs until the app is licensed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-ui-shared.workspace = true
+
+[dev-dependencies]
+bounty-board-ui-licence = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+
+[features]
+# What the tab says of itself to the UI tests (`driver::Inspect`): on in the tests' build alone, through the
+# dev-dependency on itself above and the window's own `test-driver`.
+test-driver = ["bounty-board-ui-shared/test-driver"]
+
+[lints]
+workspace = true

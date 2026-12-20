@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.041241
-+ Revised: 	2026/12/16 01:05:19.930784
++ Revised: 	2026/12/20 01:11:43.811233
 */
 
 //! `test_notifiers.py`'s email cases on a recording mail server: what is sent, with which account, and the
@@ -176,7 +176,10 @@ fn test_email_to_a_player_without_an_account_fails_clearly() {
 #[test]
 fn test_main_addresses_only_while_the_channel_is_on() {
     let email = EmailNotifier::smtp(Arc::new(FakeVault::default()));
-    let telegram = TelegramNotifier::new(Arc::new(FakeVault::default()), super::server::direct());
+    let telegram = TelegramNotifier::new(
+        Arc::new(FakeVault::default()),
+        bounty_board_http::testing::direct(),
+    );
     let (mut on_email, mut on_telegram) = (email_settings(), telegram_settings());
     assert_eq!(
         (

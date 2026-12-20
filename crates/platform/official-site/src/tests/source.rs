@@ -1,22 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:21.012538
-+ Revised: 	2026/12/15 19:25:18.262379
++ Revised: 	2026/12/20 01:11:48.449125
 */
 
 //! `tests/adapters/official_site/test_source.py`: the site read from a local stand-in serving the saved pages.
 
 use super::fixtures::fixture_html;
 use super::logged::messages;
-use super::server::{Answer, Seen, Server};
 use crate::parser::EVENTS_URL;
-use crate::python_json::texts_repr;
 use crate::source::{OfficialSite, SiteClient};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_events::ports::EventSource;
 use bounty_board_http::Client;
-use std::net::TcpListener;
+use bounty_board_http::testing::{Reply, Seen, Server, direct, refused_url};
 
 pub(super) const REG_URL: &str =
     "https://en.onepiece-cardgame.com/events/regional-season2-26-27.html";
@@ -28,13 +26,13 @@ pub(super) fn site_on(server: &Server) -> OfficialSite {
 }
 
 /// A stand-in answering every page with `answer`.
-pub(super) fn serving(answer: impl Fn(&Seen) -> Answer + Send + Sync + 'static) -> Server {
+pub(super) fn serving(answer: impl Fn(&Seen) -> Reply + Send + Sync + 'static) -> Server {
     Server::start(answer)
 }
 
 #[test]
 fn test_fetch_event_pages() {
-    let server = serving(|_| Answer::page(fixture_html("events.html")));
+    let server = serving(|_| Reply::page(fixture_html("events.html")));
     let site = site_on(&server);
     let pages = site.fetch_event_pages().unwrap_or_default();
     assert_eq!(pages.len(), 21);
@@ -45,19 +43,19 @@ fn test_fetch_event_pages() {
     assert!(picked.contains(&treasure.to_owned()));
     let party = "https://en.onepiece-cardgame.com/events/pirates-party-vol3-2026.html";
     assert!(!picked.contains(&party.to_owned()));
-    assert_eq!(server.seen()[0].target, "/events/");
+    assert_eq!(server.requests()[0].target, "/events/");
 }
 
 #[test]
 fn test_empty_events_page_is_a_layout_error() {
-    let server = serving(|_| Answer::page("<html>redesigned</html>"));
+    let server = serving(|_| Reply::page("<html>redesigned</html>"));
     let found = site_on(&server).fetch_event_pages();
     assert!(matches!(found, Err(SourceError::Layout(_))), "{found:?}");
 }
 
 #[test]
 fn test_http_error_becomes_source_error() {
-    let server = serving(|_| Answer::status(503));
+    let server = serving(|_| Reply::status(503));
     let found = site_on(&server).fetch_event_pages();
     assert!(
         matches!(found, Err(SourceError::Unreachable(_))),
@@ -67,7 +65,7 @@ fn test_http_error_becomes_source_error() {
 
 #[test]
 fn test_http_error_logs_one_line_with_the_status() {
-    let server = serving(|_| Answer::status(503));
+    let server = serving(|_| Reply::status(503));
     let (found, logged) = logs_at(tracing::Level::WARN, || {
         site_on(&server).fetch_event_pages()
     });
@@ -88,7 +86,7 @@ fn test_http_error_logs_one_line_with_the_status() {
 #[test]
 fn regression_a_final_answer_outside_2xx_is_no_page() {
     for (status, line) in [(302, "HTTP 302 Found"), (304, "HTTP 304 Not Modified")] {
-        let server = serving(move |_| Answer::status(status).body(b"not the page"));
+        let server = serving(move |_| Reply::status(status).body(b"not the page"));
         let found = site_on(&server).fetch_event_pages();
         let expected = format!("{}: {line}", server.url("/events/"));
         assert!(
@@ -100,29 +98,21 @@ fn regression_a_final_answer_outside_2xx_is_no_page() {
 
 #[test]
 fn test_a_page_that_is_gone_is_a_missing_page() {
-    let server = serving(|_| Answer::status(404));
+    let server = serving(|_| Reply::status(404));
     let found = site_on(&server).fetch_regionals(REG_URL);
     assert!(matches!(found, Err(SourceError::Missing(_))), "{found:?}");
 }
 
 #[test]
 fn test_other_http_errors_are_not_missing_pages() {
-    let server = serving(|_| Answer::status(503));
+    let server = serving(|_| Reply::status(503));
     let found = site_on(&server).fetch_event_pages();
     assert!(found.is_err() && !matches!(found, Err(SourceError::Missing(_))));
 }
 
 #[test]
 fn test_network_failure_becomes_source_error() {
-    let closed = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr());
-    let origin = format!(
-        "http://{}",
-        closed.unwrap_or_else(|error| panic!("{error}"))
-    );
-    let client = Client::new(&bounty_board_http::Route::Direct)
-        .unwrap_or_else(|error| panic!("{error}"))
-        .with_pause(|_| {});
-    let site = OfficialSite::new(SiteClient::from_origin(client, &origin));
+    let site = OfficialSite::new(SiteClient::from_origin(direct(), &refused_url("")));
     assert!(matches!(
         site.fetch_regionals(REG_URL),
         Err(SourceError::Unreachable(_))
@@ -132,8 +122,8 @@ fn test_network_failure_becomes_source_error() {
 #[test]
 fn test_fetch_regionals_with_prizes() {
     let server = serving(|seen| match seen.target.as_str() {
-        REG_PATH => Answer::page(fixture_html("regional.html")),
-        _ => Answer::status(404),
+        REG_PATH => Reply::page(fixture_html("regional.html")),
+        _ => Reply::status(404),
     });
     let found = site_on(&server)
         .fetch_regionals(REG_URL)
@@ -151,8 +141,8 @@ fn test_fetch_regionals_with_prizes() {
 #[test]
 fn test_fetch_locations() {
     let server = serving(|seen| match seen.target.as_str() {
-        "/events/02_483.html" => Answer::page(fixture_html("convention.html")),
-        _ => Answer::status(404),
+        "/events/02_483.html" => Reply::page(fixture_html("convention.html")),
+        _ => Reply::status(404),
     });
     let url = "https://en.onepiece-cardgame.com/events/02_483.html";
     let found = site_on(&server).fetch_locations(url).unwrap_or_default();
@@ -164,7 +154,7 @@ fn test_fetch_locations() {
 
 #[test]
 fn test_fetch_locations_of_a_page_that_gives_none() {
-    let server = serving(|_| Answer::page("<h3>Rules</h3>"));
+    let server = serving(|_| Reply::page("<h3>Rules</h3>"));
     assert_eq!(
         site_on(&server).fetch_locations(REG_URL).ok(),
         Some(Vec::new())
@@ -173,13 +163,13 @@ fn test_fetch_locations_of_a_page_that_gives_none() {
 
 #[test]
 fn test_fetch_locations_failure_becomes_source_error() {
-    let server = serving(|_| Answer::status(500));
+    let server = serving(|_| Reply::status(500));
     assert!(site_on(&server).fetch_locations(REG_URL).is_err());
 }
 
 #[test]
 fn test_fully_read_pages_miss_nothing() {
-    let server = serving(|_| Answer::page(fixture_html("regional.html")));
+    let server = serving(|_| Reply::page(fixture_html("regional.html")));
     let found = site_on(&server)
         .fetch_regionals(REG_URL)
         .map(|page| page.missed);
@@ -189,7 +179,7 @@ fn test_fully_read_pages_miss_nothing() {
 #[test]
 fn test_venues_in_an_unknown_layout_are_counted_as_missed() {
     let page = "<table><tr><td>Venue: Hall A, Essen, Germany</td></tr><tr><td>Venue: Hall B, Lyon, France</td></tr></table>";
-    let server = serving(move |_| Answer::page(page));
+    let server = serving(move |_| Reply::page(page));
     let found = site_on(&server)
         .fetch_regionals(REG_URL)
         .unwrap_or_default();
@@ -198,26 +188,26 @@ fn test_venues_in_an_unknown_layout_are_counted_as_missed() {
 
 #[test]
 fn test_events_url() {
-    let server = serving(|_| Answer::status(404));
+    let server = serving(|_| Reply::status(404));
     assert_eq!(site_on(&server).events_url(), EVENTS_URL);
 }
 
 #[test]
 fn unit_pages_off_the_site_are_fetched_where_they_are() {
-    let server = serving(|_| Answer::page("<h3>Rules</h3>"));
+    let server = serving(|_| Reply::page("<h3>Rules</h3>"));
     let site = site_on(&server);
     // An address that isn't the site's is fetched as it is (here the stand-in's own).
     let found = site.fetch_locations(&server.url("/elsewhere.html"));
     assert_eq!(found.ok(), Some(Vec::new()));
-    assert_eq!(server.seen()[0].target, "/elsewhere.html");
+    assert_eq!(server.requests()[0].target, "/elsewhere.html");
 }
 
 #[test]
 fn unit_each_page_read_is_logged_with_what_it_gave() {
     let server = serving(|seen| match seen.target.as_str() {
-        REG_PATH => Answer::page(fixture_html("regional.html")),
-        "/products/op18.html" => Answer::page(fixture_html("product_page.html")),
-        _ => Answer::status(404),
+        REG_PATH => Reply::page(fixture_html("regional.html")),
+        "/products/op18.html" => Reply::page(fixture_html("product_page.html")),
+        _ => Reply::status(404),
     });
     let site = site_on(&server);
     let product = "https://en.onepiece-cardgame.com/products/op18.html";
@@ -246,8 +236,8 @@ fn unit_each_page_read_is_logged_with_what_it_gave() {
 #[test]
 fn unit_the_locations_are_logged_as_python_writes_a_list() {
     let server = serving(|seen| match seen.target.as_str() {
-        "/one.html" => Answer::page(fixture_html("convention.html")),
-        _ => Answer::page("<h3>Rules</h3>"),
+        "/one.html" => Reply::page(fixture_html("convention.html")),
+        _ => Reply::page("<h3>Rules</h3>"),
     });
     let site = site_on(&server);
     let one = "['The Concourse Convention Center, Dubai Outlet Mall, Dubai, United Arab Emirates']";
@@ -258,13 +248,6 @@ fn unit_the_locations_are_logged_as_python_writes_a_list() {
         let line = format!("locations of {url}: {shown}");
         assert!(messages(&logged).contains(&line), "{logged}");
     }
-}
-
-#[test]
-fn unit_a_list_is_written_as_pythons_repr() {
-    let texts = ["a".to_owned(), "b's".to_owned(), "c\"'d\n".to_owned()];
-    assert_eq!(texts_repr(&texts), r#"['a', "b's", 'c"\'d\n']"#);
-    assert_eq!(texts_repr(&[]), "[]");
 }
 
 #[test]

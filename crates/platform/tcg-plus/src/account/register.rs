@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.455104
-+ Revised: 	2026/12/16 03:56:14.772449
++ Revised: 	2026/12/20 01:59:01.832712
 */
 
 //! Entering an event: the answers, the TCG+ app version its site sends, and what the answer means.
@@ -9,7 +9,8 @@
 use super::questionnaire::{answer_items, text};
 use super::request::{Call, Failure, object};
 use super::{TcgPlusAccounts, WAITING_LIST};
-use crate::python_text::{quoted, type_name};
+use bounty_board_core::python::json::python_str;
+use bounty_board_core::python::values::{Unreadable, by_text_key};
 use bounty_board_entries::{Answer, EntryOutcome, EntryResult};
 use serde_json::{Map, Value};
 use std::sync::PoisonError;
@@ -75,7 +76,7 @@ fn master_version(body: &Value) -> Result<String, Failure> {
         .iter()
         .try_fold(body.clone(), |value, step| step.of(&value))
         .map_err(|cause| Failure::layout(format!("TCG+ master data: no app version ({cause})")))?;
-    Ok(crate::python_text::python_str(&value))
+    Ok(python_str(&value))
 }
 
 /// One step into the master data, as Python's `[...]` takes it.
@@ -94,7 +95,7 @@ impl Step {
             (Self::Key(key), Value::Object(map)) => map
                 .get(key)
                 .cloned()
-                .ok_or_else(|| format!("KeyError({})", quoted(key))),
+                .ok_or_else(|| Unreadable::key(key).to_string()),
             (Self::First, Value::Object(_)) => Err("KeyError(0)".to_owned()),
             (Self::First, Value::Array(items)) => items
                 .first()
@@ -105,16 +106,8 @@ impl Step {
                 .next()
                 .map(|c| Value::String(c.to_string()))
                 .ok_or_else(|| "IndexError('string index out of range')".to_owned()),
-            (Self::Key(_), Value::Array(_)) => {
-                Err("TypeError('list indices must be integers or slices, not str')".to_owned())
-            }
-            (Self::Key(_), Value::String(_)) => {
-                Err("TypeError(\"string indices must be integers, not 'str'\")".to_owned())
-            }
-            (_, other) => Err(format!(
-                "TypeError(\"{} object is not subscriptable\")",
-                type_name(other)
-            )),
+            // Python words a number, a boolean and `None` the same for `[0]` and `["name"]`
+            (_, other) => Err(by_text_key(other).to_string()),
         }
     }
 }

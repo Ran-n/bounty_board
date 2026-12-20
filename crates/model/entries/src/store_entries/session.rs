@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.516815
-+ Revised: 	2026/12/16 03:56:12.870672
++ Revised: 	2026/12/20 01:11:15.495984
 */
 
 //! The players' TCG+ sessions: a call with the player's token, renewed once when TCG+ turns it down (one renewal
@@ -12,6 +12,8 @@ use crate::TARGET;
 use crate::conditions::TcgPlusAccount;
 use crate::errors::EntryError;
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::python::repr::str_of;
+use bounty_board_core::python::values::truthy;
 use bounty_board_core::store::UnitOfWorkFactory;
 use bounty_board_players::Players;
 use bounty_board_settings::ports::{tcg_plus_account, tcg_plus_token};
@@ -29,23 +31,14 @@ pub(crate) fn stored_account(stored: &str) -> TcgPlusAccount {
             Value::Null
         })
     };
-    let text = |name: &str| match data.get(name) {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Null | Value::Bool(false)) | None => String::new(),
-        Some(Value::Number(n)) if n.as_f64() == Some(0.0) => String::new(),
-        Some(Value::Array(items)) if items.is_empty() => String::new(),
-        Some(Value::Object(items)) if items.is_empty() => String::new(),
-        Some(other) => python_str(other),
+    // Python's `str(data.get(name) or "")`: only a damaged entry holds anything but text
+    let text = |name: &str| {
+        data.get(name)
+            .filter(|value| truthy(value))
+            .map(str_of)
+            .unwrap_or_default()
     };
     TcgPlusAccount::new(text("name"), text("id"))
-}
-
-/// Python's `str()` of a JSON value that is not text (only damaged entries hold one).
-fn python_str(value: &Value) -> String {
-    match value {
-        Value::Bool(true) => "True".to_owned(),
-        other => other.to_string(),
-    }
 }
 
 impl<F> StoreEntries<F>

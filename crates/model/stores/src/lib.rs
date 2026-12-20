@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.400635
-+ Revised: 	2026/12/15 15:07:08.286558
++ Revised: 	2026/12/20 01:11:26.495197
 */
 
 //! Store events from TCG+: listings and their changes, venues and distances, event details, and venue geocoding
@@ -13,7 +13,6 @@ pub mod fields;
 pub mod geocode_venues;
 pub mod pages;
 pub mod ports;
-pub mod python_numbers;
 pub mod store_events;
 
 #[cfg(any(test, feature = "test-support"))]

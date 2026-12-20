@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:17.314030
-+ Revised: 	2026/12/15 18:57:23.099115
++ Revised: 	2026/12/20 01:11:47.122574
 */
 
 //! The ported Python tests of the official site and the ticket pages (`tests/adapters/official_site/*`,
@@ -20,7 +20,6 @@ mod offer_lines;
 mod page_window;
 mod parser;
 mod products;
-mod server;
 mod source;
 mod ticket_pages;
 mod ticket_pages_resilience;
