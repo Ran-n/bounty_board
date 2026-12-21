@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.087964
-+ Revised: 	2026/12/19 23:21:45.458704
++ Revised: 	2026/12/21 14:16:46.451640
 */
 
 //! Use case: keep the store events near home up to date, and say which of them are worth an alert.
@@ -24,11 +24,12 @@
 
 pub(crate) mod alerts;
 
+use crate::problem::Problem;
 use crate::products::locked;
 use crate::source_update::{SourceRefresh, SourceUpdate};
 use bounty_board_alerts::{Alert, DueAlerts, Notifications};
 use bounty_board_core::clock::{Clock, local_date};
-use bounty_board_core::failures::{Source, failure_text_in};
+use bounty_board_core::failures::Source;
 use bounty_board_core::geo::Coordinates;
 use bounty_board_core::store::{StoreError, UnitOfWork, UnitOfWorkFactory};
 use bounty_board_entries::StoreEntries;
@@ -162,10 +163,9 @@ where
             Ok(listing) => listing,
             Err(error) => {
                 tracing::warn!(target: TARGET, "store event search failed: {error}");
-                let why = failure_text_in(self.translator, &error, Source::TcgPlus);
-                let problem = self
-                    .translator
-                    .t("failure.store_events", &[("error", &why)]);
+                let problem = Problem::new(error, Source::TcgPlus)
+                    .within("failure.store_events")
+                    .in_words_of(self.translator);
                 return Ok(SourceUpdate::problem(problem));
             }
         };
@@ -221,11 +221,10 @@ where
             stored: &stored,
             diff: &diff,
         };
-        let problem = if listing.complete {
-            String::new()
-        } else {
-            self.translator.t("failure.store_events_truncated", &[])
-        };
+        let problem = (!listing.complete).then(|| {
+            Problem::said_by("failure.store_events_truncated", Source::TcgPlus)
+                .in_words_of(self.translator)
+        });
         Ok(SourceUpdate {
             alerts: read.alerts(self.translator),
             found: i64::try_from(fetched.len()).unwrap_or(i64::MAX),

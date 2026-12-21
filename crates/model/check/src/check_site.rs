@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.890315
-+ Revised: 	2026/12/19 23:21:44.956260
++ Revised: 	2026/12/21 14:16:46.201864
 */
 
 //! Use case: check the site, record what changed, and alert about it.
@@ -23,6 +23,7 @@ mod sources;
 
 use crate::bug::{Bug, caught, traced};
 use crate::outlet::{AlertOutlet, TimedSource};
+use crate::problem::Problem;
 use crate::source_update::SourceRefresh;
 use bounty_board_alerts::{Alert, AlertText, Notifications};
 use bounty_board_core::clock::{Clock, local_date};
@@ -50,11 +51,14 @@ pub const PAGES_AT_ONCE: usize = 6;
 pub struct CheckReport {
     pub outcome: RunOutcome,
     pub first_run: bool,
-    /// What went wrong reading the store events in this check ("" when nothing); also part of `outcome.error`
+    /// Why the event list couldn't be read, when the check failed for it: `outcome.error` in words for the run log,
+    /// kept here for the header to word when it shows it.
+    pub check_problem: Option<Problem>,
+    /// What went wrong reading the store events in this check (none when nothing); also part of `outcome.error`
     /// when the check was ok, but kept apart so the header can show each source's problem on its own.
-    pub stores_problem: String,
+    pub stores_problem: Option<Problem>,
     /// The same for the product list.
-    pub products_problem: String,
+    pub products_problem: Option<Problem>,
 }
 
 /// Port: one check, as the scheduler runs it. An `Err` is the database failing; a panic is a bug. Either way the
@@ -156,7 +160,7 @@ where
         }
         let problem = failure_text_in(self.translator, error, Source::OfficialSite);
         let outcome = failed(problem, gathered.store_events);
-        let ended = caught(|| self.finish(run, outcome, Problems::default()));
+        let ended = caught(|| self.finish(run, outcome, Ended::default()));
         let why = match ended {
             Ok(Ok(_)) => return,
             Ok(Err(failed)) => failed.to_string(),
@@ -192,12 +196,13 @@ where
             PagesRead::Failed(failure) => {
                 let failed_alerts = self.site_failed(gathered, &failure);
                 let problem = traced("sending the other sources' alerts", failed_alerts)?;
-                return self.finish(run, failed(problem, gathered.store_events), problems);
+                let outcome = failed(problem.worded(), gathered.store_events);
+                return self.finish(run, outcome, problems.ended(Some(problem)));
             }
         };
         self.update(&pages, run, gathered)?;
         let mut listed = std::mem::take(&mut gathered.problems);
-        listed.extend(problems.both().into_iter().map(str::to_owned));
+        listed.extend(problems.both());
         let sent = self.send_found(run, &pages, gathered);
         let sent = traced("sending what the check found", sent)?;
         let outcome = RunOutcome {
@@ -208,7 +213,10 @@ where
             error: listed.join("\n"),
             store_events_found: gathered.store_events,
         };
-        traced("ending the run", self.finish(run, outcome, problems))
+        traced(
+            "ending the run",
+            self.finish(run, outcome, problems.ended(None)),
+        )
     }
 
     /// Sends what the check found (on the first run: the summary in place of the tournaments' alerts); how many
@@ -242,14 +250,15 @@ where
         &self,
         gathered: &mut Gathered,
         failure: &sources::SiteFailure,
-    ) -> Result<String, StoreError> {
+    ) -> Result<Problem, StoreError> {
         let early = gathered.early.clone();
         let problem = match failure {
             sources::SiteFailure::Source(error @ SourceError::Layout(_)) => {
                 tracing::error!(target: TARGET, "site check failed: {error}");
-                let problem = self.failure(error);
-                if self.layout_warning_due(&problem)? {
-                    let warning = self.text().site_warning(&problem);
+                let problem = self.site_problem(error.clone());
+                let words = problem.worded();
+                if self.layout_warning_due(&words)? {
+                    let warning = self.text().site_warning(&words);
                     self.send(gathered, [vec![warning], early].concat())?;
                 } else {
                     tracing::info!(target: TARGET, "site layout warning already sent for this outage; not repeated");
@@ -260,12 +269,12 @@ where
             sources::SiteFailure::Source(error) => {
                 tracing::warn!(target: TARGET, "site check failed: {error}");
                 self.send(gathered, early)?;
-                self.failure(error)
+                self.site_problem(error.clone())
             }
             sources::SiteFailure::Bug(bug) => {
                 tracing::error!(target: TARGET, "site check failed: {bug}");
                 self.send(gathered, early)?;
-                self.failure(bug)
+                self.site_problem(bug.clone())
             }
         };
         Ok(problem)
@@ -273,6 +282,11 @@ where
 
     fn failure(&self, error: &(dyn Error + 'static)) -> String {
         failure_text_in(self.translator, error, Source::OfficialSite)
+    }
+
+    /// A failure of the official site, in this check's language.
+    fn site_problem(&self, error: impl Error + Send + Sync + 'static) -> Problem {
+        Problem::new(error, Source::OfficialSite).in_words_of(self.translator)
     }
 
     fn first_run_summary(&self, pages: &[EventPage]) -> Result<(), StoreError> {
@@ -305,7 +319,7 @@ where
         &self,
         run: Run,
         outcome: RunOutcome,
-        problems: Problems,
+        problems: Ended,
     ) -> Result<CheckReport, StoreError> {
         let mut work = self.uow.begin()?;
         work.runs()
@@ -323,9 +337,26 @@ where
         Ok(CheckReport {
             outcome,
             first_run: run.first_run,
-            stores_problem: problems.stores,
-            products_problem: problems.products,
+            check_problem: problems.check,
+            stores_problem: problems.sources.stores,
+            products_problem: problems.sources.products,
         })
+    }
+}
+
+/// The problems a check ended with.
+#[derive(Default)]
+struct Ended {
+    check: Option<Problem>,
+    sources: Problems,
+}
+
+impl Problems {
+    fn ended(self, check: Option<Problem>) -> Ended {
+        Ended {
+            check,
+            sources: self,
+        }
     }
 }
 

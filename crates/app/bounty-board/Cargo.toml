@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.821259
-#+ Revised: 	2026/12/21 05:08:37.754185
+#+ Revised: 	2026/12/21 15:42:51.674798
 # ------------------------------------------------------------------------------
 
 [package]
@@ -20,6 +20,11 @@ default-run = "bounty-board"
 name = "bounty-board"
 path = "src/main.rs"
 
+# The bridge zip's stand-in for a 0.x copy's pythonw.exe, which finishes its update to this app (src/bridge_helper.rs).
+[[bin]]
+name = "pythonw"
+path = "src/bin/pythonw.rs"
+
 [dependencies]
 bounty-board-alerts.workspace = true
 bounty-board-check.workspace = true
@@ -35,6 +40,16 @@ bounty-board-settings.workspace = true
 bounty-board-stores.workspace = true
 bounty-board-update.workspace = true
 bounty-board-database.workspace = true
+bounty-board-clavren.workspace = true
+bounty-board-geocode.workspace = true
+bounty-board-http.workspace = true
+bounty-board-map-tiles.workspace = true
+bounty-board-notify.workspace = true
+bounty-board-official-site.workspace = true
+bounty-board-pictures.workspace = true
+bounty-board-releases.workspace = true
+bounty-board-tcg-plus.workspace = true
+bounty-board-vault.workspace = true
 bounty-board-ui-alerts.workspace = true
 bounty-board-ui-events.workspace = true
 bounty-board-ui-licence.workspace = true
@@ -47,6 +62,7 @@ bounty-board-ui-stores.workspace = true
 bounty-board-ui-tournaments.workspace = true
 bounty-board-ui-workspace.workspace = true
 bounty-board-windows.workspace = true
+bounty-board-sign-in.workspace = true
 async-channel.workspace = true
 gpui.workspace = true
 jiff.workspace = true
@@ -93,6 +109,8 @@ test-driver = [
 [dev-dependencies]
 bounty-board = { workspace = true, features = ["test-driver"] }
 bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+bounty-board-http = { workspace = true, features = ["test-support"] }
+rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 

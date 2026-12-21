@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.825110
-+ Revised: 	2026/12/20 14:46:01.735130
++ Revised: 	2026/12/21 14:16:46.326042
 */
 
 //! Background worker: checks the site every N hours (sooner after a failure, and at start-up when an upgrade left
@@ -30,9 +30,10 @@ pub use worker::Worker;
 use crate::bug::{Bug, caught, traced};
 use crate::check_site::SiteCheck;
 use crate::outlet::{AlertOutlet, TimedSource};
+use crate::problem::Problem;
 use crate::source_update::SourceRefresh;
 use bounty_board_core::clock::Clock;
-use bounty_board_core::failures::{Source, failure_text};
+use bounty_board_core::failures::Source;
 use bounty_board_core::stop::StopSignal;
 use bounty_board_core::store::{Runs, StoreError, UnitOfWorkFactory};
 use bounty_board_events::{Events, Prizes};
@@ -184,7 +185,7 @@ where
 
     /// What is wrong now, for the header: each problem stays until the thing that failed works again.
     pub fn last_error(&self) -> String {
-        self.state().last_error.clone()
+        self.state().last_error()
     }
 
     /// Starts the worker (checking at once when an upgrade left prizes or products never read) and the lookups
@@ -386,19 +387,15 @@ where
     /// in the header).
     pub(crate) fn run_loop(self: &Arc<Self>, once: &dyn Fn(&Arc<Self>) -> Result<(), StoreError>) {
         while !self.stop.is_set() {
-            let failure: Option<Box<dyn Error>> = match caught(|| once(self)) {
+            let failure = match caught(|| once(self)) {
                 Ok(Ok(())) => None,
-                Ok(Err(error)) => Some(Box::new(error)),
-                Err(bug) => Some(Box::new(bug)),
+                Ok(Err(error)) => Some(crashed(error)),
+                Err(bug) => Some(crashed(bug)),
             };
-            let changed = match failure {
-                None => self.set_error(Trouble::Iteration, ""),
-                Some(failure) => {
-                    tracing::error!(target: TARGET, "scheduler iteration failed: {failure}");
-                    let text = failure_text(failure.as_ref(), Source::OfficialSite);
-                    self.set_error(Trouble::Iteration, &text)
-                }
-            };
+            if let Some(failure) = &failure {
+                tracing::error!(target: TARGET, "scheduler iteration failed: {failure}");
+            }
+            let changed = self.set_error(Trouble::Iteration, failure);
             if changed {
                 self.notify();
             }
@@ -411,36 +408,30 @@ where
         self.state().checking.all = true;
         self.notify();
         let ran = caught(|| self.parts.check.run());
-        let crash: Option<Box<dyn Error>> = match ran {
+        let crash = match ran {
             Ok(Ok(report)) => {
                 let mut state = self.state();
                 state.failed_check_at = None;
                 // A full check reads every source: each one's header error is set from this check, or cleared.
-                let check = if report.outcome.ok {
-                    ""
-                } else {
-                    report.outcome.error.as_str()
-                };
+                let check = report.check_problem.filter(|_| !report.outcome.ok);
                 state.set_error(Trouble::Check, check);
-                state.set_error(Trouble::Stores, &report.stores_problem);
-                state.set_error(Trouble::Products, &report.products_problem);
+                state.set_error(Trouble::Stores, report.stores_problem);
+                state.set_error(Trouble::Products, report.products_problem);
                 None
             }
-            Ok(Err(error)) => Some(Box::new(error)),
-            Err(bug) => Some(Box::new(bug)),
+            Ok(Err(error)) => Some(crashed(error)),
+            Err(bug) => Some(crashed(bug)),
         };
-        if let Some(crash) = &crash {
+        let crashed = crash.is_some();
+        if let Some(crash) = crash {
             // its run is closed as failed unless that failed too: the back-off is kept here
             tracing::error!(target: TARGET, "scheduled check crashed: {crash}");
             self.state().failed_check_at = Some(self.parts.clock.now());
-            self.set_error(
-                Trouble::Check,
-                &failure_text(crash.as_ref(), Source::OfficialSite),
-            );
+            self.set_error(Trouble::Check, Some(crash));
         }
         self.state().checking = state::Checking::default(); // requested ones served too
         self.notify();
-        if crash.is_none() {
+        if !crashed {
             self.start_lookups();
         }
     }
@@ -458,7 +449,7 @@ where
             if !update.alerts.is_empty() {
                 self.parts.outlet.dispatch(update.alerts)?;
             }
-            self.set_error(trouble, &update.problem);
+            self.set_error(trouble, update.problem);
             Ok(())
         }));
         *alone.flag(&mut self.state().checking) = false;
@@ -466,9 +457,9 @@ where
         read.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    /// Sets (or, with no text, clears) what `source` has wrong; whether the header's text changed.
-    pub(crate) fn set_error(&self, source: Trouble, text: &str) -> bool {
-        self.state().set_error(source, text)
+    /// Sets (or, with none, clears) what `source` has wrong; whether the header's text changed.
+    pub(crate) fn set_error(&self, source: Trouble, problem: Option<Problem>) -> bool {
+        self.state().set_error(source, problem)
     }
 
     /// Tells every listener, one at a time; one that fails is logged and the others are still told.
@@ -480,4 +471,9 @@ where
             }
         }
     }
+}
+
+/// A check or an iteration that failed outright (the database, or a bug), for the header.
+fn crashed(failure: impl Error + Send + Sync + 'static) -> Problem {
+    Problem::new(failure, Source::OfficialSite)
 }

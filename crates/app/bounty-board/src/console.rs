@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:01.896178
-+ Revised: 	2026/12/15 10:34:28.127936
++ Revised: 	2026/12/21 14:48:09.477857
 */
 
 //! Quits asked from the console: Ctrl+C and Ctrl+Break ask the window to quit, as the tray's Quit does; the
@@ -80,14 +80,17 @@ unsafe extern "system" fn handler(code: u32) -> windows_sys::core::BOOL {
 
 /// Act on a console event; whether it was handled.
 fn handle(code: u32) -> bool {
-    let Some(wiring) = WIRING.get() else {
-        return false;
-    };
+    WIRING.get().is_some_and(|wiring| handle_with(wiring, code))
+}
+
+/// Act on a console event with `wiring`; whether it was handled.
+fn handle_with(wiring: &Wiring, code: u32) -> bool {
     let kind = event(code);
     if kind == Event::Other {
         return false;
     }
     let reason = reason(code);
+    tracing::info!(target: "bounty_board::exit", "{reason}: quitting");
     if wiring.quit.try_send(reason).is_err() {
         tracing::debug!(target: "bounty_board::exit", reason, "the window was already quitting");
     }
@@ -99,7 +102,7 @@ fn handle(code: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Event, event, handle, reason, watch};
+    use super::{Event, Wiring, event, handle, handle_with, reason, watch};
     use crate::shutdown::Shutdown;
     use std::sync::{
         Arc,
@@ -130,6 +133,28 @@ mod tests {
             "and the steps ran before the handler returned"
         );
         assert!(!handle(3), "other events are left to Windows");
+    }
+
+    /// Only Ctrl+C was handled: Ctrl+Break or closing the console ended the app without its clean-up.
+    #[test]
+    fn regression_stop_signals_quit_the_app_like_the_tray_does() {
+        let (quit, requests) = async_channel::unbounded();
+        let (handled, log) = bounty_board_core::log_capture::logs_at(tracing::Level::INFO, || {
+            handle_with(
+                &Wiring {
+                    quit,
+                    shutdown: Arc::new(Shutdown::new()),
+                },
+                1,
+            )
+        });
+        assert!(handled);
+        assert_eq!(
+            requests.try_recv(),
+            Ok("Ctrl+Break"),
+            "a quit, as the tray's Quit asks"
+        );
+        assert!(log.contains("Ctrl+Break: quitting"), "{log}");
     }
 
     #[test]

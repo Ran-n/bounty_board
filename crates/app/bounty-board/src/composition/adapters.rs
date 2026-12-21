@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.819596
-+ Revised: 	2026/12/20 22:50:24.323656
++ Revised: 	2026/12/21 14:16:45.937396
 */
 
 //! The adapters the use cases are given, by what they reach.
@@ -35,6 +35,19 @@ pub struct Adapters {
     pub version: String,
     /// How often the scheduler looks for something due.
     pub tick: Duration,
+    /// The system's language as a locale tag (`es_ES`), which the language setting "System" follows; `None` keeps
+    /// the one already configured (the demo's, so its runs don't follow this PC's).
+    pub system_language: Option<String>,
+    /// What the shutdown ends just before the scheduler stops, in this order.
+    pub halts: Vec<Halt>,
+}
+
+/// A shutdown step that ends what a lookup may still be waiting on (a page window, the wait before a read is tried
+/// again), so the scheduler's lookups return before its stop runs out of time.
+#[derive(Clone)]
+pub struct Halt {
+    pub name: &'static str,
+    pub run: Arc<dyn Fn() + Send + Sync>,
 }
 
 /// What is read from the web.

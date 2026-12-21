@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.178455
-+ Revised: 	2026/12/20 01:59:02.040855
++ Revised: 	2026/12/21 15:42:45.416078
 */
 
 //! The hidden page reader (the Python `adapters/page_window.py`): reads a web page in a hidden WebView2 window, for
@@ -23,7 +23,7 @@ use bounty_board_core::python::{repr::str_of, values::truthy};
 use bounty_board_core::stop::StopSignal;
 use bounty_board_official_site::{Browser, BrowserError};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -85,6 +85,21 @@ impl PageWindow {
     #[must_use]
     pub fn with_options(self, options: ReaderOptions) -> Self {
         Self { options, ..self }
+    }
+
+    /// Where its browser keeps its data.
+    pub fn storage(&self) -> &Path {
+        &self.storage
+    }
+
+    /// The log its process writes.
+    pub fn log_file(&self) -> &Path {
+        &self.log_file
+    }
+
+    /// The command line its process is started with.
+    pub fn command_line(&self) -> Vec<String> {
+        (self.command)()
     }
 
     /// Ends the open window, if any, and refuses further reads.

@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/13 19:11:45.071041
-Revised: 2026/11/15 00:18:25.840120
+Revised: 2026/12/21 16:33:49.055245
 
-``installer/bounty-board.iss``: its names are the app's own, it speaks every language the app does, and,
+``installer/bounty-board-0.x.iss`` (the 0.x script; ``bounty-board.iss`` is the Rust app's, tested by
+``crates/tools/release/tests/installer.rs``): its names are the app's own, it speaks every language the app does, and,
 compiled for real under test-only names (so no real install is touched), it installs for the current user
 with the uninstaller beside the app folder, refuses while the app runs, survives an update from inside the
 app, and uninstalls everything it and the app put there except the user's data.
@@ -27,7 +28,7 @@ from bounty_board.adapters.windows import update_install as ui
 from bounty_board.adapters.windows.installed import RunningMark, record_version
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "installer" / "bounty-board.iss"
+SCRIPT = ROOT / "installer" / "bounty-board-0.x.iss"
 spec = importlib.util.spec_from_file_location("build_windows_for_installer", ROOT / "scripts" / "build_windows.py")
 build_windows = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_windows)

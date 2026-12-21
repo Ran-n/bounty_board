@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 00:11:07.740422
-+ Revised: 	2026/12/20 00:11:07.740422
++ Revised: 	2026/12/21 14:16:46.701029
 */
 
 //! How far the store events are searched and listed: the radius in use, and what the last search covered.
@@ -80,7 +80,7 @@ fn regression_a_cut_short_search_does_not_cover_the_radius_it_searched() {
         w.stores
             .search()
             .unwrap()
-            .problem
+            .problem_text()
             .contains("too many results")
     );
     assert!(!w.stores.covers(10) && !w.stores.covers(25));

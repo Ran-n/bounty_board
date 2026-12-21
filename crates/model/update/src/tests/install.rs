@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.782761
-+ Revised: 	2026/12/16 00:37:09.305646
++ Revised: 	2026/12/21 15:42:44.931768
 */
 
 //! `UpdateInstall`: the install's states, its thread, and the new version started before the app quits
@@ -310,5 +310,16 @@ fn unit_the_wait_for_a_stuck_download_is_named_in_its_log_line() {
     assert!(
         logs.contains("the update download did not stop within 1 s"),
         "{logs}"
+    );
+}
+
+#[test]
+fn unit_the_install_says_which_folder_it_prepares_updates_in() {
+    let w = installs();
+    assert_eq!(w.install.updates_dir(), w.updates);
+    assert_eq!(
+        w.install.clone().updates_dir(),
+        w.updates,
+        "clones share it"
     );
 }

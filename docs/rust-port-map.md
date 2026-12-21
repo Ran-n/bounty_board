@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/21 12:30:09.816099
++ Revised: 	2026/12/21 18:28:47.626717
 -->
 
 # Rust port map (phases 2 and 3)
@@ -64,7 +64,8 @@ The batches are the ones planned, with three changes the Python imports force (e
 | 8 | U1, U2, U3, U4 | tournament and store event cards; All events and Products; Players; Settings and the licence screen | U0 |
 | 9 | U5, U6, U7 | Stores; Map; Tournaments and Alerts | U1, U2 |
 | 10 | U8 | the whole window: the tabs in the shell, tray, updates, restarts | U0–U7 |
-| — | P4 | phase 4: the composition root, packaging, the remaining entry point tests | phase 3 |
+| 11 | P4 | phase 4, built as three batches side by side: P4A the real composition (`composition/real*`), P4B a person's start on this PC (`start/`), P4C packaging and the release (`tools/release`'s `package`, the installer, the bridge helper); the remaining entry point tests | U8 |
+| 12 | H | phase 4's last round: the data hand-over end to end (a database and settings the Python app wrote, opened by a person's run and compared row by row) and the bridge from a real 0.19 copy through a local feed; no Python test is left to it | P4 |
 
 ### What each batch builds
 
@@ -90,7 +91,8 @@ The batches are the ones planned, with three changes the Python imports force (e
 | U6 | ui/map, model/map | baselines of the tab on made-up tiles | `MapData` | — |
 | U7 | ui/tournaments, ui/alerts, model/alerts, model/events | baselines of both tabs | `TournamentsData`, `AlertsData` | — |
 | U8 | ui/workspace, app/bounty-board | baselines of every tab in the whole window | — | every tab's services, on the model |
-| P4 | app/bounty-board | — | — | — |
+| P4 | app/bounty-board, tools/release (P4C: the release build and the installer tests) | — | — | — |
+| H | app/bounty-board, tools/release | a data folder the last 0.x wrote (database, settings, pictures) and a 0.19 install whose updater trusts a test key | — | — |
 
 ## Repositories and the transaction
 
@@ -133,7 +135,8 @@ side by side because neither needs the other.
 How the window is made, for the builders of U0 to U8. What is marked *built* exists since this phase's opening step;
 the rest is the contract: U0 writes the shared parts with these names, and a later batch that needs one to change says
 so instead of making a second one. U0 to U8 are built (2026-12-21): every Python test of their rows is ported or
-exempt, and what `scripts/rust_port.py tests` still lists is P4's.
+exempt. P4 (wave 11, 2026-12-21) ported or exempted the rest: `scripts/rust_port.py tests` lists nothing, and wave 12 (H)
+ports no Python test.
 
 ### The crates
 
@@ -783,9 +786,9 @@ tray must be asked for before it is hidden (its handle stays good) or found anot
 | i18n/test_translated.py | model/check | C2 | alerts, history and board labels in another language; the window's parts (`test_formatting_in_the_language_in_use`, `test_store_event_kinds_keep_official_names_and_translate_other`) go to phase 3 |
 | licence_fakes.py | model/licence | A1 | the in-memory Clavren server |
 | test_architecture.py | app/bounty-board | S | becomes `tests/component_boundaries.rs` |
-| test_build_windows.py | app/bounty-board | P4 | packaging |
-| test_bundled_python.py | app/bounty-board | P4 | packaging (the Rust exe bundles no Python: likely exempt) |
-| test_installer.py | app/bounty-board | P4 | packaging |
+| test_build_windows.py | tools/release | P4 | P4C: the release build, `bounty-board-package` (src/package, its tests in src/tests/package); the Flet, bundled Python and build-time signing cases exempt (P4C.txt) |
+| test_bundled_python.py | tools/release | P4 | P4C: exempt, the Rust app bundles no Python (P4C.txt) |
+| test_installer.py | tools/release | P4 | P4C: tests/installer.rs, real installs under test-only names |
 | test_main.py | app/bounty-board | P4 | |
 | test_update_world.py | app/bounty-board | U8 | the desktop tests' fake update |
 | desktop/app_data.py | ui/shared | U0 | `App::home`, `App::wait_for_log`; what a click saved is read by the test |
@@ -1046,7 +1049,8 @@ Python lines of the sources and `def test_*` functions of the tests, per batch.
 | U6 | 9 | model/map, ui/map | 2 | 1,073 | 13 | 99 |
 | U7 | 9 | model/alerts, model/events, ui/alerts, ui/tournaments | 4 | 703 | 15 | 75 |
 | U8 | 10 | app/bounty-board, ui/workspace | 0 | 0 | 26 | 108 |
-| P4 | — | app/bounty-board | 0 | 0 | 12 | 139 |
+| P4 | 11 | app/bounty-board, tools/release | 0 | 0 | 12 | 139 |
+| H | 12 | app/bounty-board, tools/release | 0 | 0 | 0 | 0 |
 
 ### P1
 Sources: `adapters/windows/single_instance.py` (140), `adapters/windows/startup_error.py` (29), `ui/themes.py` (337).
@@ -1157,5 +1161,10 @@ Tests: `desktop/real_input.py` (0), `desktop/test_auto_entry.py` (1), `desktop/t
 Sources: none.
 
 Tests: `adapters/windows/test_single_instance_robustness.py` (5), `adapters/windows/test_startup_error.py` (2), `bootstrap/test_container.py` (18), `bootstrap/test_crash_hooks.py` (8), `bootstrap/test_logging_setup.py` (16), `bootstrap/test_paths.py` (5), `bootstrap/test_run_header.py` (10), `i18n/test_translated.py` (1), `test_build_windows.py` (32), `test_bundled_python.py` (2), `test_installer.py` (9), `test_main.py` (31).
+
+### H
+Sources: none.
+
+Tests: none.
 
 <!-- end generated -->

@@ -1,200 +1,238 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/21 10:54:37.236217
++ Revised: 	2026/12/21 19:29:07.617070
 */
 
-//! A run of the app, once the log is open: take the one-copy lock (or hand over to the copy that has it), wire
-//! every quit path to the shutdown steps, and open the window.
+//! A start of the program, in the Python app's order (`__main__.py`): a web window's process does only that; the app opens its log, installs the crash hooks and writes its header, waits for the copy an update
+//! replaced, takes the one-copy lock (or hands over to the copy that has it), holds the installer's mark, builds the
+//! use cases, tells the PC what it must once, wires every quit path to the shutdown steps and opens the window.
 //!
 //! The shutdown steps run in the Python app's order (docs/architecture.md): the tray, what works behind the window
-//! ([`composition::hold`]), the instance lock, then the installer's mark.
+//! ([`crate::composition::hold`]), the instance lock, then the installer's mark. Each step of a start is a method of
+//! [`World`], so the order is tested on a recording one; [`Real`] is the app's.
 
-#[cfg(feature = "test-driver")]
-use crate::demo;
-use crate::{
-    composition::{self, Services},
-    console,
-    instance::{self, Instance},
-    options::{Options, Start},
-    paths::DataFolder,
-    running_mark::RunningMark,
-    shutdown::Shutdown,
-    window,
-};
-use bounty_board_ui_workspace::{Hooks, LaunchOptions, Opening, Runner, Tray};
-use bounty_board_windows::{
-    tray::{TrayIcon, TrayMenu},
-    updated_from,
-};
+mod app_id;
+mod handed;
+mod logon;
+mod real;
+
+#[cfg(test)]
+mod tests;
+
+pub use app_id::{APP_ID_KEY, register_app_id};
+pub use handed::Handed;
+pub use logon::carry_over_logon;
+pub use real::{Real, pc};
+
+use crate::{failure::Failure, options::Entry, shutdown::Shutdown};
+use bounty_board_core::panics;
+use bounty_board_ui_workspace::Tray;
 use std::{
-    fmt::Display,
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
+    panic::AssertUnwindSafe,
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
 };
 
 /// How long a quit path that arrives second waits for the steps the first one runs.
-const SHUTDOWN_WAIT: Duration = Duration::from_secs(4);
-/// Until phase 4 gives the app its real adapters, a person's run would show made-up data or touch the user's own.
-pub const NOT_YET: &str =
-    "This build of Bounty Board isn't finished: only its tests can open the window so far.";
+pub const SHUTDOWN_WAIT: Duration = Duration::from_secs(4);
 const TARGET: &str = "bounty_board::startup";
+const EXIT: &str = "bounty_board::exit";
 
-/// Run until the window quits; `Err` says why the app couldn't start.
-pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
-    let lock = instance::acquire(&data.instance_lock(), data.instance_port())
-        .map_err(|error| format!("Bounty Board couldn't take its instance lock: {error}"))?;
-    let Some(mut instance) = lock else {
-        instance::ask_existing_to_show(&data.instance_port());
+/// What a start of the program is made of, in the order [`program`] asks for it.
+pub trait World {
+    /// The data folder and the log in it; `Err` says why there is neither, and what to tell the person.
+    fn open_log(&mut self) -> Result<(), Failure>;
+    /// Log every panic from here on ([`crate::crash_hooks`]).
+    fn install_crash_hooks(&mut self);
+    /// The run's header, written before the lock is asked for: a second launch is in the log too.
+    fn write_header(&mut self);
+    /// Run a web window's process (`sign-in`, `read-page`) to its end: its exit code.
+    fn web_window(&mut self, mode: &'static str) -> i32;
+    /// Wait for the copy an update replaced (`BOUNTY_BOARD_WAIT_PID`) to quit: it holds the lock until then.
+    fn wait_for_old(&mut self, pid: u32);
+    /// Take the one-copy lock; `false` when another copy holds it.
+    fn take_lock(&mut self) -> Result<bool, Failure>;
+    /// Ask the copy that holds the lock to show its window.
+    fn show_existing(&mut self);
+    /// Hold the installer's running mark.
+    fn hold_mark(&mut self);
+    /// Hear quits from the console, and second launches, on `wires`.
+    fn listen(&mut self, wires: &Wires);
+    /// Put the use cases together on their adapters.
+    fn build(&mut self) -> Result<(), Failure>;
+    /// Tell the PC what this start must once: the 0.x logon entry carried over, the app's AppUserModelID.
+    fn settle(&mut self);
+    /// Show the tray icon and add every shutdown step, in the Python app's order.
+    fn hold(&mut self, wires: &Wires) -> Tray;
+    /// Start what works behind the window.
+    fn start(&mut self) -> Result<(), Failure>;
+    /// Open the window and run until it quits.
+    fn window(&mut self, wires: Wires, tray: Tray) -> Result<(), Failure>;
+    /// Let the lock and the mark go: the start ended before [`World::hold`] gave them to the shutdown.
+    fn release(&mut self);
+    /// Say why the run ended: in the log, and to the person when it ended before the window.
+    fn tell(&mut self, failure: &Failure);
+}
+
+/// The channels and the shutdown every quit path goes through.
+pub struct Wires {
+    pub shutdown: Arc<Shutdown>,
+    pub quit_sender: async_channel::Sender<&'static str>,
+    pub quit_requests: async_channel::Receiver<&'static str>,
+    pub show_sender: async_channel::Sender<()>,
+    pub show_requests: async_channel::Receiver<()>,
+}
+
+impl Wires {
+    pub fn new() -> Self {
+        let (quit_sender, quit_requests) = async_channel::unbounded();
+        let (show_sender, show_requests) = async_channel::unbounded();
+        Self {
+            shutdown: Arc::new(Shutdown::new()),
+            quit_sender,
+            quit_requests,
+            show_sender,
+            show_requests,
+        }
+    }
+}
+
+impl Default for Wires {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Run what `entry` asks for in `world`: the program's exit code.
+pub fn program(entry: Result<Entry, &'static str>, handed: &Handed, world: &mut dyn World) -> u8 {
+    match entry {
+        Ok(Entry::WebWindow(mode)) => return exit_code(world.web_window(mode)),
+        Ok(Entry::App(_)) | Err(_) => {}
+    }
+    if let Err(failure) = world.open_log() {
+        world.tell(&failure);
+        return 1;
+    }
+    world.install_crash_hooks();
+    world.write_header();
+    let outcome = entry
+        .map_err(Failure::start)
+        .and_then(|_| app(handed, world));
+    match outcome {
+        Ok(()) => 0,
+        Err(failure) => {
+            world.tell(&failure);
+            1
+        }
+    }
+}
+
+fn exit_code(code: i32) -> u8 {
+    u8::try_from(code).unwrap_or(1)
+}
+
+/// The app, once its log is open: `Err` says why it couldn't run.
+pub fn app(handed: &Handed, world: &mut dyn World) -> Result<(), Failure> {
+    if let Some(pid) = handed.wait_pid {
+        world.wait_for_old(pid);
+    }
+    if !world.take_lock()? {
+        world.show_existing();
         return Ok(());
-    };
-    let shutdown = Arc::new(Shutdown::new());
-    let _steps_on_any_exit = RunOnDrop(shutdown.clone());
-    let (quit_sender, quit_requests) = async_channel::unbounded();
-    let (show_sender, show_requests) = async_channel::unbounded();
-    console::watch(quit_sender.clone(), shutdown.clone());
-    // At once: a second launch while this one still opens must be heard too.
-    listen(&mut instance, show_sender.clone());
-    let services = services(options.runner, data)?;
-    let tray = hold_tray(&services, (show_sender, quit_sender.clone()), &shutdown);
-    composition::hold(&services, &shutdown);
-    hold_instance(instance, &shutdown);
-    hold_running_mark(options.runner, &shutdown);
-    composition::start(&services).map_err(|error| cannot_start(&error))?;
-    let stop_with = shutdown.clone();
-    let hooks = Hooks {
-        stop: Arc::new(move |reason| stop_with.run(reason, SHUTDOWN_WAIT)),
-        quit_requests,
-        show_requests,
-        quit_sender,
-    };
-    let wiring = window::Wiring {
-        tray,
-        appearance: options.appearance,
-        runner: options.runner,
-        quit: hooks.quit_sender.clone(),
-        updated_from: updated_from(),
-    };
-    let setup = window::setup(&services, wiring);
-    #[cfg(feature = "test-driver")]
-    demo::late_window(&twists(options.runner), &hooks.quit_requests);
-    bounty_board_ui_workspace::run(launch(options), setup, hooks)
-}
-
-/// The demo world's twists, in a run of the tests; [`services`] has refused the ones it doesn't know.
-#[cfg(feature = "test-driver")]
-fn twists(runner: Runner) -> Vec<demo::Twist> {
-    match runner {
-        Runner::TestDriver => demo::Twist::asked_for().unwrap_or_default(),
-        Runner::Person => Vec::new(),
     }
-}
-
-/// How the window opens: in sight, or in the tray when started `--minimized`.
-fn launch(options: &Options) -> LaunchOptions {
-    LaunchOptions {
-        runner: options.runner,
-        opening: match options.start {
-            Start::Shown => Opening::Shown,
-            Start::Minimized => Opening::InTray,
-        },
-    }
-}
-
-fn cannot_start(error: &dyn Display) -> String {
-    format!("Bounty Board couldn't start: {error}")
-}
-
-/// The app's use cases: on the demo world for the UI tests, and on the real one (phase 4) for a person.
-fn services(runner: Runner, data: &DataFolder) -> Result<Services, String> {
-    match runner {
-        Runner::Person => Err(NOT_YET.to_owned()),
-        #[cfg(feature = "test-driver")]
-        Runner::TestDriver => {
-            let twists = demo::Twist::asked_for()?;
-            demo::open(data, &twists).map_err(|error| cannot_start(&error))
+    world.hold_mark();
+    let wires = Wires::new();
+    let _steps_on_any_exit = RunOnDrop::new(wires.shutdown.clone(), handed.started);
+    // A bug before the window opens is said in the box too (Python's `except` while `app is None`): the app would
+    // seem to do nothing. Then the panic goes on, and the shutdown steps run for "a fatal error".
+    let ready = std::panic::catch_unwind(AssertUnwindSafe(|| until_window(world, &wires)));
+    match ready {
+        Ok(Ok(Some(tray))) => world.window(wires, tray),
+        Ok(Ok(None)) => Ok(()),
+        Ok(Err(failure)) => Err(failure),
+        Err(panic) => {
+            world.release();
+            let said = panics::panic_text(&*panic);
+            world.tell(&Failure::start(format!(
+                "Bounty Board couldn't start: {said}"
+            )));
+            std::panic::resume_unwind(panic)
         }
-        #[cfg(not(feature = "test-driver"))]
-        Runner::TestDriver => Err(format!("No demo world for {}.", data.root().display())),
     }
 }
 
-/// Show the tray icon, whose menu opens the window, checks and quits. Without it the window can't be hidden.
-fn hold_tray(
-    services: &Services,
-    (show, quit): (
-        async_channel::Sender<()>,
-        async_channel::Sender<&'static str>,
-    ),
-    shutdown: &Shutdown,
-) -> Tray {
-    let scheduler = services.scheduler.clone();
-    let menu = TrayMenu::new(
-        Arc::new(move || tell(&show, ())),
-        Arc::new(move || {
-            tracing::info!(target: TARGET, "check requested from the tray");
-            scheduler.check_now();
-        }),
-        Arc::new(move || tell(&quit, "Quit in the tray menu")),
-    );
-    let icon = Arc::new(TrayIcon::new(menu, services.tray.clone()));
-    if let Err(error) = icon.start() {
-        tracing::error!(target: TARGET, %error, "no tray icon");
-        return Tray::None;
+/// Every step of a start before the window: the tray it gets, or `None` when a quit came first.
+fn until_window(world: &mut dyn World, wires: &Wires) -> Result<Option<Tray>, Failure> {
+    world.listen(wires);
+    if let Err(failure) = world.build() {
+        world.release();
+        return Err(failure);
     }
-    let labelled = Arc::downgrade(&icon);
-    services.settings.subscribe(Box::new(move |_| {
-        if let Some(icon) = labelled.upgrade() {
-            icon.relabel();
-        }
-    }));
-    shutdown.add("tray", move || {
-        icon.stop();
-        Ok(())
-    });
-    Tray::Shown
+    if let Ok(reason) = wires.quit_requests.try_recv() {
+        tracing::info!(target: EXIT, "{reason} before the window opened: quitting");
+        world.release();
+        return Ok(None);
+    }
+    world.settle();
+    let tray = world.hold(wires);
+    world.start()?;
+    tracing::info!(target: TARGET, "Bounty Board started");
+    Ok(Some(tray))
 }
 
-fn tell<T>(window: &async_channel::Sender<T>, asked: T) {
-    if window.try_send(asked).is_err() {
-        tracing::debug!(target: TARGET, "the window has quit; the tray can't reach it");
+/// What a start holds until the app quits, each with the shutdown step that lets it go.
+pub trait Holding {
+    /// Show the tray icon; its step stops it.
+    fn tray(&mut self, wires: &Wires) -> Tray;
+    /// What works behind the window ([`crate::composition::hold`]).
+    fn services(&mut self, shutdown: &Shutdown);
+    fn instance_lock(&mut self, shutdown: &Shutdown);
+    fn running_mark(&mut self, shutdown: &Shutdown);
+}
+
+/// Hold it all, the shutdown steps in the Python app's order: the tray, what works behind the window, the instance
+/// lock, then the installer's mark.
+pub fn hold_in_order(holding: &mut dyn Holding, wires: &Wires) -> Tray {
+    let tray = holding.tray(wires);
+    holding.services(&wires.shutdown);
+    holding.instance_lock(&wires.shutdown);
+    holding.running_mark(&wires.shutdown);
+    tray
+}
+
+/// What the person is told of a start that failed for a reason only the log in `logs` gives.
+pub fn start_failed(logs: &Path) -> String {
+    bounty_board_i18n::t_with("startup.failed", &[("log", &logs.display())])
+}
+
+/// `38 s` under a minute, `14 min` under an hour, else `2 h 14 min`.
+pub fn uptime(elapsed: Duration) -> String {
+    let whole = elapsed.as_secs();
+    if whole < 60 {
+        return format!("{whole} s");
+    }
+    let (hours, minutes) = (whole / 3600, whole / 60 % 60);
+    if hours > 0 {
+        format!("{hours} h {minutes} min")
+    } else {
+        format!("{minutes} min")
     }
 }
 
-/// Hear the second launches, which ask for this copy's window.
-fn listen(instance: &mut Instance, show: async_channel::Sender<()>) {
-    let listened = instance.listen(move || {
-        if show.try_send(()).is_err() {
-            tracing::debug!(target: TARGET, "the window has quit; a second launch can't show it");
-        }
-    });
-    if let Err(error) = listened {
-        tracing::warn!(target: TARGET, %error, "second launches can't reach this copy");
+/// Runs the shutdown steps when the run ends any way at all, a panic included (after a quit they already ran), then
+/// says how long the app ran.
+struct RunOnDrop {
+    shutdown: Arc<Shutdown>,
+    since: Instant,
+}
+
+impl RunOnDrop {
+    fn new(shutdown: Arc<Shutdown>, since: Instant) -> Self {
+        Self { shutdown, since }
     }
 }
-
-fn hold_instance(instance: Instance, shutdown: &Shutdown) {
-    let held = Mutex::new(Some(instance));
-    shutdown.add("instance lock", move || {
-        if let Some(mut instance) = held.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            instance.release();
-        }
-        Ok(())
-    });
-}
-
-fn hold_running_mark(runner: Runner, shutdown: &Shutdown) {
-    let held = Mutex::new(RunningMark::hold(runner));
-    shutdown.add("running mark", move || {
-        if let Some(mark) = held.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            mark.release();
-        }
-        Ok(())
-    });
-}
-
-/// Runs the shutdown steps when the run ends any way at all, a panic included; after a quit they already ran.
-struct RunOnDrop(Arc<Shutdown>);
 
 impl Drop for RunOnDrop {
     fn drop(&mut self) {
@@ -203,33 +241,8 @@ impl Drop for RunOnDrop {
         } else {
             "the window has quit"
         };
-        self.0.run(reason, SHUTDOWN_WAIT);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{RunOnDrop, Shutdown};
-    use std::sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    };
-
-    #[test]
-    fn lifecycle_a_fatal_error_still_runs_the_shutdown_steps() {
-        let shutdown = Arc::new(Shutdown::new());
-        let ran = Arc::new(AtomicBool::new(false));
-        let step_ran = ran.clone();
-        shutdown.add("step", move || {
-            step_ran.store(true, Ordering::SeqCst);
-            Ok(())
-        });
-        let guarded = shutdown.clone();
-        let outcome = std::panic::catch_unwind(move || {
-            let _steps_on_any_exit = RunOnDrop(guarded);
-            panic!("a bug in the window");
-        });
-        assert!(outcome.is_err());
-        assert!(ran.load(Ordering::SeqCst) && shutdown.finished());
+        self.shutdown.run(reason, SHUTDOWN_WAIT);
+        let ran = uptime(self.since.elapsed());
+        tracing::info!(target: EXIT, "Bounty Board stopped after {ran}");
     }
 }

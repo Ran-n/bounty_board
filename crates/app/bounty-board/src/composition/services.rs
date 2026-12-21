@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.932537
-+ Revised: 	2026/12/20 22:50:24.423569
++ Revised: 	2026/12/21 16:30:50.067350
 */
 
 //! The use cases the window is built on, one field each.
 
-use super::{Adapters, Base, Entered, Looked, Watched};
+use super::{Adapters, Base, Entered, Halt, Looked, Watched};
 use crate::{logging, paths::DataFolder, run_header};
 use bounty_board_alerts::NotificationSetup;
 use bounty_board_check::{
@@ -65,6 +65,8 @@ pub struct Services {
     /// Shown in the Settings tab.
     pub data_folder: PathBuf,
     pub log_folder: PathBuf,
+    /// Ended by the shutdown just before the scheduler.
+    pub halts: Vec<Halt>,
 }
 
 /// The use cases that were built for one another.
@@ -135,6 +137,7 @@ impl Made {
             version: adapters.version,
             data_folder: folder.root().to_owned(),
             log_folder: folder.logs(),
+            halts: adapters.halts,
             settings,
         }
     }
@@ -146,6 +149,6 @@ fn diagnostics(
     settings: Arc<dyn SettingsRepository>,
 ) -> Diagnostics<Uow> {
     let root = folder.root().to_owned();
-    let header = move || run_header::header_lines(&root, &logging::asked());
+    let header = move || run_header::header_lines(&root, &logging::asked(), logging::level());
     Diagnostics::new(settings, uow, folder.logs(), Arc::new(header))
 }

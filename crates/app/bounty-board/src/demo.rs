@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/21 12:30:08.352519
++ Revised: 	2026/12/21 14:16:46.027625
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -288,6 +288,8 @@ impl Demo {
             licence_config: licence_config(),
             version: VERSION.to_owned(),
             tick: TICK,
+            system_language: None,
+            halts: Vec::new(),
         };
         (
             Self {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/16 00:14:08.660651
++ Revised: 	2026/12/21 15:42:44.855243
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -127,6 +127,11 @@ impl UpdateInstall {
 
     pub fn state(&self) -> InstallState {
         locked(&self.0.state).clone()
+    }
+
+    /// The folder new versions are prepared in.
+    pub fn updates_dir(&self) -> &Path {
+        &self.0.dir
     }
 
     /// Installing works only in a release build: a build from source has no program to replace.

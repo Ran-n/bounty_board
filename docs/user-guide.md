@@ -1,19 +1,19 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/11/30 12:15:11.240409
++ Revised: 	2026/12/21 15:35:12.092488
 -->
 
 # User guide
 
 ## Running it
 
-Run `bounty-board-X.Y.Z-windows-setup.exe` from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (if Windows says **Windows protected your PC**, click **More info**, then **Run anyway**: the app isn't signed), then start **Bounty Board** from the Start menu.
+Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (if Windows says **Windows protected your PC**, click **More info**, then **Run anyway**: the app isn't signed), then start **Bounty Board** from the Start menu.
 
 - **The installer** speaks the app's languages, installs for your Windows account only (no administrator password) into `%LOCALAPPDATA%\Programs\Bounty Board` unless you pick another folder, adds a Start menu entry and, if you tick it, a desktop shortcut. If Bounty Board is running it asks you to quit it first (tray icon → **Quit**).
-- **A newer installer** run over an installed app replaces it; so does [updating from inside the app](#updating), which is the usual way.
-- **To uninstall**, use **Settings → Apps → Installed apps** in Windows. It removes the app, its shortcuts and its start at logon. Everything you saved stays, since it lives in the data folder (see [Your data](#your-data)); delete that folder too if you want nothing left.
-- **Without the installer:** unzip `bounty-board-X.Y.Z-windows.zip` anywhere you can write to and run `bounty-board.exe`. It's the same app, and it updates itself the same way.
+- **A newer installer** run over an installed app replaces it, a 0.x one included, keeping its place under Installed apps and its start at logon; so does [updating from inside the app](#updating), which is the usual way.
+- **To uninstall**, use **Settings → Apps → Installed apps** in Windows. It removes the app, its shortcuts, its start at logon and the name Windows shows its notifications under. Everything you saved stays, since it lives in the data folder (see [Your data](#your-data)); delete that folder too if you want nothing left.
+- **Without the installer:** put `bounty-board-X.Y.Z-windows-x86_64-portable.exe` anywhere you can write to and run it. It's the same app in one file, and it updates itself the same way. (`bounty-board-X.Y.Z-windows.zip` is only for Bounty Board 0.x, which updates itself from it.) To remove it, turn **Start at logon** off in Settings, quit the app and delete the file; nothing uninstalls it, so the name Windows shows its notifications under stays in the registry (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\com.breren.BountyBoard`), which you can delete in Registry Editor if you want nothing left.
 
 From the source (see [Run from source](../README.md#run-from-source)):
 

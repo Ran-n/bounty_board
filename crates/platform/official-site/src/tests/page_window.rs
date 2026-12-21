@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:20.536079
-+ Revised: 	2026/12/20 01:11:47.819779
++ Revised: 	2026/12/21 14:16:46.762313
 */
 
 //! `tests/adapters/test_ticket_pages.py`, the page window: pages behind a bot wall read in a real browser.
@@ -122,5 +122,18 @@ fn test_a_linked_page_behind_a_bot_wall_is_read_in_the_window_too() {
     assert_eq!(
         text.lines().next(),
         Some("One Piece Offline Regional - Knoxville Price: 37.0 USD")
+    );
+}
+
+#[test]
+fn unit_the_reader_says_which_browser_it_sends_walled_pages_to() {
+    let server = walled();
+    assert!(pages(&server).browser().is_none());
+    let browser: Arc<dyn Browser> = FakeBrowser::with(URL, HUMANITIX);
+    let reader = pages(&server).with_browser(browser.clone());
+    assert!(
+        reader
+            .browser()
+            .is_some_and(|given| Arc::ptr_eq(given, &browser))
     );
 }

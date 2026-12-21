@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.153120
-+ Revised: 	2026/12/15 20:49:51.111477
++ Revised: 	2026/12/21 15:35:50.260570
 */
 
 //! Where releases come from (`adapters/github_releases.py`, `adapters/update_download.py`): the GitHub and GitLab
@@ -22,7 +22,7 @@ pub use answer::Answer;
 pub use files::{HttpDownloader, HttpFiles};
 pub use forge::{
     ForgeFeed, GITHUB_URL, GITLAB_RELEASES_ENV, GITLAB_URL, RELEASES_ENV, address, parse_github,
-    parse_gitlab, user_agent,
+    parse_gitlab, upcoming, user_agent,
 };
 
 use bounty_board_http::Client;

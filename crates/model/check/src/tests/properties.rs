@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.966537
-+ Revised: 	2026/12/20 16:31:46.704508
++ Revised: 	2026/12/21 14:16:46.563048
 */
 
 //! What holds whatever the data: filtering and grouping lose and invent nothing, regions and types come once each,
@@ -202,8 +202,8 @@ proptest! {
         let mut state = State::default();
         let mut expected: Vec<(Trouble, &str)> = Vec::new();
         for (source, text) in steps {
-            let before = state.last_error.clone();
-            let changed = state.set_error(source, text);
+            let before = state.last_error();
+            let changed = state.set_error(source, super::support::said(text));
             match expected.iter().position(|(s, _)| *s == source) {
                 Some(at) if text.is_empty() => { expected.remove(at); }
                 Some(at) => expected[at].1 = text,
@@ -211,8 +211,8 @@ proptest! {
                 None => expected.push((source, text)),
             }
             let shown: Vec<&str> = expected.iter().map(|(_, t)| *t).collect();
-            prop_assert_eq!(&state.last_error, &shown.join(" "));
-            prop_assert_eq!(changed, before != state.last_error);
+            prop_assert_eq!(&state.last_error(), &shown.join(" "));
+            prop_assert_eq!(changed, before != state.last_error());
         }
     }
 }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/21 12:30:09.734573
++ Revised: 	2026/12/21 19:56:30.949817
 -->
 
 # Rust + gpui rewrite: plan
@@ -168,6 +168,10 @@ Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisio
 4. **Pictures, logs, caches.** Same folders under the data folder; caches the Rust app can't read are deleted and
    refetched, never migrated.
 
+*Status (2026-12-21):* each piece is built and tested on its own (`platform/database`'s take-over of the committed
+fixture, `model/settings`' goldens of every 0.x format); the whole hand-over in a person's run is wave 12's ("Phase 4 as
+built").
+
 ## Bridge from the Python updater
 
 Python 0.x copies install updates from `bounty-board-<v>-windows.zip`, its `.b3` and a raw Ed25519 `.sig` over the
@@ -183,6 +187,10 @@ BLAKE3 hex (`adapters/release_signing.py`), swapping the whole folder and starti
   keeps the uninstall entry.
 - A desktop test installs 0.19 into a scratch folder, points its feed at a local fake serving 1.0's bridge files,
   updates, and checks that the Rust app starts on the same data.
+
+*Status (2026-12-21):* the bridge zip, its `pythonw.exe` helper, the 1.0 installer's upgrade of a 0.19 install (with the
+release build too) and the 0.x update through the bridge on a real install are built and tested (P4C). The desktop test
+above is wave 12's: a 0.19 build only accepts a `.sig` made with the real 0.x key, so it needs one that trusts a test key.
 
 ## Port order
 
@@ -209,9 +217,12 @@ next one starts; steps inside a phase run in parallel.
 3. **UI** (**built 2026-12-21**), in the batches of [`rust-port-map.md`](rust-port-map.md) ("Phase 3: the window"): U0 the shared controls, the
    window's frame and the app on the UI tests' demo world; then the tabs in parallel (U1 to U7), each tested on pages of
    its own and seen in the whole window; then U8, which plugs the finished tabs into the window and tests them together.
-4. **Integration**: the real adapters under `app/bounty-board`'s composition, so that a person can run it (until then
-   only the tests can), data hand-over end to end, packaging (portable one-file exe,
-   per-user installer, its build and test scripts), tag-driven draft release on all forges, the bridge.
+4. **Integration** (**wave 11 built 2026-12-21**, wave 12 to come): the real adapters under `app/bounty-board`'s
+   composition, so that a person can run it (until then only the tests can), data hand-over end to end, packaging
+   (portable one-file exe, per-user installer, its build and test scripts), tag-driven draft release on all forges, the
+   bridge. Wave 11 is three batches side by side (P4A the composition, P4B a person's start, P4C packaging and the
+   release), then their plug-in; wave 12 is the data hand-over end to end and the bridge from a real 0.19 copy
+   ("Phase 4 as built").
 5. **Parity sign-off**: the checklist below ticked with evidence, live tests through Tor, a build tried on a copy
    of the user's data, then `rust` merges to `main` as 1.0.0 (the user's go was given on 2026-12-20).
 
@@ -244,33 +255,57 @@ next one starts; steps inside a phase run in parallel.
   packaging (phase 4). 11 tests against the live sites are ignored until the release gate.
 - Left for phase 4, the wiring (`app/bounty-board`) and the packaging:
   - Register the AppUserModelID (without it Windows may drop toasts silently), pass `scheduler::STOP_TIMEOUT` when the
-    app closes, and wire the scheduler's lookups as `bootstrap/container.py` does.
+    app closes, and wire the scheduler's lookups as `bootstrap/container.py` does. *Done (P4B, 2026-12-21):* the
+    AppUserModelID, named for the process and registered under `HKCU\Software\Classes\AppUserModelId` at each
+    person's start (`start/app_id.rs`), its key deleted by the uninstaller. `composition::hold` passes `scheduler::STOP_TIMEOUT`; the lookups are P4A's
+    (below).
   - **After an update:** at start, before anything else starts a process, read `BOUNTY_BOARD_WAIT_PID` and
     `BOUNTY_BOARD_UPDATED_FROM` and remove both from the environment, so no child process inherits them
     (`platform/windows`' `packaged::waits_for` and `updated_from` do both); then wait for the old process (`update::wait::wait_for_exit`)
-    **before** taking the instance lock, or the new version finds the lock held and quits.
+    **before** taking the instance lock, or the new version finds the lock held and quits. *Done (P4B):* `start::Handed`
+    takes the three variables (the 0.x `BOUNTY_BOARD_MINIMIZED` too) out of the environment first thing in `main`, and
+    `start::app` waits for the old process (`pc::wait_for_old`) before the lock.
   - **Start at logon:** call `RegistryAutostart::carry_over` once at start, with the app's folder: it rewrites a 0.x
-    entry, which would start a program that no longer exists.
+    entry, which would start a program that no longer exists. *Done (P4B):* `pc::settle` at a person's start
+    (`start/logon.rs`); a refusal is logged in Python's words and the app still starts, as is a refused sync.
   - **The bridge zip's helper:** a 0.x copy starts the new version's `pythonw.exe -m bounty_board --finish-update …`, so
     the bridge zip needs a program of that name that reads its arguments with `update::helper::FinishArgs::parse` and
-    runs `update::finish::finish`.
+    runs `update::finish::finish`. *Done (P4C):* `app/bounty-board/src/bin/pythonw.rs` on `bridge_helper.rs` (its tests
+    in `tests/bridge_helper.rs`), built by `bounty-board-package build` and packed into the bridge zip beside the app;
+    the installer test's 0.x update through the bridge runs it. A 0.x copy starts it with no console and no standard
+    streams, so what its log can't hold is said in the start's box (`failure::report_to`), in the system's language: a
+    data folder it can't use ends the run before anything moves (`startup.update_no_data_folder`), and a log it couldn't
+    open is said once the swap is done (`startup.update_unlogged`), so the update never waits for a click; the box says
+    only that the update's details weren't logged, since `updates/result.json` is still written and the next start
+    reports the outcome.
   - **The real adapters:** `start::services` refuses a person's run; build `composition::Adapters` from `platform/` there
     as `bootstrap/container.py` does, and call `i18n::configure` with the system's language first. Stop the reads' retries
     (`platform/http`'s `Stopper`) as a shutdown step before the scheduler's, and close the page window before it too.
+    *Done (P4A, 2026-12-21):* `composition::Adapters::real` and `composition::open` (`composition/real*`), the system's
+    language through `follow_language`, the shutdown's "page window" and "read retries" steps (`Adapters::halts`), the
+    scheduler's lookups as the container's (`first`: TCG+ entries, `also`: product pictures). *Done (P4B):*
+    `start::Real` builds them for a person's run (`composition::open`) instead of refusing.
   - **Detailed log:** done in phase 3 (`logging::apply_level`, `follow_detailed_log`): the switch changes the running log
     and writes "detailed log on"/"off", unless `LOG_LEVEL` set the level. `test_persistence.py`'s case of the line at the
     next start is still U8's.
   - **Showing a folder:** the real `FolderOpener` (Explorer) in `platform/windows`, given to `composition::System::folders`;
-    the demo has a made-up one.
+    the demo has a made-up one. *Done (P4A):* `ExplorerFolders`.
   - **One running mark:** `app/bounty-board/src/running_mark.rs` holds the installer's mutex with code of its own; use
-    `platform/windows`' `RunningMark` and delete the copy, keeping a name of its own for a driven run.
-  - **Signing:** the release workflow signs with `bounty-board-sign`: `sign` for the portable executable and the installer
-    (`.b3` and `.minisig`), `sign-bridge` for the bridge zip (`.b3` and the `.sig` 0.x copies check), then `verify`.
+    `platform/windows`' `RunningMark` and delete the copy, keeping a name of its own for a driven run. *Done (P4B):*
+    `pc::Mark` on `RunningMark`, `running_mark.rs` deleted, a driven run's mark named `BountyBoard.Running.test-<pid>`.
+  - **Signing:** `bounty-board-sign`: `sign` for the portable executable and the installer (`.b3` and `.minisig`),
+    `sign-bridge` for the bridge zip (`.b3` and the `.sig` 0.x copies check), then `verify`. *Done (P4C), not in CI:* the
+    release workflow (`release.yml`, the GitLab `release` job) holds no key and signs nothing; it builds, checks and
+    drafts the release, and the maintainer signs the draft's files on their own machine with `bounty-board-sign` or
+    `bounty-board-package sign`, which does all three (development.md, "Releases" steps 1-4; design-decisions.md,
+    "Signing is a step of its own, on the maintainer's machine").
   - **The licence:** `Licence::activate` and `Licence::check` panic where Python raised an unexpected exception
-    (design-decisions.md); catch it around each call made by hand and show it as an unexpected failure.
+    (design-decisions.md); catch it around each call made by hand and show it as an unexpected failure. *Done:* the
+    licence screen's background jobs catch it and say `failure.bug` (design-decisions.md, "The real adapters").
   - **Pictures not saved yet:** give `composition::Pictures::unsaved` the `platform/pictures`' `HttpPictureReader` on the app's
-    client (the demo world draws them).
-  - **One HTTP client:** `NominatimGeocoder::new` takes the app's client, as every other service does.
+    client (the demo world draws them). *Done (P4A).*
+  - **One HTTP client:** `NominatimGeocoder::new` takes the app's client, as every other service does. *Done (P4A).*
+  - **The header's problems** are kept as failures and worded when shown (`model/check`'s `Problem`). *Done (P4A).*
 - The release key pair is made and its public halves are in `RELEASE_KEYS` and the README. Left for the user: save both
   secret halves in KeePass, after which the plain files are shredded.
 
@@ -300,6 +335,46 @@ next one starts; steps inside a phase run in parallel.
   run). Every state of every tab was looked at in at least one of its looks, all five kinds of look among them, and
   every gate ran three times in a row without a failure. `rust_port.py tests` lists only phase 4's files (P4):
   `test_main.py`, `bootstrap/`, `adapters/windows/` start-up and single instance, the installer and the build.
+
+### Phase 4 as built (2026-12-21, wave 11)
+
+- P4A, the composition: `composition::Adapters::real` builds every adapter of `platform/` on one HTTP client that follows
+  the proxy variables (`composition/real*`), as `bootstrap/container.py` does; the shutdown stops the page window and the
+  reads' retries before the scheduler; the system's language is spoken until the settings are read.
+- P4B, a person's start (`start/`): what an update handed over taken out of the environment first, the wait for the old
+  version before the lock, one running mark, the 0.x logon entry carried over, the AppUserModelID registered, and a
+  data folder or log that can't be used told in a box in the system's language (`startup.no_data_folder`).
+- P4C, packaging and the release: `bounty-board-package` (build, check, notes, sign), the 1.0 installer beside the
+  0.19 one it upgrades, the bridge zip and its `pythonw.exe` helper, `release.yml` and the GitLab `release` job, which
+  hold no key: the maintainer signs the draft (development.md, "Releases").
+- The plug-in, end to end: the release build `bounty-board-package build` makes runs as a person's on a scratch data
+  folder and profile with every request sent to 127.0.0.1:9 (`tests/desktop/release.rs`, opt-in with
+  `BOUNTY_BOARD_RELEASE_TEST_BINARY`): it shows the licence screen, also when started for the tray, hands a second
+  launch over, and quits by its cross, the tray's Quit and the end of the session through every shutdown step, its only
+  warnings the update check the proxy refused, as Python warns of it. The installer compiled around that build under the
+  test names upgrades a 0.19 install, starts it as a person's run the same way, installs again over itself and
+  uninstalls (`crates/tools/release/tests/installer/release.rs`, with `BOUNTY_BOARD_INSTALLER_TEST_BINARY`). Each
+  deletes the AppUserModelID key a person's start writes when it wasn't there before.
+- Proof: 4,288 tests pass (51 ignored: the live sites, `desktop_real`, and the release build's runs, which need a
+  build named in a variable and were run on one: 5 person's runs and 17 installer tests), 99.45 % of lines covered,
+  every golden equal to Python's. Of 2,747 Python test functions 2,622 are ported and 125 exempt with a reason:
+  `rust_port.py tests` lists nothing. A release build without the keys signs nothing and says so. The app's tests run
+  in a cargo run of their own (`--workspace --exclude bounty-board`, then `-p bounty-board`): in one run of the whole
+  workspace the ui crates' dev-dependency on gpui's `test-support` reaches the app's executable, whose quit then can't
+  wait for its hooks and logs an error, which the desktop tests catch.
+- Left for wave 12 (batch H of the port map, no Python test left to it):
+  - **The data hand-over end to end:** a data folder the last 0.x wrote (its database, `settings.json` and pictures),
+    opened by a person's run of the release build and compared row by row with what the Python app reads from it.
+    The pieces are tested on their own (C1's take-over of the database fixture, A0's settings goldens).
+  - **The bridge from a real 0.19 copy:** a 0.19 install updating through a local fake feed to 1.0's bridge zip, then
+    starting the Rust app on the same data. A 0.19 build checks the `.sig` with the real 0.x key, which is never used
+    here: it needs a 0.19 build that trusts a test key. Until then the swap is proven by the installer test's 0.x
+    update through the bridge (`finish` on a real install) and the `pythonw.exe` entry-point tests.
+  - One run of the real `bounty-board.exe sign-in` against the local test site (WebView2 in the child after
+    `SetDefaultDllDirectories`), and whether a real toast shows under `com.breren.BountyBoard`: both need a window in
+    sight, so they join the opt-in `desktop_real` group.
+  - Release gate, on a forge: actionlint on the workflows, a first tag run (Inno Setup and `fxc.exe` on
+    `windows-latest`), and the release key's two secret halves saved in KeePass.
 
 ## Tests (parity proof)
 

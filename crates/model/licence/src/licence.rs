@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.739890
-+ Revised: 	2026/12/15 18:44:25.470808
++ Revised: 	2026/12/21 15:42:45.186247
 */
 
 //! The app's licence from Clavren: activating a key on this computer, running offline on the saved licence for up
@@ -95,6 +95,16 @@ impl Licence {
             unreadable,
             held: Mutex::new(held),
         }
+    }
+
+    /// What this licence is for and on which computer.
+    pub fn config(&self) -> &LicenceConfig {
+        &self.config
+    }
+
+    /// Where it is kept, who it asks, how it signs, and what time it is.
+    pub fn ports(&self) -> &LicencePorts {
+        &self.ports
     }
 
     /// Why the saved licence couldn't be read at start, when it exists but couldn't be.

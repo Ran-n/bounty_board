@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.091340
-+ Revised: 	2026/12/21 03:23:06.169448
++ Revised: 	2026/12/21 14:16:46.261045
 */
 
 //! The checks that tie the model together: the scheduler, the official site, store events and products checks and
@@ -29,6 +29,7 @@ pub mod event_list;
 pub mod header;
 pub mod list_controls;
 pub mod outlet;
+pub mod problem;
 pub mod product_card;
 pub mod product_list;
 pub mod product_pictures;
@@ -55,6 +56,7 @@ pub use diagnostics::{Diagnostics, DiagnosticsResult, masked_settings};
 pub use event_list::{EventGroup, EventList, event_badges};
 pub use header::{Activity, CheckLog, Reading, Tone};
 pub use outlet::{AlertOutlet, TimedSource};
+pub use problem::Problem;
 pub use product_list::{ProductGroup, ProductList, ProductReading};
 pub use product_pictures::ProductPictures;
 pub use products::{ProductView, ProductWatch};

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.003376
-+ Revised: 	2026/12/15 16:23:23.724226
++ Revised: 	2026/12/21 14:16:46.793796
 */
 
 //! `TicketPages` over plain HTTP: downloads an organizer's registration page and returns its visible text plus the
@@ -83,6 +83,11 @@ impl HttpTicketPages {
             browser: Some(browser),
             ..self
         }
+    }
+
+    /// Where pages behind a bot wall go, if anywhere.
+    pub fn browser(&self) -> Option<&Arc<dyn Browser>> {
+        self.browser.as_ref()
     }
 
     fn get(&self, url: &str) -> Result<String, TicketPageError> {

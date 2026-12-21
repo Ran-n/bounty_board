@@ -300,7 +300,10 @@
   "startup": {
     "database_newer": "Deine Daten wurden zuletzt von einer neueren Version von Bounty Board geöffnet, die diese Version nicht lesen kann. Installiere die neueste Version von der Release-Seite von Bounty Board, um sie wieder zu öffnen.",
     "database_older": "Deine Daten wurden zuletzt von einer älteren Version von Bounty Board geöffnet. Aktualisiere diese ältere Version auf ihren neuesten Stand, öffne sie einmal und starte dann diese Version erneut.",
-    "failed": "Bounty Board konnte nicht starten. Der Grund steht im Protokoll, in {log}."
+    "failed": "Bounty Board konnte nicht starten. Der Grund steht im Protokoll, in {log}.",
+    "no_data_folder": "Bounty Board kann nicht starten: Sein Datenordner kann nicht verwendet werden ({reason}).",
+    "update_no_data_folder": "Bounty Board konnte sein Update nicht abschließen: Sein Datenordner kann nicht verwendet werden ({reason}).",
+    "update_unlogged": "Das Update-Programm von Bounty Board konnte sein Protokoll nicht öffnen, daher wurden die Details dieses Updates nicht protokolliert ({reason})."
   },
   "badge": {
     "today": "HEUTE",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.521151
-+ Revised: 	2026/12/15 15:10:41.521151
++ Revised: 	2026/12/21 15:42:45.260716
 */
 
 //! The daily check: [`LicenceChecks`] checks the licence online whenever a check is due, on a thread of its own
@@ -138,6 +138,11 @@ impl LicenceChecks {
             checker: Arc::new(checker),
             running: Mutex::new(None),
         }
+    }
+
+    /// The licence these checks check.
+    pub fn licence(&self) -> &Arc<dyn CheckedLicence> {
+        &self.checker.licence
     }
 
     /// The flag that stops the checks.

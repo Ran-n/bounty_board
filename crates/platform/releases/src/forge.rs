@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.049190
-+ Revised: 	2026/12/20 01:59:01.559651
++ Revised: 	2026/12/21 15:35:49.929338
 */
 
 //! The two forges' latest-release feeds: GitHub's `/releases/latest` (which leaves out drafts and pre-releases)
-//! and GitLab's `/releases/permalink/latest` (answered with a redirect to the numbered release). GitHub refuses
+//! and GitLab's `/releases/permalink/latest` (answered with a redirect to the numbered release; one still upcoming,
+//! GitLab's stand-in for a draft, is not offered). GitHub refuses
 //! requests without a User-Agent and allows 60 unauthenticated calls an hour per address, far more than one check
 //! a day. A request carries only the address, `Accept` and the app's name and version: nothing about the user.
 
@@ -107,13 +108,33 @@ impl ForgeFeed {
         }
     }
 
-    fn parse(&self, body: &[u8]) -> Result<Answer, Unreadable> {
-        let value = json(body)?;
+    /// The answer in `body`; one GitLab marks upcoming (dated in the future, as a release not yet published is)
+    /// counts as no release there.
+    fn parse(&self, body: &[u8]) -> Result<Answer, SourceError> {
+        let where_ = safe_url(&self.url);
+        let unreadable =
+            |why: Unreadable| SourceError::Layout(format!("{where_}: unexpected answer ({why})"));
+        let value = json(body).map_err(unreadable)?;
         match self.kind {
-            Kind::GitHub => parse_github(&value),
-            Kind::GitLab => parse_gitlab(&value),
+            Kind::GitHub => parse_github(&value).map_err(unreadable),
+            Kind::GitLab => {
+                let answer = parse_gitlab(&value).map_err(unreadable)?;
+                if upcoming(&value) {
+                    return Err(SourceError::Missing(format!(
+                        "{where_}: the latest release, {}, is upcoming: not published yet",
+                        answer.version
+                    )));
+                }
+                Ok(answer)
+            }
         }
     }
+}
+
+/// Whether GitLab marks the release `value` upcoming (`upcoming_release`, true while its `released_at` is still to
+/// come): the release workflow's draft, which the app must not offer.
+pub fn upcoming(value: &Value) -> bool {
+    value.get("upcoming_release") == Some(&Value::Bool(true))
 }
 
 impl ReleaseFeed for ForgeFeed {
@@ -125,15 +146,12 @@ impl ReleaseFeed for ForgeFeed {
     }
 
     fn latest(&self) -> Result<Release, SourceError> {
-        let where_ = safe_url(&self.url);
         let response = self
             .client
             .send(&self.request())
             .and_then(Response::error_unless_success)
             .map_err(|error| SourceError::Unreachable(error.to_string()))?;
-        let answer = self
-            .parse(response.bytes())
-            .map_err(|why| SourceError::Layout(format!("{where_}: unexpected answer ({why})")))?;
+        let answer = self.parse(response.bytes())?;
         let release = answer.release();
         tracing::debug!(target: TARGET, "{}: latest release {} (build: {})", self.name(), release.version, release.binary_url.is_some());
         Ok(release)

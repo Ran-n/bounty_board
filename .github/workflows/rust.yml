@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/21 10:09:35.444460
+#+ Revised: 	2026/12/21 15:07:45.374366
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -16,6 +16,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # The release workflow (release.yml) runs these checks first: nothing is built for a release they refuse.
+  workflow_call:
 
 permissions:
   contents: read
@@ -26,6 +28,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain
       - name: Format

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:10.370951
-+ Revised: 	2026/12/21 02:58:21.742844
++ Revised: 	2026/12/21 14:16:46.490551
 */
 
 //! The tests of the checks, the board and the scheduler, on the world of `world` (Python's `wired`).
@@ -14,6 +14,7 @@ mod diagnostics;
 mod event_list;
 mod header;
 mod list_controls;
+mod problems;
 mod product_list;
 mod product_pictures;
 mod products;

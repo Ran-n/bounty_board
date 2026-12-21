@@ -1,0 +1,25 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/21 14:32:11.496120
+#+ Revised: 	2026/12/21 14:32:11.496120
+# ------------------------------------------------------------------------------
+
+test_the_version_is_pyprojects  # the version is the workspace's Cargo.toml one, read by every Rust crate at build time: unit_the_version_is_cargos (tools/release, src/tests/package/build.rs)
+test_the_bundled_python_is_read_from_its_dll  # the Rust app bundles no Python: no python3XX.dll to read
+test_a_build_without_python_is_refused  # as above
+test_the_launcher_comes_from_the_python_of_the_bundled_series  # the bridge's pythonw.exe is a Rust program cargo builds beside the app (src/bin/pythonw.rs), never a Python's: unit_the_zip_holds_the_build_and_the_launcher_with_a_b3sum_checksum
+test_a_launcher_of_another_series_is_refused  # no Python series to match
+test_a_python_without_a_launcher_is_refused  # the build refuses a missing helper instead: unit_a_build_without_the_helper_is_refused
+test_a_build_runs_flet_adds_the_launcher_syncs_and_packs  # no Flet build and no uv sync: unit_a_build_runs_cargo_checks_the_version_packs_and_compiles_last
+test_the_build_folder_keeps_only_flets_executable  # a run from source no longer takes the last .exe of build\windows as its window: the release build stays in cargo's target folder, which no run reads
+test_the_build_group_leaves_the_venv_even_when_the_launcher_is_refused  # no build dependency group: cargo installs nothing into a run's environment
+test_a_failed_flet_build_still_takes_the_build_group_out_again  # as above
+test_a_missing_compiler_stops_the_build_before_flet_runs  # Flet's build became cargo's: unit_a_missing_compiler_stops_the_build_before_cargo_runs, unit_a_missing_shader_compiler_stops_the_build_before_cargo_runs
+test_installer_only_packs_the_build_already_there_without_flet  # --installer-only became --no-build: unit_no_build_packs_the_build_already_there_without_cargo
+test_the_compiler_gets_the_build_the_launcher_a_drawn_icon_and_the_version  # the installer ships the one program, no launcher; the icon is assets/icons/bounty-board.ico: unit_the_compiler_gets_the_binary_the_icon_the_version_and_the_setups_name
+test_a_build_without_the_signing_key_stops_before_flet_runs  # the build no longer signs (CI has no key, the maintainer signs): unit_signing_without_the_key_signs_nothing
+test_an_unreadable_key_stops_before_flet_and_never_shows_the_key  # as above: unit_an_unreadable_key_signs_nothing_and_never_shows_the_key
+test_a_build_with_a_key_the_app_doesnt_pin_stops_before_flet_runs  # as above: test_a_key_the_app_does_not_trust_writes_no_signature, unit_signing_with_a_0x_key_the_app_doesnt_pin_signs_nothing
+test_a_project_without_its_licence_file_stops_before_flet_runs  # Flet's build became cargo's: unit_a_project_without_its_licence_file_stops_before_cargo_runs
+test_every_source_parses_for_the_bundled_python  # no Python is shipped: the Rust app and the bridge's pythonw.exe are compiled programs
+test_the_project_targets_the_bundled_python  # as above

@@ -1,18 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.331937
-+ Revised: 	2026/12/21 00:28:46.213016
++ Revised: 	2026/12/21 17:37:50.590423
 */
 
 //! Ported from `tests/bootstrap/test_logging_setup.py` where the case is the same in Rust; the cases about
-//! Python's root logger, Flet's loggers and `warnings` have no Rust counterpart. The level asked by
-//! `LOG_LEVEL` reaching the files, and the warning for one that names no level, are checked on the real
-//! executable (`tests/lifecycle.rs`), since the subscriber is process-wide. The Detailed log switch is tried on a
-//! [`LevelSwitch`] of a subscriber of the test's own, as the app's is made, with `LOG_LEVEL` given rather than set.
+//! Python's root logger, Flet's loggers and `warnings` have no Rust counterpart. The level `LOG_LEVEL` asks for is
+//! tried on a subscriber of the test's own at the level [`starting_level`] gives it, as `init` does, with `LOG_LEVEL`
+//! given rather than set (the subscriber and the environment are process-wide). The Detailed log switch is tried on a
+//! [`LevelSwitch`] of such a subscriber too.
 
 use super::{
     Asked, ERRORS_LOG, LevelSwitch, MAIN_LOG, PythonLog, RotatingFile, asked_level, filter,
-    line::Home, subscriber,
+    line::Home, starting_level, subscriber,
 };
 use bounty_board_settings::Settings;
 use std::path::{Path, PathBuf};
@@ -38,16 +38,31 @@ fn test_app_lines_reach_the_main_file_with_thread_name() {
     let folder = logged_with(
         None,
         "info",
-        || tracing::info!(target: "bounty_board::x", "hello"),
+        || tracing::info!(target: "bounty_board::x", "hello there"),
     );
     let thread = std::thread::current()
         .name()
         .map(str::to_owned)
         .expect("test threads are named");
     let main = read(folder.path(), MAIN_LOG);
+    let line = main
+        .lines()
+        .find(|line| line.contains("hello there"))
+        .unwrap_or_else(|| panic!("no line in {main}"));
     assert!(
-        main.contains(&format!("[INFO    ] {thread} bounty_board.x: hello")),
-        "{main}"
+        line.contains(&format!("[INFO    ] {thread} bounty_board.x: hello there")),
+        "{line}"
+    );
+    let millis = line.get(20..23).unwrap_or_default();
+    assert!(
+        line.get(19..20) == Some(".")
+            && millis.len() == 3
+            && millis.bytes().all(|byte| byte.is_ascii_digit()),
+        "no milliseconds in {line}"
+    );
+    assert!(
+        !read(folder.path(), ERRORS_LOG).contains("hello there"),
+        "an INFO line reached the errors file"
     );
 }
 
@@ -87,6 +102,11 @@ fn test_third_party_warnings_reach_the_files_and_info_does_not() {
     assert!(
         !main.contains("chatter") && main.contains("a real problem") && main.contains("own detail")
     );
+    let errors = read(folder.path(), ERRORS_LOG);
+    assert!(
+        errors.contains("a real problem") && !errors.contains("chatter"),
+        "a third-party warning reaches the errors file too: {errors}"
+    );
 }
 
 #[test]
@@ -99,6 +119,21 @@ fn test_level_from_env() {
             tracing: "debug"
         }
     );
+}
+
+/// `LOG_LEVEL=debug` lets the app's detail through from the start, as `init` reads it.
+#[test]
+fn test_log_level_env_overrides() {
+    let level = starting_level(&asked_level(Some("debug")));
+    let folder = logged_with(None, level, || {
+        tracing::debug!(target: "bounty_board::x", "fine detail");
+    });
+    assert!(read(folder.path(), MAIN_LOG).contains("fine detail"));
+    let quiet = logged_with(None, starting_level(&asked_level(None)), || {
+        tracing::debug!(target: "bounty_board::x", "fine detail");
+    });
+    assert!(!read(quiet.path(), MAIN_LOG).contains("fine detail"));
+    assert_eq!(starting_level(&asked_level(Some("verbose"))), "info");
 }
 
 #[test]
@@ -253,4 +288,22 @@ fn test_third_parties_stay_at_warning_in_debug() {
         "{text}"
     );
     assert!(text.contains("own detail"), "{text}");
+}
+
+/// Python's header reads its logger's effective level when the diagnostics zip is made: with the Detailed log switch
+/// on and no `LOG_LEVEL`, it says DEBUG, and INFO again once the switch is off.
+#[test]
+fn regression_the_header_names_the_level_the_detailed_log_switch_set() {
+    let data = Path::new(r"D:\data");
+    switched("info", |switch| {
+        let header = |switch: &LevelSwitch| {
+            crate::run_header::header_lines(data, &Asked::Nothing, switch.level())
+        };
+        assert!(header(switch).iter().any(|line| line == "log level INFO"));
+        switch.apply(&detailed(), &Asked::Nothing);
+        let on = header(switch);
+        assert!(on.iter().any(|line| line == "log level DEBUG"), "{on:?}");
+        switch.apply(&Settings::default(), &Asked::Nothing);
+        assert!(header(switch).iter().any(|line| line == "log level INFO"));
+    });
 }

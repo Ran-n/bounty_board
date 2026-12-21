@@ -1,18 +1,39 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.405952
-+ Revised: 	2026/12/21 09:00:28.288287
++ Revised: 	2026/12/21 14:48:08.985751
 */
 
 //! The command line. The 0.x app's start-at-logon entry runs `bounty-board.exe --minimized`, so that option is
 //! kept from the first build: an updated copy must still start at logon.
 
+use bounty_board_sign_in::child::{READ_PAGE, SIGN_IN};
 use bounty_board_ui_shared::theme::Brightness;
 use bounty_board_ui_workspace::Runner;
 use std::ffi::OsString;
 
-/// How the window starts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What a start of the program is: the app, or a web window's process, which only the app starts and which takes no
+/// instance lock and no running mark. (A 0.x copy's update helper is the bridge zip's own program, `pythonw.exe`.)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Entry {
+    App(Options),
+    /// A web window's process (`bounty-board.exe sign-in` or `… read-page`), started by the app.
+    WebWindow(&'static str),
+}
+
+impl Entry {
+    /// What `arguments` (after the program) ask for.
+    pub fn parse(arguments: Vec<OsString>) -> Result<Self, &'static str> {
+        match arguments.first().and_then(|first| first.to_str()) {
+            Some(SIGN_IN) if arguments.len() == 1 => Ok(Self::WebWindow(SIGN_IN)),
+            Some(READ_PAGE) if arguments.len() == 1 => Ok(Self::WebWindow(READ_PAGE)),
+            _ => Options::parse(arguments).map(Self::App),
+        }
+    }
+}
+
+/// How the window starts; asked both ways (an option and the environment), in the tray wins.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Start {
     #[default]
     Shown,
@@ -151,6 +172,30 @@ mod tests {
         };
         assert_eq!(asked(&["--nonsense", "--test-driver"]), Runner::TestDriver);
         assert_eq!(asked(&["--minimized"]), Runner::Person);
+    }
+
+    fn entry(arguments: &[&str]) -> Result<Entry, &'static str> {
+        Entry::parse(arguments.iter().map(OsString::from).collect())
+    }
+
+    #[test]
+    fn entry_point_the_web_windows_are_started_by_their_one_argument() {
+        assert_eq!(entry(&["sign-in"]), Ok(Entry::WebWindow(SIGN_IN)));
+        assert_eq!(entry(&["read-page"]), Ok(Entry::WebWindow(READ_PAGE)));
+        assert_eq!(
+            (SIGN_IN, READ_PAGE),
+            ("sign-in", "read-page"),
+            "the names the app starts them by"
+        );
+        assert!(
+            entry(&["sign-in", "--minimized"]).is_err(),
+            "nothing else goes with one"
+        );
+        assert_eq!(
+            entry(&["--minimized"]),
+            Ok(Entry::App(parse(&["--minimized"]).expect("an app")))
+        );
+        assert_eq!(entry(&[]), Ok(Entry::App(Options::default())));
     }
 
     #[test]

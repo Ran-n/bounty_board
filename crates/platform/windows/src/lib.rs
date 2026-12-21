@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.463188
-+ Revised: 	2026/12/15 20:49:52.236226
++ Revised: 	2026/12/21 14:16:46.827237
 */
 
 //! Windows itself (`adapters/windows/*`, `adapters/system_locale.py`, `adapters/app_version.py`): the tray icon
@@ -15,6 +15,7 @@
 
 pub mod autostart;
 pub mod browsers;
+pub mod folders;
 pub mod icon;
 pub mod installed;
 pub mod packaged;
@@ -30,6 +31,7 @@ mod tests;
 
 pub use autostart::RegistryAutostart;
 pub use browsers::RegistryBrowsers;
+pub use folders::ExplorerFolders;
 #[cfg(windows)]
 pub use installed::RunningMark;
 pub use installed::record_version;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:53:20.099986
-+ Revised: 	2026/12/21 10:44:38.363820
++ Revised: 	2026/12/21 17:39:08.645577
 */
 
 //! Desktop tests: the real executable on the demo world (`src/demo.rs`) in a scratch data folder, driven through
@@ -24,6 +24,10 @@ mod alone;
 mod data;
 #[path = "desktop/lifecycle.rs"]
 mod lifecycle;
+#[path = "desktop/person.rs"]
+mod person;
+#[path = "desktop/release.rs"]
+mod release;
 #[path = "desktop/shell.rs"]
 mod shell;
 

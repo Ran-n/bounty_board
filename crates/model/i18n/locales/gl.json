@@ -300,7 +300,10 @@
   "startup": {
     "database_newer": "Os teus datos abriunos por última vez unha versión máis nova de Bounty Board, que esta versión non pode ler. Instala a versión máis recente desde a páxina de versións de Bounty Board para abrilos de novo.",
     "database_older": "Os teus datos abriunos por última vez unha versión máis antiga de Bounty Board. Actualiza esa versión á máis recente das súas, ábrea unha vez e volve iniciar esta.",
-    "failed": "Bounty Board non puido iniciarse. O motivo está no rexistro, en {log}."
+    "failed": "Bounty Board non puido iniciarse. O motivo está no rexistro, en {log}.",
+    "no_data_folder": "Bounty Board non pode iniciarse: non se pode usar o seu cartafol de datos ({reason}).",
+    "update_no_data_folder": "Bounty Board non puido rematar a súa actualización: non se pode usar o seu cartafol de datos ({reason}).",
+    "update_unlogged": "O asistente de actualización de Bounty Board non puido abrir o seu rexistro, así que os detalles desta actualización non se rexistraron ({reason})."
   },
   "badge": {
     "today": "HOXE",

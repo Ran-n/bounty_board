@@ -300,7 +300,10 @@
   "startup": {
     "database_newer": "Your data was last opened by a newer version of Bounty Board, which this version can't read. Install the newest version from the Bounty Board releases page to open it again.",
     "database_older": "Your data was last opened by an older version of Bounty Board. Update that version to its newest release and open it once, then start this version again.",
-    "failed": "Bounty Board couldn't start. The reason is in the log, in {log}."
+    "failed": "Bounty Board couldn't start. The reason is in the log, in {log}.",
+    "no_data_folder": "Bounty Board can't start: its data folder can't be used ({reason}).",
+    "update_no_data_folder": "Bounty Board couldn't finish its update: its data folder can't be used ({reason}).",
+    "update_unlogged": "Bounty Board's update helper couldn't open its log, so this update's details weren't logged ({reason})."
   },
   "badge": {
     "today": "TODAY",

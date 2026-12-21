@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.919471
-+ Revised: 	2026/12/19 22:51:07.919471
++ Revised: 	2026/12/21 14:16:46.414278
 */
 
 //! What reading one source (the store events near home, the product list) gave a check: the alerts it raised,
 //! how many things it listed, and what went wrong.
 
+use crate::problem::Problem;
 use bounty_board_alerts::Alert;
 use bounty_board_core::store::StoreError;
 
@@ -15,17 +16,22 @@ use bounty_board_core::store::StoreError;
 pub struct SourceUpdate {
     pub alerts: Vec<Alert>,
     pub found: i64,
-    /// What went wrong, in words for the user ("" when nothing did).
-    pub problem: String,
+    /// What went wrong, worded when it is shown (none when nothing did).
+    pub problem: Option<Problem>,
 }
 
 impl SourceUpdate {
     /// A read that found nothing because of `problem`.
-    pub fn problem(problem: impl Into<String>) -> Self {
+    pub fn problem(problem: Problem) -> Self {
         Self {
-            problem: problem.into(),
+            problem: Some(problem),
             ..Self::default()
         }
+    }
+
+    /// What went wrong, in words for the user ("" when nothing did).
+    pub fn problem_text(&self) -> String {
+        crate::problem::said(self.problem.as_ref())
     }
 }
 

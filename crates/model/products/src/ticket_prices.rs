@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:55.663870
-+ Revised: 	2026/12/15 15:19:55.663870
++ Revised: 	2026/12/21 15:42:44.999798
 */
 
 //! Use case: entry prices for Regionals.
@@ -50,6 +50,11 @@ where
 {
     pub fn new(uow: F, pages: Arc<dyn TicketPages>, clock: Arc<dyn Clock>) -> Self {
         Self { uow, pages, clock }
+    }
+
+    /// What the ticket pages are read with.
+    pub fn pages(&self) -> &Arc<dyn TicketPages> {
+        &self.pages
     }
 
     /// Reads the ticket page of every upcoming Regional until `stop` is set; returns how many were read. A page

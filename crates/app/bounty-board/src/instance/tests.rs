@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.015450
-+ Revised: 	2026/12/20 11:52:10.181695
++ Revised: 	2026/12/21 16:53:02.690726
 */
 
 //! Ported from the cases that apply in `tests/adapters/windows/test_windows.py` and `test_single_instance.py`: one
@@ -161,29 +161,44 @@ fn test_release_without_its_port_file_is_fine() {
 }
 
 #[test]
-fn test_a_failing_show_does_not_end_the_listener() {
+fn regression_a_failing_show_does_not_end_the_listener() {
+    // A show that failed killed the listener thread while the socket stayed open: later launches showed nothing.
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let port = scratch.path().join("instance.port");
     let lock = scratch.path().join("instance.lock");
-    let mut first = acquire(&lock, port.clone())
-        .expect("readable")
-        .expect("first");
-    let (shown, heard) = mpsc::channel();
-    let calls = std::sync::atomic::AtomicUsize::new(0);
-    first
-        .listen(move || {
-            if calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-                panic!("the first show fails");
-            }
-            shown.send(()).expect("the test waits");
-        })
-        .expect("listening");
-    assert!(ask_existing_to_show(&port));
-    assert!(ask_existing_to_show(&port));
-    heard
-        .recv_timeout(Duration::from_secs(10))
-        .expect("the second request is still heard");
-    first.release();
+    let ((), log) = bounty_board_core::log_capture::logs_at(tracing::Level::ERROR, || {
+        let mut first = acquire(&lock, port.clone())
+            .expect("readable")
+            .expect("first");
+        let (shown, heard) = mpsc::channel();
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        first
+            .listen(move || {
+                if calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    panic!("window gone");
+                }
+                shown.send(()).expect("the test waits");
+            })
+            .expect("listening");
+        assert!(ask_existing_to_show(&port));
+        assert!(ask_existing_to_show(&port));
+        heard
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the second request is still heard");
+        first.release();
+    });
+    // The crash hooks' tests may log a panic of their own meanwhile: only this listener's lines count.
+    let failed: Vec<_> = log
+        .lines()
+        .filter(|line| line.contains("bounty_board::instance: "))
+        .collect();
+    assert_eq!(failed.len(), 1, "{log}");
+    assert!(
+        failed[0].contains("ERROR")
+            && failed[0].contains("showing the window for a second launch failed")
+            && failed[0].contains("window gone"),
+        "{log}"
+    );
 }
 
 #[test]
@@ -198,4 +213,71 @@ fn regression_a_start_that_fails_after_the_lock_leaves_nothing_behind() {
     drop(first);
     assert!(!port.exists());
     assert!(acquire(&lock, port).expect("readable").is_some());
+}
+
+/// The port file used to stay behind pointing at a dead port, unsaid; one it can't read is said, and the release
+/// still finishes (`test_single_instance_robustness.py`).
+#[test]
+fn regression_release_logs_a_port_file_it_cannot_read_or_delete() {
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let port = scratch.path().join("instance.port");
+    let lock = scratch.path().join("instance.lock");
+    let mut first = acquire(&lock, port.clone())
+        .expect("readable")
+        .expect("first");
+    first.listen(|| {}).expect("listening");
+    // A folder where the file was: it can't be read as one, nor deleted as one.
+    std::fs::remove_file(&port).expect("its own file");
+    std::fs::create_dir(&port).expect("in its place");
+    let ((), log) =
+        bounty_board_core::log_capture::logs_at(tracing::Level::WARN, || first.release());
+    let warnings: Vec<_> = log.lines().filter(|line| line.contains("WARN")).collect();
+    assert_eq!(warnings.len(), 1, "{log}");
+    assert!(
+        warnings[0].contains("could not remove the port file: "),
+        "{log}"
+    );
+    assert!(port.exists(), "left behind");
+    assert!(
+        acquire(&lock, port).expect("readable").is_some(),
+        "but the release still finished"
+    );
+}
+
+/// A wake-up that never reached the listener (a security product blocking loopback) left it in `accept`, and the
+/// release joined it with no limit: quitting hung before the running mark and the exit line. The failed wake-up is
+/// said, the wait ends (Python's `join(timeout=3)`), and the lock still goes.
+#[test]
+fn regression_a_listener_that_cannot_be_woken_does_not_hang_the_release() {
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let (mut first, _heard, port_path) = listening(&scratch);
+    let closed = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    first.port = Some(closed); // the wake-up goes where nothing listens
+    let started = std::time::Instant::now();
+    let ((), log) =
+        bounty_board_core::log_capture::logs_at(tracing::Level::WARN, || first.release());
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        log.contains("the second-launch listener could not be woken"),
+        "{log}"
+    );
+    assert!(
+        log.contains("the second-launch listener did not stop within 3 s: left behind"),
+        "{log}"
+    );
+    assert!(
+        acquire(&scratch.path().join("instance.lock"), port_path.clone())
+            .expect("readable")
+            .is_some(),
+        "the lock went all the same"
+    );
+    // The listener left behind ends at its next connection.
+    drop(connect(&port_path));
 }

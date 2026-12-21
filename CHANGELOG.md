@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/21 13:34:25.039256
++ Revised: 	2026/12/21 17:37:50.496130
 -->
 
 # Changelog
@@ -18,12 +18,18 @@ All notable changes to this project are documented here.
 - Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, and data from an older 0.x version is left untouched with a message asking to update that version first
 - Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
 - Changed the release signature to one anyone can check with minisign, made with a new release key whose public half is in the README; 0.x copies still update with the old one
+- Changed the Windows downloads to a single portable program (`bounty-board-<version>-windows-x86_64-portable.exe`) and a per-user installer (`…-windows-x86_64-setup.exe`) that upgrades a 0.x install in place, keeping its entry under Installed apps and its start at logon; 0.x copies still update from `bounty-board-<version>-windows.zip`
+- Changed the installer to need Windows 10 version 1809 or later, and to put the app's Start menu entry under its own name, which Windows shows its notifications with
+- Changed uninstalling to also remove the name and icon the app registered for its notifications (`HKCU\Software\Classes\AppUserModelId\com.breren.BountyBoard`)
 - Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
 - Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
 
 ### Fixed
 
 - Fixed a password, token or player detail typed just before quitting being lost: the app now finishes saving it before it closes, also when Windows signs out or shuts down
+- Fixed the README's version badge, which still showed 0.18.0 after 0.19.0 shipped
+- Fixed a start on a data folder that can't be used (or whose log can't be opened) ending without a word when started from a shortcut: a box now says so, in your system's language, with the reason
+- Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
 
 ## [0.19.0] - 2026-11-30
 

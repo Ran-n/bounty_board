@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.601688
-+ Revised: 	2026/12/20 00:11:08.919566
++ Revised: 	2026/12/21 14:16:46.669430
 */
 
 //! The store events use case (Python's `tests/application/test_store_events.py`, first part): searching around
@@ -119,7 +119,7 @@ fn test_search_failure_is_reported_and_nothing_changes() {
         "api.bandai-tcg-plus.com: 403".to_owned(),
     ));
     let update = w.stores.search().unwrap();
-    assert_eq!(update.problem, super::support::STORE_DOWN);
+    assert_eq!(update.problem_text(), super::support::STORE_DOWN);
     assert!(update.alerts.is_empty());
     assert!(w.board.store_events(None).unwrap().is_empty());
 }
@@ -277,7 +277,7 @@ fn test_an_incomplete_search_removes_nothing_and_says_so() {
     w.store_source.returns_cut_short(&[store_event(1)]);
     let update = w.stores.search().unwrap();
     assert!(
-        update.alerts.is_empty() && update.problem.contains("too many results"),
+        update.alerts.is_empty() && update.problem_text().contains("too many results"),
         "{update:?}"
     );
 }
@@ -301,7 +301,7 @@ fn regression_an_incomplete_search_says_so_in_the_language_in_use() {
     )
     .with_translator(spanish);
     let said = "Eventos de tienda: demasiados resultados, se omitieron algunos";
-    assert_eq!(stores.search().unwrap().problem, said);
+    assert_eq!(stores.search().unwrap().problem_text(), said);
 }
 
 #[test]

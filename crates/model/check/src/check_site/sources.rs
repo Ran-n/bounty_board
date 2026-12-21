@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.806309
-+ Revised: 	2026/12/19 22:51:06.806309
++ Revised: 	2026/12/21 14:16:46.232377
 */
 
 //! The three sources a check reads at once: the store events, the product list and the event list. Each source
@@ -9,12 +9,12 @@
 
 use super::{CheckSite, CheckWork, TARGET};
 use crate::bug::Bug;
+use crate::problem::Problem;
 use crate::source_update::SourceUpdate;
 use bounty_board_core::events::EventPage;
-use bounty_board_core::failures::{Source, SourceError, failure_text_in};
+use bounty_board_core::failures::{Source, SourceError};
 use bounty_board_core::fan_out::{Failure, Plan, fan_out_all};
 use bounty_board_core::store::{StoreError, UnitOfWorkFactory};
-use std::error::Error;
 
 /// Why the event list gave no pages.
 #[derive(Debug)]
@@ -36,19 +36,20 @@ pub(super) struct SourcesRead {
     pub pages: PagesRead,
 }
 
-/// What went wrong reading the store events and the product list, each "" when nothing did.
+/// What went wrong reading the store events and the product list, each none when nothing did.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Problems {
-    pub stores: String,
-    pub products: String,
+    pub stores: Option<Problem>,
+    pub products: Option<Problem>,
 }
 
 impl Problems {
-    /// Both, in that order, leaving out the empty ones.
-    pub fn both(&self) -> Vec<&str> {
-        [self.stores.as_str(), self.products.as_str()]
+    /// Both in words, in that order, leaving out the missing ones.
+    pub fn both(&self) -> Vec<String> {
+        [&self.stores, &self.products]
             .into_iter()
-            .filter(|p| !p.is_empty())
+            .flatten()
+            .map(Problem::worded)
             .collect()
     }
 }
@@ -119,17 +120,16 @@ where
     fn or_failed(
         &self,
         result: Result<Answer, Failure<StoreError>>,
-        key: &str,
+        key: &'static str,
         source: Source,
     ) -> SourceUpdate {
-        let failure: Box<dyn Error> = match result {
+        let failure = match result {
             Ok(answer) => return answer.update,
-            Err(Failure::Error(error)) => Box::new(error),
-            Err(Failure::Bug(bug)) => Box::new(Bug(bug)),
+            Err(Failure::Error(error)) => Problem::new(error, source),
+            Err(Failure::Bug(bug)) => Problem::new(Bug(bug), source),
         };
         tracing::error!(target: TARGET, "{key} failed: {failure}");
-        let why = failure_text_in(self.translator, failure.as_ref(), source);
-        SourceUpdate::problem(self.translator.t(key, &[("error", &why)]))
+        SourceUpdate::problem(failure.within(key).in_words_of(self.translator))
     }
 }
 

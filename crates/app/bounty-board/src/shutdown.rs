@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.685312
-+ Revised: 	2026/12/21 12:30:08.192184
++ Revised: 	2026/12/21 15:42:44.230388
 */
 
 //! The one shutdown every quit path goes through (docs/architecture.md, "Threads and shutdown"): the steps run
@@ -90,22 +90,55 @@ impl Shutdown {
 }
 
 fn run_step(name: &'static str, step: StepFn) {
+    match attempt(step) {
+        Ok(()) => tracing::debug!(target: TARGET, step = name, "done"),
+        // Python's `__main__.shutdown`: the steps after it still run
+        Err(error) => {
+            tracing::error!(target: TARGET, step = name, %error, "stopping the {name} failed")
+        }
+    }
+}
+
+/// The work of letting one resource go, which says why it failed when it did; it may run more than once.
+pub type Work<'a> = Box<dyn Fn() -> Result<(), String> + 'a>;
+
+/// One resource the app lets go of at the end: its name, and the work.
+pub type Release<'a> = (&'static str, Work<'a>);
+
+/// Let go of every one of `releases`, in their order, each even when one before it failed or panicked, as the Python
+/// app's `Container.close` does: each failure is logged with its error, then one line says how it went. Safe to run
+/// more than once. Returns how many failed.
+pub fn release_all(releases: &[Release<'_>]) -> usize {
+    let mut failed = 0;
+    for (name, release) in releases {
+        match attempt(release) {
+            Ok(()) => tracing::debug!(target: TARGET, step = name, "released"),
+            Err(error) => {
+                failed += 1;
+                tracing::error!(target: TARGET, step = name, %error, "closing the {name} failed");
+            }
+        }
+    }
+    if failed == 0 {
+        tracing::info!(target: TARGET, "resources released");
+    } else {
+        tracing::error!(target: TARGET, "resources released, {failed} step(s) failed");
+    }
+    failed
+}
+
+/// Run `step`, a panic in it said as its failure.
+fn attempt(step: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     match catch_unwind(AssertUnwindSafe(step)) {
-        Ok(Ok(())) => tracing::debug!(target: TARGET, step = name, "done"),
-        // Python's words: its one release of everything failed as a whole (design-decisions.md)
-        Ok(Err(error)) => {
-            tracing::error!(target: TARGET, step = name, %error, "releasing resources before closing failed");
-        }
-        Err(panic) => {
-            let bug = bounty_board_core::panics::panic_text(&*panic);
-            tracing::error!(target: TARGET, step = name, bug, "releasing resources before closing failed");
-        }
+        Ok(outcome) => outcome,
+        Err(panic) => Err(bounty_board_core::panics::panic_text(&*panic).to_owned()),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Shutdown, StepFn};
+    use super::{Release, Shutdown, StepFn, release_all};
+    use bounty_board_core::log_capture::logs_at;
     use std::{
         sync::{Arc, Mutex},
         time::Duration,
@@ -134,10 +167,63 @@ mod tests {
         shutdown.add("fails", || Err("it broke".to_owned()));
         shutdown.add("panics", || panic!("a bug"));
         shutdown.add("last", step("last"));
-        shutdown.run("the window was closed", Duration::ZERO);
-        shutdown.run("the session ended", Duration::ZERO);
+        let ((), log) = logs_at(tracing::Level::DEBUG, || {
+            shutdown.run("the window was closed", Duration::ZERO);
+            shutdown.run("the session ended", Duration::ZERO);
+        });
         assert_eq!(*order.lock().expect("unpoisoned"), ["first", "last"]);
         assert!(shutdown.finished());
+        assert!(
+            log.contains("stopping the fails failed") && log.contains("it broke"),
+            "{log}"
+        );
+        assert!(
+            log.contains("stopping the panics failed") && log.contains("a bug"),
+            "{log}"
+        );
+        assert_eq!(log.matches("shutting down").count(), 1, "{log}");
+    }
+
+    #[test]
+    fn lifecycle_releases_run_in_order_each_after_a_failure_and_are_summed_up() {
+        let order = Mutex::new(Vec::new());
+        let first = || {
+            order.lock().expect("unpoisoned").push("first");
+            Ok(())
+        };
+        let fails = || Err("it broke".to_owned());
+        let panics = || -> Result<(), String> { panic!("stuck") };
+        let last = || {
+            order.lock().expect("unpoisoned").push("last");
+            Ok(())
+        };
+        let releases: [Release<'_>; 4] = [
+            ("first", Box::new(first)),
+            ("page window", Box::new(fails)),
+            ("scheduler", Box::new(panics)),
+            ("last", Box::new(last)),
+        ];
+        let (failed, log) = logs_at(tracing::Level::INFO, || release_all(&releases));
+        assert_eq!(failed, 2);
+        assert_eq!(*order.lock().expect("unpoisoned"), ["first", "last"]);
+        assert!(
+            log.contains("closing the page window failed") && log.contains("it broke"),
+            "{log}"
+        );
+        assert!(
+            log.contains("closing the scheduler failed") && log.contains("stuck"),
+            "{log}"
+        );
+        assert!(
+            log.contains("ERROR") && log.contains("resources released, 2 step(s) failed"),
+            "{log}"
+        );
+        let (failed, log) = logs_at(tracing::Level::INFO, || release_all(&releases[..1]));
+        assert_eq!(failed, 0);
+        assert!(
+            log.contains("INFO") && log.contains("resources released") && !log.contains("failed"),
+            "{log}"
+        );
     }
 
     #[test]

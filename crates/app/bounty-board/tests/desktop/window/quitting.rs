@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:30.068762
-+ Revised: 	2026/12/21 12:30:08.277946
++ Revised: 	2026/12/21 15:42:44.789345
 */
 
 //! Every way out: the window's cross, the tray's Quit, hiding to the tray and back, and what each saves first; a save or a
@@ -240,8 +240,11 @@ fn test_a_failed_release_is_logged_and_the_window_still_closes() {
     assert!(app.exit().success(), "{}", app.log());
     let log = app.log();
     assert!(
-        log.contains("releasing resources before closing failed step=settings")
-            && log.contains("the settings writer is stuck"),
+        log.contains("closing the settings failed") && log.contains("the settings writer is stuck"),
+        "{log}"
+    );
+    assert!(
+        log.contains("resources released, 1 step(s) failed"),
         "{log}"
     );
     assert!(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.776600
-+ Revised: 	2026/12/19 23:21:45.984254
++ Revised: 	2026/12/21 14:16:46.528713
 */
 
 //! The product list use case (Python's `tests/application/test_products.py`): quiet first read, alerts for new
@@ -54,7 +54,7 @@ fn test_first_read_stores_everything_without_alerts() {
     let w = World::new();
     w.product_source.returns(&[product(), eb05()]);
     let update = w.products.read().unwrap();
-    assert!(update.alerts.is_empty() && update.found == 2 && update.problem.is_empty());
+    assert!(update.alerts.is_empty() && update.found == 2 && update.problem.is_none());
     let titles: Vec<String> = w
         .products
         .listing()
@@ -157,7 +157,7 @@ fn test_unreadable_list_is_a_problem_not_a_crash() {
     let update = w.products.read().unwrap();
     assert!(update.alerts.is_empty());
     let said = "Product list: Couldn't reach the One Piece site. Check the internet connection and try again in a while.";
-    assert_eq!(update.problem, said);
+    assert_eq!(update.problem_text(), said);
     assert!(
         w.products
             .problem()

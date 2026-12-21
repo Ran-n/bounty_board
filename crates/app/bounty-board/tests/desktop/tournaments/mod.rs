@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.219087
-+ Revised: 	2026/12/21 05:08:20.812741
++ Revised: 	2026/12/21 18:28:47.587237
 */
 
 //! The Tournaments tab in the whole window, on the demo world: the tournaments by month, their filters, a card's panels
@@ -142,7 +142,14 @@ fn test_the_map_button_opens_the_map_tab_on_the_venue() {
 fn test_map_button_on_an_unlocated_venue_falls_back_to_google_maps() {
     let app = listed();
     app.click("tournament-3-map");
-    let state = app.wait_for("Google Maps", |state| !state.links().is_empty());
+    // The link and the message that says so come one after the other: wait for both.
+    let state = app.wait_for("Google Maps and its message", |state| {
+        !state.links().is_empty()
+            && state
+                .messages()
+                .iter()
+                .any(|(_, words)| words.contains("Google Maps"))
+    });
     let link = state.links()[0];
     assert!(
         link.starts_with("https://www.google.com/maps") && link.contains("Sydney"),

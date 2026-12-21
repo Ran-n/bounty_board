@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:42.631414
-+ Revised: 	2026/12/15 18:44:25.624597
++ Revised: 	2026/12/21 15:42:45.339365
 */
 
 //! Ported from `tests/application/test_licence.py`, "the background checker": when it checks, its backoff, and
@@ -339,4 +339,20 @@ fn lifecycle_stopping_wakes_a_checker_asleep() {
     thread::sleep(Duration::from_millis(300)); // asleep after its first round
     checks.stop(Duration::from_secs(10));
     assert!(checks.stop_signal().is_set());
+}
+
+#[test]
+fn unit_the_checks_and_the_licence_say_what_they_were_given() {
+    let world = LicenceWorld::new();
+    let config = crate::testing::licence_config();
+    let licence = Arc::new(world.licence_with(config.clone()));
+    assert_eq!(*licence.config(), config);
+    let ports = world.ports();
+    assert!(Arc::ptr_eq(&licence.ports().store, &ports.store));
+    assert!(Arc::ptr_eq(&licence.ports().server, &ports.server));
+    let checked: Arc<dyn CheckedLicence> = licence.clone();
+    assert!(Arc::ptr_eq(
+        LicenceChecks::new(checked.clone()).licence(),
+        &checked
+    ));
 }

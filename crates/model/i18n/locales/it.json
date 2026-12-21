@@ -300,7 +300,10 @@
   "startup": {
     "database_newer": "I tuoi dati sono stati aperti l'ultima volta da una versione più recente di Bounty Board, che questa versione non sa leggere. Installa la versione più recente dalla pagina delle versioni di Bounty Board per riaprirli.",
     "database_older": "I tuoi dati sono stati aperti l'ultima volta da una versione precedente di Bounty Board. Aggiorna quella versione alla sua più recente, aprila una volta, poi riavvia questa.",
-    "failed": "Bounty Board non è riuscito ad avviarsi. Il motivo è nel registro, in {log}."
+    "failed": "Bounty Board non è riuscito ad avviarsi. Il motivo è nel registro, in {log}.",
+    "no_data_folder": "Bounty Board non può avviarsi: la sua cartella dei dati non è utilizzabile ({reason}).",
+    "update_no_data_folder": "Bounty Board non è riuscito a completare l'aggiornamento: la sua cartella dei dati non è utilizzabile ({reason}).",
+    "update_unlogged": "Il programma di aggiornamento di Bounty Board non è riuscito ad aprire il suo registro, quindi i dettagli di questo aggiornamento non sono stati registrati ({reason})."
   },
   "badge": {
     "today": "OGGI",

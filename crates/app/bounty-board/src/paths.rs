@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.444365
-+ Revised: 	2026/12/20 11:52:10.316912
++ Revised: 	2026/12/21 14:16:46.114786
 */
 
 //! Where Bounty Board keeps everything it writes: the Python app's folder, so an update keeps every file.
@@ -11,6 +11,7 @@
 
 use bounty_board_ui_workspace::Runner;
 use std::{
+    ffi::OsString,
     io,
     path::{Path, PathBuf},
 };
@@ -28,8 +29,13 @@ impl DataFolder {
     /// The folder `BOUNTY_BOARD_HOME` names, or the per-user one; created when missing. A UI test's run only ever gets
     /// one it names, and never the user's: refused before anything is written.
     pub fn locate(runner: Runner) -> io::Result<Self> {
-        let named = std::env::var_os(HOME_ENV).filter(|value| !value.is_empty());
-        let users = local_app_data()?.join(APP_FOLDER);
+        Self::locate_in(runner, &Places::of_this_run())
+    }
+
+    /// [`DataFolder::locate`] on the places `places` names.
+    pub fn locate_in(runner: Runner, places: &Places) -> io::Result<Self> {
+        let named = places.named.clone().filter(|value| !value.is_empty());
+        let users = places.users()?;
         match (named, runner) {
             (Some(home), Runner::TestDriver) => Self::for_a_test(PathBuf::from(home), &users),
             (None, Runner::TestDriver) => Err(refused("--test-driver needs BOUNTY_BOARD_HOME")),
@@ -105,19 +111,149 @@ fn settled(path: &Path) -> io::Result<PathBuf> {
     Ok(PathBuf::from(settled.to_string_lossy().to_lowercase()))
 }
 
-fn local_app_data() -> io::Result<PathBuf> {
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()) {
-        return Ok(PathBuf::from(local));
+/// What the data folder is looked for in: `BOUNTY_BOARD_HOME`, `LOCALAPPDATA` and the user's home folder.
+#[derive(Debug, Clone, Default)]
+pub struct Places {
+    pub named: Option<OsString>,
+    pub local: Option<OsString>,
+    pub home: Option<PathBuf>,
+}
+
+impl Places {
+    /// This run's.
+    pub fn of_this_run() -> Self {
+        Self {
+            named: std::env::var_os(HOME_ENV),
+            local: std::env::var_os("LOCALAPPDATA"),
+            home: std::env::home_dir(),
+        }
     }
-    // The Python app's fallback off Windows.
-    std::env::home_dir()
-        .map(|home| home.join(".local").join("share"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no per-user data folder"))
+
+    /// The per-user folder: in `LOCALAPPDATA`, else (the Python app's fallback off Windows) `~/.local/share`.
+    fn users(&self) -> io::Result<PathBuf> {
+        if let Some(local) = self.local.clone().filter(|value| !value.is_empty()) {
+            return Ok(PathBuf::from(local).join(APP_FOLDER));
+        }
+        self.home
+            .as_ref()
+            .map(|home| home.join(".local").join("share").join(APP_FOLDER))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no per-user data folder"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::DataFolder;
+    use super::{DataFolder, Places};
+    use bounty_board_ui_workspace::Runner;
+    use std::path::Path;
+
+    /// The places of a run in `scratch`: none named, `LOCALAPPDATA` and the home folder in it.
+    fn in_scratch(scratch: &Path) -> Places {
+        Places {
+            named: None,
+            local: Some(scratch.join("local").into_os_string()),
+            home: Some(scratch.join("home")),
+        }
+    }
+
+    #[test]
+    fn test_the_override_wins() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let places = Places {
+            named: Some(scratch.path().join("over").into_os_string()),
+            ..in_scratch(scratch.path())
+        };
+        let folder = DataFolder::locate_in(Runner::Person, &places).expect("located");
+        assert_eq!(folder.root(), scratch.path().join("over"));
+        assert!(scratch.path().join("over").is_dir());
+        assert!(!scratch.path().join("local").exists());
+    }
+
+    #[test]
+    fn test_local_app_data_on_windows() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let folder =
+            DataFolder::locate_in(Runner::Person, &in_scratch(scratch.path())).expect("located");
+        let expected = scratch.path().join("local").join("bounty_board");
+        assert_eq!(folder.root(), expected);
+        assert!(expected.is_dir());
+    }
+
+    #[test]
+    fn test_falls_back_to_the_home_folder() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let places = Places {
+            local: None,
+            ..in_scratch(scratch.path())
+        };
+        let folder = DataFolder::locate_in(Runner::Person, &places).expect("located");
+        let expected = scratch
+            .path()
+            .join("home")
+            .join(".local")
+            .join("share")
+            .join("bounty_board");
+        assert_eq!(folder.root(), expected);
+        let nowhere = Places::default();
+        assert!(DataFolder::locate_in(Runner::Person, &nowhere).is_err());
+    }
+
+    #[test]
+    fn test_an_empty_override_is_ignored() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let places = Places {
+            named: Some("".into()),
+            ..in_scratch(scratch.path())
+        };
+        let folder = DataFolder::locate_in(Runner::Person, &places).expect("located");
+        assert_eq!(
+            folder.root(),
+            scratch.path().join("local").join("bounty_board")
+        );
+        let empty_local = Places {
+            local: Some("".into()),
+            ..places
+        };
+        let folder = DataFolder::locate_in(Runner::Person, &empty_local).expect("located");
+        assert_eq!(
+            folder.root(),
+            scratch
+                .path()
+                .join("home")
+                .join(".local")
+                .join("share")
+                .join("bounty_board")
+        );
+    }
+
+    #[test]
+    fn test_files_and_folders_inside_it() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let places = Places {
+            named: Some(scratch.path().as_os_str().to_owned()),
+            ..in_scratch(scratch.path())
+        };
+        let folder = DataFolder::locate_in(Runner::Person, &places).expect("located");
+        let root = scratch.path();
+        assert_eq!(folder.database(), root.join("bounty_board.db"));
+        assert_eq!(folder.settings(), root.join("settings.json"));
+        assert_eq!(folder.instance_lock(), root.join("instance.lock"));
+        assert_eq!(folder.logs(), root.join("logs"));
+        // made on first use: when the log opens there
+        crate::logging::PythonLog::open(&folder.logs(), None).expect("the log opens");
+        assert!(root.join("logs").is_dir());
+    }
+
+    #[test]
+    fn unit_a_driven_run_needs_a_folder_of_its_own() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let refused = DataFolder::locate_in(Runner::TestDriver, &in_scratch(scratch.path()));
+        assert_eq!(
+            refused.expect_err("refused").kind(),
+            std::io::ErrorKind::PermissionDenied
+        );
+        assert!(!scratch.path().join("local").exists(), "nothing was made");
+    }
 
     #[test]
     fn unit_a_test_never_gets_the_users_folder() {

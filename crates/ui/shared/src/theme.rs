@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.436513
-+ Revised: 	2026/12/20 02:48:22.582042
++ Revised: 	2026/12/21 14:16:46.891336
 */
 
 //! Colour themes, as the Python app has them (`ui/themes.py`). A theme has a dark palette, a light one, or both;
@@ -24,7 +24,7 @@ mod palette;
 #[cfg(test)]
 mod tests;
 
-pub use active::{activate, active};
+pub use active::{activate, active, shown};
 pub use catalogue::{DEFAULT_THEME, RENAMED, THEMES, get};
 pub use color::{Color, READABLE, SOFT, contrast, mix, readable};
 pub use palette::{Palette, Role};

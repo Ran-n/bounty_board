@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:53.283571
-+ Revised: 	2026/12/15 16:23:24.435157
++ Revised: 	2026/12/21 15:42:45.117799
 */
 
 //! `tests/application/test_ticket_prices.py`, on the stores in memory: what Python's `seed` stored by running a
@@ -277,4 +277,11 @@ fn unit_a_bug_reading_a_page_is_raised_again() {
         .err()
         .map(|panic| bounty_board_core::panics::panic_text(panic.as_ref()).to_owned());
     assert!(text.is_some_and(|text| text.contains("a bug in the reader")));
+}
+
+#[test]
+fn unit_the_prices_say_what_they_read_the_pages_with() {
+    let w = World::new();
+    let pages: Arc<dyn TicketPages> = w.pages.clone();
+    assert!(Arc::ptr_eq(w.prices().pages(), &pages));
 }

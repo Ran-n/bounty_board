@@ -1,0 +1,9 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/21 14:16:45.854233
+#+ Revised: 	2026/12/21 14:16:45.854233
+# ------------------------------------------------------------------------------
+
+
+# Batch P4A: the real composition (crates/app/bounty-board/src/composition/real*).
+test_a_start_on_an_up_to_date_database_loads_no_unused_library  # Python's imports: a compiled program loads no module at start, and links no Alembic, click, rich or pygments

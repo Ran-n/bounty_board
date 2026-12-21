@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.326571
-+ Revised: 	2026/12/19 23:21:46.396193
++ Revised: 	2026/12/21 14:16:46.601670
 */
 
 //! The scheduler under failure (Python's `tests/application/test_scheduler_robustness.py`): back-off after a
@@ -9,8 +9,9 @@
 //! after the event check, its failures kept out of the header.
 
 use super::scheduler_lookups::Hung;
-use super::support::{BUG, Barrier, STORE_DOWN, WAIT, regionals_page};
+use super::support::{BUG, Barrier, STORE_DOWN, WAIT, regionals_page, said};
 use super::world::World;
+use crate::problem;
 use crate::scheduler::{Trouble, VersionCheck, Worker, side_by_side};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs;
@@ -154,11 +155,12 @@ fn test_errors_of_different_sources_are_shown_together_and_cleared_one_by_one() 
     let w = World::new();
     let scheduler = &w.scheduler;
     assert!(
-        scheduler.set_error(Trouble::Stores, "A.") && scheduler.set_error(Trouble::Products, "B.")
+        scheduler.set_error(Trouble::Stores, said("A."))
+            && scheduler.set_error(Trouble::Products, said("B."))
     );
     assert_eq!(scheduler.last_error(), "A. B.");
-    assert!(scheduler.set_error(Trouble::Stores, "") && scheduler.last_error() == "B.");
-    assert!(!scheduler.set_error(Trouble::Stores, "")); // nothing changed
+    assert!(scheduler.set_error(Trouble::Stores, said("")) && scheduler.last_error() == "B.");
+    assert!(!scheduler.set_error(Trouble::Stores, said(""))); // nothing changed
 }
 
 #[test]
@@ -233,8 +235,8 @@ fn test_a_full_check_reports_each_sources_problem_apart() {
     let report = w.run_check();
     assert!(
         report.outcome.ok
-            && report.stores_problem == STORE_DOWN
-            && report.products_problem.is_empty()
+            && problem::said(report.stores_problem.as_ref()) == STORE_DOWN
+            && report.products_problem.is_none()
     );
     assert!(report.outcome.error.contains(STORE_DOWN));
 }
@@ -257,9 +259,9 @@ fn test_a_failed_site_check_still_shows_the_store_problem_beside_its_own() {
 #[test]
 fn test_an_ok_check_leaves_the_header_clear_of_a_problem_the_search_no_longer_has() {
     let w = World::new();
-    w.scheduler.set_error(Trouble::Stores, STORE_DOWN);
+    w.scheduler.set_error(Trouble::Stores, said(STORE_DOWN));
     w.scheduler
-        .set_error(Trouble::Products, "Products: broken.");
+        .set_error(Trouble::Products, said("Products: broken."));
     w.site.pages(&[regionals_page()]);
     w.scheduler.run_once().unwrap();
     assert_eq!(w.scheduler.last_error(), "");

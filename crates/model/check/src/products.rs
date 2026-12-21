@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.278092
-+ Revised: 	2026/12/20 15:32:16.599389
++ Revised: 	2026/12/21 14:16:46.290823
 */
 
 //! Use case: keep the official product list up to date, alert about new products and changed release dates or
@@ -19,6 +19,7 @@
 //! sent once per release date like the tournament ones. A release day alert is still sent up to
 //! `RELEASE_GRACE_DAYS` late when the PC was off that day (not for products first listed after release).
 
+use crate::problem::Problem;
 use crate::recency::Recency;
 use crate::source_update::{SourceRefresh, SourceUpdate};
 use bounty_board_alerts::sent_since_change;
@@ -171,7 +172,7 @@ where
         Ok(SourceUpdate {
             alerts: self.read_alerts(&stored),
             found,
-            problem: String::new(),
+            problem: None,
         })
     }
 
@@ -222,15 +223,14 @@ where
         alerts
     }
 
-    /// The list could not be read: the problem kept and worded for the header.
+    /// The list could not be read: the problem kept, for the tab and the header to word when they show it.
     fn unreadable(&self, error: &SourceError) -> SourceUpdate {
         tracing::warn!(target: TARGET, "product list could not be read: {error}");
-        let problem = self.worded(error);
         *locked(&self.problem) = Some(error.clone());
-        SourceUpdate::problem(
-            self.translator
-                .t("failure.products", &[("error", &problem)]),
-        )
+        let problem = Problem::new(error.clone(), Source::OfficialSite)
+            .within("failure.products")
+            .in_words_of(self.translator);
+        SourceUpdate::problem(problem)
     }
 
     /// Release reminders and release day alerts that are due now, each sent once per release date.

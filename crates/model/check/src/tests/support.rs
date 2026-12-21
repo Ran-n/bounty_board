@@ -1,13 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.757476
-+ Revised: 	2026/12/19 23:21:46.671414
++ Revised: 	2026/12/21 14:16:46.733026
 */
 
 //! What the tests share: the fake site's second page, the bug's words, page and tournament builders, a barrier
 //! that breaks instead of hanging, and a panic caught with what it said.
 
+use crate::problem::Problem;
 use bounty_board_core::events::{EventPage, Regional};
+use bounty_board_core::failures::{Source, SourceError};
 use bounty_board_core::panics::panic_text;
 use bounty_board_core::testing::{REG_URL, page, regional};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -26,6 +28,11 @@ pub const SITE_DOWN: &str =
 /// TCG+ unreachable during a store search, in words.
 pub const STORE_DOWN: &str =
     "Store events: Couldn't reach TCG+. Check the internet connection and try again in a while.";
+/// A problem that reads as `text` (a refusal's reason is said as it is); none for no text.
+pub fn said(text: &str) -> Option<Problem> {
+    (!text.is_empty()).then(|| Problem::new(SourceError::refused(text), Source::TcgPlus))
+}
+
 /// How long a test waits for another thread.
 pub const WAIT: Duration = Duration::from_secs(5);
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.957987
-+ Revised: 	2026/12/16 00:14:08.913466
++ Revised: 	2026/12/21 14:16:46.858433
 */
 
 //! The tests of the Windows side, on fakes, scratch folders and a scratch registry key.
@@ -9,6 +9,7 @@
 mod autostart;
 mod browsers;
 mod fakes;
+mod folders;
 mod icon;
 mod installed;
 mod open_commands;

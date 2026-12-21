@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.263194
-+ Revised: 	2026/12/20 11:52:11.163113
++ Revised: 	2026/12/21 17:39:08.677520
 */
 
 //! What to start: the app itself, or one page of a crate in its own window.
@@ -21,6 +21,9 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// The clock the window tells the time on, whatever this PC's: the demo stores' own.
 const TIME_ZONE: &str = "Europe/Madrid";
 
+/// A proxy that answers nothing: a person's run sends every request there.
+const NOWHERE: &str = "http://127.0.0.1:9";
+
 /// What the program wrote to its error output, in its data folder.
 pub(super) const ERRORS: &str = "stderr.txt";
 
@@ -31,6 +34,20 @@ impl Launch {
     /// The app's executable (`env!("CARGO_BIN_EXE_bounty-board")`) as a driven window.
     pub fn app(executable: &str) -> Self {
         Self(quiet(executable)).argument("--test-driver")
+    }
+
+    /// The app's `executable` as a person starts it: no test driver, so its window is in sight and nothing in it
+    /// answers [`App::state`]. Every proxy variable points at 127.0.0.1:9, where nothing listens, and the client
+    /// follows them: nothing it asks of the network leaves this PC.
+    pub fn person(executable: impl AsRef<OsStr>) -> Self {
+        let mut command = quiet(executable);
+        command
+            .env_remove("BOUNTY_BOARD_TEST_WORLD")
+            .env_remove("NO_PROXY");
+        for proxy in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
+            command.env(proxy, NOWHERE);
+        }
+        Self(command)
     }
 
     /// The page the calling test binary serves from its `#[ignore]`d test `test` (its full path, such as

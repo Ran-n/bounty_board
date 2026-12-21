@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.432457
-+ Revised: 	2026/12/20 01:59:01.648332
++ Revised: 	2026/12/21 15:35:50.031022
 */
 
 //! GitLab's feed: its permalink redirected to the numbered release, its assets' links read, and the two forges
@@ -14,7 +14,9 @@ use super::{
 };
 use crate::{
     answer::Answer,
-    forge::{ForgeFeed, GITLAB_RELEASES_ENV, GITLAB_URL, address, chosen_address, parse_gitlab},
+    forge::{
+        ForgeFeed, GITLAB_RELEASES_ENV, GITLAB_URL, address, chosen_address, parse_gitlab, upcoming,
+    },
     forges,
 };
 use bounty_board_core::{SourceError, log_capture::logs_at};
@@ -154,6 +156,72 @@ fn test_both_forges_down_report_both_reasons() {
         text.starts_with("GitHub: ") && text.contains("HTTP 429") && text.contains("; GitLab: "),
         "{text}"
     );
+}
+
+/// [`gitlab_answer`] as GitLab marks a release dated in the future, the release workflow's draft.
+fn upcoming_answer(tag: &str) -> Value {
+    let mut value = gitlab_answer(tag, &files());
+    value["upcoming_release"] = json!(true);
+    value["released_at"] = json!("2099-12-31T00:00:00.000Z");
+    value
+}
+
+#[test]
+fn regression_an_upcoming_gitlab_release_is_not_offered() {
+    // The release job dates its release 2099 until the maintainer publishes it, and the permalink picks by that
+    // date: every copy would have installed a release not yet published.
+    let server = Server::start();
+    server.route(
+        "/gitlab",
+        vec![Reply::ok(upcoming_answer("v0.18.0").to_string())],
+    );
+    let feed = ForgeFeed::gitlab(client(), server.url("/gitlab"));
+    let (error, logs) = logs_at(Level::DEBUG, || feed.latest().unwrap_err());
+    assert!(matches!(error, SourceError::Missing(_)), "{error:?}");
+    assert!(
+        error
+            .to_string()
+            .ends_with("/gitlab: the latest release, 0.18.0, is upcoming: not published yet"),
+        "{error}"
+    );
+    assert!(!logs.contains("latest release 0.18.0 (build"), "{logs}");
+}
+
+#[test]
+fn regression_with_gitlab_upcoming_the_published_release_on_github_is_the_one_found() {
+    let server = Server::start();
+    server.route(
+        "/github",
+        vec![Reply::ok(answer("v0.17.0", &files()).to_string())],
+    );
+    server.route(
+        "/gitlab",
+        vec![Reply::ok(upcoming_answer("v0.18.0").to_string())],
+    );
+    let both = Forges::new(vec![
+        Box::new(ForgeFeed::github(client(), server.url("/github"))),
+        Box::new(ForgeFeed::gitlab(client(), server.url("/gitlab"))),
+    ]);
+    assert_eq!(both.latest().unwrap().version, Version::new(0, 17, 0));
+}
+
+#[test]
+fn unit_only_a_release_gitlab_marks_upcoming_is_upcoming() {
+    assert!(upcoming(&upcoming_answer("v1.0.0")));
+    let published = gitlab_answer("v1.0.0", &[]);
+    assert!(!upcoming(&published), "no field: published");
+    for marked in [json!(false), json!("true"), json!(1), Value::Null] {
+        let mut value = published.clone();
+        value["upcoming_release"] = marked.clone();
+        assert!(!upcoming(&value), "{marked}");
+    }
+    let mut value = published;
+    value["upcoming_release"] = json!(false);
+    let feed_value = value.to_string();
+    let server = Server::start();
+    server.route("/gitlab", vec![Reply::ok(feed_value)]);
+    let feed = ForgeFeed::gitlab(client(), server.url("/gitlab"));
+    assert_eq!(feed.latest().unwrap().version, Version::new(1, 0, 0));
 }
 
 #[test]

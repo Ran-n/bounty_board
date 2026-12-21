@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.135229
-+ Revised: 	2026/12/21 00:28:46.186862
++ Revised: 	2026/12/21 14:48:09.108532
 */
 
 //! Logging as the Python app does it (`bootstrap/logging_setup.py`), so the log folder reads the same after
@@ -11,12 +11,11 @@
 //!
 //! Bounty Board's own targets (`bounty_board::…`) log at INFO, or at DEBUG while the Detailed log switch is on
 //! ([`follow_detailed_log`]), or at whatever `LOG_LEVEL` says, which the switch then leaves alone (a value that names
-//! no level is ignored with a warning); every other crate reaches the files at WARNING and up. A panic on any thread is
-//! logged before the default handling.
+//! no level is ignored with a warning); every other crate reaches the files at WARNING and up. Panics are logged by
+//! [`crate::crash_hooks`], installed as the log opens.
 
 mod layer;
 mod line;
-mod panic;
 mod rotating;
 
 #[cfg(test)]
@@ -96,6 +95,14 @@ pub fn asked() -> Asked {
     asked_level(std::env::var(LEVEL_ENV).ok().as_deref())
 }
 
+/// The level Bounty Board's own targets start at: the one `LOG_LEVEL` names, else INFO.
+pub fn starting_level(asked: &Asked) -> &'static str {
+    match asked {
+        Asked::Level { tracing, .. } => tracing,
+        Asked::Nothing | Asked::Unknown(_) => "info",
+    }
+}
+
 /// The app's subscriber: `log` behind the filter at `level`, and the handle that changes that filter.
 fn subscriber(
     level: &str,
@@ -114,10 +121,7 @@ fn subscriber(
 /// Start logging to the console and to the two files in `folder`. Returns what `LOG_LEVEL` asked for.
 pub fn init(folder: &Path) -> io::Result<Asked> {
     let asked = asked();
-    let level = match &asked {
-        Asked::Level { tracing, .. } => tracing,
-        Asked::Nothing | Asked::Unknown(_) => "info",
-    };
+    let level = starting_level(&asked);
     let log = PythonLog::open(folder, std::env::home_dir())?;
     let (subscriber, changes) = subscriber(level, log);
     subscriber.try_init().map_err(io::Error::other)?;
@@ -129,7 +133,7 @@ pub fn init(folder: &Path) -> io::Result<Asked> {
     }
     switch.level = level;
     drop(switch);
-    panic::install();
+    crate::crash_hooks::install();
     if let Asked::Unknown(value) = &asked {
         tracing::warn!(target: "bounty_board::logging", "{LEVEL_ENV}={value} names no log level; using INFO");
     }

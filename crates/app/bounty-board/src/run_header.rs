@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.489399
-+ Revised: 	2026/12/15 10:34:28.702091
++ Revised: 	2026/12/21 16:30:49.304077
 */
 
 //! The block each run's log starts with, as the Python app writes it (`bootstrap/run_header.py`): which build
@@ -17,16 +17,27 @@ pub fn shown_path(path: &Path, home: Option<&Path>) -> PathBuf {
         .map_or_else(|| path.to_owned(), |rest| Path::new("~").join(rest))
 }
 
-/// The level line: the level `LOG_LEVEL` set, marked so, or INFO.
-fn level_line(asked: &Asked) -> String {
-    match asked {
-        Asked::Level { python, .. } => format!("log level {python} (from LOG_LEVEL)"),
-        Asked::Nothing | Asked::Unknown(_) => "log level INFO".to_owned(),
+/// Python's name for the level tracing calls `level`.
+fn python_level(level: &str) -> String {
+    match level {
+        "warn" => "WARNING".to_owned(),
+        "trace" => "NOTSET".to_owned(),
+        other => other.to_uppercase(),
     }
 }
 
-/// The header, one line each.
-pub fn header_lines(data_dir: &Path, asked: &Asked) -> Vec<String> {
+/// The level line: the level `LOG_LEVEL` set, marked so, or the one the app's own targets log at now (`level`, as
+/// tracing calls it: DEBUG while the Detailed log switch is on), as Python's effective level of `bounty_board`.
+fn level_line(asked: &Asked, level: &str) -> String {
+    match asked {
+        Asked::Level { python, .. } => format!("log level {python} (from LOG_LEVEL)"),
+        Asked::Nothing | Asked::Unknown(_) => format!("log level {}", python_level(level)),
+    }
+}
+
+/// The header, one line each; `level` is what tracing calls the level the app's own targets log at now
+/// ([`crate::logging::level`]), read when the header is written, as Python reads its logger's effective level.
+pub fn header_lines(data_dir: &Path, asked: &Asked, level: &str) -> Vec<String> {
     let home = std::env::home_dir();
     let build = if cfg!(debug_assertions) {
         "a development build"
@@ -47,16 +58,88 @@ pub fn header_lines(data_dir: &Path, asked: &Asked) -> Vec<String> {
             "data folder {}",
             shown_path(data_dir, home.as_deref()).display()
         ),
-        level_line(asked),
+        level_line(asked, level),
         format!("pid {}", std::process::id()),
     ]
 }
 
+/// Write the header to the log, one line each.
+pub fn log_run_header(data_dir: &Path, asked: &Asked) {
+    for line in header_lines(data_dir, asked, crate::logging::level()) {
+        tracing::info!(target: "bounty_board::startup", "{line}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{header_lines, shown_path};
+    use super::{header_lines, log_run_header, shown_path};
     use crate::logging::Asked;
+    use bounty_board_core::log_capture::logs_at;
     use std::path::Path;
+
+    /// The workspace's version, as its manifest says it.
+    fn workspace_version() -> String {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Cargo.toml");
+        let text = std::fs::read_to_string(manifest).expect("the workspace's manifest");
+        let package = text
+            .split("[workspace.package]")
+            .nth(1)
+            .expect("its package table");
+        let line = package
+            .lines()
+            .find(|line| line.trim_start().starts_with("version"))
+            .expect("a version");
+        line.split('"').nth(1).expect("a quoted version").to_owned()
+    }
+
+    #[test]
+    fn test_log_run_header_writes_one_line_each() {
+        let data = Path::new(r"D:\data");
+        let ((), log) = logs_at(tracing::Level::INFO, || {
+            log_run_header(data, &Asked::Nothing)
+        });
+        let lines: Vec<&str> = log.lines().collect();
+        let expected = header_lines(data, &Asked::Nothing, crate::logging::level());
+        assert_eq!(lines.len(), expected.len(), "{log}");
+        for (logged, line) in lines.iter().zip(&expected) {
+            assert!(logged.ends_with(line.as_str()), "{logged} is not {line}");
+        }
+    }
+
+    /// The header (and every service's user agent) read the compiled-in version, which the workspace's manifest sets.
+    #[test]
+    fn test_the_version_the_app_reports_is_pyprojects() {
+        let version = workspace_version();
+        assert_eq!(bounty_board_windows::app_version(), version);
+        let header = header_lines(Path::new(r"D:\data"), &Asked::Nothing, "info");
+        assert_eq!(
+            header[0],
+            format!("==== Bounty Board {version} started ====")
+        );
+    }
+
+    /// The README's version badge is written by hand: a release that misses it shows an old version on the forges.
+    /// Until 1.0 ships, the README is the Python app's: its badge is `pyproject.toml`'s version.
+    #[test]
+    fn test_the_readme_version_badge_is_pyprojects() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let readme = std::fs::read_to_string(root.join("README.md")).expect("the README");
+        let version = workspace_version();
+        let shown = if version.contains('-') {
+            let pyproject =
+                std::fs::read_to_string(root.join("pyproject.toml")).expect("pyproject.toml");
+            pyproject
+                .lines()
+                .find_map(|line| line.strip_prefix("version = "))
+                .expect("the Python app's version")
+                .trim_matches('"')
+                .to_owned()
+        } else {
+            version
+        };
+        let badge = format!("![Version {shown}](https://img.shields.io/badge/version-{shown}-");
+        assert!(readme.contains(&badge), "no {badge} in the README");
+    }
 
     #[test]
     fn test_a_data_folder_under_home_is_written_from_tilde() {
@@ -73,7 +156,7 @@ mod tests {
 
     #[test]
     fn test_header_names_version_build_and_data_folder() {
-        let lines = header_lines(Path::new(r"D:\data"), &Asked::Nothing);
+        let lines = header_lines(Path::new(r"D:\data"), &Asked::Nothing, "info");
         assert_eq!(
             lines[0],
             format!(
@@ -93,6 +176,7 @@ mod tests {
                 python: "DEBUG".into(),
                 tracing: "debug",
             },
+            "debug",
         );
         assert!(
             lines

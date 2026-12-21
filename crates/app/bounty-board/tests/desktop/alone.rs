@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:49.771965
-+ Revised: 	2026/12/20 11:52:10.457913
++ Revised: 	2026/12/21 14:48:10.043680
 */
 
 //! A driven run keeps to its scratch folder: it never writes to the user's data, never reaches the network, never
@@ -192,8 +192,8 @@ fn run(launch: Launch, local: &Path, home: &OsStr) -> Output {
     command.output().expect("it runs")
 }
 
-/// Refused before a file is made: a driven run without a folder of its own, on the user's, or inside it; and for now
-/// a person's run, which phase 4 gives its real adapters.
+/// Refused before a file is made: a driven run without a folder of its own, on the user's, or inside it; and a person's
+/// run with an option it doesn't know, as the Python app's command line refused it before anything was written.
 #[test]
 fn regression_a_run_that_could_touch_the_users_data_is_refused_before_it_does() {
     let user = scratch();
@@ -202,8 +202,14 @@ fn regression_a_run_that_could_touch_the_users_data_is_refused_before_it_does() 
     let person = || {
         let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_bounty-board"));
         command
+            .arg("--nonsense")
             .env("LOCALAPPDATA", local)
-            .env_remove("BOUNTY_BOARD_HOME");
+            .env_remove("BOUNTY_BOARD_HOME")
+            .stderr(std::process::Stdio::piped());
+        // Were it to start after all, it would find no network.
+        for proxy in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
+            command.env(proxy, "http://127.0.0.1:9");
+        }
         command.output().expect("it runs")
     };
     for output in [

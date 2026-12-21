@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.759064
-+ Revised: 	2026/12/20 22:50:24.241882
++ Revised: 	2026/12/21 16:53:03.991528
 */
 
 //! The use cases, wired: what they share (the database, the settings file, the clock) and the adapters behind their
@@ -9,11 +9,19 @@
 //! ones ([`crate::demo`]), so both run the same app.
 
 mod adapters;
+mod real;
 mod running;
 mod services;
 
-pub use adapters::{Accounts, Adapters, Channels, Pictures, Sources, System};
-pub use running::{follow_language, hold, start};
+pub use adapters::{Accounts, Adapters, Channels, Halt, Pictures, Sources, System};
+/// A reach of this computer only, and a scratch data folder, for the tests of a person's start.
+#[cfg(test)]
+pub(crate) use real::tests::{nowhere, scratch};
+pub use real::{
+    Ground, LICENCE_FILE, LICENCE_PRODUCT, Reach, RealError, Variables, device_name, open, open_on,
+    platform_name,
+};
+pub use running::{Starting, close, follow_language, hold, start};
 pub use services::{Services, Uow};
 
 use crate::{logging, paths::DataFolder};
@@ -82,7 +90,7 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
         settings: Arc::new(JsonSettingsRepository::open(folder.settings())),
         clock: adapters.clock.clone(),
     };
-    follow_language(&base.settings);
+    follow_language(&base.settings, adapters.system_language.as_deref());
     logging::follow_detailed_log(&base.settings);
     let licence = Arc::new(Licence::new(
         adapters.licence_config.clone(),
@@ -114,6 +122,7 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
         licence,
         updates,
     };
+    tracing::info!(target: "bounty_board::composition", "services built (database {})", folder.database().display());
     Ok(made.into_services(folder, adapters))
 }
 

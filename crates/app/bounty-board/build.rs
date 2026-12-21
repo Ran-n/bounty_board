@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:01.858745
-+ Revised: 	2026/12/15 10:34:28.096684
++ Revised: 	2026/12/21 14:32:25.000942
 */
 
 //! Build script: on Windows, embeds the app's icon in the executable.
@@ -25,6 +25,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     resource.set_icon_with_id(ICON, "1");
     resource.set("ProductName", "Bounty Board");
     resource.set("CompanyName", "Breren");
+    // What Task Manager and the file's properties call the program (the default is the crate's description), and
+    // the installer's copyright line. The version fields are the crate's version, which winresource writes itself.
+    resource.set("FileDescription", "Bounty Board");
+    resource.set("LegalCopyright", "Copyright (C) 2026 Ran#");
     resource.compile()?;
     Ok(())
 }

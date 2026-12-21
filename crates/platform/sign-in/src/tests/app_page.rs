@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.302139
-+ Revised: 	2026/12/16 03:56:14.117431
++ Revised: 	2026/12/21 15:42:45.496299
 */
 
 //! The hidden page reader (the Python `test_page_window.py`), the app's side: one window at a time, its answer,
@@ -174,4 +174,15 @@ fn test_one_window_at_a_time() {
     two.join().unwrap();
     assert_eq!(*results.lock().unwrap(), ["page 1", "page 2"]);
     assert_eq!(spawner.starts(), 2);
+}
+
+#[test]
+fn unit_the_window_says_where_it_keeps_its_data_and_how_it_starts() {
+    let opened = window(&answers(json!({"html": "<p>"})), Duration::from_secs(1));
+    assert_eq!(opened.window.storage(), opened.folder.join("profile"));
+    assert_eq!(
+        opened.window.log_file(),
+        opened.folder.join("logs").join("page-window.log")
+    );
+    assert_eq!(opened.window.command_line(), ["app.exe", "read-page"]);
 }

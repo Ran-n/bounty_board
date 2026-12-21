@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.367490
-+ Revised: 	2026/12/20 11:52:10.262809
++ Revised: 	2026/12/21 14:48:09.840252
 */
 
-//! Bounty Board's entry point: restricts where libraries load from, answers `--help` and `--version`, opens the
-//! log, and runs the app (`start`).
+//! Bounty Board's entry point: takes what an update handed it out of the environment, restricts where libraries load
+//! from, answers `--help` and `--version`, and runs what the command line asks for (`start::program`): the app or a
+//! web window's process.
 
 // A release build has no console window; a development build keeps one, so a run from a terminal shows the log
 // and Ctrl+C reaches the app (`console`), as with the Python app run from source.
@@ -15,10 +16,9 @@
 )]
 
 use bounty_board::{
-    failure, logging,
-    options::{self, Answer, Options},
-    paths::DataFolder,
-    run_header, start,
+    failure,
+    options::{self, Answer, Entry, Options},
+    start::{self, Handed, Real},
 };
 use bounty_board_ui_workspace::Runner;
 use std::{
@@ -28,53 +28,36 @@ use std::{
 };
 
 fn main() -> ExitCode {
-    let started = Instant::now();
+    // First of all, while this is the only thread: no thread or child process may see an update's flags.
+    let handed = Handed::take(Instant::now());
     let search = restrict_library_search();
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let runner = options::runner(&arguments);
-    let options = Options::parse(arguments);
+    let entry = Entry::parse(arguments);
+    let options = match &entry {
+        Ok(Entry::App(options)) => *options,
+        Ok(Entry::WebWindow(_)) => Options::default(),
+        // As the Python app's command line, a person's wrong option is refused before anything is written; a test's
+        // is logged in its own folder.
+        Err(message) if runner == Runner::Person => return failed(message),
+        Err(_) => Options {
+            runner,
+            ..Options::default()
+        },
+    };
     // Answered before the log is opened: asking for the version leaves no trace.
-    if let Some(answer) = options.as_ref().ok().and_then(answer) {
+    if let Some(answer) = answer(&options) {
         return answered(&answer);
     }
-    // Before the data folder is touched: a run that can't be isn't to leave a trace in anyone's.
-    if runner == Runner::Person {
-        return failed(options.err().unwrap_or(start::NOT_YET));
-    }
-    let data = match DataFolder::locate(runner) {
-        Ok(data) => data,
-        Err(error) => {
-            return failed(&format!("Bounty Board can't use its data folder: {error}"));
-        }
+    let options = Options {
+        start: options.start.max(handed.start),
+        ..options
     };
-    let asked = match logging::init(&data.logs()) {
-        Ok(asked) => asked,
-        Err(error) => return failed(&format!("Bounty Board couldn't open its log: {error}")),
-    };
-    write_header(&data, &asked);
-    if let Err(error) = search {
-        tracing::warn!(target: "bounty_board::startup", %error, "library search not restricted");
-    }
-    let outcome = options
-        .map_err(str::to_owned)
-        .and_then(|options| start::run(&options, &data));
-    let code = match outcome {
-        Ok(()) => 0,
-        Err(message) => {
-            tracing::error!(target: "bounty_board::startup", "{message}");
-            failure::report(&message);
-            1
-        }
-    };
-    let uptime = started.elapsed().as_secs();
+    let mut world = Real::new(options, &handed, search);
+    let code = start::program(entry, &handed, &mut world);
+    let uptime = handed.started.elapsed().as_secs();
     tracing::info!(target: "bounty_board::exit", code, uptime_s = uptime, "Bounty Board exited");
     ExitCode::from(code)
-}
-
-fn write_header(data: &DataFolder, asked: &logging::Asked) {
-    for line in run_header::header_lines(data.root(), asked) {
-        tracing::info!(target: "bounty_board::startup", "{line}");
-    }
 }
 
 /// Let libraries load only from Windows' own folders and the app's, never from the working folder.
@@ -108,6 +91,6 @@ fn answered(text: &str) -> ExitCode {
 }
 
 fn failed(message: &str) -> ExitCode {
-    failure::report(message);
+    failure::report(message, None);
     ExitCode::FAILURE
 }

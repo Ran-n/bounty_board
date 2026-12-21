@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.588116
-+ Revised: 	2026/12/15 10:34:29.765842
++ Revised: 	2026/12/21 14:16:46.964943
 */
 
 //! Ported from `tests/ui/test_themes.py` (the Flet `material_theme` cases move to the controls that use the
@@ -210,4 +210,17 @@ fn themes_as_json() -> serde_json::Value {
         .map(|(old, new)| ((*old).to_owned(), json!(new)))
         .collect();
     json!({"default": DEFAULT_THEME, "renamed": renamed, "themes": themes})
+}
+
+/// What the TCG+ window's title bar is drawn in: the palette activated last, read from another thread; Gruvbox's
+/// dark one before any.
+#[test]
+fn unit_the_palette_shown_last_is_read_from_any_thread() {
+    let shown = super::active::Shown::new();
+    assert!(std::ptr::eq(shown.get(), &GRUVBOX_DARK));
+    shown.set(&NORD);
+    let read = std::thread::scope(|scope| scope.spawn(|| shown.get()).join().expect("no panic"));
+    assert!(std::ptr::eq(read, &NORD));
+    shown.set(&GRUVBOX_LIGHT);
+    assert!(std::ptr::eq(shown.get(), &GRUVBOX_LIGHT));
 }

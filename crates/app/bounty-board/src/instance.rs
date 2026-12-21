@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:01.973206
-+ Revised: 	2026/12/20 11:52:10.155114
++ Revised: 	2026/12/21 16:53:02.537943
 */
 
 //! One running copy per user, by the Python app's own protocol, so a 0.x copy and this one also keep to one
@@ -18,13 +18,16 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread::JoinHandle,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 pub const SHOW: &[u8] = b"show\n";
 /// How long a connection may take to say something: a silent one must not block the next launch's request,
 /// nor the clean-up at exit.
 const READ_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long quitting waits for the listener for second launches to stop.
+const STOP_WAIT: Duration = Duration::from_secs(3);
+const STOP_POLL: Duration = Duration::from_millis(10);
 const TARGET: &str = "bounty_board::instance";
 
 /// The lock of the one running copy, held until [`Instance::release`].
@@ -87,9 +90,13 @@ impl Instance {
         self.port = Some(port);
         let stopping = Arc::new(AtomicBool::new(false));
         let stop = stopping.clone();
+        // The listener logs where the thread that started it does.
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let thread = std::thread::Builder::new()
             .name("bounty-board-ipc".into())
-            .spawn(move || serve(&listener, &stop, &on_show))?;
+            .spawn(move || {
+                tracing::dispatcher::with_default(&dispatch, || serve(&listener, &stop, &on_show));
+            })?;
         self.listening = Some((stopping, thread));
         Ok(())
     }
@@ -99,19 +106,7 @@ impl Instance {
         if self.lock.is_none() {
             return;
         }
-        if let Some((stopping, thread)) = self.listening.take() {
-            stopping.store(true, Ordering::SeqCst);
-            if let Some(port) = self.port {
-                // Wakes the listener so it sees it is stopping.
-                let _ = TcpStream::connect_timeout(
-                    &SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
-                    READ_TIMEOUT,
-                );
-            }
-            if thread.join().is_err() {
-                tracing::error!(target: TARGET, "the second-launch listener ended in a panic");
-            }
-        }
+        self.stop_listening();
         self.forget_port(); // before the lock goes: the next instance can only write its own after that
         if let Some(file) = self.lock.take()
             && let Err(error) = file.unlock()
@@ -121,18 +116,49 @@ impl Instance {
         tracing::debug!(target: TARGET, "instance lock released");
     }
 
+    /// Stop the listener for second launches, waiting at most [`STOP_WAIT`] for it (Python's `join(timeout=3)`): a
+    /// wake-up that never reaches it must not keep the app from quitting.
+    fn stop_listening(&mut self) {
+        let Some((stopping, thread)) = self.listening.take() else {
+            return;
+        };
+        let deadline = Instant::now() + STOP_WAIT;
+        stopping.store(true, Ordering::SeqCst);
+        if let Some(port) = self.port {
+            // Wakes the listener so it sees it is stopping.
+            let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+            if let Err(error) = TcpStream::connect_timeout(&address, STOP_WAIT) {
+                tracing::warn!(target: TARGET, %error, "the second-launch listener could not be woken");
+            }
+        }
+        while !thread.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(STOP_POLL);
+        }
+        if !thread.is_finished() {
+            let waited = STOP_WAIT.as_secs();
+            tracing::warn!(target: TARGET, "the second-launch listener did not stop within {waited} s: left behind");
+            return;
+        }
+        if thread.join().is_err() {
+            tracing::error!(target: TARGET, "the second-launch listener ended in a panic");
+        }
+    }
+
     /// Delete the port file if it is still the one this copy wrote.
     fn forget_port(&mut self) {
         let Some(port) = self.port.take() else { return };
         match std::fs::read_to_string(&self.port_path) {
             Ok(text) if text == port.to_string() => {
                 if let Err(error) = std::fs::remove_file(&self.port_path) {
-                    tracing::warn!(target: TARGET, %error, "could not remove the port file");
+                    tracing::warn!(target: TARGET, "could not remove the port file: {error}");
                 }
             }
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => tracing::warn!(target: TARGET, %error, "could not read the port file"),
+            // Python's words: it couldn't tell whether the file was its own, so it is left behind.
+            Err(error) => {
+                tracing::warn!(target: TARGET, "could not remove the port file: {error}");
+            }
         }
     }
 }
@@ -159,8 +185,10 @@ fn serve(listener: &TcpListener, stopping: &AtomicBool, on_show: &dyn Fn()) {
             Ok(bytes) if bytes == SHOW => {
                 tracing::info!(target: TARGET, "second launch: showing the window");
                 // One failed show must not end the listener.
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(on_show)).is_err() {
-                    tracing::error!(target: TARGET, "showing the window for a second launch failed");
+                if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(on_show))
+                {
+                    let said = bounty_board_core::panics::panic_text(&*panic);
+                    tracing::error!(target: TARGET, panic = said, "showing the window for a second launch failed");
                 }
             }
             Ok(_) => {}

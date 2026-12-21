@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.523349
-+ Revised: 	2026/12/20 15:32:16.663337
++ Revised: 	2026/12/21 14:16:46.635303
 */
 
 //! What Python raised and Rust returns: the database failing in a source, a lookup, the check or an iteration; a
@@ -9,9 +9,10 @@
 
 use super::check_site::first_run;
 use super::store_events::{at_home, event, first_sync};
-use super::support::{BUG, FEST, WAIT, panic_of, regionals_page, titled};
+use super::support::{BUG, FEST, WAIT, panic_of, regionals_page, said, titled};
 use super::world::World;
 use crate::check_site::{CheckSite, SiteCheckParts};
+use crate::problem;
 use crate::products::{ProductParts, ProductWatch};
 use crate::scheduler::{Trouble, Worker, always};
 use crate::source_update::{SourceRefresh, SourceUpdate};
@@ -70,7 +71,7 @@ fn unit_the_database_failing_under_one_source_is_that_sources_problem_only() {
     let (report, log) = logs_at(Level::ERROR, || check.check().unwrap());
     let problem = format!("Store events: {BUG}");
     assert!(report.outcome.ok && report.outcome.error == problem);
-    assert_eq!(report.stores_problem, problem);
+    assert_eq!(problem::said(report.stores_problem.as_ref()), problem);
     assert!(
         log.contains("failure.store_events failed: the database failed: locked"),
         "{log}"
@@ -177,9 +178,9 @@ fn unit_a_source_read_alone_that_fails_is_no_longer_shown_as_being_read() {
 #[test]
 fn unit_a_problem_worded_anew_replaces_the_one_shown() {
     let w = World::new();
-    w.scheduler.set_error(Trouble::Stores, "A.");
-    w.scheduler.set_error(Trouble::Products, "B.");
-    assert!(w.scheduler.set_error(Trouble::Stores, "C."));
+    w.scheduler.set_error(Trouble::Stores, said("A."));
+    w.scheduler.set_error(Trouble::Products, said("B."));
+    assert!(w.scheduler.set_error(Trouble::Stores, said("C.")));
     assert_eq!(w.scheduler.last_error(), "C. B.");
 }
 
@@ -239,7 +240,7 @@ fn unit_the_product_list_is_worded_in_its_translators_language() {
         clock: Arc::new(w.clock.clone()),
     };
     let products = ProductWatch::new(w.uow.clone(), parts).with_translator(spanish());
-    let problem = products.read().unwrap().problem;
+    let problem = products.read().unwrap().problem_text();
     let said = spanish().t("failure.products", &[("error", &products.problem())]);
     assert_eq!(problem, said);
     assert!(!problem.starts_with("Product list: "), "{problem}");

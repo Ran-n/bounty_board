@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/21 12:30:09.663882
++ Revised: 	2026/12/21 17:37:50.560978
 -->
 
 # Design decisions
@@ -447,9 +447,9 @@ real database and settings file in a scratch folder, and a made-up stand-in for 
 down what it was asked. Phase 4 keeps the real adapters and what goes with them, the hand-over of 0.x data, packaging and
 the bridge.
 
-Until then a run without `--test-driver` is refused before anything is written: it has no real adapters to run on, and
-would only create files in the user's own data folder. A driven run is refused in the same way without a
-`BOUNTY_BOARD_HOME`, or with one that is the user's folder, inside it or around it.
+Until phase 4 a run without `--test-driver` was refused before anything was written: it had no real adapters to run on,
+and would only have created files in the user's own data folder (since 2026-12-21 it runs on the real ones). A driven run
+is refused in the same way without a `BOUNTY_BOARD_HOME`, or with one that is the user's folder, inside it or around it.
 
 ## A driven run holds a running mark of its own (2026-12-20)
 
@@ -849,6 +849,17 @@ when it fails: what came after the failure in that call was not released. The Ru
 (`shutdown.rs`); a step that fails or panics is logged in Python's words, with the step's name and the error or the
 panic's text, and the steps after it still run.
 
+## The shutdown logs in the words of the Python step it ports (2026-12-21)
+
+This corrects the entry above. Python's shutdown has two levels, and so does the Rust one now. `__main__.shutdown`
+stops the tray, the services, the instance lock and the running mark, and a step of it that fails is logged as
+"stopping the tray failed" (`Shutdown` in `shutdown.rs`). The services' step is `Container.close`, ported as
+`composition::close`: each of its steps that fails or panics is logged as "closing the page window failed" with the
+error or the panic's text, the others still run, and one line ends it, "resources released" (INFO) or "resources
+released, 1 step(s) failed" (ERROR). Like Python's, it may run more than once. Python's window also logs "releasing
+resources before closing failed" when the release it calls raises as a whole; no Rust step can: every failure is
+caught in the step it happened in, so that line has no Rust counterpart.
+
 ## A licence revoked before the window was ever shown brings it to the front (2026-12-21)
 
 This corrects the last sentence of "A window started for the tray shows itself only once asked" above. A licence
@@ -864,3 +875,137 @@ When the licence stops holding while the app runs, Python saves the tabs' filter
 from the settings once a key is activated again. The Rust window saves the same first, then keeps its tabs out of sight
 behind the licence screen (nothing of them is drawn, and they take no keys), and shows them again as they were: the
 tabs are made once per window (`Workspace::open_tabs`). What the user sees on screen is the same.
+
+## A person's start, in the Python app's order (2026-12-21)
+
+`start.rs` runs the steps of `__main__.py` in its order, each a method of a `World`, so `test_main.py`'s recorder ports
+as is. Where the Rust start differs:
+
+- **What an update hands over** (`BOUNTY_BOARD_WAIT_PID`, `BOUNTY_BOARD_UPDATED_FROM`, and `BOUNTY_BOARD_MINIMIZED` of a
+  0.x logon entry) is read and removed first thing in `main`, before any thread exists, rather than where each is used:
+  removing a variable once threads run is unsound in Rust, and no child may inherit them. The new version waits for the
+  old one (up to a minute, then starts anyway, saying so) before it asks for the lock, which the old one holds until
+  it is gone.
+- **The installer's mark** is held right after the lock, as in Python, but let go last of the shutdown steps; a start that
+  fails before the steps exist lets go of the lock and the mark itself. The order of what a start holds
+  (`start::hold_in_order`: the tray, what works behind the window, the lock, the mark) and of what it starts
+  (`composition::start`: the logon entry's sync, the scheduler, automatic entries, the licence checks) are each one
+  function the recording `World` of the tests runs too. A UI test's mark has a name of its own; no test takes the
+  installer's.
+- **A quit asked before the window exists** (Ctrl+C, the console closed) is not lost: once the use cases are built the
+  start looks for one and ends there, as Python's KeyboardInterrupt did.
+- **Crash hooks** are one panic hook (`crash_hooks.rs`), installed once the log is open, which logs every panic with its
+  thread, place and backtrace on `bounty_board::crash` and hands it on. Python's other hooks (finalisers, asyncio) have
+  nothing to catch in Rust.
+- **The start-up box** keeps the phase 1 rule for when it shows (nothing reads the error output) instead of Python's
+  "packaged only"; its words are Python's (`startup.failed` with the log folder, `startup.database_newer`/`_older`),
+  in the system's language only before the use cases were built (Python's `configured`): a window that can't open is
+  told in the language the settings chose. A bug (a panic) before the window opens is told the same way, as Python's
+  `except Exception` while `app is None` was, then raised: the lock and the mark are let go and the shutdown steps run
+  for "a fatal error". A failure once the window existed goes to the log only.
+  A failure before the log exists (a data folder that can't be used, or a log that can't be opened there) is new
+  beside Python, which only wrote an English console line that a start from a shortcut never shows: it is said in the
+  same box, in the system's language, as `startup.no_data_folder` with the reason (`start::Real::unusable`), and the
+  English reason goes to the error output.
+- **Second launches** are heard by a listener that the shutdown stops, waiting for it at most 3 s (Python's
+  `join(timeout=3)`): a wake-up that never reaches it is logged and the app quits anyway (`instance.rs`).
+- **A person's wrong option** is refused before anything is written, as Python's command line did; a driven run's is
+  logged in its own folder.
+- **The AppUserModelID** is named for the process and registered for the user
+  (`HKCU\Software\Classes\AppUserModelId\com.breren.BountyBoard`, its `DisplayName`) at each person's start, since the
+  portable program has no shortcut to carry it and Windows drops the toasts of an id it doesn't know. A driven run
+  doesn't: its toasts are made up. The uninstaller deletes the key with the app (`installer/bounty-board.iss`,
+  `DeleteAppUserModelId`; a build that names its own `AppId`, as the installer's tests do, gets the id
+  `com.breren.BountyBoard.test`, so their uninstall never deletes the real key); a portable copy, which nothing uninstalls, leaves it behind as it
+  leaves its start-at-logon entry, and the user guide says how to remove both.
+- **The 0.x update helper** is the bridge zip's own program (`pythonw.exe`, `src/bridge_helper.rs`), not an option of
+  `bounty-board.exe`: a 0.x copy starts only that.
+
+## The real adapters, as `bootstrap/container.py` wires them (2026-12-21)
+
+`composition::Adapters::real` builds a person's adapters (`composition/real*`): one HTTP client for every service
+(Nominatim and the release feeds included), the pictures and the licence in the data folder, the Credential Manager, the
+registry and Windows itself, and the system's language, which the setting "System" follows. Where it differs:
+
+- **What it reaches is a value, `Reach`**: the route out, the registry, the credential store, the environment, how the
+  copy was built and Clavren's address. `Reach::system()` is a person's; the tests build the same adapters on a proxy
+  that answers nothing (or a local server), a registry and a credential store of none, so nothing of the user's is read
+  or changed and nothing goes online. Python's container read `os.environ` and the real stores directly.
+- **The read retries' stop is the client's**, not the process's (`platform/http`'s `Stopper`): a new build has a new
+  client whose retries are allowed, which is what Python's `resume_retries` at each build did by hand. The shutdown
+  closes the page window, then stops the retries, both just before the scheduler, as Python's `close`.
+- **No step closes the client or the database**: both close when the last of their holders is dropped, after every
+  shutdown step; a build that fails drops them at once, so nothing is left open (Python had to close both by hand).
+- **The TCG+ window takes the palette the window was last drawn in** (`ui/shared`'s `theme::shown`, which any thread
+  reads), as Python's `themes.active()`, so the look is read when a window opens, off the window's thread.
+- **The map's tiles are kept in `map_tiles`** in the data folder: Flet fetched the tiles itself and kept none.
+- **The computer's name** is `COMPUTERNAME`, else `computer`; Python also tried the host name between the two, which
+  Windows always sets as `COMPUTERNAME`. The processor is read as `platform.machine()` reads it on Windows
+  (`PROCESSOR_ARCHITEW6432`, then `PROCESSOR_ARCHITECTURE`).
+- **A folder is shown with the shell's "open"** (`platform/windows`' `ExplorerFolders`, `ShellExecuteW` as
+  `os.startfile` calls it), its refusal Windows' own error, logged and worded by `os_failure_text`.
+- **The licence's panics** where Python raised an exception nobody expects are already caught where the licence is
+  called by hand: the licence screen runs `activate` and `check` as background jobs, which catch a panic and say
+  `failure.bug` (`ui/licence`'s `test_a_bug_while_activating_is_said_as_one`,
+  `regression_a_wait_the_licence_cannot_hold_is_said_as_a_bug`); Settings calls neither.
+
+## The header's problems are kept as failures, worded when shown (2026-12-21)
+
+Python worded what went wrong (a check that failed, a store search or a product list that couldn't be read) as it
+happened, and the header kept those words: after a change of language it went on showing the old one. The scheduler now
+keeps each problem as the failure it was (`model/check`'s `Problem`: the error, its source, the sentence it goes in) and
+`Scheduler::last_error` words them when asked, which the header does at every frame. Whether the header's text changed
+is told by comparing its words before and after. What is stored in the run log (`outcome.error`) stays words, as Python
+stored it: the site warning compares it with the last run's.
+
+
+## The release build is a Rust tool, the installer stays in `installer/` (2026-12-21)
+
+The build-matrix rule names `packaging/windows/build-installer` and `test-installer` scripts. Here the release build is
+`bounty-board-package` in `tools/release` (beside `bounty-board-sign` and `bounty-board-asset-name`), so its steps are
+tested on fakes inside the coverage gate as `scripts/build_windows.py`'s were, and the installer test is a cargo test
+(`tools/release/tests/installer.rs`) that installs, updates, upgrades a 0.19 install and uninstalls under test-only
+names, as `tests/test_installer.py` did. The Inno Setup script stays at `installer/bounty-board.iss`, where the 0.x
+build had it, with the same `AppId` (the 1.0 installer upgrades a 0.x install in place and keeps its entry), mutex,
+`app` subfolder and Run value; its start-at-logon key can be renamed by a define, so the tests never touch the real
+Run key.
+
+## Signing is a step of its own, on the maintainer's machine (2026-12-21)
+
+The 0.x build refused to start without the release key and signed as it built. The 1.0 build runs in CI, which never
+holds a key (the build-matrix rule), so `bounty-board-package build` signs nothing and `bounty-board-package sign`
+signs a downloaded draft's three files: the portable executable and the installer with the minisign release key
+(`BOUNTY_BOARD_MINISIGN_KEY`, the hex `bounty-board-sign keygen` wrote), the bridge zip with the 0.x key
+(`BOUNTY_BOARD_SIGNING_KEY`, the variable the 0.x build read it from). Both keys are checked against the ones built
+into the app before anything is written, every signature is checked afterwards, and no step is given a key in its
+environment. `bounty-board-sign` (`sign`, `sign-bridge`, `verify`) stays for signing by hand with a piped key.
+
+## The bridge zip's `pythonw.exe` is a Rust program of the app crate (2026-12-21)
+
+A 0.x copy updates by starting `pythonw.exe -m bounty_board --finish-update …` from the unpacked bridge zip. That
+program is the app crate's second binary (`src/bin/pythonw.rs`, `src/bridge_helper.rs`): it needs the app's data
+folder and log, which only `app/` may use. It also answers the 0.x start-at-logon entry (`pythonw.exe -c
+"…BOUNTY_BOARD_MINIMIZED…"`) by starting the app beside it with `--minimized`, so the first logon after the bridge update
+starts the app even before its first start rewrote the entry; anything else it refuses and logs. The 1.0 installer
+rewrites such an entry itself when it upgrades a 0.x install, whose `pythonw.exe` it deletes.
+Like the Python app's `--finish-update`, it opens the log and then sets the crash hooks before any work, so a panic on
+any thread during the swap is logged with its place and backtrace (a release build has no console to show it).
+
+## GitLab's upcoming release is not offered (2026-12-21)
+
+GitLab has no draft releases, so the tag's `release` job dates its release 2099 until the maintainer publishes it.
+GitLab's `/releases/permalink/latest` picks by `released_at`, so during that time it answers with the unpublished
+release, whose signed files are attached before it is published. The app's GitLab feed refuses an answer GitLab marks
+`upcoming_release` (an error of that forge: GitHub's answer alone decides, as when GitLab is down), so no copy installs a
+release before it is published.
+
+## A release build finds the Windows SDK's shader compiler itself (2026-12-21)
+
+gpui 0.2.2 compiles its shaders with `fxc.exe` in a release build and looks only at `GPUI_FXC_PATH`, the `PATH` and one
+SDK version (10.0.26100.0); a PC with another SDK fails the build half-way. `bounty-board-package build` finds the
+newest SDK's `fxc.exe` before cargo runs and passes it as `GPUI_FXC_PATH`, or stops at once saying how to get one.
+
+## The installer asks for Windows 10 1809 (2026-12-21)
+
+The 0.x installer allowed any Windows 10. The 1.0 one asks for 10.0.17763 (1809), the oldest Windows the build-matrix
+rule ships for.
