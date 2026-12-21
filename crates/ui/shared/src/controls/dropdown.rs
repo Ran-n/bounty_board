@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.546888
-+ Revised: 	2026/12/20 13:05:18.899844
++ Revised: 	2026/12/20 16:18:43.874938
 */
 
 //! One of several choices, in a list that opens; a long list can be searched.
@@ -145,6 +145,7 @@ pub struct Dropdown {
     tooltip: Option<SharedString>,
     width: Option<f32>,
     search: Option<(SharedString, Finds)>,
+    search_hint: SharedString,
     on_pick: Option<Picked<str>>,
 }
 
@@ -164,6 +165,7 @@ impl Dropdown {
             tooltip: None,
             width: None,
             search: None,
+            search_hint: SharedString::default(),
             on_pick: None,
         }
     }
@@ -216,6 +218,13 @@ impl Dropdown {
         self
     }
 
+    /// Shown in the search box while it is empty: what the list can be searched by.
+    #[must_use]
+    pub fn search_hint(mut self, hint: impl Into<SharedString>) -> Self {
+        self.search_hint = hint.into();
+        self
+    }
+
     /// Given the key picked.
     #[must_use]
     pub fn on_pick(mut self, act: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
@@ -250,7 +259,10 @@ impl Dropdown {
     /// The open list, under `control`.
     fn list(&self, popup: &Entity<Popup>, control: Place, cx: &App) -> DropList {
         let search = popup.read(cx).search.as_ref();
-        let head = search.map(|input| TextField::new(input).icon(Icon::Search).into_any_element());
+        let head = search.map(|input| {
+            let field = TextField::new(input).icon(Icon::Search);
+            field.hint(self.search_hint.clone()).into_any_element()
+        });
         DropList {
             rows: self.rows(self.found(popup, cx)),
             after_pick: AfterPick::Closes,

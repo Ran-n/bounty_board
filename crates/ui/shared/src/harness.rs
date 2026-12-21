@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.095846
-+ Revised: 	2026/12/20 12:26:05.312473
++ Revised: 	2026/12/20 23:23:57.205335
 */
 
 //! The tests' half of the UI tests: start the real window in a process of its own, cloaked; post it the messages
@@ -25,7 +25,7 @@ mod state;
 
 pub use input::{Key, Notches};
 pub use launch::Launch;
-pub use process::{App, Appearance, MAIN_LOG};
+pub use process::{App, Appearance, ERRORS_LOG, MAIN_LOG};
 pub use scratch::scratch;
 pub use show::Show;
 pub use state::{Place, State};

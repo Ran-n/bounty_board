@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.819596
-+ Revised: 	2026/12/20 13:05:18.451606
++ Revised: 	2026/12/20 22:50:24.323656
 */
 
 //! The adapters the use cases are given, by what they reach.
@@ -16,7 +16,7 @@ use bounty_board_events::EventSource;
 use bounty_board_licence::{LicenceConfig, LicencePorts};
 use bounty_board_map::TileSource;
 use bounty_board_products::{ProductSource, TicketPages};
-use bounty_board_settings::{Autostart, BrowserCatalog, SecretVault};
+use bounty_board_settings::{Autostart, BrowserCatalog, SecretVault, ports::FolderOpener};
 use bounty_board_stores::{Geocoder, StoreEventDetailSource, StoreEventSource};
 use bounty_board_update::{ReleaseFeed, UpdateDownloader, UpdateInstaller};
 use bounty_board_windows::tray::TrayBackend;
@@ -80,4 +80,6 @@ pub struct System {
     pub tray: Arc<dyn TrayBackend>,
     pub downloader: Arc<dyn UpdateDownloader>,
     pub installer: Arc<dyn UpdateInstaller>,
+    /// Shows the app's own folders (Settings, System).
+    pub folders: Arc<dyn FolderOpener>,
 }

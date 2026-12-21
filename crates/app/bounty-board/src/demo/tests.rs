@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:27:22.336446
-+ Revised: 	2026/12/20 13:05:18.590543
++ Revised: 	2026/12/20 23:23:57.274285
 */
 
 //! The made-up world: everything outside the folder is answered by a stand-in that writes down what it was asked,
@@ -130,6 +130,28 @@ fn unit_a_twist_goes_by_its_name_and_an_unknown_one_is_refused() {
     let both = Twist::parse("unlicensed, new-version");
     assert_eq!(both, Ok(vec![Twist::Unlicensed, Twist::NewVersion]));
     assert!(Twist::parse("unlicenced").is_err());
+    assert_eq!(Twist::parse("slow-vault"), Ok(vec![Twist::SlowVault]));
+}
+
+/// In a world with a slow credential store a save takes its time, and is written down when asked and when kept.
+#[test]
+fn unit_a_slow_vault_takes_its_time_and_says_when_a_secret_is_kept() {
+    let (_scratch, folder) = folder();
+    let outside = Arc::new(Outside::of(&folder));
+    let made = accounts::accounts(&outside, &LicenceWorld::new(), &[Twist::SlowVault]);
+    let began = std::time::Instant::now();
+    made.vault.set("telegram_token", "a token").expect("kept");
+    assert!(began.elapsed() >= accounts::VAULT_PACE);
+    let noted: Vec<_> = outside::asked(folder.root())
+        .into_iter()
+        .map(|(_, what)| what)
+        .collect();
+    let tail = &noted[noted.len() - 2..];
+    let expected = [
+        serde_json::json!({"write": "telegram_token"}),
+        serde_json::json!({"written": "telegram_token"}),
+    ];
+    assert_eq!(tail, expected);
 }
 
 #[test]
@@ -147,7 +169,7 @@ fn test_an_install_in_progress_refreshes_the_window() {
     let (_scratch, folder, services) = opened(&[Twist::NewVersion]);
     let told = Arc::new(AtomicUsize::new(0));
     let heard = told.clone();
-    let frame = services.for_the_frame();
+    let frame = crate::window::frame(&services);
     frame.data.on_change(Arc::new(move || {
         heard.fetch_add(1, Ordering::SeqCst);
     }));
@@ -222,6 +244,7 @@ fn ask_the_pc(adapters: &Adapters) {
     let opened = system.browsers.launch(&browsers[0], "https://reg.test/1");
     opened.expect("opened");
     system.tray.relabel();
+    system.folders.open(Path::new("logs")).expect("shown");
     let installed = system
         .installer
         .start(Path::new("new"), Path::new("app"), "1.0.0");
@@ -243,6 +266,7 @@ fn unit_every_port_that_reaches_outside_is_a_stand_in_that_writes_it_down() {
         "browser",
         "credential store",
         "email",
+        "folder",
         "geocoder",
         "licence server",
         "map tiles",
@@ -250,6 +274,7 @@ fn unit_every_port_that_reaches_outside_is_a_stand_in_that_writes_it_down() {
         "pictures",
         "product list",
         "releases",
+        "sent",
         "sign-in window",
         "site",
         "start at logon",
@@ -332,7 +357,7 @@ fn unit_the_made_up_licence_server_keeps_its_own_clock_and_store() {
     let (_scratch, folder) = folder();
     let outside = Arc::new(Outside::of(&folder));
     let world = LicenceWorld::new();
-    let made = accounts::accounts(&outside, &world);
+    let made = accounts::accounts(&outside, &world, &[]);
     assert_eq!(
         made.licence.clock.now(),
         bounty_board_core::testing::start()

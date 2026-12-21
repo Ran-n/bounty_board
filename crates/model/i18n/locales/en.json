@@ -542,6 +542,7 @@
     "pick_from_list": "Pick from the list",
     "pick_country": "Pick the country",
     "search_country": "Search country or code",
+    "no_country": "No country matches.",
     "empty_field": "{field} is empty",
     "confirm_delete": "Delete {name}?",
     "keep": "Keep",
@@ -712,6 +713,28 @@
       "browser_default": "Windows default browser",
       "browser_missing": "The browser you picked isn't installed any more. Links open in the Windows default browser.",
       "note": "With the tray option off, closing the window quits Bounty Board and alerts stop until you start it again. With it on, use Quit in the tray menu to exit. Notification clicks always open in the Windows default browser."
+    },
+    "about": {
+      "title": "About",
+      "what": "Watches the ONE PIECE CARD GAME's tournaments, store events and products, and tells you what is new.",
+      "release": "Version {version} · release for {target}",
+      "from_source": "Version {version} · built from source",
+      "company": "Made by Breren",
+      "source": "Source code",
+      "releases": "Releases",
+      "changelog": "Changes",
+      "report": "Report a problem",
+      "independent": "An independent project, not made or endorsed by Bandai."
+    },
+    "credits": {
+      "title": "Credits",
+      "back": "Back to Settings",
+      "intro": "Bounty Board is built with the work of these people. Click one to read its licence.",
+      "icons": "Material Icons, by Google · Apache License 2.0",
+      "flags": "Country flags: flagcdn.com, public domain",
+      "places": "Places: © OpenStreetMap contributors, Open Database License",
+      "maps": "Maps: {source}",
+      "libraries": "Libraries ({count})"
     },
     "updates": {
       "title": "Updates",

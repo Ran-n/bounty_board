@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.932537
-+ Revised: 	2026/12/20 13:05:18.481848
++ Revised: 	2026/12/20 22:50:24.423569
 */
 
 //! The use cases the window is built on, one field each.
@@ -12,7 +12,7 @@ use bounty_board_alerts::NotificationSetup;
 use bounty_board_check::{
     Board, Diagnostics, ProductPictures, ProductWatch, Scheduler, StoreWatch,
 };
-use bounty_board_core::pictures::PictureReader;
+use bounty_board_core::{clock::Clock, pictures::PictureReader};
 use bounty_board_database::Database;
 use bounty_board_entries::{AutoEntries, AutoEntryRules, StoreEntries};
 use bounty_board_events::PrizePictures;
@@ -20,9 +20,8 @@ use bounty_board_licence::{Licence, LicenceChecks};
 use bounty_board_map::TileSource;
 use bounty_board_players::SavedPlayers;
 use bounty_board_products::TicketPrices;
-use bounty_board_settings::{Browsers, SettingsRepository, StartAtLogon};
+use bounty_board_settings::{Browsers, SettingsRepository, StartAtLogon, ports::FolderOpener};
 use bounty_board_stores::{GeocodeVenues, StoreEventPages};
-use bounty_board_ui_workspace::FromModel;
 use bounty_board_update::{UpdateChecker, UpdateInstall};
 use bounty_board_windows::tray::TrayBackend;
 use std::{path::PathBuf, sync::Arc};
@@ -59,29 +58,13 @@ pub struct Services {
     /// What a picture without a saved copy is read with.
     pub unsaved_pictures: Arc<dyn PictureReader>,
     pub tray: Arc<dyn TrayBackend>,
+    pub folders: Arc<dyn FolderOpener>,
+    pub clock: Arc<dyn Clock>,
+    /// The version running, which new ones are compared with.
+    pub version: String,
     /// Shown in the Settings tab.
     pub data_folder: PathBuf,
     pub log_folder: PathBuf,
-}
-
-impl Services {
-    /// The part of them the window's own frame uses.
-    pub fn for_the_frame(&self) -> bounty_board_ui_workspace::Services {
-        let data = FromModel {
-            board: self.board.clone(),
-            scheduler: self.scheduler.clone(),
-            auto_entries: self.auto_entries.clone(),
-            installs: self.installs.clone(),
-            licence: self.licence.clone(),
-            licence_checks: self.licence_checks.clone(),
-        };
-        bounty_board_ui_workspace::Services {
-            data: Arc::new(data),
-            settings: self.settings.clone(),
-            browsers: self.browsers.clone(),
-            pictures: self.unsaved_pictures.clone(),
-        }
-    }
 }
 
 /// The use cases that were built for one another.
@@ -127,7 +110,10 @@ impl Made {
             pictures: self.looked.pictures,
             players: Arc::new(SavedPlayers::new(uow.clone(), clock.clone())),
             stores: self.watched.stores,
-            store_pages: Arc::new(StoreEventPages::new(adapters.sources.store_details, clock)),
+            store_pages: Arc::new(StoreEventPages::new(
+                adapters.sources.store_details,
+                clock.clone(),
+            )),
             products: self.watched.products,
             product_pictures: self.looked.product_pictures,
             entries: self.watched.entries,
@@ -144,6 +130,9 @@ impl Made {
             tiles: adapters.sources.tiles,
             unsaved_pictures: adapters.pictures.unsaved,
             tray: system.tray,
+            folders: system.folders,
+            clock,
+            version: adapters.version,
             data_folder: folder.root().to_owned(),
             log_folder: folder.logs(),
             settings,

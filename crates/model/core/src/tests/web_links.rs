@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.694234
-+ Revised: 	2026/12/20 14:36:28.247544
++ Revised: 	2026/12/20 16:48:50.918594
 */
 
 //! Ported from `tests/domain/test_web_links.py`: what may be handed to a browser is a web address with a host,
@@ -108,10 +108,7 @@ fn test_link_origin_keeps_scheme_and_host_only() {
         ("http://[bad", "<unparsable link>"),
         ("-flag", "?://?"),
         ("file:///c:/secret", "file://?"),
-        (
-            "https://ana:pw@Tienda.test:8443/x",
-            "https://tienda.test",
-        ),
+        ("https://ana:pw@Tienda.test:8443/x", "https://tienda.test"),
         ("http://[::1]:80/x", "http://::1"),
     ];
     for (url, origin) in cases {

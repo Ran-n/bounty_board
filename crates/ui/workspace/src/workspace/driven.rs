@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.731751
-+ Revised: 	2026/12/20 11:52:11.675906
++ Revised: 	2026/12/20 22:50:24.061483
 */
 
 //! The window under the UI tests: it answers their driver with what it shows, and shows what they ask for through its
@@ -34,6 +34,7 @@ impl Inspect for Workspace {
             "tabs": tabs,
             "title": name_of(self.open),
             "shown": self.tab().map(|tab| tab.told(window, cx)),
+            "lock": (!self.licensed).then(|| self.lock.told(window, cx)),
             "header": {
                 "status": status,
                 "tone": format!("{tone:?}"),

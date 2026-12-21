@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.651823
-+ Revised: 	2026/12/20 02:48:12.651823
++ Revised: 	2026/12/20 17:14:08.454440
 */
 
 //! Country flags (40 px wide PNGs from flagcdn.com, public domain), embedded, because Windows draws flag emoji as
@@ -12,13 +12,18 @@ use crate::{
     icons::{Icon, icon},
     theme,
 };
-use gpui::{App, Div, Image, ImageFormat, ParentElement, Styled, StyledImage, div, img, px};
+use gpui::{
+    App, Div, Image, ImageFormat, ParentElement, RenderImage, Styled, StyledImage, div, img, px,
+};
 use std::sync::{Arc, LazyLock, OnceLock};
 
 /// By code, in order.
 static FLAGS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/flags.rs"));
-/// The same flags as gpui draws them, each made the first time it is.
-static IMAGES: LazyLock<Vec<OnceLock<Arc<Image>>>> =
+/// A flag as gpui draws it; `None` when it can't be read.
+type Decoded = Option<Arc<RenderImage>>;
+
+/// The same flags decoded, each the first time it is drawn.
+static IMAGES: LazyLock<Vec<OnceLock<Decoded>>> =
     LazyLock::new(|| FLAGS.iter().map(|_| OnceLock::new()).collect());
 /// How wide a flag is drawn.
 pub const FLAG_WIDTH: f32 = 22.0;
@@ -43,9 +48,20 @@ fn place_of(code: &str) -> Option<usize> {
     found.ok()
 }
 
-fn image_at(at: usize) -> Arc<Image> {
-    let made = || Arc::new(Image::from_bytes(ImageFormat::Png, FLAGS[at].1.to_vec()));
-    Arc::clone(IMAGES[at].get_or_init(made))
+/// The flag at `at`, decoded here and now (it is a few hundred bytes): given the PNG itself, gpui decodes it in the
+/// background and draws an empty box until it has.
+fn image_at(at: usize, cx: &App) -> Decoded {
+    let decode = || {
+        let (code, png) = FLAGS[at];
+        let image = Image::from_bytes(ImageFormat::Png, png.to_vec());
+        let decoded = image.to_image_data(cx.svg_renderer());
+        decoded
+            .inspect_err(|error| {
+                tracing::error!(target: "bounty_board::flags", "the flag of {code:?} can't be read: {error:#}");
+            })
+            .ok()
+    };
+    IMAGES[at].get_or_init(decode).clone()
 }
 
 /// The country's flag, or a globe when there is none (no country picked).
@@ -57,9 +73,9 @@ pub fn flag_image(code: &str, cx: &App) -> Div {
         .justify_center()
         .w(px(FLAG_WIDTH))
         .h(px(FLAG_HEIGHT));
-    match place_of(code) {
-        Some(at) => place.child(
-            img(image_at(at))
+    match place_of(code).and_then(|at| image_at(at, cx)) {
+        Some(flag) => place.child(
+            img(flag)
                 .max_w(px(FLAG_WIDTH))
                 .max_h(px(FLAG_HEIGHT))
                 .object_fit(gpui::ObjectFit::Contain),
@@ -74,7 +90,7 @@ pub fn flag_image(code: &str, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::flag;
+    use super::{FLAGS as BUNDLED, flag, image_at};
     use bounty_board_events::phone_countries::PHONE_COUNTRIES;
     use bounty_board_i18n::{FLAGS, LANGUAGES};
 
@@ -88,6 +104,18 @@ mod tests {
             .map(|country| country.code)
             .collect();
         assert!(without.is_empty(), "{without:?}");
+    }
+
+    /// Decoded in the background, a flag was an empty box on its first frames, and in a picture taken then.
+    #[gpui::test]
+    fn regression_every_flag_is_decoded_when_it_is_first_drawn(cx: &mut gpui::TestAppContext) {
+        for (at, (code, _)) in BUNDLED.iter().enumerate() {
+            let [first, again] = [(); 2].map(|()| cx.update(|cx| image_at(at, cx)));
+            let first = first.unwrap_or_else(|| panic!("{code} can't be read"));
+            assert!(first.size(0).width.0 > 0, "{code}");
+            let again = again.map(|flag| flag.id);
+            assert_eq!(again, Some(first.id), "{code} is decoded once");
+        }
     }
 
     #[test]

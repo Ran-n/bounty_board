@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.397634
-+ Revised: 	2026/12/20 11:59:39.359088
++ Revised: 	2026/12/20 15:56:57.067811
 */
 
 //! What the window answered about itself.
@@ -81,6 +81,16 @@ impl State {
     pub fn picture(&self, name: &str) -> Option<(&str, &str)> {
         let picture = self.0["drawn"]["pictures"].get(name)?;
         Some((picture["source"].as_str()?, picture["label"].as_str()?))
+    }
+
+    /// The names of the pictures still being read, which nothing or a quiet mark is drawn for.
+    pub fn unread_pictures(&self) -> Vec<&str> {
+        let pictures = self.0["drawn"]["pictures"].as_object();
+        let unread = pictures
+            .into_iter()
+            .flatten()
+            .filter(|(_, picture)| picture["read"] == false);
+        unread.map(|(name, _)| name.as_str()).collect()
     }
 
     /// The words of the hints on screen: one, at most, is the pointer's.

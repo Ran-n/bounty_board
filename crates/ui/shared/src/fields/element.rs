@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.253544
-+ Revised: 	2026/12/20 11:59:39.170749
++ Revised: 	2026/12/20 17:50:17.712542
 */
 
-//! Drawing a field's line: the text or its bullets, the selection, what is being composed, and the caret, moved left
-//! as far as it takes to keep the caret in sight.
+//! Drawing a field's line: the text or its bullets, the selection, what is being composed, and the caret. While the
+//! field is in use the line is moved left as far as it takes to keep the caret in sight; else it shows its start.
 
 use super::input::TextInput;
 use crate::theme;
@@ -49,13 +49,13 @@ impl IntoElement for LineElement {
 
 impl LineElement {
     fn lay_out(&self, width: Pixels, window: &Window, cx: &App) -> Laid {
-        let line = &self.input.read(cx).line;
+        let input = self.input.read(cx);
+        let line = &input.line;
         let style = window.text_style();
         let size = style.font_size.to_pixels(window.rem_size());
         let shown = line.shown().into_owned();
         let hint = shown.is_empty().then(|| {
-            let color = Hsla::from(theme::active(cx).fg_dim).opacity(0.75);
-            let runs = [run(&style, self.hint.len(), color)];
+            let runs = [run(&style, self.hint.len(), theme::active(cx).hint())];
             window
                 .text_system()
                 .shape_line(self.hint.clone(), size, &runs, None)
@@ -80,8 +80,9 @@ impl LineElement {
         let text = window
             .text_system()
             .shape_line(shown.into(), size, &runs, None);
-        let caret = text.x_for_index(line.to_shown(line.caret()));
-        let scrolled = scrolled(self.input.read(cx).scrolled, caret, (text.width, width));
+        let caret = input.is_focused(window);
+        let caret = caret.then(|| text.x_for_index(line.to_shown(line.caret())));
+        let scrolled = scrolled(input.scrolled, caret, (text.width, width));
         Laid {
             text,
             hint,
@@ -101,8 +102,12 @@ fn run(style: &gpui::TextStyle, len: usize, color: Hsla) -> TextRun {
     }
 }
 
-/// How far left a line `long` wide is moved in `room`, from `now`, so that the caret shows and no room is wasted.
-fn scrolled(now: Pixels, caret: Pixels, (long, room): (Pixels, Pixels)) -> Pixels {
+/// How far left a line `long` wide is moved in `room`, from `now`, so that the caret shows and no room is wasted. Not at
+/// all without a caret: whoever reads the field reads it from its start.
+fn scrolled(now: Pixels, caret: Option<Pixels>, (long, room): (Pixels, Pixels)) -> Pixels {
+    let Some(caret) = caret else {
+        return px(0.0);
+    };
     let room = room - px(CARET);
     let seen = now.min(caret).max(caret - room);
     seen.min(long - room).max(px(0.0))
@@ -142,6 +147,7 @@ impl Element for LineElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Laid {
+        self.input.update(cx, |input, cx| input.seen(window, cx));
         self.lay_out(bounds.size.width, window, cx)
     }
 
@@ -239,7 +245,8 @@ mod tests {
     #[test]
     fn unit_a_long_line_moves_only_as_far_as_the_caret_needs() {
         let room = px(100.0 + CARET);
-        let to = |now: f32, caret: f32, long: f32| scrolled(px(now), px(caret), (px(long), room));
+        let to =
+            |now: f32, caret: f32, long: f32| scrolled(px(now), Some(px(caret)), (px(long), room));
         assert_eq!(to(0.0, 50.0, 80.0), px(0.0), "it fits");
         assert_eq!(to(0.0, 300.0, 300.0), px(200.0), "typing at the end");
         assert_eq!(to(200.0, 250.0, 300.0), px(200.0), "the caret is in sight");
@@ -249,5 +256,7 @@ mod tests {
             px(20.0),
             "shortened: no room is wasted"
         );
+        let left = scrolled(px(200.0), None, (px(300.0), room));
+        assert_eq!(left, px(0.0), "nobody types in it: its start");
     }
 }

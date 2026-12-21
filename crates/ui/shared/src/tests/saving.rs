@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.591424
-+ Revised: 	2026/12/20 11:59:39.499620
++ Revised: 	2026/12/20 17:14:08.519911
 */
 
 //! The ported cases of `tests/ui/test_ui_fixes.py` and `test_remembered_open_state.py` about fields that save
@@ -207,6 +207,33 @@ fn regression_the_old_value_put_back_during_a_save_is_saved_after_it(cx: &mut Te
     typed(&field, "old", cx);
     settle(&field, Outcome::Refused("failure.vault".into()), cx);
     assert_eq!((saves.borrow().len(), error(&field, cx)), (3, None));
+}
+
+/// A country that could not be stored stayed in its box, its flag beside another that had gone back.
+#[gpui::test]
+fn regression_a_picked_value_that_is_not_saved_goes_back_to_the_saved_one(cx: &mut TestAppContext) {
+    let (_, cx) = window(cx);
+    let (field, saves) = slow("Spain", cx);
+    let put_back = |cx: &mut VisualTestContext| {
+        field.update(cx, |field, cx| field.put_back("failure.vault".into(), cx));
+        field.read_with(cx, |field, cx| field.input().read(cx).text().to_owned())
+    };
+    typed(&field, "Portugal", cx);
+    assert_eq!(put_back(cx), "Spain");
+    assert!(error(&field, cx).is_some(), "and why stays");
+    typed(&field, "Portugal", cx);
+    assert_eq!(saves.borrow().len(), 2, "it can be picked again");
+    typed(&field, "France", cx);
+    assert_eq!(put_back(cx), "France", "picked since, and saved next");
+    assert_eq!(error(&field, cx), None);
+    settle(&field, Outcome::Saved, cx);
+    assert!(just_saved(&field, cx));
+    typed(&field, "Portugal", cx);
+    assert_eq!(put_back(cx), "France");
+    typed(&field, "France", cx);
+    assert_eq!(error(&field, cx), None, "picking the saved one mends it");
+    let expected = ["Portugal", "Portugal", "France", "Portugal"];
+    assert_eq!(*saves.borrow(), expected);
 }
 
 /// While the next value is being typed, the answer to the last says nothing about it, and nothing is saved yet.

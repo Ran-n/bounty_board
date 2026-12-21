@@ -542,6 +542,7 @@
     "pick_from_list": "一覧から選択",
     "pick_country": "国を選択",
     "search_country": "国または国番号を検索",
+    "no_country": "一致する国がありません。",
     "empty_field": "{field}が空です",
     "confirm_delete": "{name} を削除しますか?",
     "keep": "残す",
@@ -712,6 +713,28 @@
       "browser_default": "Windows の既定のブラウザー",
       "browser_missing": "選択したブラウザーはインストールされていません。リンクは Windows の既定のブラウザーで開きます。",
       "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。 通知をクリックすると常に Windows の既定のブラウザーで開きます。"
+    },
+    "about": {
+      "title": "このアプリについて",
+      "what": "ONE PIECE CARD GAMEの大会、店舗イベント、商品を見守り、新しい情報をお知らせします。",
+      "release": "バージョン {version} · {target} 向けリリース",
+      "from_source": "バージョン {version} · ソースからビルド",
+      "company": "制作: Breren",
+      "source": "ソースコード",
+      "releases": "リリース",
+      "changelog": "変更履歴",
+      "report": "問題を報告",
+      "independent": "独立したプロジェクトです。バンダイが制作または承認したものではありません。"
+    },
+    "credits": {
+      "title": "クレジット",
+      "back": "設定に戻る",
+      "intro": "Bounty Boardは、次の方々の成果を利用して作られています。クリックするとライセンスを読めます。",
+      "icons": "Material Icons（Google） · Apache License 2.0",
+      "flags": "国旗: flagcdn.com（パブリックドメイン）",
+      "places": "場所: © OpenStreetMap contributors, Open Database License",
+      "maps": "地図: {source}",
+      "libraries": "ライブラリ（{count}）"
     },
     "updates": {
       "title": "アップデート",

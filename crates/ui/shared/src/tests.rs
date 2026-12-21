@@ -1,17 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.159679
-+ Revised: 	2026/12/20 02:48:14.159679
++ Revised: 	2026/12/20 17:50:20.836431
 */
 
 //! What has no look: work off the UI thread, reading, settings, links, the clipboard and messages, in gpui's own
 //! test application. What is drawn and clicked is tested on the gallery (`tests/gallery`).
 
 mod background;
+mod cards;
 mod links;
 mod loading;
 mod messages;
 mod picking;
+mod pictures;
 mod saving;
 mod settings;
 mod source_rules;

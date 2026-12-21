@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/10/04 16:55:58.170707 )
-[//]: # (+ Revised: 	2026/11/14 17:33:22.313749 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/10/04 16:55:58.170707
++ Revised: 	2026/12/20 15:33:06.638122
+-->
 
 <div align="center">
 
@@ -95,6 +95,19 @@ Bounty Board runs on Windows 10 and 11. Download the installer from the [latest 
 
 > [!NOTE]
 > The app isn't signed, so the first time you run the installer (or the app from the zip) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the zip, unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
+
+<details>
+<summary>Check a download yourself</summary>
+
+From 1.0.0 on, each file also has a `.minisig`, a signature [minisign](https://jedisct1.github.io/minisign/) can check with Bounty Board's public key:
+
+```
+minisign -Vm <file> -P RWS1enIP2184n0rLkEJOBSY74S5tvHCcPZ09xYEZdjdKLojkAoG1XXhp
+```
+
+If a release ever says it was signed with the backup key, use this one instead: `RWTTfmYt5UkfvdRvJjOa6+JJGXPRdaFBcl1l0w/BtfDdXlv3BLaWSxLg`.
+
+</details>
 
 ## Get started
 

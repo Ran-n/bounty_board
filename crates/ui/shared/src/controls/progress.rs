@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:11.071247
-+ Revised: 	2026/12/20 02:48:11.071247
++ Revised: 	2026/12/20 15:29:47.409491
 */
 
 //! Work under way: how far it is, or only that it goes on.
@@ -72,5 +72,32 @@ impl RenderOnce for ProgressBar {
             .overflow_hidden()
             .bg(palette.surface_high)
             .child(bar)
+    }
+}
+
+/// How full something is, in a colour of its own: the players in, out of the places.
+#[derive(IntoElement)]
+pub struct Meter {
+    /// From 0 to 1.
+    pub filled: f32,
+    pub color: theme::Color,
+    pub width: f32,
+}
+
+impl RenderOnce for Meter {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        const TALL: f32 = 8.0;
+        let full = div()
+            .h_full()
+            .w(relative(self.filled.clamp(0.0, 1.0)))
+            .rounded(px(TALL / 2.0))
+            .bg(self.color);
+        div()
+            .w(px(self.width))
+            .max_w_full()
+            .h(px(TALL))
+            .rounded(px(TALL / 2.0))
+            .bg(theme::active(cx).outline)
+            .child(full)
     }
 }

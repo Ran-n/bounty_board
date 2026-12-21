@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 13:49:57.035785
-+ Revised: 	2026/12/20 13:58:33.963325
++ Revised: 	2026/12/20 15:29:49.551488
 */
 
 //! The app's window as Windows knows it, for what gpui doesn't tell.
 
 use bounty_board_entries::Area;
-use gpui::Window;
+use gpui::{App, Window};
 #[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{HWND, RECT},
@@ -48,6 +48,26 @@ pub fn app_area(window: &Window) -> Option<Area> {
     }
     let (width, height) = (place.right - place.left, place.bottom - place.top);
     Some(Area::new(place.left, place.top, width, height))
+}
+
+/// Where a window of gpui's own making is said to be, in the tests that have no real one.
+#[cfg(feature = "test-driver")]
+pub struct MadeUpPlace(pub Option<Area>);
+
+#[cfg(feature = "test-driver")]
+impl gpui::Global for MadeUpPlace {}
+
+/// [`app_area`] of the window `handle` names, for work that ended and has no window at hand.
+pub fn area_of(handle: gpui::AnyWindowHandle, cx: &mut App) -> Option<Area> {
+    #[cfg(feature = "test-driver")]
+    if let Some(made_up) = cx.try_global::<MadeUpPlace>() {
+        return made_up.0;
+    }
+    let asked = handle.update(cx, |_, window, _| app_area(window));
+    asked.unwrap_or_else(|error| {
+        tracing::warn!(target: "bounty_board::window", "the window can't say where it is: {error:#}");
+        None
+    })
 }
 
 /// Only Windows is asked where the window is.

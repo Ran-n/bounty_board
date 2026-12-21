@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.338447
-+ Revised: 	2026/12/20 14:21:01.187912
++ Revised: 	2026/12/20 17:50:17.114822
 */
 
 //! A one-line text being typed: what the keyboard, an input method, the clipboard and the pointer do to it. The
@@ -32,11 +32,21 @@ pub enum InputEvent {
     Left,
 }
 
+/// Whether a field takes the keyboard by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keyboard {
+    /// Only when it is given it.
+    Given,
+    /// The first time it is drawn, unless another field is being typed in then.
+    OnceSeen,
+}
+
 /// A field's text and where it is drawn. Its view holds it for as long as the field exists.
 pub struct TextInput {
     pub(super) id: SharedString,
     pub(super) line: LineEdit,
     pub(super) focus: FocusHandle,
+    keyboard: Keyboard,
     pub(super) availability: Availability,
     /// It had the keyboard when it was last drawn.
     focused: bool,
@@ -57,6 +67,13 @@ impl EventEmitter<InputEvent> for TextInput {}
 struct Editing(WeakEntity<TextInput>);
 
 impl Global for Editing {}
+
+/// Whether a field has the keyboard, as it was last drawn.
+fn is_typing(cx: &App) -> bool {
+    let editing = cx.try_global::<Editing>();
+    let field = editing.and_then(|editing| editing.0.upgrade());
+    field.is_some_and(|field| field.read(cx).focused)
+}
 
 /// Tell the field in use that it is left, so what was typed is saved: before its tab is hidden, or the window.
 pub fn finish_editing(cx: &mut App) {
@@ -84,6 +101,7 @@ impl TextInput {
             id: id.into(),
             line: LineEdit::new(text, Mask::Plain),
             focus: cx.focus_handle().tab_stop(true),
+            keyboard: Keyboard::Given,
             availability: Availability::Enabled,
             focused: false,
             caret_shows: true,
@@ -99,6 +117,14 @@ impl TextInput {
     #[must_use]
     pub fn masked(mut self) -> Self {
         self.line = LineEdit::new(self.line.text(), Mask::Bullets);
+        self
+    }
+
+    /// Take the keyboard the first time the field is drawn, so one made for a tab out of sight takes it from nobody; and
+    /// not while another field is being typed in.
+    #[must_use]
+    pub fn focused_once_seen(mut self) -> Self {
+        self.keyboard = Keyboard::OnceSeen;
         self
     }
 
@@ -179,6 +205,15 @@ impl TextInput {
                 }
             }
         }));
+    }
+
+    /// As it is about to be drawn, so this very frame takes letters: see [`Self::focused_once_seen`].
+    pub(super) fn seen(&mut self, window: &mut Window, cx: &App) {
+        if std::mem::replace(&mut self.keyboard, Keyboard::Given) == Keyboard::OnceSeen
+            && !is_typing(cx)
+        {
+            window.focus(&self.focus);
+        }
     }
 
     /// As it is drawn: whether the keyboard came or went. gpui's own focus events never reach a window that isn't

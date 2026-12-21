@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.499734
-+ Revised: 	2026/12/20 13:05:19.083104
++ Revised: 	2026/12/20 17:14:08.486689
 */
 
 //! A field that saves what is typed when it is left or Enter is pressed. A value that is refused is kept on screen
@@ -226,6 +226,17 @@ impl SavingField {
             self.commit(cx);
         } else {
             self.filled = None; // typed over before its turn
+        }
+    }
+
+    /// [`settle`](Self::settle) for a field that is picked and never typed, whose value was not saved: it shows what is
+    /// saved again, and why. What was picked since is saved next, as ever.
+    pub fn put_back(&mut self, why: Wording, cx: &mut Context<Self>) {
+        self.settle(Outcome::Refused(why), cx);
+        if self.error().is_some() {
+            let saved = self.saved.clone();
+            self.input
+                .update(cx, |input, cx| input.set_text(&saved, cx));
         }
     }
 

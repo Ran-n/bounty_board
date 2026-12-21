@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.906080
-+ Revised: 	2026/12/16 03:56:13.246750
++ Revised: 	2026/12/20 15:29:45.123245
 */
 
 //! A player's TCG+ session: renewed once when TCG+ turns it down, forgotten when it can't be, read from the vault
@@ -165,7 +165,8 @@ fn test_tokens_never_reach_the_log() {
 #[test]
 fn test_entered_waits_for_the_lock_the_other_readers_take() {
     let w = Wired::signed_in();
-    let held = w.entries.state();
+    // the entries' own lock; `state` is the sessions', which no drawing may wait for
+    let held = w.entries.known_entries();
     let (entries, ran) = (Arc::clone(&w.entries), w.ran);
     let (done, seen) = (Arc::new(Mutex::new(false)), Arc::new(Mutex::new(false)));
     let flag = Arc::clone(&done);

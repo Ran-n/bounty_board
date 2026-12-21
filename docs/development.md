@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/20 14:36:28.214347
++ Revised: 	2026/12/20 23:24:05.285760
 -->
 
 # Development
@@ -34,6 +34,8 @@ uv run python scripts/rust_port.py tests    # Python tests with no Rust counterp
 uv run python scripts/rust_port.py tests --path tests/adapters/tcg_plus   # only those under a folder or glob
 uv run python scripts/rust_port_map_check.py  # docs/rust-port-map.md still places every Python file (--write: totals)
 uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md from the user guide
+uv run python scripts/rust_credits.py       # after a change of dependencies: the Credits page's list (needs cargo-about);
+                                            # then rewrite and look at the settings_credits_* baselines
 ```
 
 - **Crates** live in `crates/<app|model|platform|ui|tools>/<name>`, named `bounty-board`, `bounty-board-<name>`
@@ -147,11 +149,18 @@ Every answer is checked: a command the window refuses fails the test, and so doe
 profile folder.
 
 **In the whole app**, start it with `on_tab("products")` (`crates/app/bounty-board/tests/desktop.rs`) in the tab's folder,
-`tests/desktop/products/`. The clock stands at 2026-10-04 10:00 UTC; there are four tournaments, four store events, three
-products, two players (Ana is signed in to TCG+) and six alerts. What is asked of the world outside is in
-`outside.jsonl`: `bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
-`app().environment(TWISTS_ENV, "new-version")`. A new kind of world is a new `Twist`, and new data goes in
-`src/demo/data.rs`: every name invented, every address `.test`.
+`tests/desktop/products/`, and take its looks with `assert_every_look` (`assert_every_look_at` for a part of a page that
+has to be scrolled into sight again after each change of look). The clock stands at 2026-10-04 10:00 UTC; there are four
+event pages on the official list (and one taken off it), four tournaments, four store events, three products, two players
+(Ana is signed in to TCG+ and has a rule of automatic entries) and seven alerts, which a channel that is always on writes
+down (port `sent`), as the Python app's desktop world does. `App::errors()` is the log of warnings and errors, empty when
+nothing went wrong. The Settings tab shows the data folder as
+`D:\Bounty Board demo` (`demo::SHOWN_FOLDER`). What is asked of the world outside is in `outside.jsonl`:
+`bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
+`app().environment(TWISTS_ENV, "new-version")` (`unlicensed`, `new-version`, `slow-vault`: a save to the credential store
+takes two seconds). A new kind of world is a new `Twist`, and new data goes in `src/demo/data.rs`: every name invented,
+every address `.test`. The tabs not built yet (Tournaments, Stores, Map, Alerts) still hold the window's empty place; the
+others are wired to the use cases in `src/window.rs`.
 
 ## Backlog
 

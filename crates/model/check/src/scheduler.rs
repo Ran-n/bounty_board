@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.825110
-+ Revised: 	2026/12/20 11:52:10.850020
++ Revised: 	2026/12/20 14:46:01.735130
 */
 
 //! Background worker: checks the site every N hours (sooner after a failure, and at start-up when an upgrade left
@@ -238,7 +238,10 @@ where
 
     /// Reads the product list now, without the rest of a check.
     pub fn trigger_products_check(&self) {
-        self.state().forced.products = true;
+        let mut state = self.state();
+        state.forced.products = true;
+        state.checking.products = true; // shown at once, not when the worker wakes
+        drop(state);
         self.wake.set();
     }
 

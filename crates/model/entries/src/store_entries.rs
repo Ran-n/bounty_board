@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.541977
-+ Revised: 	2026/12/16 03:56:12.897623
++ Revised: 	2026/12/20 17:14:07.986273
 */
 
 //! Use case: enter store events on Bandai TCG+, each saved player with their own TCG+ account (the Python
@@ -37,6 +37,8 @@
 mod clash;
 mod session;
 
+use session::Session;
+
 use crate::TARGET;
 use crate::conditions::{EntryConditions, TcgPlusAccount, entry_blocker};
 use crate::errors::EntryError;
@@ -69,15 +71,15 @@ pub enum Entering {
     Asks(Questionnaire),
 }
 
-/// What the entries keep in memory, under one lock.
+/// What the sessions keep in memory, under one lock.
 #[derive(Debug, Default)]
 pub(crate) struct State {
     /// Signed-in players; read from the vault on first use.
     pub(crate) accounts: Option<BTreeMap<i64, TcgPlusAccount>>,
-    /// Per player, the events entered; missing until read from TCG+.
-    pub(crate) entered: BTreeMap<i64, BTreeSet<i64>>,
     /// Per player, held while their TCG+ session is renewed.
     pub(crate) renewing: BTreeMap<i64, Arc<Mutex<()>>>,
+    /// How often each player was signed out.
+    sign_outs: BTreeMap<i64, u64>,
 }
 
 /// The players' TCG+ sessions and entries.
@@ -86,6 +88,9 @@ pub struct StoreEntries<F> {
     pub(crate) uow: F,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) state: Mutex<State>,
+    /// Per player, the events entered; missing until read from TCG+. Under a lock of its own, held for an instant:
+    /// the window reads it as it draws, and `state` is held while the vault is read.
+    entered: Mutex<BTreeMap<i64, BTreeSet<i64>>>,
 }
 
 pub(crate) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -103,6 +108,7 @@ where
             uow,
             clock,
             state: Mutex::default(),
+            entered: Mutex::default(),
         }
     }
 
@@ -140,16 +146,21 @@ where
     }
 
     /// Uses a session token copied from the TCG+ site: signed out when TCG+ doesn't accept it,
-    /// [`EntryError::AccountTaken`] when another player uses it.
+    /// [`EntryError::AccountTaken`] when another player uses it, [`EntryError::SignedOutMeanwhile`] when the player was
+    /// signed out (or deleted) before TCG+ answered.
     pub fn sign_in_with_token(
         &self,
         player_id: i64,
         token: &str,
     ) -> Result<TcgPlusAccount, EntryError> {
+        self.sign_in(self.session(player_id), token)
+    }
+
+    fn sign_in(&self, session: Session, token: &str) -> Result<TcgPlusAccount, EntryError> {
         let token = bounty_board_core::text::strip(token);
         let account = self.ports.api.account(token)?;
-        self.keep(player_id, token, &account)?;
-        self.refresh_player(player_id);
+        self.keep(session, token, &account)?;
+        self.refresh_player(session.player_id);
         Ok(account)
     }
 
@@ -160,11 +171,12 @@ where
         player_id: i64,
         over: Option<Area>,
     ) -> Result<Option<TcgPlusAccount>, EntryError> {
+        let session = self.session(player_id);
         let Some(token) = self.ports.window.capture(over)? else {
             tracing::info!(target: TARGET, "player {player_id} not signed in: the sign-in window was closed");
             return Ok(None);
         };
-        self.sign_in_with_token(player_id, &token).map(Some)
+        self.sign_in(session, &token).map(Some)
     }
 
     /// Closes the sign-in window if one is open (`sign_in_with_window` then returns `None`).
@@ -172,7 +184,8 @@ where
         self.ports.window.close();
     }
 
-    /// Forgets the player's session (also when the player is deleted). Safe when not signed in.
+    /// Forgets the player's session (also when the player is deleted), and whatever a call under way would bring of
+    /// it: a sign-in TCG+ hasn't answered yet is not kept. Safe when not signed in.
     pub fn sign_out(&self, player_id: i64) -> Result<(), EntryError> {
         self.forget(player_id)?;
         tracing::info!(target: TARGET, "player {player_id} signed out of TCG+");
@@ -183,16 +196,14 @@ where
 
     /// Whether the player has entered the event; `None` when not known (signed out, not read yet).
     pub fn entered(&self, player_id: i64, event_id: i64) -> Option<bool> {
-        self.state()
-            .entered
+        self.known_entries()
             .get(&player_id)
             .map(|events| events.contains(&event_id))
     }
 
     /// Whether any signed-in player is entered in the event; entries not read yet count as not entered.
     pub fn entered_by_anyone(&self, event_id: i64) -> bool {
-        self.state()
-            .entered
+        self.known_entries()
             .values()
             .any(|events| events.contains(&event_id))
     }
@@ -207,7 +218,7 @@ where
                 return false;
             }
         };
-        let before = self.state().entered.clone();
+        let before = self.known_entries().clone();
         // one player after another on purpose: TCG+'s firewall answers bursts of calls with a 403 that locks every
         // player out for a while, and it is one quick call per player (side by side with the other lookups anyway)
         for player_id in players {
@@ -216,7 +227,7 @@ where
             }
             self.refresh_player(player_id);
         }
-        self.state().entered != before
+        *self.known_entries() != before
     }
 
     /// A click on the player's chip: enters the player, or, when the event asks a questionnaire first, hands its
@@ -288,13 +299,14 @@ where
 
     /// Withdraws the player from the event.
     pub fn cancel(&self, player_id: i64, event_id: i64) -> Result<EntryResult, EntryError> {
+        let session = self.session(player_id);
         let result = self.call(player_id, |token| self.ports.api.cancel(token, event_id))?;
         tracing::info!(target: TARGET, "player {player_id}, TCG+ event {event_id}: {} {}", result.outcome, result.detail);
         if matches!(
             result.outcome,
             EntryOutcome::Cancelled | EntryOutcome::NotEntered
         ) {
-            self.mark(player_id, event_id, Mark::Out);
+            self.mark(session, event_id, Mark::Out);
         }
         Ok(result)
     }
@@ -313,6 +325,7 @@ where
         url: &str,
         over: Option<Area>,
     ) -> Result<EntryResult, EntryError> {
+        let session = self.session(player_id);
         let token = self.ports.vault.get(&tcg_plus_token(player_id))?;
         if token.is_empty() {
             return Err(EntryError::signed_out(format!(
@@ -321,7 +334,7 @@ where
         }
         let held = self.ports.window.visit(&token, url, over)?;
         if let Some(held) = held.filter(|held| !held.is_empty() && *held != token) {
-            self.ports.vault.set(&tcg_plus_token(player_id), &held)?;
+            self.put_token(session, &held)?;
             tracing::info!(target: TARGET, "player {player_id}'s TCG+ session was renewed in the TCG+ window");
         }
         let entered = self.call(player_id, |token| self.ports.api.entered(token))?;
@@ -330,7 +343,7 @@ where
         } else {
             EntryOutcome::Cancelled
         };
-        self.state().entered.insert(player_id, entered);
+        self.learn(session, entered);
         tracing::info!(target: TARGET, "player {player_id}, TCG+ event {event_id}, after the TCG+ window: {outcome}");
         Ok(EntryResult::new(outcome))
     }
@@ -341,12 +354,23 @@ where
         locked(&self.state)
     }
 
+    /// Where the player's session stands now, for what a call that begins now brings.
+    fn session(&self, player_id: i64) -> Session {
+        self.state().session(player_id)
+    }
+
+    /// The entries as last read from TCG+, by player.
+    pub(crate) fn known_entries(&self) -> MutexGuard<'_, BTreeMap<i64, BTreeSet<i64>>> {
+        locked(&self.entered)
+    }
+
     /// Before entering: why not (already entered, or the event's conditions), else what the event asks.
     fn prepare(&self, player_id: i64, event_id: i64) -> Result<Entering, EntryError> {
         if self.entered(player_id, event_id).is_none() {
+            let session = self.session(player_id);
             let entered = self.call(player_id, |token| self.ports.api.entered(token))?;
             let already = entered.contains(&event_id);
-            self.state().entered.insert(player_id, entered);
+            self.learn(session, entered);
             if already {
                 tracing::info!(target: TARGET, "player {player_id} is already entered in TCG+ event {event_id}; not entered again");
                 return Ok(Entering::Done(EntryResult::new(
@@ -371,6 +395,7 @@ where
         event_id: i64,
         answers: &[Answer],
     ) -> Result<EntryResult, EntryError> {
+        let session = self.session(player_id);
         let result = self.call(player_id, |token| {
             self.ports.api.register(token, event_id, answers)
         })?;
@@ -382,7 +407,7 @@ where
             result.detail
         );
         if result.outcome.entered() {
-            self.mark(player_id, event_id, Mark::In);
+            self.mark(session, event_id, Mark::In);
         }
         if result.outcome == EntryOutcome::TimeClash {
             return self.clash(player_id, event_id);

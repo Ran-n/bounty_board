@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.060783
-+ Revised: 	2026/12/20 11:52:10.208345
++ Revised: 	2026/12/20 22:50:24.148761
 */
 
 //! Bounty Board's composition root: the command line, the data folder, the logs, the one running copy, the
@@ -20,3 +20,4 @@ pub mod run_header;
 pub mod running_mark;
 pub mod shutdown;
 pub mod start;
+pub mod window;

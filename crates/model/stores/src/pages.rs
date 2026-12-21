@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:04.884937
-+ Revised: 	2026/12/15 15:07:04.884937
++ Revised: 	2026/12/20 16:32:05.766589
 */
 
 //! Use case: the full TCG+ page of a store event, read when the user opens it.
@@ -107,6 +107,14 @@ impl StoreEventPages {
     /// How many reads are under way.
     pub fn reads_under_way(&self) -> usize {
         self.lock().in_flight.len()
+    }
+
+    /// How many callers are in the read of the event under way, the one leading it included.
+    #[cfg(test)]
+    pub(crate) fn callers_of(&self, event_id: i64) -> usize {
+        let state = self.lock();
+        let flight = state.in_flight.get(&event_id);
+        flight.map_or(0, |flight| Arc::strong_count(flight) - 1)
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

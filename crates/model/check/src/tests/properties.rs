@@ -1,18 +1,22 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.966537
-+ Revised: 	2026/12/19 23:21:46.048209
++ Revised: 	2026/12/20 16:31:46.704508
 */
 
 //! What holds whatever the data: filtering and grouping lose and invent nothing, regions and types come once each,
-//! the header shows exactly the problems still there, and the diagnostics' settings never carry a masked value.
+//! the header shows exactly the problems still there, the diagnostics' settings never carry a masked value, rows of cards
+//! hold every card once in its order, and going round pictures always comes back.
 
 use super::world::World;
 use crate::board::RegionalView;
 use crate::board_filters::{RegionalFilter, filter_regionals, group_by_month, group_by_place};
+use crate::card_rows::{CardRow, card_rows};
 use crate::diagnostics::masked_settings;
+use crate::product_card::{picked_at, turned};
 use crate::scheduler::{State, Trouble};
 use bounty_board_core::dates::DateRange;
+use bounty_board_core::enlarged::Turn;
 use bounty_board_core::events::Regional;
 use bounty_board_core::geo::Coordinates;
 use bounty_board_core::testing::{regional, start};
@@ -236,4 +240,49 @@ fn unit_regions_and_types_come_known_first_and_once_each() {
         w.board.tournament_types(&views),
         ["Regional", "Treasure Cup", "Aaa", "Zzz"]
     );
+}
+
+proptest! {
+    /// Each title counts the cards under it, in rows as long as there is room for, the last of a group excepted.
+    #[test]
+    fn property_rows_of_cards_hold_every_card_once_in_its_order(
+        sizes in proptest::collection::vec(0_usize..9, 0..5),
+        columns in 1_usize..5,
+    ) {
+        let groups: Vec<(usize, Vec<(usize, usize)>)> = sizes
+            .iter()
+            .enumerate()
+            .map(|(group, size)| (group, (0..*size).map(|card| (group, card)).collect()))
+            .collect();
+        let expected: Vec<_> = groups.iter().flat_map(|(_, cards)| cards.clone()).collect();
+        let rows = card_rows(groups, columns);
+        let mut shown = Vec::new();
+        for (at, row) in rows.iter().enumerate() {
+            match row {
+                CardRow::Title(group, count) => prop_assert_eq!(*count, sizes[*group]),
+                CardRow::Cards(cards) => {
+                    let goes_on = matches!(rows.get(at + 1), Some(CardRow::Cards(_)));
+                    prop_assert!(!cards.is_empty() && cards.len() <= columns);
+                    prop_assert!(!goes_on || cards.len() == columns);
+                    shown.extend(cards.iter().copied());
+                }
+            }
+        }
+        prop_assert_eq!(shown, expected);
+    }
+
+    /// One on and one back is where it was, and as many steps as there are pictures go all the way round.
+    #[test]
+    fn property_going_round_pictures_comes_back(count in 2_usize..8, start in 0_usize..8) {
+        let pictures: Vec<String> = (0..count).map(|at| format!("https://img.test/{at}")).collect();
+        let first = pictures[start % count].clone();
+        let next = turned(&pictures, &first, Turn::Next).expect("another picture");
+        prop_assert_ne!(&next, &first);
+        prop_assert_eq!(turned(&pictures, &next, Turn::Previous), Some(first.clone()));
+        let mut shown = first.clone();
+        for _ in 0..count {
+            shown = turned(&pictures, &shown, Turn::Next).expect("another picture");
+        }
+        prop_assert_eq!(picked_at(&pictures, &shown), start % count);
+    }
 }

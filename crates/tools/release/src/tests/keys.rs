@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:56.018972
-+ Revised: 	2026/12/16 00:14:08.826429
++ Revised: 	2026/12/20 15:33:07.360755
 */
 
 //! The release keys: made only where no file is, read without the white space around them, from a file, a pipe
@@ -139,10 +139,17 @@ fn unit_the_built_in_keys_are_printed_or_their_absence_named() {
         Ok(minisign::public_key(&public_hex).unwrap())
     );
     assert!(keys_in(&["not a key"]).is_err());
-    // No release key is made yet (docs/rust-rewrite.md, "Keys"): `keys` says so rather than printing nothing.
-    match keys() {
-        Err(why) => assert!(RELEASE_KEYS.is_empty() && why.contains("keygen"), "{why}"),
-        Ok(shown) => assert_eq!(shown.lines().count(), RELEASE_KEYS.len()),
+    assert!(keys_in(&[]).is_err_and(|why| why.contains("keygen")));
+    assert_eq!(RELEASE_KEYS.len(), 2, "the signing key and its backup");
+    assert_eq!(keys().unwrap().lines().count(), RELEASE_KEYS.len());
+}
+
+/// Whoever checks a download by hand takes the key from the README: it must be the one the app trusts.
+#[test]
+fn contract_the_readme_publishes_the_built_in_keys() {
+    let readme = include_str!("../../../../../README.md");
+    for key in keys().unwrap().lines() {
+        assert!(readme.contains(key), "{key} is not in the README");
     }
 }
 

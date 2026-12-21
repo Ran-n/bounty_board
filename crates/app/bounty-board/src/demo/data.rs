@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.088684
-+ Revised: 	2026/12/20 11:52:09.989764
++ Revised: 	2026/12/20 22:50:24.581072
 */
 
 //! What the made-up world holds. Every name, address and number is invented, and every web address is `.test`.
@@ -9,11 +9,11 @@
 use super::DemoError;
 use crate::composition::{Services, Uow};
 use bounty_board_core::{
-    events::Regional,
+    events::{EventPage, Regional},
     store::StoreError,
-    testing::{REG_URL, page, regional, start},
+    testing::{REG_URL, regional, start},
 };
-use bounty_board_entries::{TcgPlusAccount, testing::FakeTcgPlusApi};
+use bounty_board_entries::{AutoEntryRule, TcgPlusAccount, testing::FakeTcgPlusApi};
 use bounty_board_events::testing::FakeEventSource;
 use bounty_board_players::{Going, PlayerError, SavedPlayers};
 use bounty_board_products::{
@@ -72,12 +72,46 @@ fn tournaments() -> Vec<Regional> {
     ]
 }
 
+/// An event page of the official list.
+fn event_page(url: &str, title: &str, (kind, period): (&str, &str)) -> EventPage {
+    EventPage {
+        url: url.to_owned(),
+        title: title.to_owned(),
+        kind: kind.to_owned(),
+        period: period.to_owned(),
+    }
+}
+
+/// What the official list holds at the first check: the tournaments' page, and one event of each group.
+fn event_pages() -> Vec<EventPage> {
+    vec![
+        event_page(
+            REG_URL,
+            "Regionals Season 2",
+            ("Tournament", "Sep – Nov, 2026"),
+        ),
+        event_page(
+            FEST_URL,
+            "Fest London",
+            ("Convention Event", "January 2027"),
+        ),
+        event_page(
+            "https://example.test/events/store-4.html",
+            "Store Tournament Vol. 4",
+            ("Tournament, Official Shop Only", "October 1 – 31, 2026"),
+        ),
+        event_page(
+            "https://example.test/events/cup-august.html",
+            "Treasure Cup August 2026",
+            ("Tournament", "August 2026"),
+        ),
+    ]
+}
+
 pub fn site() -> FakeEventSource {
     let site = FakeEventSource::default();
     site.set(|answers| {
-        let mut fest = page(FEST_URL);
-        "Fest London".clone_into(&mut fest.title);
-        answers.pages = Some(Ok(vec![page(REG_URL), fest]));
+        answers.pages = Some(Ok(event_pages()));
         let found = Ok(tournaments());
         answers.regionals.insert(REG_URL.to_owned(), found);
     });
@@ -98,7 +132,7 @@ fn listed_products() -> Vec<Product> {
     let sleeves = Product {
         link: "https://example.test/products/sleeves.html".to_owned(),
         title: "OFFICIAL CARD SLEEVE 15".to_owned(),
-        category: "supplies".to_owned(),
+        category: "others".to_owned(),
         release_date: Some(date(2026, 9, 12)),
         price: "USD $8.99".to_owned(),
         image: "https://example.test/img/sleeves.webp".to_owned(),
@@ -218,13 +252,22 @@ pub fn places() -> FakeGeocoder {
     places
 }
 
-/// What the second check finds: a tournament and a store event more, one of each moved, and a cheaper product.
+/// What the second check finds: a tournament, a store event and an event page more, one of each moved, an event page
+/// gone, and a cheaper product.
 pub fn list_more(site: &FakeEventSource, stores: &FakeStoreSource, shop: &FakeProductSource) {
     let mut found = tournaments();
     "November 14-15, 2026".clone_into(&mut found[1].date_text);
     let late = ("December 5, 2026", "Madrid, Spain");
     found.push(tournament("Madrid Winter Cup", "Europe", late));
+    let mut pages = event_pages();
+    pages.pop(); // the August cup is taken off the list
+    pages.push(event_page(
+        "https://example.test/events/cup-december.html",
+        "Treasure Cup December 2026",
+        ("Tournament", "December 2026 onwards"),
+    ));
     site.set(|answers| {
+        answers.pages = Some(Ok(pages));
         answers.regionals.insert(REG_URL.to_owned(), Ok(found));
     });
     let mut events = listed_events();
@@ -307,7 +350,8 @@ pub fn add_players(players: &SavedPlayers<Uow>) -> Result<(), PlayerError> {
     Ok(())
 }
 
-/// Both players go to the first tournament.
+/// Both players go to the first tournament, and Ana is entered by herself in her favourite stores' pre-releases on
+/// Saturdays (none is listed, so nothing is entered yet).
 pub fn add_plans(services: &Services) -> Result<(), DemoError> {
     let first = services.board.regionals()?.into_iter().next();
     let first = first.ok_or_else(|| StoreError::Failed("no tournament was stored".to_owned()))?;
@@ -316,5 +360,13 @@ pub fn add_plans(services: &Services) -> Result<(), DemoError> {
         let going = services.players.set_going(first.id, player, Going::Yes);
         going?;
     }
+    let ana = players.first().and_then(|player| player.id).unwrap_or(1);
+    let added = services.auto_entry_rules.add(ana)?;
+    let rule = AutoEntryRule {
+        weekdays: [5].into(),
+        kinds: ["Pre-release".to_owned()].into(),
+        ..added
+    };
+    services.auto_entry_rules.save(&rule)?;
     Ok(())
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.591353
-+ Revised: 	2026/12/20 13:05:19.182252
++ Revised: 	2026/12/20 22:50:23.637720
 */
 
 //! Pictures: shown small with what they are said, and enlarged in place, never in a dialog ([`stage`]).
@@ -21,13 +21,16 @@ use crate::{
 };
 use bounty_board_core::pictures::ImageSource;
 use gpui::{
-    AnyElement, App, InteractiveElement, IntoElement, Length, ObjectFit, ParentElement, RenderOnce,
-    Resource, SharedString, StatefulInteractiveElement, Styled, StyledImage, Window, div, img,
-    prelude::FluentBuilder, px,
+    AnyElement, App, Image, ImageFormat, ImgResourceLoader, InteractiveElement, IntoElement,
+    Length, ObjectFit, ParentElement, RenderImage, RenderOnce, Resource, SharedString,
+    StatefulInteractiveElement, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px,
 };
+use std::sync::{Arc, OnceLock};
 
 /// The mark in the place of a picture that isn't there.
 const MARK: f32 = 28.0;
+/// The shape of the place kept for a [`tall`](Picture::tall) picture until its own is known, width to height.
+const UNREAD_SHAPE: f32 = 4.0 / 3.0;
 
 /// A picture: its saved copy, or what is at its address until there is one, read by whom [`read_with`] was given.
 /// Until it is read a quiet mark holds its place, and
@@ -39,6 +42,8 @@ pub struct Picture {
     label: SharedString,
     width: Length,
     height: Length,
+    /// As tall as this, and as wide as its own shape makes it.
+    tall: Option<f32>,
     fit: ObjectFit,
     hinted: bool,
 }
@@ -56,6 +61,7 @@ impl Picture {
             label: label.into(),
             width: gpui::relative(1.0).into(),
             height: gpui::relative(1.0).into(),
+            tall: None,
             fit: ObjectFit::Contain,
             hinted: true,
         }
@@ -65,6 +71,14 @@ impl Picture {
     #[must_use]
     pub fn size(mut self, width: impl Into<Length>, height: impl Into<Length>) -> Self {
         (self.width, self.height) = (width.into(), height.into());
+        self
+    }
+
+    /// `height` tall and as wide as its own shape makes it, so pictures side by side are equally tall with nothing
+    /// between them; no wider than the room there is. One not read keeps a place of [`UNREAD_SHAPE`].
+    #[must_use]
+    pub fn tall(mut self, height: f32) -> Self {
+        self.tall = Some(height);
         self
     }
 
@@ -84,12 +98,27 @@ impl Picture {
     }
 }
 
-fn drawn_from(source: &ImageSource) -> gpui::ImageSource {
-    let resource: Resource = match source {
+fn resource(source: &ImageSource) -> Resource {
+    match source {
         ImageSource::File(path) => Resource::Path(path.as_path().into()),
         ImageSource::Url(url) => Resource::Uri(url.clone().into()),
-    };
-    gpui::ImageSource::Resource(resource)
+    }
+}
+
+/// A read picture's width to its height; `None` until it is read, or when it can't be. The view is drawn again once it
+/// is known.
+fn shape(source: &ImageSource, window: &mut Window, cx: &mut App) -> Option<f32> {
+    // a failure is logged where it is read, and the mark drawn says so
+    let picture = window.use_asset::<ImgResourceLoader>(&resource(source), cx)?;
+    let size = picture.ok()?.size(0);
+    (size.width.0 > 0 && size.height.0 > 0).then(|| size.width.0 as f32 / size.height.0 as f32)
+}
+
+/// Whether gpui has read the picture, or failed to. The view is drawn again once it has, as `img` itself asks for it.
+#[cfg(feature = "test-driver")]
+pub(crate) fn is_read(source: &ImageSource, window: &mut Window, cx: &mut App) -> bool {
+    let read = window.use_asset::<ImgResourceLoader>(&resource(source), cx);
+    read.is_some()
 }
 
 /// What stands where a picture should: `mark` in the middle of its place.
@@ -103,10 +132,17 @@ fn stand_in(mark: Icon, cx: &App) -> impl Fn() -> AnyElement + use<> {
 }
 
 impl RenderOnce for Picture {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let label = self.label;
-        note_picture(&self.id, (&self.source, &label), cx);
-        let picture = img(drawn_from(&self.source))
+        let (width, height) = match self.tall {
+            Some(tall) => {
+                let shape = shape(&self.source, window, cx).unwrap_or(UNREAD_SHAPE);
+                (px(tall * shape).into(), px(tall).into())
+            }
+            None => (self.width, self.height),
+        };
+        note_picture(&self.id, (&self.source, &label), (window, cx));
+        let picture = img(gpui::ImageSource::Resource(resource(&self.source)))
             .id(self.id.clone())
             // Out of the flow, or its own shape would decide its height and the place cut it.
             .absolute()
@@ -121,8 +157,9 @@ impl RenderOnce for Picture {
             .id(crate::controls::part(&self.id, "place"))
             .relative()
             .flex_none()
-            .w(self.width)
-            .h(self.height)
+            .w(width)
+            .max_w_full()
+            .h(height)
             .rounded(px(ROUND))
             .overflow_hidden()
             .child(picture)
@@ -131,4 +168,61 @@ impl RenderOnce for Picture {
             })
             .located(self.id)
     }
+}
+
+/// A picture the app carries in itself (its icon, Breren's logo): decoded on the UI thread the first time it is drawn, so
+/// it is there in the first frame and in every capture, with words for what it shows like a [`Picture`]. The bytes, and
+/// the picture once it was decoded (`None`: it can't be, logged).
+pub struct BuiltIn {
+    format: ImageFormat,
+    bytes: &'static [u8],
+    decoded: OnceLock<Option<Arc<RenderImage>>>,
+}
+
+impl BuiltIn {
+    pub const fn new(format: ImageFormat, bytes: &'static [u8]) -> Self {
+        Self {
+            format,
+            bytes,
+            decoded: OnceLock::new(),
+        }
+    }
+
+    fn decoded(&self, cx: &App) -> Option<Arc<RenderImage>> {
+        let decode = || {
+            let image = Image::from_bytes(self.format, self.bytes.to_vec());
+            let decoded = image.to_image_data(cx.svg_renderer());
+            decoded
+                .inspect_err(|error| {
+                    tracing::error!(target: "bounty_board::window", "a picture built into the app can't be read: {error:#}");
+                })
+                .ok()
+        };
+        self.decoded.get_or_init(decode).clone()
+    }
+}
+
+/// `picture` in a square `size` pixels wide, `label` its hint; the mark of a missing picture if it can't be read.
+pub fn built_in(
+    id: impl Into<SharedString>,
+    (picture, label): (&'static BuiltIn, impl Into<SharedString>),
+    size: f32,
+    cx: &App,
+) -> AnyElement {
+    let id = id.into();
+    let shown = match picture.decoded(cx) {
+        Some(decoded) => img(decoded)
+            .size_full()
+            .object_fit(ObjectFit::Contain)
+            .into_any_element(),
+        None => stand_in(Icon::BrokenImageOutlined, cx)(),
+    };
+    div()
+        .id(crate::controls::part(&id, "place"))
+        .flex_none()
+        .size(px(size))
+        .child(shown)
+        .tooltip(crate::controls::tip(label))
+        .located(id)
+        .into_any_element()
 }

@@ -1,17 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.331937
-+ Revised: 	2026/12/15 10:34:28.526414
++ Revised: 	2026/12/21 00:28:46.213016
 */
 
 //! Ported from `tests/bootstrap/test_logging_setup.py` where the case is the same in Rust; the cases about
 //! Python's root logger, Flet's loggers and `warnings` have no Rust counterpart. The level asked by
 //! `LOG_LEVEL` reaching the files, and the warning for one that names no level, are checked on the real
-//! executable (`tests/lifecycle.rs`), since the subscriber is process-wide.
+//! executable (`tests/lifecycle.rs`), since the subscriber is process-wide. The Detailed log switch is tried on a
+//! [`LevelSwitch`] of a subscriber of the test's own, as the app's is made, with `LOG_LEVEL` given rather than set.
 
 use super::{
-    Asked, ERRORS_LOG, MAIN_LOG, PythonLog, RotatingFile, asked_level, filter, line::Home,
+    Asked, ERRORS_LOG, LevelSwitch, MAIN_LOG, PythonLog, RotatingFile, asked_level, filter,
+    line::Home, subscriber,
 };
+use bounty_board_settings::Settings;
 use std::path::{Path, PathBuf};
 use tracing_subscriber::layer::SubscriberExt;
 
@@ -169,4 +172,85 @@ fn test_the_main_log_rotates_and_keeps_a_few_old_files() {
         );
     }
     assert!(read(folder.path(), MAIN_LOG).contains("line 059"));
+}
+
+/// Run `switching` on the app's subscriber at `level`, as the start leaves it, writing to a scratch folder.
+fn switched(level: &'static str, switching: impl FnOnce(&mut LevelSwitch)) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    let log = PythonLog::open(folder.path(), None).expect("the log files open");
+    let (subscriber, changes) = subscriber(level, log);
+    let mut switch = LevelSwitch {
+        changes: Some(changes),
+        level,
+    };
+    tracing::subscriber::with_default(subscriber, || switching(&mut switch));
+    folder
+}
+
+/// The settings with the Detailed log switch on.
+fn detailed() -> Settings {
+    Settings {
+        debug_log: true,
+        ..Settings::default()
+    }
+}
+
+#[test]
+fn test_apply_level_switches_to_debug_and_back() {
+    let folder = switched("info", |switch| {
+        switch.apply(&detailed(), &Asked::Nothing);
+        assert_eq!(switch.level(), "debug");
+        tracing::debug!(target: "bounty_board::x", "deep detail");
+        switch.apply(&Settings::default(), &Asked::Nothing);
+        assert_eq!(switch.level(), "info");
+        tracing::debug!(target: "bounty_board::x", "detail once off");
+    });
+    let text = read(folder.path(), MAIN_LOG);
+    let at = |line: &str| {
+        text.find(line)
+            .unwrap_or_else(|| panic!("no {line:?}: {text}"))
+    };
+    assert!(at("detailed log on") < at("deep detail"), "{text}");
+    assert!(at("deep detail") < at("detailed log off"), "{text}");
+    assert!(!text.contains("detail once off"), "{text}");
+}
+
+#[test]
+fn test_apply_level_logs_nothing_when_unchanged() {
+    let folder = switched("info", |switch| {
+        switch.apply(&Settings::default(), &Asked::Nothing);
+        assert_eq!(switch.level(), "info");
+    });
+    assert!(!read(folder.path(), MAIN_LOG).contains("detailed log"));
+}
+
+#[test]
+fn test_env_level_wins_over_the_switch() {
+    let asked = asked_level(Some("WARNING"));
+    let folder = switched("warn", |switch| {
+        switch.apply(&detailed(), &asked);
+        assert_eq!(switch.level(), "warn");
+        tracing::info!(target: "bounty_board::x", "an ordinary line");
+    });
+    let text = read(folder.path(), MAIN_LOG);
+    assert!(
+        !text.contains("an ordinary line") && !text.contains("detailed log"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_third_parties_stay_at_warning_in_debug() {
+    let folder = switched("info", |switch| {
+        switch.apply(&detailed(), &Asked::Nothing);
+        tracing::debug!(target: "gpui::window", "gpui internals");
+        tracing::info!(target: "gpui::window", "gpui chatter");
+        tracing::debug!(target: "bounty_board::x", "own detail");
+    });
+    let text = read(folder.path(), MAIN_LOG);
+    assert!(
+        !text.contains("gpui internals") && !text.contains("gpui chatter"),
+        "{text}"
+    );
+    assert!(text.contains("own detail"), "{text}");
 }

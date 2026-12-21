@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.930210
-+ Revised: 	2026/12/16 03:56:13.271310
++ Revised: 	2026/12/20 17:27:34.692598
 */
 
 //! Signing each saved player in to their own TCG+ account (from the sign-in window or a pasted session token),
@@ -11,9 +11,11 @@ use super::world::{Wired, ana_account, ran_account, signed_out};
 use crate::ports::{Area, SignInWindowError};
 use crate::{EntryError, TcgPlusAccount};
 use bounty_board_core::failures::SourceError;
+use bounty_board_core::stop::StopSignal;
 use bounty_board_settings::SecretVault;
 use bounty_board_settings::ports::{tcg_plus_account, tcg_plus_token};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 #[test]
 fn test_a_pasted_token_keeps_the_session_and_reads_entries() {
@@ -210,6 +212,134 @@ fn test_sign_out_forgets_only_that_player() {
     assert_eq!(w.entries.entered(w.ana, 5), Some(true));
     assert_eq!(w.token_of(w.ran), "");
     assert_eq!(w.vault.get(&tcg_plus_account(w.ran)).unwrap(), "");
+}
+
+/// Ran is signed out, as deleting a player does, whenever TCG+ is asked about `token`, before it answers.
+fn sign_out_while_asked(w: &Wired, token: &'static str) {
+    let (entries, ran) = (Arc::clone(&w.entries), w.ran);
+    *w.api.check_hook.lock().unwrap() = Some(Arc::new(move |asked: &str| {
+        if asked == token {
+            entries.sign_out(ran).unwrap();
+        }
+    }));
+}
+
+fn nothing_kept(w: &Wired) -> bool {
+    w.vault.values().values().all(String::is_empty) && w.entries.accounts().unwrap().is_empty()
+}
+
+/// The session came back once TCG+ answered: a deleted player's token stayed in the vault, and their account was
+/// refused to every other player until the app restarted.
+#[test]
+fn regression_a_sign_out_while_a_token_is_checked_keeps_nothing_of_it() {
+    for through_the_window in [false, true] {
+        let w = Wired::new();
+        sign_out_while_asked(&w, "token-1");
+        let found = if through_the_window {
+            w.entries.sign_in_with_window(w.ran, None).map(drop)
+        } else {
+            w.entries.sign_in_with_token(w.ran, "token-1").map(drop)
+        };
+        let overtaken = matches!(found, Err(EntryError::SignedOutMeanwhile(id)) if id == w.ran);
+        assert!(overtaken, "{found:?}");
+        assert!(nothing_kept(&w));
+        *w.api.check_hook.lock().unwrap() = None;
+        let account = w.entries.sign_in_with_token(w.ana, "token-1");
+        assert_eq!(account.unwrap(), ran_account(), "it is free again");
+    }
+}
+
+/// The window is open while the player is deleted, and hands its token over all the same.
+#[test]
+fn regression_a_sign_out_while_the_window_is_open_keeps_nothing_of_it() {
+    let w = Wired::new();
+    let open = StopSignal::new();
+    w.window.with(|s| s.hold = Some(open.clone()));
+    let (entries, ran) = (Arc::clone(&w.entries), w.ran);
+    let signing_in = std::thread::spawn(move || entries.sign_in_with_window(ran, None));
+    while w.window.with(|s| s.opened.is_empty()) {
+        std::thread::yield_now();
+    }
+    w.entries.sign_out(w.ran).unwrap();
+    open.set();
+    let found = signing_in.join().unwrap();
+    let overtaken = matches!(found, Err(EntryError::SignedOutMeanwhile(_)));
+    assert!(overtaken, "{found:?}");
+    assert!(nothing_kept(&w));
+}
+
+/// The renewed token was written back for a player signed out while TCG+ was renewing it.
+#[test]
+fn regression_a_sign_out_while_the_session_is_renewed_stays_done() {
+    let w = Wired::signed_in();
+    w.api.with(|s| {
+        s.valid.clear();
+        s.renewals = BTreeMap::from([("token-1".to_owned(), "token-1b".to_owned())]);
+    });
+    sign_out_while_asked(&w, "token-1");
+    assert!(signed_out(w.entries.register(w.ran, 5, &[])));
+    assert!(nothing_kept(&w));
+    assert!(w.calls().is_empty());
+}
+
+/// What the TCG+ window renewed while the player was signed out is not kept either.
+#[test]
+fn regression_a_sign_out_while_the_event_page_is_open_stays_done() {
+    let w = Wired::signed_in();
+    let (entries, ran) = (Arc::clone(&w.entries), w.ran);
+    w.window.with(|s| {
+        s.held = Some("token-1b".to_owned());
+        s.on_visit = Some(Arc::new(move || entries.sign_out(ran).unwrap()));
+    });
+    let found = w
+        .entries
+        .cancel_on_site(w.ran, 5, "https://tcg.test/5", None);
+    assert!(signed_out(found));
+    assert!(nothing_kept(&w));
+}
+
+/// The entries TCG+ told of a player signed out meanwhile counted as theirs until the app restarted.
+#[test]
+fn regression_the_entries_of_a_player_signed_out_meanwhile_are_not_known() {
+    let w = Wired::signed_in();
+    let entered = BTreeSet::from([5]);
+    w.api
+        .with(|s| s.entries = BTreeMap::from([("bnid-1".to_owned(), entered)]));
+    sign_out_while_asked(&w, "token-1");
+    w.entries.refresh(None);
+    assert!(!w.entries.entered_by_anyone(5));
+    w.keep(w.ran, "token-1", &ran_account());
+    w.entries.fire(w.ran, 6).unwrap();
+    assert_eq!(w.calls().len(), 1, "it was sent before the sign-out");
+    assert!(!w.entries.entered_by_anyone(6));
+    assert!(nothing_kept(&w));
+}
+
+/// A session that expired under a call is not the one of a sign-in since.
+#[test]
+fn regression_an_expired_session_does_not_take_a_newer_one_with_it() {
+    let w = Wired::signed_in();
+    w.api.with(|s| s.valid.remove("token-1"));
+    let (entries, ran) = (Arc::clone(&w.entries), w.ran);
+    *w.api.check_hook.lock().unwrap() = Some(Arc::new(move |asked: &str| {
+        if asked == "token-1" {
+            entries.sign_out(ran).unwrap();
+            entries.sign_in_with_token(ran, "token-2").unwrap();
+        }
+    }));
+    w.entries.warm_up(w.ran, 5).unwrap();
+    assert_eq!(w.token_of(w.ran), "token-2");
+    let expected = BTreeMap::from([(w.ran, ana_account())]);
+    assert_eq!(w.entries.accounts().unwrap(), expected);
+}
+
+#[test]
+fn unit_a_player_signed_out_can_sign_in_again() {
+    let w = Wired::new();
+    w.entries.sign_out(w.ran).unwrap();
+    let account = w.entries.sign_in_with_token(w.ran, "token-1");
+    assert_eq!(account.unwrap(), ran_account());
+    assert_eq!(w.token_of(w.ran), "token-1");
 }
 
 #[test]

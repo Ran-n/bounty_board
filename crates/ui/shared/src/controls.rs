@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.227464
-+ Revised: 	2026/12/20 13:05:18.863886
++ Revised: 	2026/12/20 15:29:47.054350
 */
 
 //! The controls every tab is built from, in the theme's colours. Each takes an ID, unique in the window, which is
@@ -21,12 +21,14 @@ mod look;
 mod menu;
 mod popover;
 mod progress;
+mod radio;
 mod rail;
 mod reveal;
 mod scroll;
 mod segmented;
 mod selectable;
 mod slider;
+mod status_chip;
 mod surfaces;
 mod toggles;
 mod tooltip;
@@ -39,12 +41,14 @@ pub use dropdown::{Choice, Dropdown, Mark};
 pub use filters::{CheckMenu, PlayerFilterWords, order_button, player_filter};
 pub use look::{Availability, Emphasis, Look, look};
 pub use menu::{MenuButton, MenuItem, right_click_menu};
-pub use progress::{ProgressBar, spinner};
+pub use progress::{Meter, ProgressBar, spinner};
+pub use radio::Radio;
 pub use rail::RailItem;
 pub use scroll::{CardList, RowList, ScrollArea};
 pub use segmented::Segmented;
 pub use selectable::SelectableText;
 pub use slider::Slider;
+pub use status_chip::{ChipTone, StatusChip};
 pub use surfaces::{Expandable, card, empty_state, loading_state, panel, section, section_title};
 pub use toggles::{Checkbox, Switch};
 pub use tooltip::{Tip, tip};

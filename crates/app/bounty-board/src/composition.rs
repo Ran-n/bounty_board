@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.759064
-+ Revised: 	2026/12/20 11:52:09.825929
++ Revised: 	2026/12/20 22:50:24.241882
 */
 
 //! The use cases, wired: what they share (the database, the settings file, the clock) and the adapters behind their
@@ -16,7 +16,7 @@ pub use adapters::{Accounts, Adapters, Channels, Pictures, Sources, System};
 pub use running::{follow_language, hold, start};
 pub use services::{Services, Uow};
 
-use crate::paths::DataFolder;
+use crate::{logging, paths::DataFolder};
 use bounty_board_alerts::{AlertPictures, DispatchSetup, Dispatcher, PlayerAlerts, TimedAlerts};
 use bounty_board_check::{
     CheckSite, EntryBook, Lookup, Lookups, ProductPictures, ProductWatch, Scheduler,
@@ -83,6 +83,7 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
         clock: adapters.clock.clone(),
     };
     follow_language(&base.settings);
+    logging::follow_detailed_log(&base.settings);
     let licence = Arc::new(Licence::new(
         adapters.licence_config.clone(),
         adapters.accounts.licence.clone(),

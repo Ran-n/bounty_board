@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.072814
-+ Revised: 	2026/12/20 11:52:10.906016
++ Revised: 	2026/12/20 14:54:46.263458
 */
 
 //! The scheduler (Python's `tests/application/test_services_misc.py`, scheduler part): when a check is due, what an
@@ -299,6 +299,17 @@ fn test_products_check_reads_only_the_product_list_and_sends_its_alerts() {
     assert!(!w.scheduler.checking());
     assert_eq!(w.notifications()[0].kind, "new_product");
     assert_eq!(w.board.pages().unwrap().len(), pages_before);
+}
+
+/// The spinner shows from the click on; a check that ends at once has the last word.
+#[test]
+fn test_the_products_check_sets_checking_before_it_asks_the_scheduler() {
+    let w = World::new();
+    seed(&w, &[regional()]);
+    w.scheduler.trigger_products_check();
+    assert!(w.scheduler.checking_products(), "before the worker wakes");
+    w.scheduler.run_once().unwrap();
+    assert!(!w.scheduler.checking_products());
 }
 
 #[test]

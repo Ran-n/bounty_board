@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.428745
-+ Revised: 	2026/12/20 11:59:39.415280
++ Revised: 	2026/12/20 15:56:50.161343
 */
 
 //! Names for the parts of the window the UI tests click, type in and look at. A test asks for `check-now`, never
@@ -36,22 +36,24 @@ pub fn begin_frame(window: &Window, cx: &mut App) {
     let _ = (window, cx);
 }
 
-/// Tell the UI tests what the picture `name` is drawn from and said to show; nothing in a build for the user.
+/// Tell the UI tests what the picture `name` is drawn from and said to show, and whether it has been read yet; nothing
+/// in a build for the user.
 pub(crate) fn note_picture(
     name: &SharedString,
     (source, label): (&ImageSource, &str),
-    cx: &mut App,
+    (window, cx): (&mut Window, &mut App),
 ) {
     #[cfg(feature = "test-driver")]
     {
+        let read = crate::pictures::is_read(source, window, cx);
         let source = match source {
             ImageSource::File(path) => path.to_string_lossy(),
             ImageSource::Url(url) => url.as_str().into(),
         };
-        crate::driver::registry::picture(name, (&source, label), cx);
+        crate::driver::registry::picture(name, (&source, label, read), cx);
     }
     #[cfg(not(feature = "test-driver"))]
-    let _ = (name, source, label, cx);
+    let _ = (name, source, label, window, cx);
 }
 
 /// Tell the UI tests the words of a hint being drawn; nothing in a build for the user.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.523349
-+ Revised: 	2026/12/19 22:51:09.523349
++ Revised: 	2026/12/20 15:32:16.663337
 */
 
 //! What Python raised and Rust returns: the database failing in a source, a lookup, the check or an iteration; a
@@ -243,6 +243,33 @@ fn unit_the_product_list_is_worded_in_its_translators_language() {
     let said = spanish().t("failure.products", &[("error", &products.problem())]);
     assert_eq!(problem, said);
     assert!(!problem.starts_with("Product list: "), "{problem}");
+}
+
+/// The Products tab words it at every frame: it changes with the language, like everything else on screen.
+#[test]
+fn unit_why_the_product_list_was_not_read_follows_a_change_of_language() {
+    let w = World::new();
+    w.product_source
+        .fails(SourceError::Unreachable("down".to_owned()));
+    let parts = ProductParts {
+        source: w.product_source.clone(),
+        settings: w.settings.clone(),
+        clock: Arc::new(w.clock.clone()),
+    };
+    let translator = spanish();
+    let products = ProductWatch::new(w.uow.clone(), parts).with_translator(translator);
+    products.read().unwrap();
+    let before = products.problem();
+    assert!(before.starts_with("La web de One Piece"), "{before}");
+    translator.choose("en");
+    let after = products.problem();
+    assert!(
+        after.starts_with("Couldn't reach the One Piece site"),
+        "{after}"
+    );
+    w.product_source.returns(&[product()]);
+    products.read().unwrap();
+    assert_eq!(products.problem(), "");
 }
 
 #[test]

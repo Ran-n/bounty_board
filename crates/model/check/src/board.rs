@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.404954
-+ Revised: 	2026/12/19 23:21:44.745781
++ Revised: 	2026/12/20 14:46:01.697336
 */
 
 //! Read side for the window: tournaments and event pages enriched with what the window shows (parsed dates,
@@ -251,7 +251,7 @@ where
 }
 
 /// `seen` with the `known` ones first in their order, then the others alphabetically, each once.
-fn known_first<'a>(seen: impl Iterator<Item = &'a str>, known: &[&str]) -> Vec<String> {
+pub(crate) fn known_first<'a>(seen: impl Iterator<Item = &'a str>, known: &[&str]) -> Vec<String> {
     let seen: BTreeSet<&str> = seen.collect();
     let mut ordered: Vec<String> = known
         .iter()

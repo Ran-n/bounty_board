@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.552284
-+ Revised: 	2026/12/20 02:48:22.658573
++ Revised: 	2026/12/20 16:18:43.302870
 */
 
 //! One palette: the page, surfaces, text, accent and the status colours.
 
 use super::color::{BLACK, Color, READABLE, SOFT, WHITE, contrast, mix, readable};
+use gpui::Hsla;
 
 /// A status colour's meaning, used by badges and icons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +90,11 @@ impl Palette {
     /// Selected chips, the selected tab and tonal buttons: primary tinted into the page.
     pub fn primary_soft(&self) -> Color {
         mix(self.primary, self.bg, SOFT)
+    }
+
+    /// What an empty field says: dimmer than a label, so that it isn't taken for a value.
+    pub fn hint(&self) -> Hsla {
+        Hsla::from(self.fg_dim).opacity(0.75)
     }
 
     /// Words that open something: the primary colour, made readable on a card and on the page.

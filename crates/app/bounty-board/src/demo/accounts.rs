@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.035073
-+ Revised: 	2026/12/20 11:52:09.961712
++ Revised: 	2026/12/20 22:50:24.771413
 */
 
 //! The made-up accounts: TCG+ and its sign-in window, the credential store and the licence server. Two players may
 //! sign in, and Ana is. A token or a password is never written down.
 
 use super::{
-    data,
+    Twist, data,
     outside::{Noted, Outside},
 };
 use crate::composition::Accounts;
@@ -23,15 +23,22 @@ use bounty_board_licence::{
 };
 use bounty_board_settings::{SecretVault, SecretVaultError, testing::FakeVault};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, sync::Arc};
+use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
-pub fn accounts(outside: &Arc<Outside>, licence: &LicenceWorld) -> Accounts {
+/// How long a save to the credential store takes in a world with [`Twist::SlowVault`].
+pub const VAULT_PACE: Duration = Duration::from_secs(2);
+
+pub fn accounts(outside: &Arc<Outside>, licence: &LicenceWorld, twists: &[Twist]) -> Accounts {
     let ports = licence.ports();
     let window = FakeSignInWindow::default();
+    let vault = Vault {
+        kept: data::vault(),
+        pace: twists.contains(&Twist::SlowVault).then_some(VAULT_PACE),
+    };
     Accounts {
         tcg_plus: Arc::new(Noted::new(outside, "TCG+", data::tcg_plus())),
         sign_in: Arc::new(Noted::new(outside, "sign-in window", window)),
-        vault: Arc::new(Noted::new(outside, "credential store", data::vault())),
+        vault: Arc::new(Noted::new(outside, "credential store", vault)),
         licence: LicencePorts {
             server: Arc::new(Noted::new(outside, "licence server", ports.server.clone())),
             ..ports
@@ -96,13 +103,26 @@ impl SignInWindow for Noted<FakeSignInWindow> {
     }
 }
 
-impl SecretVault for Noted<FakeVault> {
+/// The credential store, in memory; a save takes its time when the world asks for it.
+pub struct Vault {
+    kept: FakeVault,
+    pace: Option<Duration>,
+}
+
+impl SecretVault for Noted<Vault> {
     fn get(&self, name: &str) -> Result<String, SecretVaultError> {
-        self.note(json!({"read": name})).get(name)
+        self.note(json!({"read": name})).kept.get(name)
     }
 
+    /// Written down when asked, and again once it is kept.
     fn set(&self, name: &str, value: &str) -> Result<(), SecretVaultError> {
-        self.note(json!({"write": name})).set(name, value)
+        let vault = self.note(json!({"write": name}));
+        if let Some(pace) = vault.pace {
+            std::thread::sleep(pace);
+        }
+        vault.kept.set(name, value)?;
+        self.note(json!({"written": name}));
+        Ok(())
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.503046
-+ Revised: 	2026/12/15 20:49:52.503046
++ Revised: 	2026/12/21 01:08:48.612628
 */
 
 //! The real registry, through `advapi32`.
@@ -9,7 +9,9 @@
 use super::{Hive, RegKey, Registry};
 use std::{io, ptr};
 use windows_sys::Win32::{
-    Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR},
+    Foundation::{
+        ERROR_FILE_NOT_FOUND, ERROR_KEY_DELETED, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR,
+    },
     System::Registry::{
         HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, KEY_READ,
         KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
@@ -186,26 +188,46 @@ impl ScratchKey {
     }
 
     /// Creates the key `path` of `hive` under the scratch key.
+    ///
+    /// Another test's drop may delete the shared root between its creation and its child's, which Windows answers
+    /// with `ERROR_KEY_DELETED` or `ERROR_FILE_NOT_FOUND`: the creation is then simply made again, a few times at most.
     pub fn create(&self, hive: Hive, path: &str) -> io::Result<()> {
-        let full = format!("{}\\{}\\{path}", self.base, hive.label());
-        let mut key: HKEY = ptr::null_mut();
-        // SAFETY: the path is NUL-ended and `key` is a valid place for the handle.
-        checked(unsafe {
-            RegCreateKeyExW(
-                HKEY_CURRENT_USER,
-                wide(&full).as_ptr(),
-                0,
-                ptr::null(),
-                REG_OPTION_NON_VOLATILE,
-                KEY_SET_VALUE,
-                ptr::null(),
-                &mut key,
-                ptr::null_mut(),
-            )
-        })?;
-        drop(Open(key));
-        Ok(())
+        let full = wide(&format!("{}\\{}\\{path}", self.base, hive.label()));
+        let mut status = ERROR_KEY_DELETED;
+        for _ in 0..SCRATCH_TRIES {
+            status = create_key(&full);
+            if status != ERROR_KEY_DELETED && status != ERROR_FILE_NOT_FOUND {
+                break;
+            }
+        }
+        checked(status)
     }
+}
+
+/// How many times a scratch key is created again when a racing drop deleted its root.
+const SCRATCH_TRIES: usize = 20;
+
+/// Creates the per-user key at the NUL-ended `path` and closes it.
+fn create_key(path: &[u16]) -> WIN32_ERROR {
+    let mut key: HKEY = ptr::null_mut();
+    // SAFETY: the path is NUL-ended and `key` is a valid place for the handle.
+    let status = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            path.as_ptr(),
+            0,
+            ptr::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            ptr::null(),
+            &mut key,
+            ptr::null_mut(),
+        )
+    };
+    if status == ERROR_SUCCESS {
+        drop(Open(key));
+    }
+    status
 }
 
 impl Drop for ScratchKey {

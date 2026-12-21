@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:04.732225
-+ Revised: 	2026/12/20 01:11:25.055515
++ Revised: 	2026/12/20 15:29:45.648073
 */
 
 //! A store event's tracked fields in their stored form, and how a stored form is shown in the language in use.
@@ -75,13 +75,16 @@ pub fn fee_text(fee_value: Option<&Money>) -> String {
 }
 
 fn fee(fee: Option<&Money>) -> String {
-    fee.map_or_else(String::new, |fee| {
-        if fee.amount_minor == 0 {
-            FREE.to_owned()
-        } else {
-            fee.label()
-        }
-    })
+    fee.map_or_else(String::new, fee_value)
+}
+
+/// A fee's stored form.
+pub(crate) fn fee_value(fee: &Money) -> String {
+    if fee.amount_minor == 0 {
+        FREE.to_owned()
+    } else {
+        fee.label()
+    }
 }
 
 /// Language-neutral form (`"Sat 04 Oct 2026 10:00"`), whatever the system locale; empty for none.

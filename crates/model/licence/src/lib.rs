@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.051319
-+ Revised: 	2026/12/15 15:55:32.995886
++ Revised: 	2026/12/20 16:16:04.280475
 */
 
 //! The Clavren licence: the key format, the signed claims, when the app locks, and the checks against the
@@ -23,6 +23,7 @@ mod python_time;
 pub mod state;
 pub mod state_json;
 pub mod status;
+pub mod words;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
@@ -48,6 +49,7 @@ pub use ports::{
 pub use state::{LicenceState, REDACTED, ROLLBACK_TOLERANCE};
 pub use state_json::{StateError, WrittenForms};
 pub use status::{LicenceKind, LicenceStatus, Refusal};
+pub use words::{LicenceWords, Standing, Tone};
 
 /// The log target of this crate.
 const TARGET: &str = "bounty_board::licence";

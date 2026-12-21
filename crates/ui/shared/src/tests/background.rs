@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.231598
-+ Revised: 	2026/12/20 03:03:02.161732
++ Revised: 	2026/12/20 22:50:26.876962
 */
 
 //! The ported cases of `tests/ui/test_background_work.py`, `test_ui_fixes.py` and `test_loader.py` about
 //! `background::run`.
 
 use super::{Blank, until, window};
-use crate::background::{self, Gate, Job, JobError};
+use crate::background::{self, Gate, Job, JobError, SaveUnderWay, finish_saves, saves_under_way};
 use bounty_board_alerts::NotifyError;
 use bounty_board_core::log_capture::logs_at;
 use gpui::{AppContext, TestAppContext};
@@ -165,4 +165,36 @@ fn unit_a_panic_behind_a_gate_lets_the_next_one_in(cx: &mut TestAppContext) {
     assert_eq!(broken, [Err(JobError::Bug)]);
     let (next, _) = ran(cx, Job::new("gated").gate(&gate), || Ok(7));
     assert_eq!(next, [Ok(7)]);
+}
+
+/// The shutdown waits for the saves under way, as long as it is let; one counted from before its thread starts.
+/// The only test of this binary that counts saves, so none of another one is waited for here.
+#[gpui::test]
+fn lifecycle_a_save_under_way_is_waited_for_at_quit_up_to_a_bound(cx: &mut TestAppContext) {
+    assert!(finish_saves(Duration::ZERO), "none at first");
+    let held = SaveUnderWay::begin();
+    assert_eq!(saves_under_way(), 1);
+    assert!(!finish_saves(Duration::from_millis(50)), "the bound holds");
+    let ended = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(100));
+        drop(held);
+    });
+    assert!(finish_saves(Duration::from_secs(10)));
+    ended.join().expect("no panic");
+    let (view, cx) = window(cx);
+    let (go, gone) = mpsc::channel::<()>();
+    view.update(cx, |_, cx| {
+        let job = Job::new("bounty-board-save").awaited_at_quit();
+        let work = move || gone.recv().map_err(|_| NotifyError("no word".to_owned()));
+        background::run(job, cx, work, |_, _, _| {});
+    });
+    assert_eq!(saves_under_way(), 1, "counted before its thread works");
+    assert!(!finish_saves(Duration::from_millis(50)));
+    go.send(()).expect("the job waits for the word");
+    assert!(finish_saves(Duration::from_secs(10)), "its work ended");
+    let read = Job::new("bounty-board-read");
+    view.update(cx, |_, cx| {
+        background::run(read, cx, || Ok::<_, NotifyError>(()), |_, _, _| {});
+    });
+    assert_eq!(saves_under_way(), 0, "a read isn't waited for");
 }

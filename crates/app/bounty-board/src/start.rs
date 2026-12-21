@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/20 11:52:10.372393
++ Revised: 	2026/12/20 22:50:24.197412
 */
 
 //! A run of the app, once the log is open: take the one-copy lock (or hand over to the copy that has it), wire
@@ -20,8 +20,9 @@ use crate::{
     paths::DataFolder,
     running_mark::RunningMark,
     shutdown::Shutdown,
+    window,
 };
-use bounty_board_ui_workspace::{Hooks, LaunchOptions, Runner, Setup, Tray, empty};
+use bounty_board_ui_workspace::{Hooks, LaunchOptions, Runner, Tray};
 use bounty_board_windows::tray::{TrayIcon, TrayMenu};
 use std::{
     fmt::Display,
@@ -67,13 +68,7 @@ pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
         show_requests,
         quit_sender,
     };
-    let setup = Setup {
-        services: services.for_the_frame(),
-        make_parts: empty::make_parts(),
-        make_lock: empty::make_lock(),
-        tray,
-        appearance: options.appearance,
-    };
+    let setup = window::setup(&services, tray, options.appearance);
     let launch = LaunchOptions {
         runner: options.runner,
     };

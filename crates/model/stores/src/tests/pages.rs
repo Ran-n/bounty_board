@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:05.746322
-+ Revised: 	2026/12/15 15:33:10.255066
++ Revised: 	2026/12/20 16:32:06.058165
 */
 
 //! `tests/application/test_store_event_details.py`: reading a store event's TCG+ page, kept a few minutes, read
@@ -18,7 +18,7 @@ use jiff::SignedDuration;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Barrier, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn page(applicants: i64) -> Result<StoreEventDetails, SourceError> {
     Ok(StoreEventDetails {
@@ -140,6 +140,15 @@ impl StoreEventDetailSource for Slow {
 
 type Results = Arc<Mutex<Vec<Result<StoreEventDetails, SourceError>>>>;
 
+/// Waits until `count` callers have reached the read of event 101 under way.
+fn until_callers(pages: &StoreEventPages, count: usize) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while pages.callers_of(101) < count {
+        assert!(Instant::now() < deadline, "{count} callers never came");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// `count` threads reading event 101 once the first of them is under way; their results once all have ended.
 fn concurrent(source: &Arc<Slow>, count: usize) -> (Arc<StoreEventPages>, Results) {
     let pages = Arc::new(StoreEventPages::new(
@@ -157,7 +166,7 @@ fn concurrent(source: &Arc<Slow>, count: usize) -> (Arc<StoreEventPages>, Result
     let mut threads = vec![reader(&pages)];
     source.started.wait();
     threads.extend((1..count).map(|_| reader(&pages)));
-    thread::sleep(Duration::from_millis(200)); // the others have reached the read under way
+    until_callers(&pages, count);
     source.release.wait();
     for thread in threads {
         thread.join().expect("a reader");
@@ -226,7 +235,7 @@ fn unit_a_read_that_breaks_lets_the_waiting_ones_go_with_an_error() {
         let pages = Arc::clone(&pages);
         thread::spawn(move || pages.read(101))
     };
-    thread::sleep(Duration::from_millis(200));
+    until_callers(&pages, 2);
     source.release.wait();
     assert!(leader.join().is_err(), "the leader's panic goes on up");
     let error = waiter

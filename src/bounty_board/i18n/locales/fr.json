@@ -542,6 +542,7 @@
     "pick_from_list": "Choisir dans la liste",
     "pick_country": "Choisir le pays",
     "search_country": "Rechercher un pays ou un indicatif",
+    "no_country": "Aucun pays ne correspond.",
     "empty_field": "{field} est vide",
     "confirm_delete": "Supprimer {name} ?",
     "keep": "Garder",
@@ -712,6 +713,28 @@
       "browser_default": "Navigateur par défaut de Windows",
       "browser_missing": "Le navigateur choisi n'est plus installé. Les liens s'ouvrent dans le navigateur par défaut de Windows.",
       "note": "Option désactivée, fermer la fenêtre quitte Bounty Board et les alertes s'arrêtent jusqu'au prochain lancement. Option activée, utilisez Quitter dans le menu de la zone de notification. Un clic sur une notification ouvre toujours le navigateur par défaut de Windows."
+    },
+    "about": {
+      "title": "À propos",
+      "what": "Surveille les tournois, les événements en boutique et les produits du ONE PIECE CARD GAME et vous signale les nouveautés.",
+      "release": "Version {version} · compilation pour {target}",
+      "from_source": "Version {version} · compilée depuis les sources",
+      "company": "Créé par Breren",
+      "source": "Code source",
+      "releases": "Versions",
+      "changelog": "Changements",
+      "report": "Signaler un problème",
+      "independent": "Un projet indépendant, ni créé ni approuvé par Bandai."
+    },
+    "credits": {
+      "title": "Crédits",
+      "back": "Retour aux Paramètres",
+      "intro": "Bounty Board est fait avec le travail de ces personnes. Cliquez sur une ligne pour lire sa licence.",
+      "icons": "Material Icons, par Google · Apache License 2.0",
+      "flags": "Drapeaux des pays : flagcdn.com, domaine public",
+      "places": "Lieux : © les contributeurs d'OpenStreetMap, Open Database License",
+      "maps": "Cartes : {source}",
+      "libraries": "Bibliothèques ({count})"
     },
     "updates": {
       "title": "Mises à jour",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.073376
-+ Revised: 	2026/12/20 13:05:19.151082
++ Revised: 	2026/12/20 17:50:16.573162
 */
 
 //! What changed and when, under a tournament, a store event or a product.
@@ -33,7 +33,8 @@ pub fn history_panel(
     panel.children(lines.into_iter().enumerate().map(line))
 }
 
-fn history_lines(history: &[(Timestamp, FieldChange)]) -> Vec<String> {
+/// The lines of [`history_panel`].
+pub(crate) fn history_lines(history: &[(Timestamp, FieldChange)]) -> Vec<String> {
     let (words, text) = (words(), AlertText::shared());
     let line = |(at, change): &(Timestamp, FieldChange)| {
         format!("{}  {}", words.local_stamp(*at), text.change_line(change))

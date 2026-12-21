@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.491940
-+ Revised: 	2026/12/16 03:56:12.845792
++ Revised: 	2026/12/20 17:14:08.014379
 */
 
 //! A refusal because of another entry within two hours (`TimeClash`), named after that entry when it is among the
@@ -63,16 +63,16 @@ where
 
     /// The player's entries, read from TCG+ again; the ones known when TCG+ can't be read.
     fn entries_for_clash(&self, player_id: i64) -> Result<BTreeSet<i64>, EntryError> {
+        let session = self.session(player_id);
         match self.call(player_id, |token| self.ports.api.entered(token)) {
             Ok(entered) => {
-                self.state().entered.insert(player_id, entered.clone());
+                self.learn(session, entered.clone());
                 Ok(entered)
             }
             Err(EntryError::Source(error)) => {
                 tracing::warn!(target: TARGET, "player {player_id}'s TCG+ entries unreadable to name the clash: {error}");
                 Ok(self
-                    .state()
-                    .entered
+                    .known_entries()
                     .get(&player_id)
                     .cloned()
                     .unwrap_or_default())

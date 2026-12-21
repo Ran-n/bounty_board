@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.296071
-+ Revised: 	2026/12/20 11:59:39.330893
++ Revised: 	2026/12/20 23:23:57.170499
 */
 
 //! The process under test: started, found, asked, and always ended.
@@ -17,6 +17,8 @@ use windows_sys::Win32::{Foundation::HWND, UI::HiDpi::GetDpiForWindow};
 
 /// The app's log, in its data folder.
 pub const MAIN_LOG: &str = "logs/bounty_board.log";
+/// The log of warnings and errors alone, in the app's data folder.
+pub const ERRORS_LOG: &str = "logs/bounty_board-errors.log";
 /// Long waits: a busy machine is slow, and a test that gives up early reports a bug that isn't there.
 const WINDOW_WAIT: Duration = Duration::from_secs(60);
 const EXIT_WAIT: Duration = Duration::from_secs(120);
@@ -161,8 +163,12 @@ impl App {
         answer.unwrap_or_else(|error| panic!("{error}; {}", self.told()))
     }
 
-    /// The window as it looks with everything posted so far, once it has stopped changing.
+    /// The window as it looks with everything posted so far, once its pictures are read and it has stopped changing.
     pub fn picture(&self) -> RgbImage {
+        // One still being read stands as still as one that is there.
+        self.wait_for("every picture read", |state| {
+            state.unread_pictures().is_empty()
+        });
         capture::settled(self.window(), || {
             self.ask(&serde_json::json!({"command": "presented"}));
         })
@@ -177,6 +183,11 @@ impl App {
     pub fn log(&self) -> String {
         // Not there yet is an empty log: every wait that needs a line fails by itself when it never comes.
         std::fs::read_to_string(self.home.path().join(MAIN_LOG)).unwrap_or_default()
+    }
+
+    /// The app's log of warnings and errors (Python's `data.errors()`): empty when nothing went wrong, or not written yet.
+    pub fn errors(&self) -> String {
+        std::fs::read_to_string(self.home.path().join(ERRORS_LOG)).unwrap_or_default()
     }
 
     /// What the process said of itself, for a test that fails: its log and its error output.

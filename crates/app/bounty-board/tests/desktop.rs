@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:53:20.099986
-+ Revised: 	2026/12/20 12:26:05.209733
++ Revised: 	2026/12/20 23:23:57.374971
 */
 
 //! Desktop tests: the real executable on the demo world (`src/demo.rs`) in a scratch data folder, driven through
@@ -14,7 +14,9 @@
 
 #![cfg(windows)]
 
-use bounty_board_ui_shared::harness::{App, Launch};
+use bounty_board_ui_shared::harness::{App, Appearance, Launch, Notches, Show, State};
+use serde_json::Value;
+use std::path::Path;
 
 #[path = "desktop/alone.rs"]
 mod alone;
@@ -53,4 +55,69 @@ fn on_tab(key: &str) -> App {
     app.click(&format!("tab-{key}"));
     app.wait_for("the tab", |state| state.page()["tab"] == key);
     app
+}
+
+/// Scroll `area` down until `name` is whole in sight, a notch or two at a time, each waited for: where it stops is the
+/// same in every run.
+fn into_sight(app: &App, (area, name): (&str, &str)) -> State {
+    let mut state = app.state();
+    for _ in 0..60 {
+        let seen = state.visible(name);
+        if seen.is_some() && seen == state.whole(name) {
+            return state;
+        }
+        let top = |state: &State| state.whole(name).map(|place| place.top);
+        let before = top(&state);
+        app.wheel(area, Notches::Down(2));
+        state = app.wait_for("the page scrolled", |now| top(now) != before);
+    }
+    panic!("{name} never came into sight: {state:?}");
+}
+
+/// The settings file as it is now.
+fn saved(home: &Path) -> Value {
+    let text = std::fs::read_to_string(home.join("settings.json")).expect("the settings file");
+    serde_json::from_str(&text).expect("settings")
+}
+
+/// Close it, keeping its folder, and start it there again, until it is drawn.
+fn again(app: App) -> App {
+    let home = app.close_and_keep();
+    let app = App::start_in(home, self::app());
+    app.wait_for("the window", |state| state.frame() > 0);
+    app
+}
+
+/// The five looks of a state with words of its own: dark and light, wide and at the least width, and Spanish (the
+/// longest words) at the least width. The pointer is out of the way; the window is left wide, dark and in English.
+fn assert_every_look(app: &App, name: &str) {
+    assert_every_look_at(app, name, |_| {});
+}
+
+/// [`assert_every_look`] of a part of a page: `bring` brings it into sight again after each change of the look.
+fn assert_every_look_at(app: &App, name: &str, bring: impl Fn(&App)) {
+    let looks = [
+        ("dark", Appearance::Dark, 1180.0, "en"),
+        ("light", Appearance::Light, 1180.0, "en"),
+        ("narrow_dark", Appearance::Dark, 760.0, "en"),
+        ("narrow_light", Appearance::Light, 760.0, "en"),
+        ("narrow_spanish", Appearance::Dark, 760.0, "es"),
+    ];
+    for (look, appearance, width, language) in looks {
+        app.show(Show {
+            appearance: Some(appearance),
+            width: Some(width),
+            language: Some(language),
+            ..Show::default()
+        });
+        bring(app);
+        app.hover_at((f64::from(width) - 6.0, 6.0));
+        app.assert_looks(env!("CARGO_MANIFEST_DIR"), &format!("{name}_{look}"));
+    }
+    app.show(Show {
+        appearance: Some(Appearance::Dark),
+        width: Some(1180.0),
+        language: Some("en"),
+        ..Show::default()
+    });
 }

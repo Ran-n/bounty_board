@@ -542,6 +542,7 @@
     "pick_from_list": "Aus der Liste wählen",
     "pick_country": "Land wählen",
     "search_country": "Land oder Vorwahl suchen",
+    "no_country": "Kein Land passt dazu.",
     "empty_field": "{field} ist leer",
     "confirm_delete": "{name} löschen?",
     "keep": "Behalten",
@@ -712,6 +713,28 @@
       "browser_default": "Windows-Standardbrowser",
       "browser_missing": "Der gewählte Browser ist nicht mehr installiert. Links öffnen sich im Windows-Standardbrowser.",
       "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs. Klicks auf Benachrichtigungen öffnen immer den Windows-Standardbrowser."
+    },
+    "about": {
+      "title": "Über",
+      "what": "Behält die Turniere, Laden-Events und Produkte des ONE PIECE CARD GAME im Blick und meldet dir, was neu ist.",
+      "release": "Version {version} · Build für {target}",
+      "from_source": "Version {version} · aus dem Quellcode gebaut",
+      "company": "Von Breren",
+      "source": "Quellcode",
+      "releases": "Versionen",
+      "changelog": "Änderungen",
+      "report": "Problem melden",
+      "independent": "Ein unabhängiges Projekt, nicht von Bandai erstellt oder unterstützt."
+    },
+    "credits": {
+      "title": "Mitwirkende",
+      "back": "Zurück zu den Einstellungen",
+      "intro": "Bounty Board baut auf der Arbeit dieser Menschen auf. Klicke auf einen Eintrag, um seine Lizenz zu lesen.",
+      "icons": "Material Icons, von Google · Apache License 2.0",
+      "flags": "Länderflaggen: flagcdn.com, gemeinfrei",
+      "places": "Orte: © OpenStreetMap-Mitwirkende, Open Database License",
+      "maps": "Karten: {source}",
+      "libraries": "Bibliotheken ({count})"
     },
     "updates": {
       "title": "Updates",

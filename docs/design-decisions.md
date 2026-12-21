@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/20 14:21:01.458098
++ Revised: 	2026/12/20 22:49:06.426870
 -->
 
 # Design decisions
@@ -241,18 +241,15 @@ as `not a readable picture (IndexError)`, as any other file that isn't a picture
 each lookup into a reported failure. Every other verdict follows PIL's opening and `verify`, golden by golden
 (`crates/platform/pictures/goldens/formats.json`, which records this one as `raises IndexError`).
 
-## No release key built in until the user makes one (2026-12-16)
+## A release key pair of its own (2026-12-16, made 2026-12-20)
 
 The Python app pins its release key (`TRUSTED_RELEASE_KEYS = {"r1": ...}` in `adapters/release_signing.py`) and
 checks each zip's `.sig` (an Ed25519 signature of the `.b3`'s hash) against it. This app checks a `.minisig` in
-minisign's format against `RELEASE_KEYS` (`crates/model/update/src/signature.rs`), which is empty: the plan's
-"Keys" gives this app a new primary and backup key pair, made by `bounty-board-sign keygen` and kept GPG-encrypted
-in `~/.release-keys` and in the user's KeePass. A secret key is the user's to make and keep, so no agent makes one;
-until the user runs `keygen` and the two public halves go into `RELEASE_KEYS`, a release build trusts no key and
-refuses every download as not signed by a trusted key (`bounty-board-sign keys` says no key is built in). `r1` is not reused for the
-`.minisig`: it stays the key of the bridge files only (`tools/release`'s `BRIDGE_KEYS`), so the 0.x copies keep
-updating while it is retired. Must be done before the first release of this app; debug builds take a test key from
-`BOUNTY_BOARD_UPDATE_KEY`, so every update test runs meanwhile.
+minisign's format against `RELEASE_KEYS` (`crates/model/update/src/signature.rs`): a signing key and a backup, made
+with `bounty-board-sign keygen` at the user's request. The signing key is kept GPG-encrypted in `~/.release-keys` and in
+the user's KeePass, the backup in KeePass alone. The README publishes both public halves, held to the code by a test.
+`r1` is not reused for the `.minisig`: it stays the key of the bridge files only (`tools/release`'s `BRIDGE_KEYS`), so
+the 0.x copies keep updating while it is retired. Debug builds take a test key from `BOUNTY_BOARD_UPDATE_KEY`.
 
 ## An answer is read up to 16 MiB (2026-12-15)
 
@@ -489,3 +486,188 @@ app ends, so a picture that failed once is tried again only as the saved copy th
 gpui 0.2.2 has no selectable text. `ui/shared`'s `SelectableText` stands where Python said `selectable=True`, and like
 Flutter's each text has a selection of its own. Flutter's menu with "Copy" under the right button is not there: Ctrl+C
 copies, as in the app's fields.
+
+## A player's detail that can't be stored stays in its field (2026-12-20)
+
+When saving a player's field failed, Python said so in a message and put the stored value back, so what was typed was
+lost. The field now keeps it, with the reason under it, like a value that was refused, and it can be saved again
+unchanged (Enter, or leaving the field). A switch, a picked country and a rule go back to what is stored, as before; a
+country says why under its box.
+
+## What goes wrong on a player's card is said on the card (2026-12-20)
+
+Python told a failed sign-in through the TCG+ window and a test alert that didn't arrive in messages. Both can name a
+player ("That TCG+ account is already ana's"), and a message of a failure is written in the log. They now stand on the
+card: under its header, and beside "Send test". They go with the next try, and the test's also once its addresses or
+switches change. What went well is still a message, which is not logged.
+
+## Deleting a player closes the sign-in window open for them (2026-12-20)
+
+Python left the TCG+ window open, and signing in there kept a session of a player who was no more. The window is closed
+first, then the player is signed out and deleted. A sign-in TCG+ is still checking then, from the window or a token, is
+ended by the sign-out: whatever a call under way brings of a player signed out since (a session, a renewed token, the
+entries) is not kept (`StoreEntries`, `Session`). One that began after the sign-out is signed out again. While a player
+is being deleted nobody can sign them in.
+
+## What the Players tab reads never undoes what it just stored (2026-12-20)
+
+A read that was asked for before a field, a switch or a rule was stored can hold the older value. Every store is counted,
+and a read that was asked for under an older count is made again instead of shown. Players are written one at a time.
+
+## The country picker is a list at the start of its field (2026-12-20)
+
+`ui/shared`'s dropdown, as narrow as a flag and an arrow, is laid over the start of the phone's and the country's boxes,
+and the copy button over the end of each field. `TextField` has a place before its text and none after it, and a field
+can't be read-only, so the country's name is drawn in a box of the tab's own. The search says "No country matches." when
+it finds nothing, which Python's menu left empty.
+A field that is wrong is marked over the picker too.
+
+## A written answer to TCG+ is one line (2026-12-20)
+
+Python's field for a written answer of an event's questionnaire grew to a few lines. The app has a one-line field only,
+and TCG+'s questions ask for a name, a leader or a number. The answer is sent as it is typed, and Enter neither breaks the
+line nor sends the entry: only the button enters a player.
+
+## A neutral badge in an event's details stands out from its panel (2026-12-20)
+
+"Registration closed" and "Finished" had the very colour of the panel they stand on, as in Python, so they read as a
+piece of loose text. There a neutral badge takes the card's colour.
+
+## Drawing the entries never waits on a player's session (2026-12-20)
+
+In `StoreEntries` the entries already read and the players' sessions shared one lock, which a sign-in kept while it read
+the vault. A card asks who is entered each time it is drawn, so the window would have frozen with it. The entries now have
+a lock of their own.
+
+## The lists of events and products stay where they were left (2026-12-20)
+
+In Python the Products tab's list and a product's page shared one scroll, so Back could land anywhere. Each has its own now:
+a page opens at its top and Back returns to where the list was left. Another filter, order or search starts the list at its
+top; the same list read again stays where it is.
+
+## A product tile shows the badges that fit (2026-12-20)
+
+Python put a tile's badges in one line that scrolled sideways, without a bar, so nobody could tell there were more. A tile
+shows as many whole badges as fit in the line, the news first; the product's page shows them all. A tile is 374 px high
+instead of 360: the app's lines are a little higher than Flutter's. Event cards side by side are equally tall.
+
+## A filter that can't be saved goes back (2026-12-20)
+
+With a locked settings file Python filtered the events and products all the same, and forgot it at the next start. The order,
+the chips and the switches now go back, with the reason, like every other control. What was typed in the search, the product
+opened and the picture picked stay: they are what was asked for, saved or not.
+
+## Why the product list could not be read is kept as an error, not as words (2026-12-20)
+
+Python worded it when the read failed, so a change of language left it in the old one. `ProductWatch` keeps the error and
+words it whenever it is asked. `Scheduler::trigger_products_check` also marks the products as being read itself, as it
+does for the stores, instead of leaving that to the tab.
+
+## A product's pictures say what they are, and show from their copies at once (2026-12-20)
+
+Python's hint on a product's big picture said only "View bigger"; a picture's hint says what it shows, so it has both, on two
+lines, like the enlarged one. The pictures of an opened page are drawn from their saved copies as soon as they are saved;
+Python went on showing them from the site until the next redraw.
+
+## Settings ends with About, and the credits have a page of their own (2026-12-20)
+
+Python's window says nothing of the app itself. The last section of Settings names it, its version and build, its author,
+Breren with its logo, its licence, and the pages of its source, releases, changes and problems. A small link there opens the
+Credits in the tab's place (Escape or the arrow goes back): the Material Icons font, the flags, the places, the maps and
+every library, each with its licence to read. They come from `crates/ui/settings/assets/credits.json`, written by
+`scripts/rust_credits.py` (cargo-about, offline); `golden_every_library_the_app_is_built_with_is_credited` fails when a
+dependency changed since.
+
+## What Settings asks of Windows never waits on the window's thread (2026-12-20)
+
+Python opened a folder, read and stored the two secrets, changed start at logon and put a new version in place on the
+window's thread. The app does each in the background, with the button or switch that asked for it dimmed meanwhile (a
+secret's field stays in use: what is typed while one is being saved is saved after it), and only then quits for an update,
+on the window's thread. Opening a folder is a port (`FolderOpener`, `model/settings`), so no test opens Explorer. A vault that
+can't be read is said under the field: Python said it in the field, where most of it was cut off.
+
+## A home that is found but can't be saved says so under its field (2026-12-20)
+
+Python let the locked settings file's error through as if the app had failed. The field keeps what was typed and gives the
+same reason every other setting does.
+
+## A field's label stands over its buttons too (2026-12-20)
+
+In a narrow window the buttons of the home and of the Telegram chat go to a line of their own. As in Python they left the
+label's room over them, which looked like a hole; the label is now over the field and its buttons together.
+
+## The licence screen is kept while it is shown (2026-12-20)
+
+Python built the screen anew for each language, theme or licence change, and copied what was being typed into the new one.
+The screen is one entity that words and colours itself as it is drawn, so the key typed, the keyboard's place and a question
+on its way are never lost.
+
+## The filters of events and products go to another line where there is no room (2026-12-20)
+
+Python keeps them on one line and narrows the search box instead. In the app the search box is never narrower than 200 px:
+what doesn't fit beside it goes to the next line, so its words can still be read. At the least width "Check products"
+stands under the search box; the filters of All events fit on one line, in Spanish too.
+
+## The save dialog is gpui's: Windows' own title, and no list of kinds (2026-12-20)
+
+Python opened the dialogs of Save diagnostics and of the calendar export with a title of their own
+(`settings.system.diagnostics_dialog`, `calendar.save_title`) and listed only `.zip` or `.ics` files. gpui 0.2.2's
+`prompt_for_new_path` takes a folder and a suggested name alone: its dialog has Windows' title ("Save As", in Windows'
+language) and lists all files. The name suggested says what is saved, and `ui/shared`'s `pick` puts the file's kind back
+whatever was typed, so what is saved is the same. A dialog of our own would be unsafe COM code in the window's crates for
+its looks alone. Both catalog keys stay, as the catalogs are the Python app's to the byte.
+
+## The note of no favourite stores breaks at its spaces alone (2026-12-20)
+
+gpui 0.2.2 breaks a line before any sign it doesn't count as part of a word, a closing "»" or ")" too, so at the least
+width the Spanish note ended with a quotation mark alone on a line. Settings draws this one note word by word
+(`note_by_words`, `ui/settings/layout.rs`). Other texts still break gpui's way; none of the reviewed pictures of Settings
+shows it.
+
+## A prize's picture that isn't there keeps a place (2026-12-20)
+
+Prize thumbnails are 84 px high and the banner of an event 96 px, as wide as their own shape makes them, as in Python. Until
+a picture is read Python left no room for it, so the row jumped as each arrived. The app keeps a place for it, four wide
+to three high, with a quiet mark in it, and one that can't be read stays there with the mark of a missing picture.
+
+## The app waits for a save still under way when it quits (2026-12-20)
+
+A field whose save goes to the vault or the database (a secret in Settings, a player's detail) answers at once and saves on
+a thread of its own (`Outcome::UnderWay`). Quitting a moment later ended the process under that thread, and what was typed
+was lost. Such a job is now marked `Job::awaited_at_quit` and counted, from the
+moment it is started on the window's thread until its work ends, as `background::SaveUnderWay`. The first shutdown step,
+"saves under way", waits for every one of them, as long as the scheduler is let stop (`scheduler::STOP_TIMEOUT`, 10 s), and
+logs a warning naming how many are left if the wait runs out. Reads and sign-ins aren't waited for. Every quit path goes
+through it, the session's end included, where Windows waits for the answer.
+
+What is waited for is the work, not what the window does with its answer: the window's thread runs the shutdown, so a
+second value typed into the same field while the first was still being saved (it waits for that answer to start) isn't
+saved when the app quits meanwhile. Its field still said "saving" until then.
+
+## The licence screen tells the window when it activated the app (2026-12-20)
+
+The window hears of the licence from its daily check (`LicenceChecks`), which an activation typed on the licence screen
+doesn't go through. As Python's `on_licensed`, the screen's `Licensed` event reaches the window: the app's composition
+(`window::shell::Unlocked`) passes it to the same listener as the check's, so the tabs open and the waiting check runs.
+The window holds the licence screen as `workspace::lock(entity)`, which in the tests' build also says what the screen shows.
+
+## The demo shows a data folder of its own (2026-12-20)
+
+The demo world's data folder is a scratch folder whose name changes with every run and whose path is this PC's. The
+Settings tab of the demo shows and opens `D:\Bounty Board demo` instead (`demo::SHOWN_FOLDER`; the made-up file manager
+writes down only which of the app's folders it was asked for), while the database, the logs and the diagnostics stay in the
+scratch folder.
+
+## The About section's pictures are decoded as they are first drawn (2026-12-20)
+
+The app's icon and Breren's logo were given to gpui's `img` as bytes, which it decodes in the background: a capture could
+miss them, and they said nothing of what they show. They are `pictures::BuiltIn` now, decoded on the window's thread the
+first time they are drawn (as the flags), each with words for its hint: the app's name, and "Made by Breren".
+
+## How the last update went is read off the window's thread (2026-12-21)
+
+Python's `announce_update` reads, and deletes, the record of a failed update (`UpdateInstall.last_result`) on the page
+loop as the window opens. That is a file read and delete, which the window's thread never waits for here:
+`UpdateActions::announce_update` reads it in a background job (`bounty-board-update-result`) and says why the update
+failed once it has, then starts deleting what earlier updates left, as before after the message. "Updated to <version>"
+needs no file and is still said at once; a record left from before such an update is still read and deleted, unsaid.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.864742
-+ Revised: 	2026/12/20 11:52:11.451441
++ Revised: 	2026/12/20 22:50:23.812588
 */
 
 //! What is plugged into the window: the tabs, and what the window asks of two of them. The shell knows them only by
@@ -13,7 +13,8 @@ use bounty_board_settings::ViewState;
 use bounty_board_ui_shared::driver::Inspect;
 use bounty_board_ui_shared::tab::{MapTarget, Tab, TabId, Taken};
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, Keystroke, SharedString, Subscription, Window,
+    AnyView, App, AppContext, Context, Entity, Keystroke, Render, SharedString, Subscription,
+    Window,
 };
 use std::rc::Rc;
 
@@ -143,14 +144,50 @@ impl<T: ShellTab> AnyTab for Plugged<T> {
 /// Makes the tabs, the first time they may be used.
 pub type MakeParts = Rc<dyn Fn(&mut Window, &mut App) -> Parts>;
 /// Makes what is shown instead of the tabs while the app isn't licensed.
-pub type MakeLock = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+pub type MakeLock = Rc<dyn Fn(&mut Window, &mut App) -> Box<dyn AnyLock>>;
+
+/// The licence screen, whatever its type.
+pub trait AnyLock {
+    fn view(&self) -> AnyView;
+    /// What the screen says of itself, for the UI tests.
+    #[cfg(feature = "test-driver")]
+    fn told(&self, window: &Window, cx: &App) -> serde_json::Value;
+}
+
+/// What the window needs of the licence screen: in the tests' build it also says what it shows.
+#[cfg(feature = "test-driver")]
+pub trait LockScreen: Render + Inspect {}
+#[cfg(feature = "test-driver")]
+impl<T: Render + Inspect> LockScreen for T {}
+#[cfg(not(feature = "test-driver"))]
+pub trait LockScreen: Render {}
+#[cfg(not(feature = "test-driver"))]
+impl<T: Render> LockScreen for T {}
+
+/// `view` as the window's licence screen.
+pub fn lock<T: LockScreen>(view: Entity<T>) -> Box<dyn AnyLock> {
+    Box::new(Locked(view))
+}
+
+struct Locked<T>(Entity<T>);
+
+impl<T: LockScreen> AnyLock for Locked<T> {
+    fn view(&self) -> AnyView {
+        self.0.clone().into()
+    }
+
+    #[cfg(feature = "test-driver")]
+    fn told(&self, window: &Window, cx: &App) -> serde_json::Value {
+        self.0.read(cx).inspect(window, cx)
+    }
+}
 
 /// Stand-ins for what the batches after U0 build: a tab that shows its icon alone, a map that can't be asked, no new
 /// version and no licence screen.
 pub mod empty {
     use super::{
         Acted, AnyTab, App, AppContext, MakeLock, MakeParts, MapDoor, MapTarget, Offer, Parts, Rc,
-        Tab, TabId, UpdateNotice, ViewState, tab,
+        Tab, TabId, UpdateNotice, ViewState, lock, tab,
     };
     use crate::rail::icon_of;
     #[cfg(feature = "test-driver")]
@@ -220,13 +257,18 @@ pub mod empty {
     pub fn make_parts() -> MakeParts {
         Rc::new(|_, cx| Parts {
             tabs: TabId::ALL.map(|id| tab_of(id, cx)).into(),
-            map: Rc::new(Nowhere),
+            map: map(),
             updates: Rc::new(Nowhere),
         })
     }
 
+    /// A map that can't be asked.
+    pub fn map() -> Rc<dyn MapDoor> {
+        Rc::new(Nowhere)
+    }
+
     /// A lock without a way to open it.
     pub fn make_lock() -> MakeLock {
-        Rc::new(|_, cx| cx.new(|_| Empty(Icon::Key)).into())
+        Rc::new(|_, cx| lock(cx.new(|_| Empty(Icon::Key))))
     }
 }

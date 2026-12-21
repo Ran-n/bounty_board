@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.278092
-+ Revised: 	2026/12/19 23:21:45.119786
++ Revised: 	2026/12/20 15:32:16.599389
 */
 
 //! Use case: keep the official product list up to date, alert about new products and changed release dates or
@@ -85,8 +85,8 @@ pub struct ProductWatch<F> {
     uow: F,
     parts: ProductParts,
     translator: &'static Translator,
-    /// Why the latest read failed; empty once one succeeds.
-    problem: Mutex<String>,
+    /// What the latest read failed with; none once one succeeds.
+    problem: Mutex<Option<SourceError>>,
     /// The product pages read this session, by link, in the order they were read.
     details: Mutex<Vec<(String, ProductDetails)>>,
 }
@@ -131,9 +131,15 @@ where
         Self { translator, ..self }
     }
 
-    /// Why the latest read failed; empty once one succeeded.
+    /// Why the latest read failed, in the words of the language in use now; empty once one succeeded.
     pub fn problem(&self) -> String {
-        locked(&self.problem).clone()
+        let problem = locked(&self.problem);
+        let worded = problem.as_ref().map(|error| self.worded(error));
+        worded.unwrap_or_default()
+    }
+
+    fn worded(&self, error: &SourceError) -> String {
+        failure_text_in(self.translator, error, Source::OfficialSite)
     }
 
     /// Reads the list, stores it and says which alerts it raises.
@@ -143,7 +149,7 @@ where
             Ok(fetched) => fetched,
             Err(error) => return Ok(self.unreadable(&error)),
         };
-        locked(&self.problem).clear();
+        *locked(&self.problem) = None;
         let stored = self.store(&fetched, now)?;
         let found =
             i64::try_from(stored.diff.added.len() + stored.diff.matched.len()).unwrap_or(i64::MAX);
@@ -219,8 +225,8 @@ where
     /// The list could not be read: the problem kept and worded for the header.
     fn unreadable(&self, error: &SourceError) -> SourceUpdate {
         tracing::warn!(target: TARGET, "product list could not be read: {error}");
-        let problem = failure_text_in(self.translator, error, Source::OfficialSite);
-        problem.clone_into(&mut locked(&self.problem));
+        let problem = self.worded(error);
+        *locked(&self.problem) = Some(error.clone());
         SourceUpdate::problem(
             self.translator
                 .t("failure.products", &[("error", &problem)]),

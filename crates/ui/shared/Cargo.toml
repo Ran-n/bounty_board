@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:03.366816
-#+ Revised: 	2026/12/20 13:58:33.905672
+#+ Revised: 	2026/12/20 15:29:46.733049
 # ------------------------------------------------------------------------------
 
 [package]
@@ -19,8 +19,11 @@ bounty-board-alerts.workspace = true
 bounty-board-check.workspace = true
 bounty-board-core.workspace = true
 bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
 bounty-board-i18n.workspace = true
+bounty-board-players.workspace = true
 bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
 async-channel.workspace = true
 gpui.workspace = true
 image = { workspace = true, optional = true }
@@ -37,9 +40,9 @@ windows-sys.workspace = true
 
 [dev-dependencies]
 bounty-board-core = { workspace = true, features = ["test-support"] }
-bounty-board-events.workspace = true
-bounty-board-players.workspace = true
+bounty-board-entries = { workspace = true, features = ["test-support"] }
 bounty-board-settings = { workspace = true, features = ["test-support"] }
+bounty-board-stores = { workspace = true, features = ["test-support"] }
 bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
 # Views in a window of gpui's own making, for what needs no real one.
 gpui = { workspace = true, features = ["test-support"] }

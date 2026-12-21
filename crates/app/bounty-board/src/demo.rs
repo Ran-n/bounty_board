@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/20 13:05:18.519376
++ Revised: 	2026/12/20 23:23:57.306848
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -13,10 +13,10 @@
 //! filled the first time (`Demo::fill`): two checks, so that every tab has something to show, changes and alerts
 //! included. A test varies the world with [`Twist`]s.
 
-mod accounts;
+pub mod accounts;
 mod data;
 pub mod outside;
-mod pc;
+pub mod pc;
 mod pictures;
 #[cfg(test)]
 mod tests;
@@ -30,12 +30,13 @@ use bounty_board_core::{
     store::StoreError,
     testing::{FakeClock, start},
 };
+use bounty_board_entries::EntryError;
 use bounty_board_licence::testing::{LicenceWorld, licence_config};
 use bounty_board_players::PlayerError;
 use bounty_board_settings::SettingsLocked;
 use jiff::SignedDuration;
 use outside::{Noted, Outside};
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 use web::Web;
 
 /// Names the [`Twist`]s of a run, a comma between two.
@@ -48,6 +49,9 @@ const TICK: Duration = Duration::from_millis(250);
 const EARLIER: SignedDuration = SignedDuration::from_hours(2);
 /// Longest wait for what follows a check (nothing here waits on a network).
 const LOOKUPS_WAIT: Duration = Duration::from_secs(30);
+/// The data folder the Settings tab shows: the scratch folder's own name changes with every run, and its path is this
+/// PC's.
+pub const SHOWN_FOLDER: &str = r"D:\Bounty Board demo";
 
 /// How a run's world differs from the usual one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,12 +61,15 @@ pub enum Twist {
     Unlicensed,
     /// A newer version is out, and this copy can install it.
     NewVersion,
+    /// A save to the credential store takes [`accounts::VAULT_PACE`].
+    SlowVault,
 }
 
 impl Twist {
-    const ALL: [(&'static str, Self); 2] = [
+    const ALL: [(&'static str, Self); 3] = [
         ("unlicensed", Self::Unlicensed),
         ("new-version", Self::NewVersion),
+        ("slow-vault", Self::SlowVault),
     ];
 
     /// The twists `names` asks for.
@@ -92,6 +99,8 @@ pub enum DemoError {
     Store(#[from] StoreError),
     #[error("the demo players: {0}")]
     Players(#[from] PlayerError),
+    #[error("the demo's rule of automatic entries: {0}")]
+    Rule(#[from] EntryError),
     #[error("the demo settings are locked")]
     Settings(#[from] SettingsLocked),
     #[error("the demo's check failed: {0}")]
@@ -109,7 +118,9 @@ struct Demo {
 /// The app on the demo world kept in `folder`, filled when it is new.
 pub fn open(folder: &DataFolder, twists: &[Twist]) -> Result<Services, DemoError> {
     let (demo, adapters) = Demo::make(folder, twists);
-    let services = composition::build(folder, adapters)?;
+    let mut services = composition::build(folder, adapters)?;
+    services.data_folder = PathBuf::from(SHOWN_FOLDER);
+    services.log_folder = services.data_folder.join("logs");
     if services.board.last_run()?.is_none() {
         demo.fill(&services)?;
     }
@@ -135,7 +146,7 @@ impl Demo {
         };
         let adapters = Adapters {
             sources: web.sources(),
-            accounts: accounts::accounts(&outside, &licence),
+            accounts: accounts::accounts(&outside, &licence, twists),
             channels: pc::channels(&outside),
             pictures: Pictures {
                 prizes: pictures("prize_pictures"),

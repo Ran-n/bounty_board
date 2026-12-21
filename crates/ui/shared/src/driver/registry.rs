@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.063290
-+ Revised: 	2026/12/20 11:59:39.144572
++ Revised: 	2026/12/20 15:56:54.126356
 */
 
 //! What the last frame showed: where each named element was drawn, and what the page said of itself then. Both are of
@@ -84,10 +84,15 @@ pub(super) fn record(name: SharedString, bounds: Bounds<Pixels>, window: &Window
     }
 }
 
-/// Note that the picture `name` is being drawn from `source`, a file or an address.
-pub(crate) fn picture(name: &SharedString, (source, label): (&str, &str), cx: &mut App) {
+/// Note that the picture `name` is being drawn from `source`, a file or an address, and whether it was read (or could
+/// not be): until then only its place is drawn.
+pub(crate) fn picture(
+    name: &SharedString,
+    (source, label, read): (&str, &str, bool),
+    cx: &mut App,
+) {
     if cx.has_global::<Registry>() {
-        let shown = json!({"source": source, "label": label});
+        let shown = json!({"source": source, "label": label, "read": read});
         let pictures = &mut cx.global_mut::<Registry>().pictures;
         pictures.insert(name.to_string(), shown);
     }
@@ -98,6 +103,13 @@ pub(crate) fn hint(words: &SharedString, cx: &mut App) {
     if cx.has_global::<Registry>() {
         cx.global_mut::<Registry>().hints.push(words.clone());
     }
+}
+
+/// Where `name` was drawn in the last frame, for this crate's tests in gpui's own test application.
+#[cfg(test)]
+pub(crate) fn place_of(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
+    let drawn = cx.try_global::<Registry>()?.elements.get(name)?;
+    Some(drawn.whole)
 }
 
 /// The frame's number, its elements' places in window coordinates, the names used twice and the page's words.

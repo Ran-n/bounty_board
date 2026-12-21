@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.368162
-+ Revised: 	2026/12/16 03:56:12.719205
++ Revised: 	2026/12/20 15:29:42.282656
 */
 
 //! What an entry (or a withdrawal) on Bandai TCG+ came to (`EntryOutcome` and `EntryResult` of the Python
@@ -94,6 +94,32 @@ impl EntryOutcome {
         matches!(
             self,
             Self::Registered | Self::Waitlisted | Self::AlreadyEntered
+        )
+    }
+
+    /// Whether it is told as news, not as a problem.
+    pub fn is_news(self) -> bool {
+        matches!(
+            self,
+            Self::Registered
+                | Self::Waitlisted
+                | Self::AlreadyEntered
+                | Self::Cancelled
+                | Self::CancelOnSite
+                | Self::NotEntered
+        )
+    }
+
+    /// Whether the event's TCG+ page is opened after it, to finish there.
+    pub fn finishes_on_site(self) -> bool {
+        matches!(self, Self::NeedsSite | Self::NeedsAddress)
+    }
+
+    /// Whether the answers just sent stay on screen: the user can fix something and send them again.
+    pub fn keeps_answers(self) -> bool {
+        matches!(
+            self,
+            Self::Refused | Self::MissingAnswers | Self::NeedsAddress | Self::TimeClash
         )
     }
 }

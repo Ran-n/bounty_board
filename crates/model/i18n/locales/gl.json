@@ -542,6 +542,7 @@
     "pick_from_list": "Escolle da lista",
     "pick_country": "Escolle o país",
     "search_country": "Buscar país ou prefixo",
+    "no_country": "Ningún país coincide.",
     "empty_field": "{field} está baleiro",
     "confirm_delete": "Eliminar a {name}?",
     "keep": "Conservar",
@@ -712,6 +713,28 @@
       "browser_default": "Navegador predeterminado de Windows",
       "browser_missing": "O navegador que escolliches xa non está instalado. As ligazóns ábrense no navegador predeterminado de Windows.",
       "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa. Ao premer nunha notificación ábrese sempre o navegador predeterminado de Windows."
+    },
+    "about": {
+      "title": "Acerca de",
+      "what": "Vixía os torneos, os eventos de tenda e os produtos de ONE PIECE CARD GAME e avísate do novo.",
+      "release": "Versión {version} · compilación para {target}",
+      "from_source": "Versión {version} · compilada desde o código",
+      "company": "Feito por Breren",
+      "source": "Código fonte",
+      "releases": "Versións",
+      "changelog": "Cambios",
+      "report": "Informar dun problema",
+      "independent": "Un proxecto independente, non feito nin avalado por Bandai."
+    },
+    "credits": {
+      "title": "Créditos",
+      "back": "Volver a Axustes",
+      "intro": "Bounty Board está feito co traballo destas persoas. Fai clic nun para ler a súa licenza.",
+      "icons": "Material Icons, de Google · Apache License 2.0",
+      "flags": "Bandeiras dos países: flagcdn.com, dominio público",
+      "places": "Lugares: © colaboradores de OpenStreetMap, Open Database License",
+      "maps": "Mapas: {source}",
+      "libraries": "Bibliotecas ({count})"
     },
     "updates": {
       "title": "Actualizacións",

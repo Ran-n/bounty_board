@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.799957
-+ Revised: 	2026/12/15 20:49:52.799957
++ Revised: 	2026/12/21 01:08:48.797829
 */
 
 //! Start at logon on the Run key (`tests/adapters/windows/test_windows.py`, the autostart cases): enabled only
@@ -233,4 +233,25 @@ fn lifecycle_the_real_registry_enables_and_disables_on_a_scratch_key() {
     auto.disable().unwrap();
     assert!(!auto.is_enabled().unwrap());
     auto.disable().unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn regression_scratch_keys_made_and_dropped_side_by_side_never_fail() {
+    use crate::registry::{Hive, ScratchKey};
+    let workers: Vec<_> = (0..8)
+        .map(|worker| {
+            std::thread::spawn(move || {
+                for round in 0..100 {
+                    let scratch = ScratchKey::new(&format!("race-{worker}-{round}"));
+                    scratch
+                        .create(Hive::CurrentUser, RUN_KEY)
+                        .unwrap_or_else(|error| panic!("worker {worker}, round {round}: {error}"));
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().unwrap();
+    }
 }

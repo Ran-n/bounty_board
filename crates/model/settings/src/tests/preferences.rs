@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:05.000394
-+ Revised: 	2026/12/15 13:51:29.805708
++ Revised: 	2026/12/20 16:16:04.211229
 */
 
 //! Ported from `tests/domain/test_preferences.py`.
@@ -323,4 +323,12 @@ fn unit_types_learnt_since_a_file_was_saved_follow_its_other_on_loading() {
         assert_eq!(s.stores.radius_km, 25);
     }
     assert!(from_value(json!({"stores": 3})).is_err());
+}
+
+/// Ported from `tests/ui/test_updates_view.py`.
+#[test]
+fn test_a_fresh_settings_has_the_check_on() {
+    let updates = Settings::default().updates;
+    assert!(updates.check);
+    assert_eq!(updates.skipped, "");
 }

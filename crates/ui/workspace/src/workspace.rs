@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.983752
-+ Revised: 	2026/12/20 13:58:34.203905
++ Revised: 	2026/12/20 22:50:23.938308
 */
 
 //! The window's state: which tab is open, what the header says, whether the tabs may be used, and where the window
@@ -16,7 +16,7 @@ mod saving;
 mod tests;
 
 use crate::{
-    parts::{Acted, AnyTab, MakeLock, MakeParts, Parts},
+    parts::{Acted, AnyLock, AnyTab, MakeLock, MakeParts, Parts},
     services::Services,
 };
 use bounty_board_check::CheckLog;
@@ -31,7 +31,7 @@ use bounty_board_ui_shared::{
     tab::{MapTarget, Request, TabId, Taken},
     theme::Brightness,
 };
-use gpui::{AnyView, Context, Keystroke, Subscription, Window};
+use gpui::{Context, Keystroke, Subscription, Window};
 use std::sync::Arc;
 
 pub(crate) const TARGET: &str = "bounty_board::window";
@@ -60,7 +60,7 @@ pub struct Workspace {
     /// Made the first time the app is licensed; kept, out of sight, when it no longer is.
     parts: Option<Parts>,
     /// Shown instead of the tabs while the app isn't licensed.
-    lock: AnyView,
+    lock: Box<dyn AnyLock>,
     licensed: bool,
     tray: Tray,
     open: TabId,

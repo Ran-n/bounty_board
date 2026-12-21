@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.331396
-+ Revised: 	2026/12/20 11:52:10.934737
++ Revised: 	2026/12/20 16:16:04.104700
 */
 
 //! The user's settings: every preference and its defaults, the remembered view state, how `settings.json` is read
@@ -10,6 +10,7 @@
 pub mod alert_settings;
 pub mod browsers;
 pub mod channels;
+pub mod choices;
 mod disk;
 pub mod format;
 pub mod home;
@@ -37,11 +38,13 @@ mod tests;
 pub use alert_settings::{AlertSettings, MAX_STORE_RADIUS_KM, StoreEventSettings};
 pub use browsers::Browsers;
 pub use channels::{EmailSettings, TelegramSettings};
+pub use choices::{AlertSwitch, BrowserChoice};
 pub use home::{HomeLocation, home_of};
 pub use json_file::JsonSettingsRepository;
 pub use placement::{Fills, Frame, LEAST_HEIGHT, LEAST_WIDTH, is_on_screen};
 pub use ports::{
-    Autostart, BrowserCatalog, BrowserLaunchError, InstalledBrowser, SecretVault, SecretVaultError,
+    Autostart, BrowserCatalog, BrowserLaunchError, FolderOpener, InstalledBrowser, SecretVault,
+    SecretVaultError,
 };
 pub use preferences::{ALL_REGIONS, KNOWN_REGIONS, Settings, UpdateSettings};
 pub use repository::{FailureListener, Listener, LoadProblem, SettingsLocked, SettingsRepository};

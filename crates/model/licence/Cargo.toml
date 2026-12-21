@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:51.017657
-#+ Revised: 	2026/12/15 15:10:45.290056
+#+ Revised: 	2026/12/20 15:59:43.138248
 # ------------------------------------------------------------------------------
 
 [package]
@@ -22,6 +22,7 @@ test-support = ["dep:blake3", "dep:ed25519-dalek", "bounty-board-core/test-suppo
 base64.workspace = true
 blake3 = { workspace = true, optional = true }
 bounty-board-core.workspace = true
+bounty-board-i18n.workspace = true
 ed25519-dalek = { workspace = true, optional = true }
 jiff.workspace = true
 serde_json.workspace = true

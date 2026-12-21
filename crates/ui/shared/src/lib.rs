@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.400641
-+ Revised: 	2026/12/20 13:58:33.935772
++ Revised: 	2026/12/20 15:29:48.720690
 */
 
 //! What every tab of Bounty Board draws with: the colour themes, the controls and fields, icons, flags, pictures and
@@ -9,6 +9,7 @@
 //! of the window is made of them is in docs/rust-port-map.md, "Phase 3: the window".
 
 pub mod background;
+pub mod cards;
 pub mod clipboard;
 pub mod controls;
 #[cfg(feature = "test-driver")]
@@ -31,10 +32,12 @@ pub mod pictures;
 mod root;
 mod runner;
 pub mod settings;
+pub mod store_event;
 pub mod style;
 pub mod tab;
 pub mod telegram_chat;
 pub mod theme;
+pub mod tournament;
 
 #[cfg(test)]
 mod tests;

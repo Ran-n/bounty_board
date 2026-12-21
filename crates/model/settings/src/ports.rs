@@ -1,14 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:03.901491
-+ Revised: 	2026/12/15 12:57:03.901491
++ Revised: 	2026/12/20 16:16:04.143740
 */
 
 //! Ports the settings need from the operating system: the credential store for secrets, the installed web
 //! browsers, and start at logon. `platform/` implements them (`platform/vault`, `platform/windows`).
 
 pub use bounty_board_core::failures::SecretVaultError;
-use std::{fmt, io, path::PathBuf};
+use std::{
+    fmt, io,
+    path::{Path, PathBuf},
+};
 
 /// Secret name of the SMTP password.
 pub const SMTP_PASSWORD: &str = "smtp_password";
@@ -75,4 +78,11 @@ pub trait BrowserCatalog: Send + Sync {
 
     /// Opens `url` in `browser`.
     fn launch(&self, browser: &InstalledBrowser, url: &str) -> Result<(), BrowserLaunchError>;
+}
+
+/// Port: the PC's file manager.
+pub trait FolderOpener: Send + Sync {
+    /// Shows what is in `folder` (one of the app's own: its data, its logs); an error when Windows refuses, or when
+    /// the folder isn't there.
+    fn open(&self, folder: &Path) -> io::Result<()>;
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.012991
-+ Revised: 	2026/12/20 11:52:11.647811
++ Revised: 	2026/12/20 22:50:24.015838
 */
 
 //! The frame drawn: the rail at the side, the header, and the open tab under it; or the licence screen alone.
@@ -149,7 +149,7 @@ impl Render for Workspace {
         if self.licensed {
             self.shell(cx)
         } else {
-            div().size_full().child(self.lock.clone())
+            div().size_full().child(self.lock.view())
         }
     }
 }

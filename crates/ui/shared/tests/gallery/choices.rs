@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.291813
-+ Revised: 	2026/12/20 13:05:19.325516
++ Revised: 	2026/12/20 16:18:45.277671
 */
 
 //! Checkboxes, switches, sliders, segments, dropdowns and menus.
@@ -167,6 +167,7 @@ impl Choices {
             .label(t("players.phone_country"))
             .width(230.0)
             .searchable(t("events.no_match"))
+            .search_hint(t("players.search_country"))
             .enabled(!self.no_countries)
             .on_pick(cx.listener(|page, key: &str, _, cx| {
                 key.clone_into(&mut page.country);

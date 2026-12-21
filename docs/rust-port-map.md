@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/20 13:58:33.874999
++ Revised: 	2026/12/20 23:23:57.136436
 -->
 
 # Rust port map (phases 2 and 3)
@@ -187,7 +187,9 @@ calling thread, so they too only send on a channel.
 ```rust
 // ui/shared, U0. `E` is the use case's own error.
 pub enum JobError<E> { Expected(E), Bug }          // Bug: it panicked; logged in full, shown as `failure.bug`
-pub struct Job { pub name: &'static str, pub label: Option<String>, pub gate: Option<Gate>, pub failures: Failures }
+pub struct Job { pub name: &'static str, pub label: Option<String>, pub gate: Option<Gate>, pub failures: Failures,
+                pub at_quit: AtQuit }
+pub enum AtQuit { Left, Awaited }                  // Awaited (`Job::awaited_at_quit`): a save the shutdown waits for
 pub enum Failures { Foreseen, Bugs }               // an `Err` is logged as a warning (the default), or as an error in full
 pub mod background {
     /// `work` on a thread called `job.name`; then `done` on the view, unless it or the window is gone (logged).
@@ -211,6 +213,8 @@ at a time is on its way: what is typed and left meanwhile is saved after the ans
 the field still holds the value it was for. `settle` must come whatever happens, or the field never saves again.
 Who puts a value in a field and says that it was saved (a chat found) uses `SavingField::fill_then`, which tells how
 that very value's save went once it is known; `error()` right after a `fill` knows nothing of a save under way.
+A field that is picked and never typed (a player's country) settles a refusal with `SavingField::put_back`: it shows
+what is saved again, and why.
 
 ### How a tab gets the model
 
@@ -263,7 +267,9 @@ impl ProductsTab { pub fn new(services: Services, window: &mut Window, cx: &mut 
 
 `Workspace` holds the tabs as a list of `Box<dyn AnyTab>` (a small adapter over `Entity<T: Tab>`: `workspace::tab(id,
 entity)`), so U0 builds and tests the frame on made-up tabs and U8 hands it the real ones; no tab batch edits
-`ui/workspace`. With them come the two doors the shell knocks on, traits too (`workspace::Parts`): `MapDoor` (look at a
+`ui/workspace`. The licence screen is a `Box<dyn AnyLock>` the same way (`workspace::lock(entity)`), which in the tests'
+build says what the screen shows (`lock` in the window's state). The app builds both in `app/bounty-board/src/window.rs`
+(*built* for wave 8: All events, Products, Players, Settings and the licence screen). With them come the two doors the shell knocks on, traits too (`workspace::Parts`): `MapDoor` (look at a
 place, pick the home) and `UpdateNotice` (what the header offers, what a click on it does). Until a tab is built its
 place holds `workspace::empty`, its icon alone. Every tab entity is
 made with the window and lives with it; only the one shown is drawn.
@@ -280,8 +286,9 @@ write with the placement). The shell finishes the field in use itself (`shared::
 closes, hides or quits, the session ends, it opens another tab or the licence screen: the field hears `InputEvent::Left`,
 as when the user leaves it, and what it saves is saved before the other tab is read and before the shutdown steps run.
 So a tab saves on `Left` and needs nothing of its own for these; it listens with `cx.subscribe`, not `subscribe_in`, which
-says nothing once the window is gone. A save that goes to the vault or the network (`Outcome::UnderWay`) is started by then,
-not waited for. IDs of things that are gone are dropped then, but only once the tab has read its data
+says nothing once the window is gone. A save that goes to the vault, the database's slow paths or the network
+(`Outcome::UnderWay`) is started by then, as a job marked `Job::awaited_at_quit`: the first shutdown step waits for it, up
+to `scheduler::STOP_TIMEOUT`, and logs a warning if it is still under way then (design-decisions.md). IDs of things that are gone are dropped then, but only once the tab has read its data
 (`remembered(ids, existing)`). A saved value that is no longer offered falls back to the default without being erased by
 opening the tab. A refused save puts the control back and says why.
 
@@ -311,7 +318,9 @@ error's own text. Every failure is logged where it is caught: an expected one as
 - **Icons**: the Material icon font the Python app draws with (`MaterialIcons-Regular.otf`, Apache 2.0; on this PC in
   `~/.flet/client/flet-desktop-full-0.85.3/flet/data/flutter_assets/fonts/`), cut down to the glyphs used, embedded and
   loaded with `cx.text_system().add_fonts`; `shared::icon(Icon::Refresh)` names each. Add its licence to the credits.
-- **Flags**: the PNGs of `src/bounty_board/ui/_flags/`, copied to `ui/shared/assets/flags/`, embedded.
+- **Flags**: the PNGs of `src/bounty_board/ui/_flags/`, copied to `ui/shared/assets/flags/`, embedded. They
+  are decoded as they are first drawn (`Image::to_image_data`): an `Arc<Image>` given to `img` is decoded in the
+  background, draws an empty box until then, and the tests' captures don't wait for it.
 - **Long lists** use gpui's `list` (cards of unequal height) or `uniform_list` (rows alike), so only what is in sight is
   drawn. An open dropdown, checklist or menu is one too: its rows are one line high, as wide as `popover` reckons from
   their letters, and only those in sight have a name in the state. Never `AnyView::cached`: a cached view doesn't record its elements' places, and the tests would miss them.
@@ -723,9 +732,9 @@ tray must be asked for before it is hidden (its handle stays good) or found anot
 | application/test_timed_alerts.py | model/alerts | A4 | |
 | application/test_tournament_types.py | model/check | C2 | |
 | application/test_updates.py | model/update | B2 | |
-| bootstrap/test_container.py | app/bounty-board | P4 | |
+| bootstrap/test_container.py | app/bounty-board | P4 | wave 8 ported test_a_settings_change_follows_language_and_detailed_log (tests/following.rs) |
 | bootstrap/test_crash_hooks.py | app/bounty-board | P4 | phase 1 ported part of it |
-| bootstrap/test_logging_setup.py | app/bounty-board | P4 | phase 1 ported part of it |
+| bootstrap/test_logging_setup.py | app/bounty-board | P4 | phase 1 ported part of it; wave 8 the four of the Detailed log switch (src/logging/tests.rs) |
 | bootstrap/test_paths.py | app/bounty-board | P4 | phase 1 ported part of it |
 | bootstrap/test_run_header.py | app/bounty-board | P4 | phase 1 ported part of it |
 | conftest.py | model/check | C2 | the `wired` world; Rust model crates use fakes (no database below `platform/`) |
@@ -947,7 +956,7 @@ tray must be asked for before it is hidden (its handle stays good) or found anot
 | tests/ui/test_views_state_and_map.py::test_settings_without_a_shell_has_no_pick_on_map, test_settings_close_to_tray_switch_saves | ui/settings | U4 | phase 3 split |
 | tests/ui/test_views_state_and_map.py::test_regionals_filters_are_saved_and_restored, test_regionals_distance_filter_is_remembered_when_home_is_set, test_card_prizes_expand_in_place, test_cards_offer_no_way_to_type_a_price, test_price_badge_shows_only_a_known_price_and_where_it_came_from, test_the_all_chip_selects_every_region_then_clears_them, test_the_export_button_saves_the_listed_tournaments_and_a_card_saves_just_its_own | ui/tournaments | U7 | phase 3 split |
 | tests/ui/test_views_state_and_map.py::test_settings_pick_on_map_opens_the_map_in_picking_mode, test_card_map_button_opens_the_map_tab_on_that_event, test_map_button_on_an_unlocated_venue_falls_back_to_google_maps, test_shell_restores_the_last_tab_and_saves_every_filter | app/bounty-board | U8 | phase 3 split |
-| tests/desktop/test_settings.py::test_pick_on_map_opens_the_map_and_a_click_sets_home, test_a_theme_card_recolours_the_window, test_the_language_menu_relabels_the_window_and_the_tray, test_the_start_at_logon_switch_is_saved | app/bounty-board | U8 | needs the whole app |
+| tests/desktop/test_settings.py::test_pick_on_map_opens_the_map_and_a_click_sets_home, test_a_theme_card_recolours_the_window, test_the_language_menu_relabels_the_window_and_the_tray, test_the_start_at_logon_switch_is_saved, test_the_detailed_log_switch_is_saved | app/bounty-board | U8 | needs the whole app; the click on the detailed log switch must change the log's level too (`detailed log on` in the log), which U4's page can't show |
 | tests/desktop/test_stores.py::test_the_map_button_opens_the_map_tab_on_the_store | app/bounty-board | U8 | needs the whole app |
 | tests/desktop/test_tournaments.py::test_the_map_button_opens_the_map_tab_on_the_venue | app/bounty-board | U8 | needs the whole app |
 
@@ -1014,11 +1023,11 @@ Python lines of the sources and `def test_*` functions of the tests, per batch.
 | U1 | 8 | model/entries, model/stores, ui/shared | 8 | 1,714 | 10 | 96 |
 | U2 | 8 | model/check, ui/events, ui/products | 3 | 911 | 8 | 71 |
 | U3 | 8 | model/players, ui/players | 5 | 1,272 | 6 | 87 |
-| U4 | 8 | model/licence, model/settings, model/update, ui/licence, ui/settings | 8 | 1,385 | 14 | 127 |
+| U4 | 8 | model/licence, model/settings, model/update, ui/licence, ui/settings | 8 | 1,385 | 14 | 126 |
 | U5 | 9 | model/check, ui/stores | 2 | 616 | 6 | 55 |
 | U6 | 9 | model/map, ui/map | 2 | 1,073 | 13 | 99 |
 | U7 | 9 | model/alerts, model/events, ui/alerts, ui/tournaments | 4 | 703 | 15 | 75 |
-| U8 | 10 | app/bounty-board, ui/workspace | 0 | 0 | 26 | 107 |
+| U8 | 10 | app/bounty-board, ui/workspace | 0 | 0 | 26 | 108 |
 | P4 | — | app/bounty-board | 0 | 0 | 12 | 139 |
 
 ### P1
@@ -1104,7 +1113,7 @@ Tests: `desktop/test_country_picker.py` (5), `desktop/test_players.py` (4), `ui/
 ### U4
 Sources: `ui/views/licence.py` (198), `ui/views/settings/__init__.py` (76), `ui/views/settings/appearance.py` (113), `ui/views/settings/channels.py` (143), `ui/views/settings/following.py` (193), `ui/views/settings/place_system.py` (268), `ui/views/settings/stores.py` (115), `ui/views/settings/updates.py` (279).
 
-Tests: `desktop/test_settings.py` (5), `ui/test_background_work.py` (4), `ui/test_browser.py` (3), `ui/test_language.py` (2), `ui/test_licence_view.py` (22), `ui/test_remembered_open_state.py` (1), `ui/test_save_failures_and_log_privacy.py` (2), `ui/test_settings_sections.py` (23), `ui/test_stores.py` (5), `ui/test_types_players_prizes.py` (1), `ui/test_ui_fixes.py` (6), `ui/test_updates_view.py` (39), `ui/test_views.py` (12), `ui/test_views_state_and_map.py` (2).
+Tests: `desktop/test_settings.py` (4), `ui/test_background_work.py` (4), `ui/test_browser.py` (3), `ui/test_language.py` (2), `ui/test_licence_view.py` (22), `ui/test_remembered_open_state.py` (1), `ui/test_save_failures_and_log_privacy.py` (2), `ui/test_settings_sections.py` (23), `ui/test_stores.py` (5), `ui/test_types_players_prizes.py` (1), `ui/test_ui_fixes.py` (6), `ui/test_updates_view.py` (39), `ui/test_views.py` (12), `ui/test_views_state_and_map.py` (2).
 
 ### U5
 Sources: `ui/views/radius_filter.py` (97), `ui/views/stores.py` (519).
@@ -1124,7 +1133,7 @@ Tests: `desktop/test_alerts.py` (2), `desktop/test_tournaments.py` (5), `ui/test
 ### U8
 Sources: none.
 
-Tests: `desktop/real_input.py` (0), `desktop/test_auto_entry.py` (1), `desktop/test_auto_entry_rules.py` (1), `desktop/test_licence.py` (3), `desktop/test_persistence.py` (3), `desktop/test_real_input.py` (3), `desktop/test_settings.py` (4), `desktop/test_shell.py` (7), `desktop/test_stores.py` (1), `desktop/test_tournaments.py` (1), `desktop/test_tray.py` (8), `desktop/test_update_install.py` (4), `desktop/test_update_unsigned.py` (1), `desktop/test_updates.py` (6), `desktop/tray.py` (0), `test_update_world.py` (2), `ui/test_app.py` (28), `ui/test_licence_view.py` (10), `ui/test_map_stores.py` (2), `ui/test_products.py` (1), `ui/test_store_details.py` (1), `ui/test_types_players_prizes.py` (1), `ui/test_ui_fixes.py` (1), `ui/test_updates_view.py` (13), `ui/test_views.py` (1), `ui/test_views_state_and_map.py` (4).
+Tests: `desktop/real_input.py` (0), `desktop/test_auto_entry.py` (1), `desktop/test_auto_entry_rules.py` (1), `desktop/test_licence.py` (3), `desktop/test_persistence.py` (3), `desktop/test_real_input.py` (3), `desktop/test_settings.py` (5), `desktop/test_shell.py` (7), `desktop/test_stores.py` (1), `desktop/test_tournaments.py` (1), `desktop/test_tray.py` (8), `desktop/test_update_install.py` (4), `desktop/test_update_unsigned.py` (1), `desktop/test_updates.py` (6), `desktop/tray.py` (0), `test_update_world.py` (2), `ui/test_app.py` (28), `ui/test_licence_view.py` (10), `ui/test_map_stores.py` (2), `ui/test_products.py` (1), `ui/test_store_details.py` (1), `ui/test_types_players_prizes.py` (1), `ui/test_ui_fixes.py` (1), `ui/test_updates_view.py` (13), `ui/test_views.py` (1), `ui/test_views_state_and_map.py` (4).
 
 ### P4
 Sources: none.

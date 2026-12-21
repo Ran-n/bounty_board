@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.232421
-+ Revised: 	2026/12/16 04:26:14.343148
++ Revised: 	2026/12/20 15:29:44.738329
 */
 
 //! The entries' tests: the domain rules (when an entry may be tried, the answers, the automatic entries' timing
@@ -25,7 +25,10 @@ mod domain_rules;
 mod rules_setup;
 mod unit;
 mod unit_auto;
+mod unit_desk;
+mod unit_form;
 mod unit_locks;
 mod unit_rules;
+mod unit_signed_in;
 mod unit_timer;
 mod world;

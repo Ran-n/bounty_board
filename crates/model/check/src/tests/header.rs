@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 10:57:28.061172
-+ Revised: 	2026/12/20 12:19:47.376723
++ Revised: 	2026/12/20 14:46:01.814077
 */
 
 //! What the header says: the rules of `tests/ui/test_views.py` and `tests/ui/test_app.py` that word it. How it is
@@ -131,7 +131,7 @@ fn unit_the_activity_is_what_the_scheduler_reads_the_widest_first() {
     assert_eq!(Activity::of(&w.scheduler), Activity::default());
     w.scheduler.trigger_stores_check();
     assert_eq!(reading(), Reading::Stores);
-    w.scheduler.state().checking.products = true; // set while it reads, not when it is asked for
+    w.scheduler.trigger_products_check();
     assert_eq!(reading(), Reading::Products);
     w.scheduler.check_now();
     assert_eq!(reading(), Reading::Everything);

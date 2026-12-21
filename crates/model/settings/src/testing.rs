@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.401974
-+ Revised: 	2026/12/15 13:04:06.471710
++ Revised: 	2026/12/20 16:16:04.177459
 */
 
 //! In-memory fakes of this crate's ports (`tests/fakes.py`'s part for the settings), for the tests of this crate
@@ -10,7 +10,8 @@
 use crate::format;
 use crate::listeners::Audience;
 use crate::ports::{
-    Autostart, BrowserCatalog, BrowserLaunchError, InstalledBrowser, SecretVault, SecretVaultError,
+    Autostart, BrowserCatalog, BrowserLaunchError, FolderOpener, InstalledBrowser, SecretVault,
+    SecretVaultError,
 };
 use crate::preferences::Settings;
 use crate::repository::{
@@ -20,6 +21,7 @@ use crate::writer::SaveError;
 use std::{
     collections::BTreeMap,
     io,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -219,6 +221,29 @@ impl SecretVault for FakeVault {
         } else {
             secrets.insert(name.to_owned(), value.to_owned());
         }
+        Ok(())
+    }
+}
+
+/// The folders shown, kept in a list instead; `fail` makes every one fail as a missing Explorer would.
+#[derive(Default)]
+pub struct FakeFolders {
+    pub fail: AtomicBool,
+    opened: Mutex<Vec<PathBuf>>,
+}
+
+impl FakeFolders {
+    pub fn opened(&self) -> Vec<PathBuf> {
+        locked(&self.opened).clone()
+    }
+}
+
+impl FolderOpener for FakeFolders {
+    fn open(&self, folder: &Path) -> io::Result<()> {
+        if self.fail.load(Ordering::Relaxed) {
+            return Err(io::Error::other("no explorer"));
+        }
+        locked(&self.opened).push(folder.to_owned());
         Ok(())
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.491946
-+ Revised: 	2026/12/20 12:26:05.443241
++ Revised: 	2026/12/20 16:16:04.246537
 */
 
 //! The ported Python tests of the settings (`tests/domain/test_preferences.py`,
@@ -11,6 +11,7 @@
 //! JSON can't hold (`NaN`, `Infinity`), which Python writes and reads back bare.
 
 mod browsers;
+mod choices;
 mod disk;
 mod golden;
 mod golden_reading;

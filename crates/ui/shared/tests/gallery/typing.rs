@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.943909
-+ Revised: 	2026/12/20 11:59:39.805531
++ Revised: 	2026/12/20 16:18:45.643888
 */
 
 //! What the keyboard, the clipboard and the pointer do in a field.
@@ -273,5 +273,25 @@ fn rendered_a_long_text_scrolls_to_keep_the_caret_in_sight() {
             .is_some_and(|text| text.len() == 19 * 6)
     });
     assert_every_look(&app, "field_scrolled");
+    app.close();
+}
+
+/// The caret stays where it was, and the field went on showing that place: the end of what was typed, or of a saved
+/// value longer than its field, whose first letters were cut off.
+#[test]
+fn regression_a_long_text_shows_its_start_while_nobody_types_in_it() {
+    let app = open();
+    focus(&app, "empty", EMPTY);
+    let long = "A long place name, ".repeat(6);
+    app.type_text(&long);
+    shows(&app, "empty", &json!(long));
+    app.click_at((1100.0, 790.0));
+    shows(&app, "focused", &Value::Null);
+    assert_every_look(&app, "field_long");
+    let place = app.state().whole("empty").expect("drawn");
+    app.click_at((place.left + 12.0, place.centre().1)); // on the first letter seen
+    shows(&app, "focused", &json!(EMPTY));
+    app.type_text("x");
+    shows(&app, "empty", &json!(format!("x{long}")));
     app.close();
 }

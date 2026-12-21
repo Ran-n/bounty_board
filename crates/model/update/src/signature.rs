@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.044415
-+ Revised: 	2026/12/15 20:49:49.044415
++ Revised: 	2026/12/20 15:33:07.312673
 */
 
 //! Proving a release was published by Bounty Board's maintainer, not only by whoever controls a forge.
@@ -40,10 +40,11 @@ pub enum SignatureError {
 }
 
 /// The public halves of the release keys, in hex; a release signed by either is trusted. Releases are signed
-/// with the first; the second is a backup kept apart. Empty until the release keys are made
-/// (`bounty-board-sign keygen`, docs/rust-rewrite.md, "Keys"): until then no build is trusted, so none is
-/// installed.
-pub const RELEASE_KEYS: &[&str] = &[];
+/// with the first; the second is a backup kept apart. The README publishes both in minisign's form.
+pub const RELEASE_KEYS: &[&str] = &[
+    "4acb90424e05263be12e6dbc709c3d9d3dc5811976374a2e88e40281b55d7869",
+    "d46f26339aebe2491973d175a141725d65d30fc1b5f0dd5e5bf704b6964b12e0",
+];
 
 /// The variable a debug build reads a test's public key from, instead of [`RELEASE_KEYS`].
 pub const KEY_ENV: &str = "BOUNTY_BOARD_UPDATE_KEY";

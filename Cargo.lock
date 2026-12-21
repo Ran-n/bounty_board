@@ -870,10 +870,16 @@ dependencies = [
  "bounty-board-products",
  "bounty-board-settings",
  "bounty-board-stores",
+ "bounty-board-ui-events",
+ "bounty-board-ui-licence",
+ "bounty-board-ui-players",
+ "bounty-board-ui-products",
+ "bounty-board-ui-settings",
  "bounty-board-ui-shared",
  "bounty-board-ui-workspace",
  "bounty-board-update",
  "bounty-board-windows",
+ "gpui",
  "image",
  "jiff",
  "serde_json",
@@ -1059,6 +1065,7 @@ dependencies = [
  "base64 0.23.1",
  "blake3",
  "bounty-board-core",
+ "bounty-board-i18n",
  "ed25519-dalek",
  "jiff",
  "proptest",
@@ -1287,16 +1294,32 @@ dependencies = [
 name = "bounty-board-ui-events"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-i18n",
+ "bounty-board-settings",
  "bounty-board-ui-events",
  "bounty-board-ui-shared",
+ "gpui",
+ "jiff",
+ "serde_json",
 ]
 
 [[package]]
 name = "bounty-board-ui-licence"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-core",
+ "bounty-board-i18n",
+ "bounty-board-licence",
  "bounty-board-ui-licence",
  "bounty-board-ui-shared",
+ "gpui",
+ "jiff",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1311,24 +1334,65 @@ dependencies = [
 name = "bounty-board-ui-players"
 version = "1.0.0-dev.0"
 dependencies = [
+ "bounty-board-alerts",
+ "bounty-board-core",
+ "bounty-board-entries",
+ "bounty-board-events",
+ "bounty-board-i18n",
+ "bounty-board-players",
+ "bounty-board-settings",
+ "bounty-board-stores",
  "bounty-board-ui-players",
  "bounty-board-ui-shared",
+ "gpui",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "bounty-board-ui-products"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-alerts",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-i18n",
+ "bounty-board-products",
+ "bounty-board-settings",
  "bounty-board-ui-products",
  "bounty-board-ui-shared",
+ "gpui",
+ "image",
+ "jiff",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
 name = "bounty-board-ui-settings"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-alerts",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-i18n",
+ "bounty-board-licence",
+ "bounty-board-settings",
+ "bounty-board-stores",
  "bounty-board-ui-settings",
  "bounty-board-ui-shared",
+ "bounty-board-update",
+ "gpui",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -1344,6 +1408,7 @@ dependencies = [
  "bounty-board-i18n",
  "bounty-board-players",
  "bounty-board-settings",
+ "bounty-board-stores",
  "bounty-board-ui-shared",
  "gpui",
  "image",

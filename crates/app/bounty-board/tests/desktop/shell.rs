@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.124699
-+ Revised: 	2026/12/20 13:08:19.420431
++ Revised: 	2026/12/20 22:50:25.095984
 */
 
 //! The window around the tabs, on the demo world: as drawn, its language and theme, where it was left.
 
-use super::app;
+use super::{again, app, saved};
 use bounty_board_ui_shared::harness::{App, Appearance, HWND, Show};
 use serde_json::Value;
 use std::path::Path;
@@ -21,7 +21,7 @@ use windows_sys::Win32::{
 #[test]
 fn rendered_the_whole_window_looks_right() {
     let app = App::drawn(app());
-    let said = "Checked just now · 2 events · 4 tournaments · 4 store events";
+    let said = "Checked just now · 4 events · 4 tournaments · 4 store events";
     // The header's figures are read on a thread of their own.
     app.wait_for("the last check", |state| {
         state.page()["header"]["status"] == said
@@ -102,19 +102,6 @@ fn place(window: HWND) -> [i32; 4] {
     let read = unsafe { GetWindowRect(window, &raw mut place) };
     assert_ne!(read, 0, "where the window is");
     [place.left, place.top, place.right, place.bottom]
-}
-
-fn saved(home: &Path) -> Value {
-    let text = std::fs::read_to_string(home.join("settings.json")).expect("the settings file");
-    serde_json::from_str(&text).expect("settings")
-}
-
-/// Close it, keeping its folder, and start it there again, until it is drawn.
-fn again(app: App) -> App {
-    let home = app.close_and_keep();
-    let app = App::start_in(home, super::app());
-    app.wait_for("the window", |state| state.frame() > 0);
-    app
 }
 
 fn saved_place(home: &Path) -> Value {
