@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/20 01:20:18.390108
-#+ Revised: 	2026/12/20 12:26:05.549209
+#+ Revised: 	2026/12/21 01:59:45.172847
 # ------------------------------------------------------------------------------
 
 [package]
@@ -15,16 +15,31 @@ license-file.workspace = true
 repository.workspace = true
 
 [dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-check.workspace = true
+bounty-board-core.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-players.workspace = true
+bounty-board-settings.workspace = true
 bounty-board-ui-shared.workspace = true
+gpui.workspace = true
+jiff.workspace = true
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+async-channel.workspace = true
+bounty-board-alerts = { workspace = true, features = ["test-support"] }
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
 bounty-board-ui-alerts = { workspace = true, features = ["test-driver"] }
 bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+gpui = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
 
 [features]
 # What the tab says of itself to the UI tests (`driver::Inspect`): on in the tests' build alone, through the
 # dev-dependency on itself above and the window's own `test-driver`.
-test-driver = ["bounty-board-ui-shared/test-driver"]
+test-driver = ["bounty-board-ui-shared/test-driver", "dep:serde_json"]
 
 [lints]
 workspace = true

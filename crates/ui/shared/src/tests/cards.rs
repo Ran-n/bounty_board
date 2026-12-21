@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:26.644200
-+ Revised: 	2026/12/20 17:50:21.063941
++ Revised: 	2026/12/21 04:18:09.683384
 */
 
 //! The cards of store events and tournaments, and the panels they open: ported cases of `tests/ui/test_store_entry.py`,
@@ -18,6 +18,7 @@ mod columns;
 mod details;
 mod details_reading;
 mod entering;
+mod going_kept;
 mod keyboard;
 #[cfg(windows)]
 mod looks;

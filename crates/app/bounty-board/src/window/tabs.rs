@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.866381
-+ Revised: 	2026/12/20 22:20:45.866381
++ Revised: 	2026/12/21 05:08:37.663789
 */
 
 //! The tabs of the window, each on the use cases it reads and changes.
@@ -56,4 +56,35 @@ pub fn players(services: &Services, window: &mut Window, cx: &mut App) -> Box<dy
     };
     let view = cx.new(|cx| bounty_board_ui_players::PlayersTab::new(wired, window, cx));
     tab(TabId::Players, view)
+}
+
+pub fn tournaments(services: &Services, window: &mut Window, cx: &mut App) -> Box<dyn AnyTab> {
+    let data = bounty_board_ui_tournaments::FromModel {
+        board: services.board.clone(),
+        players: services.players.clone(),
+    };
+    let wired = bounty_board_ui_tournaments::Services {
+        data: Arc::new(data),
+        panels: super::places::panels(services),
+        settings: services.settings.clone(),
+        clock: services.clock.clone(),
+    };
+    let view = cx.new(|cx| bounty_board_ui_tournaments::TournamentsTab::new(wired, window, cx));
+    tab(TabId::Regionals, view)
+}
+
+pub fn alerts(services: &Services, window: &mut Window, cx: &mut App) -> Box<dyn AnyTab> {
+    let data = bounty_board_ui_alerts::FromModel {
+        board: services.board.clone(),
+        players: services.players.clone(),
+        setup: services.notification_setup.clone(),
+    };
+    let wired = bounty_board_ui_alerts::Services {
+        data: Arc::new(data),
+        settings: services.settings.clone(),
+        browsers: services.browsers.clone(),
+        clock: services.clock.clone(),
+    };
+    let view = cx.new(|cx| bounty_board_ui_alerts::AlertsTab::new(wired, window, cx));
+    tab(TabId::Alerts, view)
 }

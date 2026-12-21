@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/20 23:24:05.285760
++ Revised: 	2026/12/21 05:08:37.812020
 -->
 
 # Development
@@ -159,8 +159,9 @@ nothing went wrong. The Settings tab shows the data folder as
 `bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
 `app().environment(TWISTS_ENV, "new-version")` (`unlicensed`, `new-version`, `slow-vault`: a save to the credential store
 takes two seconds). A new kind of world is a new `Twist`, and new data goes in `src/demo/data.rs`: every name invented,
-every address `.test`. The tabs not built yet (Tournaments, Stores, Map, Alerts) still hold the window's empty place; the
-others are wired to the use cases in `src/window.rs`.
+every address `.test`. Two places can't be put on the map on purpose: the geocoder doesn't know Sydney, and TCG+ gives no
+position for Coruña Duel Hall, so their Map buttons go to Google Maps. Every tab is wired to the use cases in
+`src/window.rs` (Stores and Map in `src/window/places.rs`, with the door the window opens the Map tab by).
 
 ## Backlog
 

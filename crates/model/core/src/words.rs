@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:52:55.366985
-+ Revised: 	2026/12/20 12:26:05.381452
++ Revised: 	2026/12/21 02:58:21.768401
 */
 
 //! How the window words what it shows: countdowns, how long ago, distances, prices, lists and the IDs worth
@@ -97,7 +97,7 @@ impl<'a> Words<'a> {
     }
 
     /// `moment` on this clock in the language's `style`.
-    fn date(&self, moment: Timestamp, style: &str) -> String {
+    pub fn date(&self, moment: Timestamp, style: &str) -> String {
         self.written(self.zone.to_datetime(moment).into(), style)
     }
 

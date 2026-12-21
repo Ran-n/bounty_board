@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:36.727182
-+ Revised: 	2026/12/20 15:29:36.727182
++ Revised: 	2026/12/21 04:18:34.206676
 */
 
 //! A view that lists tournaments with the shared panels, as the Tournaments tab does: it saves which panels are open
@@ -151,11 +151,12 @@ impl Tournaments {
             browsers: Arc::clone(browsers),
         };
         let open = (prizes.to_vec(), players.to_vec());
-        let panels = cx.new(|_| TournamentPanels::new(services, open.0, open.1));
+        let panels = TournamentPanels::new(services, open.0, open.1);
+        let panels = cx.new(|_| panels.kept_until_read_again());
         cx.subscribe(&panels, |tab, _, change: &PanelsChange, cx| {
             tab.heard.push(*change);
             if *change == PanelsChange::Reread {
-                tab.read_again();
+                tab.read_again(cx);
             }
             cx.notify();
         })
@@ -171,10 +172,13 @@ impl Tournaments {
         }
     }
 
-    fn read_again(&mut self) {
+    /// Reads who goes again and shows it, as a tab does.
+    fn read_again(&mut self, cx: &mut Context<Self>) {
         let going = self.register.going.lock().expect("who goes");
         let here = going.iter().filter(|(id, _)| *id == CUP);
         self.cup.going = here.map(|(_, player)| *player).collect();
+        drop(going);
+        self.panels.update(cx, |panels, _| panels.read_again());
     }
 
     fn card(&self, cx: &Context<Self>) -> Div {

@@ -1,21 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.779648
-+ Revised: 	2026/12/20 22:20:45.779648
++ Revised: 	2026/12/21 05:08:37.635680
 */
 
-//! The window on the app's use cases: the tabs built so far, the licence screen, and what the header's notice of a new
-//! version does. A tab not built yet keeps the window's empty place ([`empty`]). The demo world and, in phase 4, the
-//! real one are both wired here.
+//! The window on the app's use cases: every tab, the licence screen, the door to the Map tab and what the header's
+//! notice of a new version does. The demo world and, in phase 4, the real one are both wired here.
 
 mod lock;
+mod places;
 mod shell;
 mod tabs;
 mod updates;
 
 use crate::composition::Services;
 use bounty_board_ui_shared::{tab::TabId, theme::Brightness};
-use bounty_board_ui_workspace::{MakeParts, Parts, Setup, Tray, empty, tab};
+use bounty_board_ui_workspace::{MakeParts, Parts, Setup, Tray, tab};
 use gpui::{App, Window};
 use std::rc::Rc;
 
@@ -39,16 +39,21 @@ pub fn frame(services: &Services) -> bounty_board_ui_workspace::Services {
 fn make_parts(services: Services) -> MakeParts {
     Rc::new(move |window: &mut Window, cx: &mut App| {
         let (settings, updates) = updates::settings_tab(&services, window, cx);
+        let cards = places::store_cards(&services);
+        let map = places::map(&services, &cards, window, cx);
         let tabs = TabId::ALL.map(|id| match id {
+            TabId::Regionals => tabs::tournaments(&services, window, cx),
+            TabId::Stores => places::stores(&services, &cards, window, cx),
             TabId::Events => tabs::events(&services, window, cx),
             TabId::Products => tabs::products(&services, window, cx),
+            TabId::Map => tab(id, map.clone()),
             TabId::Players => tabs::players(&services, window, cx),
+            TabId::Alerts => tabs::alerts(&services, window, cx),
             TabId::Settings => tab(id, settings.clone()),
-            TabId::Regionals | TabId::Stores | TabId::Map | TabId::Alerts => empty::tab_of(id, cx),
         });
         Parts {
             tabs: tabs.into(),
-            map: empty::map(),
+            map: places::door(map),
             updates,
         }
     })

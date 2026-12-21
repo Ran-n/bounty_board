@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.120314
-+ Revised: 	2026/12/16 00:57:01.953045
++ Revised: 	2026/12/21 03:55:25.455303
 */
 
 //! The map's pure layout (the Python app's `ui/views/map_clusters.py` and the sizes of `ui/views/map_dots.py`):
@@ -14,17 +14,40 @@
 //! left of its dot where it covers no dot and no label already placed; the rest are left off, so every venue
 //! stays on the map as its dot.
 //!
+//! What the Map tab shows is decided here too (the Python app's `ui/views/map.py` and `map_stores.py`, without the
+//! drawing): the venues and their words ([`venues`], [`store_places`]), the pins of a zoom ([`pins`]), the tab's
+//! choices ([`MapChoices`]) and what they leave on the map ([`Shown`]), the [`Camera`] and the tiles it shows
+//! ([`tiles_in_view`]).
+//!
 //! Log lines go to the `bounty_board::map` target.
 
+mod camera;
+mod choices;
+mod coverage;
 pub mod dots;
 mod grid;
 mod labels;
+pub mod pins;
 mod places;
 mod projection;
+mod shown;
 mod stacks;
+pub mod store_places;
 mod text;
 mod tiles;
+pub mod venues;
 mod wide;
+
+pub use camera::{
+    Camera, EUROPE, FIT_MAX_ZOOM, FIT_PADDING, FOCUS_ZOOM, GUESS_VIEW, LONE_ZOOM, MAX_ZOOM,
+    MIN_ZOOM, ZOOM_STEP,
+};
+pub use choices::{Framing, MapChoices};
+pub use coverage::{PlacedTile, tile_zoom, tiles_in_view};
+pub use pins::{ClusterTap, Fill, Glyph, Pin, PinLayout, Tap, cluster_tap, lay_out};
+pub use shown::{Read, Shown};
+pub use store_places::{StorePlace, store_places};
+pub use venues::{Entry, Ident, Marks, PinRole, entries};
 
 pub use dots::{
     Anchor, LabelBackground, LabelBox, PinBox, Selection, dot_size, label_width, pin_box,

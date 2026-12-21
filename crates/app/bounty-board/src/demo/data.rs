@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.088684
-+ Revised: 	2026/12/20 22:50:24.581072
++ Revised: 	2026/12/21 05:08:37.694167
 */
 
 //! What the made-up world holds. Every name, address and number is invented, and every web address is `.test`.
@@ -28,7 +28,7 @@ use bounty_board_settings::{
 use bounty_board_stores::{
     LoggedChange, StoreEvent, StoreEventDetails, StoreListing,
     testing::{
-        FAR, FakeGeocoder, FakeStoreEventDetails, FakeStoreSource, NEAR, TOWN, home, in_madrid,
+        FakeGeocoder, FakeStoreEventDetails, FakeStoreSource, NEAR, TOWN, home, in_madrid,
         store_event, store_event_details,
     },
 };
@@ -46,7 +46,7 @@ pub fn settings(settings: &mut Settings) {
     settings.home = home();
     settings.regions = ["Europe", "Oceania"].map(str::to_owned).into();
     settings.stores.favourite_stores = vec![7];
-    settings.stores.radius_km = 150; // as far as A Coruña
+    settings.stores.radius_km = 150;
 }
 
 fn tournament(organizer: &str, region: &str, (day, venue): (&str, &str)) -> Regional {
@@ -182,7 +182,7 @@ fn listed_events() -> Vec<StoreEvent> {
         store_name: "Coruña Duel Hall".to_owned(),
         starts_at: in_madrid(date(2026, 10, 24).at(18, 0, 0, 0)),
         address: "Rúa Real 3, 15003 A Coruña".to_owned(),
-        coordinates: Some(FAR),
+        coordinates: None, // TCG+ doesn't say where it is: its Map button goes to Google Maps
         lottery: true,
         store_link: "https://coruna.test".to_owned(),
         ..store_event(103)
@@ -238,12 +238,12 @@ pub fn tickets() -> FakeTicketPages {
     pages
 }
 
+/// Where the tournaments' venues are; Sydney can't be found, so its Map button goes to Google Maps.
 pub fn places() -> FakeGeocoder {
     let places = FakeGeocoder::default();
     for (query, at, country) in [
         ("Porto, Portugal", (41.1579, -8.6291), "pt"),
         ("Bordeaux, France", (44.8378, -0.5792), "fr"),
-        ("Sydney, Australia", (-33.8688, 151.2093), "au"),
         ("Madrid, Spain", (40.4168, -3.7038), "es"),
         ("Vigo, Spain", (42.2406, -8.7207), "es"),
     ] {

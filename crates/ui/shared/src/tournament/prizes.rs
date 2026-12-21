@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:40.992784
-+ Revised: 	2026/12/20 17:50:20.572769
++ Revised: 	2026/12/21 06:14:57.124643
 */
 
 //! A tournament's prize table: champion first, each prize with its pictures, then any pictures left over.
@@ -12,6 +12,7 @@ use crate::{
     pictures::{Picture, Stage},
     style::{SMALL, column, row},
 };
+use bounty_board_check::RegionalView;
 use bounty_board_core::{
     enlarged::{EnlargedPicture, Turn},
     pictures::ImageSource,
@@ -23,7 +24,7 @@ use gpui::{
     AnyElement, App, Div, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
     Window, div, px,
 };
-use std::{rc::Rc, sync::Arc};
+use std::{collections::HashMap, rc::Rc, sync::Arc};
 
 const THUMB_HEIGHT: f32 = 84.0;
 const TIER_WIDTH: f32 = 96.0;
@@ -72,8 +73,28 @@ pub fn prizes_button(
 }
 
 type Act = Rc<dyn Fn(PrizeAct, &mut Window, &mut App)>;
-/// What to show for a picture's address: its saved copy, or the address itself.
+/// What to show for a picture's address: its saved copy, or the address itself. It may look on disk, so it is called
+/// on the worker that reads the tournaments ([`prize_images`]), never while drawing.
 pub type ImageOf = Arc<dyn Fn(&str) -> ImageSource + Send + Sync>;
+/// What each prize picture's address is drawn from, as found when the tournaments were read.
+pub type PrizeImages = HashMap<String, ImageSource>;
+
+/// Where the prize pictures of `views` are drawn from now; on the worker that reads them, as `image` looks on disk.
+/// Every tournament's, open table or not: a table opened later shows its saved copies at once.
+pub fn prize_images(image: &ImageOf, views: &[RegionalView]) -> PrizeImages {
+    let pictures = views.iter().flat_map(|view| &view.prize_pictures);
+    let urls = pictures.flat_map(|picture| &picture.urls);
+    let urls = urls.filter(|url| !url.is_empty());
+    urls.map(|url| (url.clone(), image(url))).collect()
+}
+
+/// What `url` is drawn from in `images`: its address when it was not read with the tournaments.
+fn drawn_from(images: &PrizeImages, url: &str) -> ImageSource {
+    images
+        .get(url)
+        .cloned()
+        .unwrap_or_else(|| ImageSource::Url(url.to_owned()))
+}
 
 /// The open prize table of the tournament `id`. Its parts are called `prizes-<id>-…`.
 #[derive(IntoElement)]
@@ -82,17 +103,18 @@ pub struct PrizeTablePanel {
     table: Vec<PrizeTier>,
     gallery: Vec<PrizePicture>,
     enlarged: EnlargedPicture<PrizeKey>,
-    image: ImageOf,
+    images: Arc<PrizeImages>,
     browsers: Arc<Browsers>,
     act: Act,
 }
 
 impl PrizeTablePanel {
-    /// `image` gives what to show for a picture's address, and `act` is told what is asked of the enlarged one.
+    /// `images` says what to show for a picture's address (its address, when it has none), and `act` is told what is
+    /// asked of the enlarged one.
     pub fn new(
         id: i64,
         (table, gallery): (&[PrizeTier], &[PrizePicture]),
-        (image, browsers): (&ImageOf, &Arc<Browsers>),
+        (images, browsers): (&Arc<PrizeImages>, &Arc<Browsers>),
         (enlarged, act): (
             &EnlargedPicture<PrizeKey>,
             impl Fn(PrizeAct, &mut Window, &mut App) + 'static,
@@ -103,7 +125,7 @@ impl PrizeTablePanel {
             table: table.to_vec(),
             gallery: gallery.to_vec(),
             enlarged: enlarged.clone(),
-            image: Arc::clone(image),
+            images: Arc::clone(images),
             browsers: Arc::clone(browsers),
             act: Rc::new(act),
         }
@@ -164,9 +186,13 @@ impl PrizeTablePanel {
         let key = (self.id, name.to_owned());
         let thumbnail = |(at, url): (usize, &String)| {
             let id = self.set(&format!("{name}-picture-{at}"));
-            let small = Picture::new(part(&id, "image"), &(self.image)(url), label.clone())
-                .tall(THUMB_HEIGHT)
-                .labelled_outside();
+            let small = Picture::new(
+                part(&id, "image"),
+                &drawn_from(&self.images, url),
+                label.clone(),
+            )
+            .tall(THUMB_HEIGHT)
+            .labelled_outside();
             let act = Rc::clone(&self.act);
             let (key, urls) = (key.clone(), urls.to_vec());
             Tile::new(id, small)
@@ -181,7 +207,7 @@ impl PrizeTablePanel {
         let thumbnails = row().flex_wrap().gap(px(6.0)).children(thumbnails);
         let big = self.enlarged.showing(&key).map(|showing| {
             let (close, step) = (Rc::clone(&self.act), Rc::clone(&self.act));
-            let image = |url: &str| (self.image)(url);
+            let image = |url: &str| drawn_from(&self.images, url);
             let id = self.set(&format!("{name}-stage"));
             Stage::new((id, label.clone()), showing, image, &self.browsers)
                 .on_close(move |window, cx| close(PrizeAct::Close, window, cx))

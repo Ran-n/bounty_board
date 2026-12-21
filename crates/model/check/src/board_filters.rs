@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.496245
-+ Revised: 	2026/12/19 22:51:06.496245
++ Revised: 	2026/12/21 03:07:57.823691
 */
 
 //! Filtering and grouping of tournaments for display. Pure functions.
@@ -92,15 +92,55 @@ pub fn group_by_month_in(
 ) -> Vec<(String, Vec<RegionalView>)> {
     let mut sorted = views.to_vec();
     sorted.sort_by_key(sort_key);
-    let mut groups: Vec<(String, Vec<RegionalView>)> = Vec::new();
+    let mut groups: Vec<(Month, String, Vec<RegionalView>)> = Vec::new();
     for view in sorted {
-        let label = month_label(translator, &view);
+        let month = month_of(&view);
         match groups.last_mut() {
-            Some((last, items)) if *last == label => items.push(view),
-            _ => groups.push((label, vec![view])),
+            Some((last, _, items)) if *last == month => items.push(view),
+            _ => groups.push((month, month_label(translator, &view), vec![view])),
         }
     }
     groups
+        .into_iter()
+        .map(|(_, label, items)| (label, items))
+        .collect()
+}
+
+/// A line of the Tournaments tab's list, by the place in `shown` of the tournament it is about: the title of its month,
+/// over the first of them, or its card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MonthRow {
+    Title(usize),
+    Card(usize),
+}
+
+/// The lines of [`group_by_month`]'s groups: a title before each month's first tournament (undated ones last, under one
+/// title of their own), then their cards. `shown` is in order of date, as [`filter_regionals`] gives it.
+pub fn month_rows(shown: &[RegionalView]) -> Vec<MonthRow> {
+    let mut rows = Vec::with_capacity(shown.len() + 4);
+    let mut month = None;
+    for (at, view) in shown.iter().enumerate() {
+        let this = Some(month_of(view));
+        if this != month {
+            rows.push(MonthRow::Title(at));
+            month = this;
+        }
+        rows.push(MonthRow::Card(at));
+    }
+    rows
+}
+
+/// The title of the month `view` is in ("November 2026"), or of the undated ones, in the language in use.
+pub fn month_title(view: &RegionalView) -> String {
+    month_label(bounty_board_i18n::shared(), view)
+}
+
+/// The year and month a tournament starts in; `None` while it is undated.
+type Month = Option<(i16, i8)>;
+
+/// [`Month`] of `v`.
+fn month_of(v: &RegionalView) -> Month {
+    v.span.map(|span| (span.start.year(), span.start.month()))
 }
 
 fn sort_key(v: &RegionalView) -> (u8, Date, i64) {

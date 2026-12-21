@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.682706
-+ Revised: 	2026/12/20 02:48:21.776048
++ Revised: 	2026/12/21 01:40:43.056960
 */
 
 //! Alerts: every kind and its words, which ones the settings let through, timed alerts, dispatch to every channel,
@@ -12,7 +12,8 @@
 //! - [`policy`]: which changes the settings let through.
 //! - [`notify`] and [`log`]: the channel ports and the notification log.
 //! - [`batches`], [`dispatch`], [`player_alerts`], [`pictures`]: logging and sending alerts.
-//! - [`delivery_words`]: where an alert went and how a test notification went, as the window says it.
+//! - [`delivery_words`]: where an alert went and how a test notification went, as the window says it; [`log_view`]:
+//!   the Alerts tab's rules (each kind's mark, the open entries, the delivery chips).
 //! - [`timed`]: reminders and registration openings; [`setup`]: the channels' secrets and tests.
 
 pub mod alert;
@@ -20,6 +21,7 @@ pub mod batches;
 pub mod delivery_words;
 pub mod dispatch;
 pub mod log;
+pub mod log_view;
 pub mod notify;
 pub mod page_alerts;
 pub mod pictures;

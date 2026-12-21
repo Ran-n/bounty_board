@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:20.736025
-+ Revised: 	2026/12/20 02:48:21.812550
++ Revised: 	2026/12/21 01:40:43.091249
 */
 
 //! The ports of `tests/domain/test_alerts.py`, the alert cases of `tests/domain/test_store_events.py`, and
@@ -10,6 +10,7 @@
 mod delivery_words;
 mod dispatch;
 mod log;
+mod log_view;
 pub(super) mod meeting;
 mod pictures;
 mod player_alerts;

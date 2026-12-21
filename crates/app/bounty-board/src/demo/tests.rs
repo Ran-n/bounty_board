@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:27:22.336446
-+ Revised: 	2026/12/20 23:23:57.274285
++ Revised: 	2026/12/21 05:08:37.723030
 */
 
 //! The made-up world: everything outside the folder is answered by a stand-in that writes down what it was asked,
@@ -82,12 +82,21 @@ fn unit_every_tab_has_something_to_show() {
     close(services);
 }
 
-/// The map has its places and the pictures their files, drawn and not downloaded.
+/// The map has its places, Sydney's aside, and the pictures their files, drawn and not downloaded.
 #[test]
 fn unit_places_prices_and_pictures_are_there_from_the_start() {
     let (_scratch, folder, services) = opened(&[]);
     let tournaments = services.board.regionals().expect("tournaments");
-    assert!(tournaments.iter().all(|t| t.coordinates.is_some()));
+    let unplaced: Vec<&str> = tournaments
+        .iter()
+        .filter(|t| t.coordinates.is_none())
+        .map(|t| t.regional.venue.as_str())
+        .collect();
+    assert_eq!(
+        unplaced,
+        ["Sydney, Australia"],
+        "the one the geocoder can't find"
+    );
     for kind in ["prize_pictures", "product_pictures"] {
         let files = std::fs::read_dir(folder.root().join(kind)).expect(kind);
         let pictures: Vec<_> = files.map(|file| file.expect("a file").path()).collect();

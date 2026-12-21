@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/20 22:49:06.426870
++ Revised: 	2026/12/21 03:55:38.159573
 -->
 
 # Design decisions
@@ -671,3 +671,102 @@ loop as the window opens. That is a file read and delete, which the window's thr
 `UpdateActions::announce_update` reads it in a background job (`bounty-board-update-result`) and says why the update
 failed once it has, then starts deleting what earlier updates left, as before after the message. "Updated to <version>"
 needs no file and is still said at once; a record left from before such an update is still read and deleted, unsaid.
+
+## The Stores tab's filters wrap on a narrow window (2026-12-21)
+
+Python's Stores tab keeps the search, the registered filter and the type menu on one row, and the switches, the radius,
+"Searching TCG+..." and the count on another; neither row wraps. Here both rows wrap: the search box is never narrower
+than 300 px, so its hint is whole in every language, and on a narrow window the type menu, the radius or the count move
+to a row of their own.
+
+## The Stores tab's controls as the shared ones draw them (2026-12-21)
+
+The registered filter is the shared `player_filter` dropdown, without Python's leading "how to reg" icon; the radius
+slider (`controls::Slider`) shows no value bubble while it is dragged, the label beside it saying the radius at each
+stop instead; and "Open in TCG+" is the shared outlined button, as on the Map tab's cards, where Python's is a filled
+tonal one. The words, hints, states and what each does are Python's.
+
+## Back from a store's page returns the list to where it was (2026-12-21)
+
+Python's store page replaces the rows of the same list, and "Back" puts the list's rows back without keeping where the
+list was scrolled. Here the list remembers where it was scrolled when a store's page opened, the page starts at its top,
+and "Back" puts the list back where it was left.
+
+## The Tournaments tab's controls as the shared ones draw them (2026-12-21)
+
+The "going" filter is the shared `player_filter` dropdown, without Python's leading ticket icon. When no type chip is
+picked, every type is shown, as in Python. The filter row wraps on a narrow window: the search box keeps at least 220 px,
+and the going filter and "Export .ics" move to a row of their own.
+
+## A filter or open state that can't be saved is taken back (2026-12-21)
+
+On the Tournaments tab (region, type, going, distance, past and removed switches, a card's history) and the Alerts tab
+(an entry opened or closed), Python keeps the change on screen when saving it fails and shows the error. Here the error
+is shown and the change is taken back, so what the window shows is always what the next start shows. The search text is
+the exception: what was typed stays, and keeps filtering, as in Python.
+
+## Read alerts are drawn on a dimmer card (2026-12-21)
+
+Python's read alert entries differ from unread ones only by a normal-weight title. Here a read entry's card is also
+drawn halfway between the card colour and the page background, in both looks, so the unread ones stand out in a long
+log.
+
+## The Map tab owns its camera (2026-12-21)
+
+Python's map was a Flutter control that moved itself: the tab asked it to move or zoom and waited for an answer that
+could time out, which was logged as a warning. Here the tab keeps the camera (centre and zoom) itself and draws the map
+from it on the next frame: a focus, the zoom buttons and "Show every pin" move at once, without Flutter's animation, and
+there is no move left to confirm. Dragging the map pans it once the pointer has moved 4 px; the wheel zooms by a sixth of
+a level per line around the pointer; a double click zooms in a level there. The camera is remembered at quit, as in
+Python.
+
+## Map labels always stay inside the map (2026-12-21)
+
+Python placed a pin's label inside the visible map only once the camera had been moved: before that it didn't know
+where Flutter's opening fit put the camera, and a label near an edge could run off the map. Here the camera is always
+known, so labels are kept inside the map from the first frame: one that fits on neither side of its pin is left off, as
+in Python after a move.
+
+## The Map tab's controls as the shared ones draw them (2026-12-21)
+
+The "Store events" chip is the shared chip, without Python's leading shop icon. The tiles' credits fold in place behind
+the ⓘ in the map's corner (Python's attribution button) and are folded again at the next start. Saving the map's state
+writes only what changed: a click that changes nothing (closing a panel that is already closed) writes nothing, where
+Python wrote the settings again.
+
+## The Stores tab takes back a filter or a history that can't be saved (2026-12-21)
+
+As on the Tournaments and Alerts tabs: when saving fails, Python's Stores tab kept the change on screen and showed the
+error. Here "Favourites only", "Show past", a type, the registered pick, the radius (the slider goes back to the radius
+saved) and a card's history opened or closed are taken back, and the error is shown once. The search text stays and
+keeps filtering, as in Python, and so does a store's page opened or closed: that is where the user goes, not a filter.
+
+## The Stores tab keeps room for "Searching TCG+…" (2026-12-21)
+
+The words and the spinner shown while TCG+ is searched keep their room beside the count when no search is under way, so
+the count stays at the right end of the row and the list under it never moves when a search starts or ends. On a narrow
+window in Spanish this puts the count on a line of its own, at the right, at all times.
+
+## Correction: read alerts on a dimmer card are not a difference (2026-12-21)
+
+The entry "Read alerts are drawn on a dimmer card" above is wrong: Python already draws a read entry on
+`SURFACE_CONTAINER_LOW` and an unread one on `SURFACE_CONTAINER` (`ui/views/alerts.py`), besides its normal-weight
+title. The Rust tab draws them the same way, so there is no difference to record there.
+
+## The Map tab's unmoved camera follows the window's size (2026-12-21)
+
+As in Python, the map frames every pin once, when it is first shown with its data, and stays there: a chip, the store
+events arriving or venues located later only change the pins (Flutter's map kept its opening fit). When the window is
+resized before the camera was moved, Python's map kept that centre and zoom, so pins near an edge could leave the view
+of a narrower window. Here an unmoved camera frames the same pins again at the new size, the pins of that first framing
+and not what the chips show now, so they stay in sight. Once the user moved the camera (a drag, the wheel, the zoom
+buttons, a focus or "Show every pin"), a resize keeps it where it is, as in Python. The framing itself is not saved:
+only a camera that was moved is, as Python saved it.
+
+## Withdrawn: the correction about read alerts on a dimmer card (2026-12-21)
+
+The entry "Correction: read alerts on a dimmer card are not a difference" above is wrong, and the entry it corrected,
+"Read alerts are drawn on a dimmer card", stands. Python's `ui/views/alerts.py` does pick `SURFACE_CONTAINER_LOW` for a
+read entry and `SURFACE_CONTAINER` for an unread one, but its theme (`ui/themes.py`) maps both to the same card colour,
+so there a read entry differs only by its normal-weight title. The Rust tab also draws a read entry's card halfway
+between the card colour and the page background: a deliberate difference.

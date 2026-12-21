@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/21 00:52:19.026822
++ Revised: 	2026/12/21 05:08:37.782894
 -->
 
 # Rust + gpui rewrite: plan
@@ -274,13 +274,17 @@ next one starts; steps inside a phase run in parallel.
 - The release key pair is made and its public halves are in `RELEASE_KEYS` and the README. Left for the user: save both
   secret halves in KeePass, after which the plain files are shredded.
 
-### Phase 3 so far (2026-12-20)
+### Phase 3 so far (2026-12-21)
 
 - U0: the shared controls, the window's frame and the app on the demo world (`--test-driver`).
 - Wave 8 (U1–U4): the cards two tabs share, the All events, Products, Players and Settings tabs and the licence screen, each
   tested on pages of its own, then wired into the app (`app/bounty-board/src/window.rs`) on the demo world's use cases and
   real database, with whole-app tests and five reviewed baselines per tab in `crates/app/bounty-board/tests/desktop/<tab>/`.
-  The tabs of wave 9 (Tournaments, Stores, Map, Alerts) still hold the window's empty place.
+- Wave 9 (U5–U7): the Stores, Map, Tournaments and Alerts tabs, each tested on pages of its own, then wired into the app
+  the same way (2026-12-21): Stores and Map share one set of store event cards (one gate for the TCG+ pages read at once),
+  the Map tab is the window's `MapDoor` (a Map button looks at a place there, or goes to Google Maps for one it can't
+  place; "Pick on map" in Settings waits for a click on it), and every tab of the window is now a real one. Their whole-app
+  tests port the Map buttons, home picked on the map and details read once for both tabs.
 - The shutdown waits for a save to the vault or the database still under way, up to `scheduler::STOP_TIMEOUT`
   (design-decisions.md); a field still being typed in is saved when the window closes or the session ends.
 

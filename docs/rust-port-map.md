@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/20 23:23:57.136436
++ Revised: 	2026/12/21 06:27:04.320385
 -->
 
 # Rust port map (phases 2 and 3)
@@ -269,9 +269,9 @@ impl ProductsTab { pub fn new(services: Services, window: &mut Window, cx: &mut 
 entity)`), so U0 builds and tests the frame on made-up tabs and U8 hands it the real ones; no tab batch edits
 `ui/workspace`. The licence screen is a `Box<dyn AnyLock>` the same way (`workspace::lock(entity)`), which in the tests'
 build says what the screen shows (`lock` in the window's state). The app builds both in `app/bounty-board/src/window.rs`
-(*built* for wave 8: All events, Products, Players, Settings and the licence screen). With them come the two doors the shell knocks on, traits too (`workspace::Parts`): `MapDoor` (look at a
+(*built*: every tab and the licence screen; the Map tab's door in `window/places.rs`). With them come the two doors the shell knocks on, traits too (`workspace::Parts`): `MapDoor` (look at a
 place, pick the home) and `UpdateNotice` (what the header offers, what a click on it does). Until a tab is built its
-place holds `workspace::empty`, its icon alone. Every tab entity is
+place holds `workspace::empty`, its icon alone (since wave 9 only the shell's own tests use it). Every tab entity is
 made with the window and lives with it; only the one shown is drawn.
 
 **Map buttons.** A Map button emits `Request::ShowOnMap`. The shell, in one place: located → `MapTab::focus(target)`
@@ -329,6 +329,9 @@ error's own text. Every failure is logged where it is caught: an expected one as
   fake `FakePictureReader`; without one, the mark of a missing picture. Give such pictures a page of their own when
   baselines are taken: at its edge a picture shows a little of what lies beside it in the graphics card's memory, which
   depends on the order they were read in.
+  Whether a picture has a saved copy is asked of the disk, so it is found with the tab's read, on its worker, and
+  kept as at the last read: Products' `images`, the tournament panels' `prize_images` (`TournamentPanels::show_images`);
+  `render` only looks in what was kept.
 - **Text to copy**: what Python draws with `selectable=True` is a `controls::SelectableText` (a change of the history, an
   address, the support email, the data folder, an alert's words). It wraps, takes the style of what holds it, and has a
   selection of its own: a drag, a double or triple click, Ctrl+A, Shift with the arrows, Ctrl+C. Pressing on it never
@@ -620,8 +623,8 @@ tray must be asked for before it is hidden (its handle stays good) or found anot
 | ui/views/product_page.py | ui/products | U2 | |
 | ui/views/products.py | ui/products | U2 | the two orders, the search and the filter: `model/check` |
 | ui/views/radius_filter.py | ui/stores | U5 | the slider's stops: `model/check` |
-| ui/views/regional_card.py | ui/tournaments | U7 | |
-| ui/views/regionals.py | ui/tournaments | U7 | the filter is `model/check`'s already (`board_filters`) |
+| ui/views/regional_card.py | ui/tournaments | U7 | the badges and the date block's words: `model/check` (`regional_card`) |
+| ui/views/regionals.py | ui/tournaments | U7 | the filter, the month lines, what is listed by and the open cards: `model/check` (`board_filters`, `regional_list`); the distances, region chips and calendar export: `model/events` (`tournament_list`) |
 | ui/views/settings/__init__.py | ui/settings | U4 | |
 | ui/views/settings/appearance.py | ui/settings | U4 | |
 | ui/views/settings/channels.py | ui/settings | U4 | |

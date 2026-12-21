@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:16.490192
-+ Revised: 	2026/12/15 15:19:16.490192
++ Revised: 	2026/12/21 01:39:36.799222
 */
 
 //! The ported Python tests of the events (`tests/domain/test_registration.py`, `test_calendar.py`,
@@ -17,4 +17,5 @@ mod phone_countries;
 mod prize_pictures;
 mod prizes;
 mod registration;
+mod tournament_list;
 mod world_regions;

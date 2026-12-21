@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.736667
-+ Revised: 	2026/12/20 03:03:02.191458
++ Revised: 	2026/12/21 05:08:37.609641
 */
 
 //! Rules the window keeps by construction, read from the source of every `ui` crate: the ported cases of
@@ -76,11 +76,14 @@ fn test_no_view_opens_a_modal_dialog() {
     assert_eq!(files_with(&modal, &[]), NONE);
 }
 
-/// Every picture is a `Picture`, which can't be made without words for it; a flag stands beside its country's name.
+/// Every picture is a `Picture`, which can't be made without words for it; a flag stands beside its country's name,
+/// and the map's tiles are its ground, whose source the credits line under them names (Python's tile layer had no words
+/// either).
 #[test]
 fn test_every_picture_says_what_it_is() {
     let drawn = [" img(", "(img(", "gpui::img("];
-    assert_eq!(files_with(&drawn, &["pictures.rs", "flags.rs"]), NONE);
+    let allowed = ["pictures.rs", "flags.rs", "map/src/draw/stage.rs"];
+    assert_eq!(files_with(&drawn, &allowed), NONE);
 }
 
 /// Store names, product tiles and thumbnails took clicks the keyboard could not give. A click on an element given

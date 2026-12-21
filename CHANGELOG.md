@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/20 22:50:12.350873
++ Revised: 	2026/12/21 06:43:14.976588
 -->
 
 # Changelog
@@ -18,6 +18,7 @@ All notable changes to this project are documented here.
 - Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, and data from an older 0.x version is left untouched with a message asking to update that version first
 - Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
 - Changed the release signature to one anyone can check with minisign, made with a new release key whose public half is in the README; 0.x copies still update with the old one
+- Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
 
 ### Fixed
 

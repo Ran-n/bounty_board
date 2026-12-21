@@ -1,13 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:30.688980
-+ Revised: 	2026/12/15 19:39:42.877743
++ Revised: 	2026/12/21 02:49:21.991681
 */
 
 //! The map layout's tests: `tests/ui/test_map_clusters.py` (`clusters`, `labels`, `crowds`), the pin sizes of
 //! `tests/ui/test_map_dots.py` (`dots`), the pure cases of `tests/ui/test_map_fixes.py` (`fixes`), and the
-//! differential goldens of `scripts/goldens/b3.py` (`goldens`).
+//! differential goldens of `scripts/goldens/b3.py` (`goldens`); and what the Map tab decides without drawing: its
+//! camera (`camera`), its venues and their words (`venues`), the pins of a zoom (`pins`) and its choices (`choices`),
+//! on the made-up tournaments and store events of `made_up`.
 
+mod camera;
+mod choices;
 mod clusters;
 mod crowds;
 mod dots;
@@ -15,6 +19,9 @@ mod fixes;
 mod goldens;
 mod invariants;
 mod labels;
+mod made_up;
+mod pins;
+mod venues;
 
 /// Whether `actual` is `expected` as `pytest.approx` compares them: within a millionth of it, or 1e-12.
 pub(crate) fn approx(actual: f64, expected: f64) -> bool {

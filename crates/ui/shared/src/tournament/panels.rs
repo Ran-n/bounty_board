@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:39.705090
-+ Revised: 	2026/12/20 15:29:39.705090
++ Revised: 	2026/12/21 06:14:57.088283
 */
 
 //! The panels a tournament can have open on the Tournaments tab's card and in the Map tab's side panel: its prize table
@@ -9,12 +9,14 @@
 //! ([`PanelsChange`]).
 //!
 //! Marking someone as going is a database write, so it runs on a worker: the chip shows the choice at once, and nothing
-//! else is sent for that player until the write is done.
+//! else is sent for that player until the write is done. A tab that tells the panels when it shows the tournaments read
+//! again ([`TournamentPanels::kept_until_read_again`]) has the choice count until then, so the card never shows the old
+//! choice in between; a failed write stops counting at once.
 
 use super::{
     PlayerStrip, PrizeKey, PrizeTablePanel,
     players::{going_button, going_line},
-    prizes::{ImageOf, prizes_button},
+    prizes::{ImageOf, PrizeImages, prizes_button},
 };
 use crate::{
     Located,
@@ -54,7 +56,9 @@ where
 #[derive(Clone)]
 pub struct PanelServices {
     pub going: Arc<dyn GoingData>,
-    /// What to show for a prize picture's address: `PrizePictures::image`.
+    /// What to show for a prize picture's address: `PrizePictures::image`. It looks on disk: the tab calls it on the
+    /// worker that reads the tournaments ([`super::prize_images`]) and gives the panels what it found
+    /// ([`TournamentPanels::show_images`]).
     pub image: ImageOf,
     pub browsers: Arc<Browsers>,
 }
@@ -68,14 +72,44 @@ pub enum PanelsChange {
     Reread,
 }
 
+/// A going choice the tab's tournaments don't show yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pending {
+    /// Being written.
+    Writing(Going),
+    /// Written (or failed to be, and the user was told): waiting for the tournaments read again after it.
+    Written(Going),
+}
+
+impl Pending {
+    fn going(self) -> Going {
+        match self {
+            Self::Writing(going) | Self::Written(going) => going,
+        }
+    }
+}
+
+/// When a written going choice stops counting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Settle {
+    /// Once the write is done.
+    OnWrite,
+    /// Once the tab shows the tournaments read again after it.
+    OnReadAgain,
+}
+
 /// The panels of one tab's tournaments.
 pub struct TournamentPanels {
     services: PanelServices,
     prizes: BTreeSet<i64>,
     players: BTreeSet<i64>,
-    /// The going choices being written, by (tournament, player): shown as made until the write is done.
-    saving: BTreeMap<(i64, i64), Going>,
+    /// The going choices not shown yet, by (tournament, player): shown as made until the tournaments read again after
+    /// their write are.
+    saving: BTreeMap<(i64, i64), Pending>,
+    settle: Settle,
     enlarged: EnlargedPicture<PrizeKey>,
+    /// As at the last read: what the prize pictures are drawn from.
+    images: Arc<PrizeImages>,
 }
 
 impl EventEmitter<PanelsChange> for TournamentPanels {}
@@ -92,8 +126,18 @@ impl TournamentPanels {
             prizes: prizes.into_iter().collect(),
             players: players.into_iter().collect(),
             saving: BTreeMap::new(),
+            settle: Settle::OnWrite,
             enlarged: EnlargedPicture::default(),
+            images: Arc::default(),
         }
+    }
+
+    /// A written choice keeps counting until the tab shows the tournaments read again after it: the tab calls
+    /// [`Self::read_again`] each time it shows a read.
+    #[must_use]
+    pub fn kept_until_read_again(mut self) -> Self {
+        self.settle = Settle::OnReadAgain;
+        self
     }
 
     /// The tournaments whose prize table is open, to be remembered.
@@ -119,7 +163,7 @@ impl TournamentPanels {
         let mut going = saved.clone();
         let here = self.saving.iter().filter(|((id, _), _)| *id == regional_id);
         for ((_, player), choice) in here {
-            match choice {
+            match choice.going() {
                 Going::Yes => going.insert(*player),
                 Going::No => going.remove(player),
             };
@@ -153,10 +197,10 @@ impl TournamentPanels {
     /// Mark the player as going (or not) to the tournament, as `(tournament, player)`; a choice already being written
     /// is left to finish.
     pub fn set_going(&mut self, key: (i64, i64), going: Going, cx: &mut Context<Self>) {
-        if self.saving.contains_key(&key) {
+        if matches!(self.saving.get(&key), Some(Pending::Writing(_))) {
             return;
         }
-        self.saving.insert(key, going);
+        self.saving.insert(key, Pending::Writing(going));
         cx.notify();
         let data = Arc::clone(&self.services.going);
         // writing the app's own data has no failure of its own to foresee
@@ -169,19 +213,40 @@ impl TournamentPanels {
         );
     }
 
-    /// The choice is in the database (or it is not, and the user is told), so it is read again.
+    /// The choice is in the database (or it is not, and the user is told), so it is read again. Kept until the tab
+    /// shows what it reads, the choice still counts and nothing is drawn anew in between, as the old choice would show.
     fn saved(
         &mut self,
         key: (i64, i64),
         saved: Result<(), JobError<PlayerError>>,
         cx: &mut Context<Self>,
     ) {
-        self.saving.remove(&key);
+        match (&saved, self.saving.get_mut(&key)) {
+            (Ok(()), Some(pending)) if self.settle == Settle::OnReadAgain => {
+                *pending = Pending::Written(pending.going());
+            }
+            _ => {
+                self.saving.remove(&key);
+                cx.notify();
+            }
+        }
         if let Err(error) = saved {
             messages::error(error.text(|error| unexpected_failure_text(error)), cx);
         }
         cx.emit(PanelsChange::Reread);
-        cx.notify();
+    }
+
+    /// The tab shows the tournaments read again, and `images`, what their prize pictures were found to be drawn from
+    /// then: the tables draw them from it, with nothing looked up while drawing.
+    pub fn show_images(&mut self, images: PrizeImages) {
+        self.images = Arc::new(images);
+    }
+
+    /// The tab shows the tournaments read again: the choices whose write was done before are in them, so they count no
+    /// more. Only [`Self::kept_until_read_again`] panels keep them that long.
+    pub fn read_again(&mut self) {
+        self.saving
+            .retain(|_, pending| matches!(pending, Pending::Writing(_)));
     }
 }
 
@@ -249,7 +314,7 @@ impl Panels<'_> {
         let table = PrizeTablePanel::new(
             id,
             (&self.view.prizes, &self.view.prize_pictures),
-            (&services.image, &services.browsers),
+            (&panels.images, &services.browsers),
             (&panels.enlarged, act),
         );
         Some(table.located(self.name("prize-table")).into_any_element())

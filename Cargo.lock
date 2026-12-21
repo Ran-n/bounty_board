@@ -870,12 +870,16 @@ dependencies = [
  "bounty-board-products",
  "bounty-board-settings",
  "bounty-board-stores",
+ "bounty-board-ui-alerts",
  "bounty-board-ui-events",
  "bounty-board-ui-licence",
+ "bounty-board-ui-map",
  "bounty-board-ui-players",
  "bounty-board-ui-products",
  "bounty-board-ui-settings",
  "bounty-board-ui-shared",
+ "bounty-board-ui-stores",
+ "bounty-board-ui-tournaments",
  "bounty-board-ui-workspace",
  "bounty-board-update",
  "bounty-board-windows",
@@ -1078,8 +1082,11 @@ dependencies = [
 name = "bounty-board-map"
 version = "1.0.0-dev.0"
 dependencies = [
+ "bounty-board-check",
  "bounty-board-core",
  "bounty-board-i18n",
+ "bounty-board-settings",
+ "bounty-board-stores",
  "jiff",
  "proptest",
  "serde_json",
@@ -1286,8 +1293,18 @@ dependencies = [
 name = "bounty-board-ui-alerts"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-alerts",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-i18n",
+ "bounty-board-players",
+ "bounty-board-settings",
  "bounty-board-ui-alerts",
  "bounty-board-ui-shared",
+ "gpui",
+ "jiff",
+ "serde_json",
 ]
 
 [[package]]
@@ -1326,8 +1343,26 @@ dependencies = [
 name = "bounty-board-ui-map"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-alerts",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-entries",
+ "bounty-board-events",
+ "bounty-board-i18n",
+ "bounty-board-map",
+ "bounty-board-players",
+ "bounty-board-products",
+ "bounty-board-settings",
+ "bounty-board-stores",
  "bounty-board-ui-map",
  "bounty-board-ui-shared",
+ "gpui",
+ "image",
+ "jiff",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -1428,16 +1463,43 @@ dependencies = [
 name = "bounty-board-ui-stores"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-alerts",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-entries",
+ "bounty-board-i18n",
+ "bounty-board-players",
+ "bounty-board-settings",
+ "bounty-board-stores",
  "bounty-board-ui-shared",
  "bounty-board-ui-stores",
+ "gpui",
+ "jiff",
+ "serde_json",
+ "tracing",
+ "ttf-parser 0.25.1",
 ]
 
 [[package]]
 name = "bounty-board-ui-tournaments"
 version = "1.0.0-dev.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "bounty-board-check",
+ "bounty-board-core",
+ "bounty-board-events",
+ "bounty-board-i18n",
+ "bounty-board-players",
+ "bounty-board-settings",
  "bounty-board-ui-shared",
  "bounty-board-ui-tournaments",
+ "gpui",
+ "image",
+ "jiff",
+ "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
