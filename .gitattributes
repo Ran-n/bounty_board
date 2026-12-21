@@ -6,3 +6,5 @@
 # The Rust translation catalogs are the Python app's bytes, compared byte for byte while both live.
 crates/model/i18n/locales/*.json -text
 src/bounty_board/i18n/locales/*.json -text
+# The TCG+ refusal catalogs are compared with what scripts/tcg_plus_messages.py writes, byte for byte.
+crates/platform/tcg-plus/messages/*.json text eol=lf
