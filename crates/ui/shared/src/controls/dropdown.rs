@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.546888
-+ Revised: 	2026/12/20 16:18:43.874938
++ Revised: 	2026/12/21 09:00:30.532056
 */
 
 //! One of several choices, in a list that opens; a long list can be searched.
@@ -146,7 +146,18 @@ pub struct Dropdown {
     width: Option<f32>,
     search: Option<(SharedString, Finds)>,
     search_hint: SharedString,
+    face: Face,
     on_pick: Option<Picked<str>>,
+}
+
+/// How big the closed control is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Face {
+    /// As tall as a field, beside fields and buttons.
+    #[default]
+    Full,
+    /// As tall as a chip, in small print: among chips, or in a card's row.
+    Compact,
 }
 
 impl Dropdown {
@@ -166,8 +177,16 @@ impl Dropdown {
             width: None,
             search: None,
             search_hint: SharedString::default(),
+            face: Face::Full,
             on_pick: None,
         }
+    }
+
+    /// As tall as a chip, in small print: for a row of chips or a card.
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.face = Face::Compact;
+        self
     }
 
     /// What it is about, over it.
@@ -337,15 +356,22 @@ impl Dropdown {
     ) -> impl IntoElement + use<> {
         let mut choices = self.choices.iter();
         let current = choices.position(|choice| choice.key == self.picked);
+        let (height, left) = match self.face {
+            Face::Full => (CONTROL, 10.0),
+            Face::Compact => (super::chips::HEIGHT, 8.0),
+        };
         Pressable::new(&self.id, self.availability)
             .on_click(Some(toggles(popup, current.unwrap_or(0))))
             .element(window, cx)
             .flex()
             .items_center()
             .gap_2()
-            .h(px(CONTROL))
-            .pl(px(10.0))
+            .h(px(height))
+            .pl(px(left))
             .pr(px(6.0))
+            .when(self.face == Face::Compact, |button| {
+                button.text_size(px(SMALL))
+            })
             .border_1()
             .border_color(colors.edge)
             .bg(colors.fill)

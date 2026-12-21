@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.088684
-+ Revised: 	2026/12/21 05:08:37.694167
++ Revised: 	2026/12/21 10:54:37.143819
 */
 
 //! What the made-up world holds. Every name, address and number is invented, and every web address is `.test`.
@@ -59,6 +59,18 @@ fn tournament(organizer: &str, region: &str, (day, venue): (&str, &str)) -> Regi
         link: format!("https://reg.test/{slug}"),
         ..regional()
     }
+}
+
+/// Who holds the tournament a check finds once the test asks for one more (`web::NEW_TOURNAMENT`).
+pub const NEW_ORGANIZER: &str = "Lisbon Spring Open";
+
+/// The tournament a check finds once the test asks for one more.
+pub fn new_tournament() -> Regional {
+    tournament(
+        NEW_ORGANIZER,
+        "Europe",
+        ("November 21, 2026", "Lisbon, Portugal"),
+    )
 }
 
 fn tournaments() -> Vec<Regional> {
@@ -227,6 +239,14 @@ pub fn details() -> FakeStoreEventDetails {
         source.set(page.event_id, Ok(page));
     }
     source
+}
+
+/// The pages the usual world has none of, Coruña's (103) and Hobby Port's (104), given too: the world of automatic
+/// entries reads every listed event's page for its players-in count, and nothing in it may fail.
+pub fn every_page(source: &FakeStoreEventDetails) {
+    for event_id in [103, 104] {
+        source.set(event_id, Ok(store_event_details(event_id)));
+    }
 }
 
 pub fn tickets() -> FakeTicketPages {

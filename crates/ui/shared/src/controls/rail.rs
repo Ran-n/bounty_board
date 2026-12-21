@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:00:14.069518
-+ Revised: 	2026/12/20 11:52:11.077033
++ Revised: 	2026/12/21 12:30:08.839631
 */
 
 //! The places of the window, one under the other at its side: an icon with its name under it.
@@ -120,6 +120,9 @@ impl RenderOnce for RailItem {
         let palette = theme::active(cx);
         let hover = look(Emphasis::Quiet, Availability::Enabled, palette).hover;
         let mark = self.mark(palette);
+        if self.selected {
+            crate::located::note_selected(&self.id, cx);
+        }
         let text = if self.selected {
             palette.fg
         } else {

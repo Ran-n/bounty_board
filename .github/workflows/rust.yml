@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/15 10:34:27.933775
+#+ Revised: 	2026/12/21 10:09:35.444460
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -33,7 +33,10 @@ jobs:
       - name: Lint
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test
-        run: cargo test --locked --workspace
+        run: cargo test --locked --workspace --exclude bounty-board
+      # On its own: built with the other crates' tests, the app's executable gets gpui's test support (docs/development.md).
+      - name: Test the app and its desktop tests
+        run: cargo test --locked -p bounty-board
       - name: Install the coverage tool
         run: cargo install cargo-llvm-cov --version 0.9.1 --locked
       - name: Coverage gate (99 % of lines in model, platform and tools)

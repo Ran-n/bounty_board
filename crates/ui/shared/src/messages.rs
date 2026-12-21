@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.361385
-+ Revised: 	2026/12/20 02:48:13.361385
++ Revised: 	2026/12/21 09:00:31.695841
 */
 
 //! Messages to the user, over everything at the bottom of the window: what was done, or what failed and why. Each
@@ -71,6 +71,11 @@ pub fn error(text: impl Into<SharedString>, cx: &mut App) {
     let text = text.into();
     tracing::warn!(target: TARGET, "shown to user: {text}");
     tell(text, Kind::Failure, cx);
+}
+
+/// Say that something failed, when whoever caught it has logged it already: the words are shown, not logged again.
+pub fn failure(text: impl Into<SharedString>, cx: &mut App) {
+    tell(text.into(), Kind::Failure, cx);
 }
 
 /// Say how something went: `Ok` is what was done, `Err` what failed.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.338447
-+ Revised: 	2026/12/20 17:50:17.114822
++ Revised: 	2026/12/21 12:30:08.905127
 */
 
 //! A one-line text being typed: what the keyboard, an input method, the clipboard and the pointer do to it. The
@@ -43,7 +43,7 @@ enum Keyboard {
 
 /// A field's text and where it is drawn. Its view holds it for as long as the field exists.
 pub struct TextInput {
-    pub(super) id: SharedString,
+    pub(crate) id: SharedString,
     pub(super) line: LineEdit,
     pub(super) focus: FocusHandle,
     keyboard: Keyboard,
@@ -59,6 +59,15 @@ pub struct TextInput {
     pub(super) drawn: Option<Drawn>,
     /// How far a text longer than its field is moved left.
     pub(super) scrolled: Pixels,
+    writing: Writing,
+}
+
+/// Whether the text may be changed, or only read, selected and copied.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Writing {
+    #[default]
+    Free,
+    ReadOnly,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -110,7 +119,19 @@ impl TextInput {
             pulling: None,
             drawn: None,
             scrolled: px(0.0),
+            writing: Writing::Free,
         }
+    }
+
+    /// Its text can be selected and copied, never changed: what a person reads rather than types.
+    #[must_use]
+    pub fn read_only(mut self) -> Self {
+        self.writing = Writing::ReadOnly;
+        self
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.writing == Writing::ReadOnly
     }
 
     /// A field for a secret: bullets, which a button of the field turns into its text.
@@ -130,6 +151,21 @@ impl TextInput {
 
     pub fn text(&self) -> &str {
         self.line.text()
+    }
+
+    /// The part of its text that is selected; empty when none is.
+    pub fn selected(&self) -> &str {
+        self.line
+            .text()
+            .get(self.line.selection())
+            .unwrap_or_default()
+    }
+
+    /// What an input method is composing in it, not yet part of the text it was given.
+    pub fn composing(&self) -> Option<&str> {
+        self.line
+            .marked()
+            .and_then(|marked| self.line.text().get(marked))
     }
 
     /// What the field shows: its text, or a secret's bullets.
@@ -179,7 +215,9 @@ impl TextInput {
     pub(crate) fn edit(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut LineEdit)) {
         let before = self.line.text().to_owned();
         change(&mut self.line);
-        if self.line.text() != before {
+        if self.line.text() != before && self.is_read_only() {
+            self.line.set_text(&before); // what was typed is undone, and nobody is told of a change
+        } else if self.line.text() != before {
             cx.emit(InputEvent::Changed);
         }
         self.show_caret(cx);

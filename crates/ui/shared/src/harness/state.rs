@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.397634
-+ Revised: 	2026/12/20 15:56:57.067811
++ Revised: 	2026/12/21 12:37:02.313638
 */
 
 //! What the window answered about itself.
@@ -91,6 +91,32 @@ impl State {
             .flatten()
             .filter(|(_, picture)| picture["read"] == false);
         unread.map(|(name, _)| name.as_str()).collect()
+    }
+
+    /// The words on the button `name`, as the last frame drew it.
+    pub fn label(&self, name: &str) -> Option<&str> {
+        self.0["drawn"]["labels"].get(name)?.as_str()
+    }
+
+    /// What the text field `name` showed in the last frame, an input method's composition under way included.
+    pub fn text(&self, name: &str) -> Option<&str> {
+        self.0["drawn"]["texts"].get(name)?.as_str()
+    }
+
+    /// What an input method was composing in the text field `name` in the last frame; `None` when nothing.
+    pub fn composing(&self, name: &str) -> Option<&str> {
+        self.0["drawn"]["composing"].get(name)?.as_str()
+    }
+
+    /// What was selected in the text field `name` in the last frame; `None` when nothing.
+    pub fn selection(&self, name: &str) -> Option<&str> {
+        self.0["drawn"]["selections"].get(name)?.as_str()
+    }
+
+    /// The names of the controls drawn as the one picked, such as the rail's open tab.
+    pub fn selected(&self) -> Vec<&str> {
+        let selected = self.0["drawn"]["selected"].as_array().into_iter().flatten();
+        selected.filter_map(Value::as_str).collect()
     }
 
     /// The words of the hints on screen: one, at most, is the pointer's.

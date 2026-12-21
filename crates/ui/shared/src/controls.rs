@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.227464
-+ Revised: 	2026/12/20 15:29:47.054350
++ Revised: 	2026/12/21 10:44:38.306533
 */
 
 //! The controls every tab is built from, in the theme's colours. Each takes an ID, unique in the window, which is
@@ -32,6 +32,7 @@ mod status_chip;
 mod surfaces;
 mod toggles;
 mod tooltip;
+mod wrapped;
 
 pub use badges::{badge, hinted, role_badge, tag};
 pub use buttons::{Button, IconButton, Link, Tile, actions};
@@ -52,6 +53,7 @@ pub use status_chip::{ChipTone, StatusChip};
 pub use surfaces::{Expandable, card, empty_state, loading_state, panel, section, section_title};
 pub use toggles::{Checkbox, Switch};
 pub use tooltip::{Tip, tip};
+pub use wrapped::Wrapped;
 
 pub(crate) use keyboard::{Pressable, focus_of, hear_tab, ring, ring_leaves_with_a_click};
 pub(crate) use look::{BoxLook, box_look};

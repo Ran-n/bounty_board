@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:53:20.099986
-+ Revised: 	2026/12/20 23:23:57.374971
++ Revised: 	2026/12/21 10:44:38.363820
 */
 
 //! Desktop tests: the real executable on the demo world (`src/demo.rs`) in a scratch data folder, driven through
@@ -20,6 +20,8 @@ use std::path::Path;
 
 #[path = "desktop/alone.rs"]
 mod alone;
+#[path = "desktop/data.rs"]
+mod data;
 #[path = "desktop/lifecycle.rs"]
 mod lifecycle;
 #[path = "desktop/shell.rs"]
@@ -27,6 +29,8 @@ mod shell;
 
 #[path = "desktop/alerts/mod.rs"]
 mod alerts;
+#[path = "desktop/entries/mod.rs"]
+mod entries;
 #[path = "desktop/events/mod.rs"]
 mod events;
 #[path = "desktop/licence/mod.rs"]
@@ -37,12 +41,20 @@ mod map;
 mod players;
 #[path = "desktop/products/mod.rs"]
 mod products;
+#[path = "desktop/real/mod.rs"]
+mod real;
 #[path = "desktop/settings/mod.rs"]
 mod settings;
 #[path = "desktop/stores/mod.rs"]
 mod stores;
 #[path = "desktop/tournaments/mod.rs"]
 mod tournaments;
+#[path = "desktop/tray/mod.rs"]
+mod tray;
+#[path = "desktop/updates/mod.rs"]
+mod updates;
+#[path = "desktop/window/mod.rs"]
+mod window;
 
 /// The app as a driven window.
 fn app() -> Launch {

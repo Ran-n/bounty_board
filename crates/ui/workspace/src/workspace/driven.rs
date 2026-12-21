@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.731751
-+ Revised: 	2026/12/20 22:50:24.061483
++ Revised: 	2026/12/21 12:37:02.194442
 */
 
 //! The window under the UI tests: it answers their driver with what it shows, and shows what they ask for through its
 //! own settings, so nothing it does later puts another theme or language back.
 
 use super::{TARGET, Tray, Workspace};
-use crate::{rail::name_of, window::Opened};
+use crate::{parts::Progress, rail::name_of, window::Opened};
 use bounty_board_i18n::LANGUAGES;
 use bounty_board_settings::SettingsRepository;
 use bounty_board_ui_shared::{
@@ -24,7 +24,11 @@ impl Inspect for Workspace {
     fn inspect(&self, window: &Window, cx: &App) -> Value {
         let (status, tone) = self.status();
         let activity = self.services.data.activity();
-        let offer = self.offer(cx).map(|offer| offer.label);
+        let offer = self.offer(cx);
+        let busy = offer
+            .as_ref()
+            .map(|offer| offer.progress == Progress::UnderWay);
+        let offer = offer.map(|offer| offer.label);
         let dark = self.brightness(window) == Brightness::Dark;
         let tabs = self.parts.iter().flat_map(|parts| &parts.tabs);
         let tabs: Vec<_> = tabs.map(|tab| name_of(tab.id())).collect();
@@ -33,7 +37,8 @@ impl Inspect for Workspace {
             "tab": self.open.key(),
             "tabs": tabs,
             "title": name_of(self.open),
-            "shown": self.tab().map(|tab| tab.told(window, cx)),
+            // what is on screen: the tabs kept out of sight behind the licence screen say nothing
+            "shown": self.tab().filter(|_| self.licensed).map(|tab| tab.told(window, cx)),
             "lock": (!self.licensed).then(|| self.lock.told(window, cx)),
             "header": {
                 "status": status,
@@ -41,6 +46,7 @@ impl Inspect for Workspace {
                 "at_work": activity.busy(),
                 "may_check": activity.may_check(),
                 "update": offer.as_ref().map(AsRef::<str>::as_ref),
+                "update_busy": busy,
                 "hides": self.tray == Tray::Shown,
             },
             "unread": self.unread(),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.145152
-+ Revised: 	2026/12/20 11:52:10.017795
++ Revised: 	2026/12/21 09:00:27.499788
 */
 
 //! What the app asked of the world outside its folder, written down by the stand-ins that answered.
@@ -41,6 +41,11 @@ impl Outside {
         }
     }
 
+    /// The data folder it writes in.
+    pub fn folder(&self) -> &Path {
+        self.path.parent().unwrap_or(&self.path)
+    }
+
     fn append(&self, line: &Value) -> io::Result<()> {
         let mut file = File::options().create(true).append(true).open(&self.path)?;
         file.write_all(format!("{line}\n").as_bytes())
@@ -73,6 +78,11 @@ impl<T> Noted<T> {
             port,
             inner,
         }
+    }
+
+    /// The data folder of the world it stands in.
+    pub fn folder(&self) -> &Path {
+        self.outside.folder()
     }
 
     /// Writes `what` down; the stand-in's to answer.

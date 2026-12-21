@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/21 05:08:37.782894
++ Revised: 	2026/12/21 12:30:09.734573
 -->
 
 # Rust + gpui rewrite: plan
@@ -206,7 +206,7 @@ next one starts; steps inside a phase run in parallel.
      WebView2 spike)
    - wave 6: C1 `platform/database` (schema, Alembic hand-over, every repository) and C2 `model/check` (scheduler,
      site check, board, diagnostics), side by side
-3. **UI**, in the batches of [`rust-port-map.md`](rust-port-map.md) ("Phase 3: the window"): U0 the shared controls, the
+3. **UI** (**built 2026-12-21**), in the batches of [`rust-port-map.md`](rust-port-map.md) ("Phase 3: the window"): U0 the shared controls, the
    window's frame and the app on the UI tests' demo world; then the tabs in parallel (U1 to U7), each tested on pages of
    its own and seen in the whole window; then U8, which plugs the finished tabs into the window and tests them together.
 4. **Integration**: the real adapters under `app/bounty-board`'s composition, so that a person can run it (until then
@@ -274,7 +274,7 @@ next one starts; steps inside a phase run in parallel.
 - The release key pair is made and its public halves are in `RELEASE_KEYS` and the README. Left for the user: save both
   secret halves in KeePass, after which the plain files are shredded.
 
-### Phase 3 so far (2026-12-21)
+### Phase 3 as built (2026-12-21)
 
 - U0: the shared controls, the window's frame and the app on the demo world (`--test-driver`).
 - Wave 8 (U1–U4): the cards two tabs share, the All events, Products, Players and Settings tabs and the licence screen, each
@@ -287,6 +287,19 @@ next one starts; steps inside a phase run in parallel.
   tests port the Map buttons, home picked on the map and details read once for both tabs.
 - The shutdown waits for a save to the vault or the database still under way, up to `scheduler::STOP_TIMEOUT`
   (design-decisions.md); a field still being typed in is saved when the window closes or the session ends.
+- U8: the whole window in the app: the tray (its menu by posted commands, `--minimized` opening in it), closing,
+  hiding and quitting on every path (the cross quits through the app), the licence screen coming and going while the app
+  runs, updates (notice, install, an unsigned or damaged release refused, restart, "Updated to"), restarts that keep
+  every tab and filter, automatic entries across tabs, an empty database, and the opt-in `desktop_real` group. Pictures
+  now land on the same pixels in every run, and the stand-ins for an empty or loading list sit in the middle of their room.
+- Phase 3 closed (2026-12-21): what U8's review left open is done. A licence revoked while the app runs is tested on the
+  whole app (`Twist::RevokedLater`: the licence screen says it was revoked, what was typed is saved first, and a window
+  in the tray shows itself); the shell's save of every tab's filters is tested with hidden tabs that could not save
+  themselves; a failed shutdown step is logged in Python's words; the Japanese input method check turns the IME on
+  itself and waits for each key's effect, and real input waits for no time (the `desktop_real` group is still to be
+  run). Every state of every tab was looked at in at least one of its looks, all five kinds of look among them, and
+  every gate ran three times in a row without a failure. `rust_port.py tests` lists only phase 4's files (P4):
+  `test_main.py`, `bootstrap/`, `adapters/windows/` start-up and single instance, the installer and the build.
 
 ## Tests (parity proof)
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.199713
-+ Revised: 	2026/12/21 00:28:46.159370
++ Revised: 	2026/12/21 10:44:38.106071
 */
 
 //! The made-up PC: where alerts arrive, the start-at-logon entry, the browsers, the tray and the updates' files.
@@ -9,6 +9,8 @@
 use super::{
     Twist,
     outside::{Noted, Outside},
+    release::{self, Signer},
+    web::NEW_VERSION,
 };
 use crate::{
     composition::{Channels, System},
@@ -24,9 +26,10 @@ use bounty_board_settings::{
     testing::{FakeAutostart, FakeBrowserCatalog, FakeFolders},
 };
 use bounty_board_update::{
-    Release, UpdateDownloader, UpdateError, UpdateInstaller, Watch,
-    testing::{FakeUpdateDownloader, FakeUpdateInstaller},
+    Release, UpdateDownloader, UpdateError, UpdateInstaller, Watch, testing::FakeUpdateInstaller,
 };
+#[cfg(windows)]
+use bounty_board_windows::tray::SystemTray;
 use bounty_board_windows::tray::{TrayBackend, TrayMenu};
 use serde_json::{Value, json};
 use std::{
@@ -56,7 +59,7 @@ pub fn channels(outside: &Arc<Outside>) -> Channels {
 }
 
 pub fn system(outside: &Arc<Outside>, folder: &DataFolder, twists: &[Twist]) -> System {
-    let installed = twists.contains(&Twist::NewVersion);
+    let installed = twists.contains(&Twist::NewVersion) && !twists.contains(&Twist::FromSource);
     let app = installed.then(|| folder.root().join(INSTALLED));
     let browsers = ["Firefox", "Vivaldi"].map(|name| InstalledBrowser {
         key: name.to_owned(),
@@ -65,15 +68,20 @@ pub fn system(outside: &Arc<Outside>, folder: &DataFolder, twists: &[Twist]) -> 
     });
     let browsers = FakeBrowserCatalog::new(browsers.into());
     let logon = FakeAutostart::default();
+    let signer = if twists.contains(&Twist::DamagedDownload) {
+        Signer::Damaged
+    } else {
+        Signer::Trusted
+    };
     let download = Held {
         finish: folder.root().join(FINISH_DOWNLOAD),
-        inner: FakeUpdateDownloader::default(),
+        inner: Box::new(release::downloader(NEW_VERSION, signer)),
     };
     let install = FakeUpdateInstaller::new(app);
     System {
         autostart: Arc::new(Noted::new(outside, "start at logon", logon)),
         browsers: Arc::new(Noted::new(outside, "browser", browsers)),
-        tray: Arc::new(Noted::new(outside, "tray", FakeTray::default())),
+        tray: tray(outside, twists),
         downloader: Arc::new(Noted::new(outside, "update download", download)),
         installer: Arc::new(Noted::new(outside, "update install", install)),
         folders: Arc::new(Noted::new(outside, "folder", FakeFolders::default())),
@@ -177,6 +185,43 @@ impl BrowserCatalog for Noted<FakeBrowserCatalog> {
     }
 }
 
+/// The tray: none in sight, or with [`Twist::Tray`] the real icon, its menu written down as it is shown.
+fn tray(outside: &Arc<Outside>, twists: &[Twist]) -> Arc<dyn TrayBackend> {
+    #[cfg(windows)]
+    if twists.contains(&Twist::Tray) {
+        let real = SystemTray::new();
+        return Arc::new(Noted::new(outside, "tray", real));
+    }
+    Arc::new(Noted::new(outside, "tray", FakeTray::default()))
+}
+
+/// The words of `menu`, by entry.
+fn labels_of(menu: &TrayMenu) -> Value {
+    let labels = menu.labels().into_iter();
+    Value::Object(
+        labels
+            .map(|(id, label)| (id.to_owned(), label.into()))
+            .collect(),
+    )
+}
+
+/// The real icon: the words of its menu, in their order, are written down as it is shown.
+#[cfg(windows)]
+impl TrayBackend for Noted<SystemTray> {
+    fn run(&self, menu: TrayMenu) {
+        let shown: Vec<String> = menu.labels().into_iter().map(|(_, label)| label).collect();
+        self.note(json!({"show": shown})).run(menu);
+    }
+
+    fn relabel(&self) {
+        self.note("relabel").relabel();
+    }
+
+    fn stop(&self) {
+        self.inner.stop();
+    }
+}
+
 /// No icon: its thread waits to be stopped. It keeps the menu it was given, so a relabelling writes down the words the
 /// menu would show at that moment, in the language in use then.
 #[derive(Default)]
@@ -189,12 +234,7 @@ impl FakeTray {
     /// The menu's words now, by entry; none before the icon was shown.
     fn labels(&self) -> Value {
         let menu = self.menu.lock().unwrap_or_else(PoisonError::into_inner);
-        let labels = menu.iter().flat_map(TrayMenu::labels);
-        Value::Object(
-            labels
-                .map(|(id, label)| (id.to_owned(), label.into()))
-                .collect(),
-        )
+        menu.as_ref().map_or_else(|| json!({}), labels_of)
     }
 }
 
@@ -214,10 +254,10 @@ impl TrayBackend for Noted<FakeTray> {
     }
 }
 
-/// A download that stops halfway until the test lets it go on.
+/// A download that stops halfway until the test lets it go on, then proves the build as the app's own downloader does.
 struct Held {
     finish: PathBuf,
-    inner: FakeUpdateDownloader,
+    inner: Box<dyn UpdateDownloader>,
 }
 
 impl UpdateDownloader for Noted<Held> {
@@ -257,8 +297,14 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
         self.inner.leftovers()
     }
 
+    /// The folders as places in the data folder: its own path is this PC's.
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
-        self.note(json!({"from": old_version}))
-            .start(prepared, target, old_version)
+        let inside = |path: &Path| {
+            let place = path.strip_prefix(self.folder()).unwrap_or(path);
+            place.to_string_lossy().replace('\\', "/")
+        };
+        let asked =
+            json!({"from": old_version, "prepared": inside(prepared), "target": inside(target)});
+        self.note(asked).start(prepared, target, old_version)
     }
 }

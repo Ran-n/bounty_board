@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.443884
-+ Revised: 	2026/12/20 11:59:39.662400
++ Revised: 	2026/12/21 12:30:09.355984
 */
 
 //! Text fields in every state: the page, and how they look. What typing does is in `typing`.
@@ -177,8 +177,9 @@ impl Inspect for Fields {
     fn inspect(&self, window: &Window, cx: &App) -> Value {
         let saving = |field: &Entity<SavingField>| {
             let field = field.read(cx);
-            let text = field.input().read(cx).text().to_owned();
-            json!({"text": text, "error": field.error(), "saved": field.just_saved()})
+            let input = field.input().read(cx);
+            let (text, selected) = (input.text().to_owned(), input.selected().to_owned());
+            json!({"text": text, "selected": selected, "error": field.error(), "saved": field.just_saved()})
         };
         let inputs = [
             &self.plain.name,
@@ -194,7 +195,7 @@ impl Inspect for Fields {
             .iter()
             .position(|input| input.read(cx).is_focused(window));
         json!({
-            "name": self.plain.name.read(cx).text(), "empty": self.plain.empty.read(cx).text(),
+            "name": self.plain.name.read(cx).text(), "name_selected": self.plain.name.read(cx).selected(), "empty": self.plain.empty.read(cx).text(),
             "search": self.plain.search.read(cx).text(), "secret": self.plain.secret.read(cx).text(),
             "secret_shown": self.plain.secret.read(cx).shown(), "off": self.plain.off.read(cx).text(),
             "focused": focused, "host": saving(&self.saving.host), "port": saving(&self.saving.port),

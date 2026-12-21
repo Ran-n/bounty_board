@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:27:22.336446
-+ Revised: 	2026/12/21 05:08:37.723030
++ Revised: 	2026/12/21 10:44:38.049408
 */
 
 //! The made-up world: everything outside the folder is answered by a stand-in that writes down what it was asked,
@@ -32,6 +32,8 @@ use std::{
     time::Duration,
 };
 use tempfile::TempDir;
+
+mod twists;
 
 fn folder() -> (TempDir, DataFolder) {
     let scratch = tempfile::tempdir().expect("a scratch folder");
@@ -147,7 +149,13 @@ fn unit_a_twist_goes_by_its_name_and_an_unknown_one_is_refused() {
 fn unit_a_slow_vault_takes_its_time_and_says_when_a_secret_is_kept() {
     let (_scratch, folder) = folder();
     let outside = Arc::new(Outside::of(&folder));
-    let made = accounts::accounts(&outside, &LicenceWorld::new(), &[Twist::SlowVault]);
+    let tcg_plus = accounts::tcg_plus(&outside);
+    let made = accounts::accounts(
+        &outside,
+        &LicenceWorld::new(),
+        &[Twist::SlowVault],
+        tcg_plus,
+    );
     let began = std::time::Instant::now();
     made.vault.set("telegram_token", "a token").expect("kept");
     assert!(began.elapsed() >= accounts::VAULT_PACE);
@@ -323,13 +331,15 @@ fn unit_start_at_logon_changes_only_the_stand_in() {
 /// web, the registry, the credential store or the screen.
 #[test]
 fn unit_the_demo_names_no_real_adapter() {
-    const SOURCES: [(&str, &str); 7] = [
+    const SOURCES: [(&str, &str); 9] = [
         ("demo.rs", include_str!("../demo.rs")),
         ("accounts.rs", include_str!("accounts.rs")),
         ("data.rs", include_str!("data.rs")),
         ("outside.rs", include_str!("outside.rs")),
         ("pc.rs", include_str!("pc.rs")),
         ("pictures.rs", include_str!("pictures.rs")),
+        ("release.rs", include_str!("release.rs")),
+        ("saves.rs", include_str!("saves.rs")),
         ("web.rs", include_str!("web.rs")),
     ];
     const REAL: [&str; 11] = [
@@ -352,11 +362,13 @@ fn unit_the_demo_names_no_real_adapter() {
         let windows = source
             .lines()
             .filter(|line| line.contains("bounty_board_windows"));
+        // the real icon is the tray twist's: it shows on this computer and reaches nothing outside it
+        let allowed = [
+            "use bounty_board_windows::tray::{TrayBackend, TrayMenu};",
+            "use bounty_board_windows::tray::SystemTray;",
+        ];
         for line in windows {
-            assert_eq!(
-                line,
-                "use bounty_board_windows::tray::{TrayBackend, TrayMenu};"
-            );
+            assert!(allowed.contains(&line), "{name}: {line}");
         }
     }
 }
@@ -366,7 +378,7 @@ fn unit_the_made_up_licence_server_keeps_its_own_clock_and_store() {
     let (_scratch, folder) = folder();
     let outside = Arc::new(Outside::of(&folder));
     let world = LicenceWorld::new();
-    let made = accounts::accounts(&outside, &world, &[]);
+    let made = accounts::accounts(&outside, &world, &[], accounts::tcg_plus(&outside));
     assert_eq!(
         made.licence.clock.now(),
         bounty_board_core::testing::start()

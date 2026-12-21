@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.166981
-+ Revised: 	2026/12/20 13:05:19.444031
++ Revised: 	2026/12/21 09:00:32.164135
 */
 
 //! Every control in every state, on pages only the UI tests can open: how it answers the mouse and the keyboard,
@@ -9,6 +9,8 @@
 
 #![cfg(windows)]
 
+#[path = "gallery/additions.rs"]
+mod additions;
 #[path = "gallery/addresses.rs"]
 mod addresses;
 #[path = "gallery/buttons.rs"]
@@ -17,6 +19,8 @@ mod buttons;
 mod choices;
 #[path = "gallery/content.rs"]
 mod content;
+#[path = "gallery/edges.rs"]
+mod edges;
 #[path = "gallery/fields.rs"]
 mod fields;
 #[path = "gallery/filters.rs"]

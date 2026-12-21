@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.228457
-+ Revised: 	2026/12/20 11:59:39.578958
++ Revised: 	2026/12/21 10:12:10.878771
 */
 
 //! Buttons, badges, progress and messages.
@@ -249,5 +249,16 @@ fn rendered_messages_say_what_happened_and_leave_with_a_click() {
     app.click("message-3");
     app.wait_for("the first gone", |state| state.messages().len() == 1);
     app.press(Key::Escape);
+    app.close();
+}
+
+/// A test reads the words on a button by its name, in the language they were drawn in.
+#[test]
+fn rendered_a_button_tells_the_tests_its_words() {
+    let app = open();
+    let state = app.state();
+    assert_eq!(state.label("busy"), Some("Checking for events…"));
+    assert_eq!(state.label("say-done"), Some("Say it is done"));
+    assert_eq!(state.label("nothing-of-that-name"), None);
     app.close();
 }

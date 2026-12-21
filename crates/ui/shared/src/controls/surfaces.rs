@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:11.485270
-+ Revised: 	2026/12/20 02:48:11.485270
++ Revised: 	2026/12/21 09:00:30.637269
 */
 
 //! What content sits on: cards, panels, the sections of Settings, parts that open, and what stands in for a list
@@ -70,9 +70,11 @@ pub fn loading_state(cx: &App) -> Div {
     stand_in(spinner(40.0, dim, cx), t("common.loading").into(), cx)
 }
 
+/// In the middle of the room it is given: across, and down too where the room is as tall as its place.
 fn stand_in(mark: AnyElement, text: SharedString, cx: &App) -> Div {
     column()
-        .w_full()
+        .size_full()
+        .flex_grow()
         .items_center()
         .justify_center()
         .gap_2()

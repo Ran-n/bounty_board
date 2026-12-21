@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:49.724970
-+ Revised: 	2026/12/21 05:03:47.605438
++ Revised: 	2026/12/21 09:20:03.934128
 */
 
 //! The Alerts tab in the whole window, on the demo world: the alerts sent, newest first, an alert's words, "Mark all
@@ -87,11 +87,13 @@ fn rendered_mark_all_read_clears_the_badge_and_a_test_alert_is_sent() {
     assert!(state.visible("tab-alerts-badge").is_none(), "no badge left");
     let before = sent(app.home());
     app.click("alerts-send-test");
-    let state = app.wait_for("the test alert listed", |state| titles(state).len() == 8);
+    // the list and the header's count are told in frames of their own: wait for both
+    app.wait_for("the test alert listed and unread", |state| {
+        titles(state).len() == 8 && state.page()["unread"] == 1
+    });
     assert!(
         sent(app.home()) > before,
         "sent on the channel that is always on"
     );
-    assert_eq!(state.page()["unread"], 1);
     app.close();
 }

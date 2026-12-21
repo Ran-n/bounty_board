@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.872040
-+ Revised: 	2026/12/20 14:21:01.234437
++ Revised: 	2026/12/21 09:00:32.064680
 */
 
 //! A field in use, where no window of Windows' own is needed: an input method's composition, and that what was typed
 //! is saved when the window is hidden, quits or goes behind another.
 
 use super::window;
-use crate::fields::{Outcome, SavingField, TextInput, finish_editing};
+use crate::fields::{InputEvent, Outcome, SavingField, TextInput, finish_editing};
 use gpui::{
     AppContext, Context, Entity, EntityInputHandler, IntoElement, ParentElement, Render,
     TestAppContext, VisualTestContext, Window, div,
@@ -173,4 +173,45 @@ fn regression_a_field_out_of_sight_is_saved_when_another_is_used(cx: &mut TestAp
     assert_eq!(*saved.borrow(), ["first=typed"]);
     cx.update(|_, cx| finish_editing(cx));
     assert_eq!(*saved.borrow(), ["first=typed", "second=more"]);
+}
+
+/// A field that shows a value to copy, not to change.
+struct Shown(Entity<TextInput>);
+
+impl Render for Shown {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().child(crate::fields::TextField::new(&self.0))
+    }
+}
+
+#[gpui::test]
+fn unit_a_read_only_field_keeps_its_text_and_says_no_change(cx: &mut TestAppContext) {
+    bounty_board_i18n::choose("en");
+    let heard: Rc<RefCell<Vec<String>>> = Rc::default();
+    let (shown, cx) = cx.add_window_view(|window, cx| {
+        let input = cx.new(|cx| TextInput::new("shown", "Lugo", window, cx).read_only());
+        let keep = Rc::clone(&heard);
+        cx.subscribe(&input, move |_, _, event: &InputEvent, _| {
+            keep.borrow_mut().push(format!("{event:?}"));
+        })
+        .detach();
+        Shown(input)
+    });
+    let input = shown.read_with(cx, |shown, _| shown.0.clone());
+    assert!(input.read_with(cx, |input, _| input.is_read_only()));
+    cx.update(|window, cx| window.focus(&input.read(cx).focus_handle()));
+    cx.run_until_parked();
+    cx.simulate_input("Vigo");
+    cx.simulate_keystrokes("backspace ctrl-a delete");
+    cx.update(|window, cx| {
+        input.update(cx, |input, cx| {
+            input.replace_and_mark_text_in_range(None, "に", Some(1..1), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(text(&input, cx), "Lugo");
+    assert!(
+        !heard.borrow().iter().any(|event| event == "Changed"),
+        "{heard:?}"
+    );
 }

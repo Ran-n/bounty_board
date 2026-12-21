@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.576587
-+ Revised: 	2026/12/20 11:59:39.250055
++ Revised: 	2026/12/21 12:30:08.763090
 */
 
 //! A field as drawn: its label, the box with the line in it, and what is said under it.
@@ -29,6 +29,7 @@ pub struct TextField {
     icon: Option<Icon>,
     before: Option<AnyElement>,
     suffix: Option<SharedString>,
+    after: Option<AnyElement>,
     help: Option<SharedString>,
     error: Option<SharedString>,
     clears: bool,
@@ -45,6 +46,7 @@ impl TextField {
             icon: None,
             before: None,
             suffix: None,
+            after: None,
             help: None,
             error: None,
             clears: false,
@@ -85,6 +87,13 @@ impl TextField {
         self
     }
 
+    /// Something in the box after the text and its unit, such as a button of its own.
+    #[must_use]
+    pub fn after(mut self, element: impl IntoElement) -> Self {
+        self.after = Some(element.into_any_element());
+        self
+    }
+
     /// Said under the box, unless there is an error.
     #[must_use]
     pub fn help(mut self, text: impl Into<SharedString>) -> Self {
@@ -115,7 +124,7 @@ impl TextField {
     /// The button at the end of the box: a cross, or a secret's eye.
     fn button(&self, cx: &App) -> Option<IconButton> {
         let input = self.input.read(cx);
-        if !input.availability.is_enabled() {
+        if !input.availability.is_enabled() || input.is_read_only() {
             return None;
         }
         let field = self.input.clone();
@@ -193,15 +202,15 @@ impl TextField {
             .map(|text| div().flex_none().text_color(dim).child(text));
         let parts = [self.before, icon, Some(line.into_any_element())];
         let parts = parts.into_iter().flatten();
-        parts
-            .chain(suffix.map(IntoElement::into_any_element))
-            .collect()
+        let parts = parts.chain(suffix.map(IntoElement::into_any_element));
+        parts.chain(self.after).collect()
     }
 }
 
 impl RenderOnce for TextField {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = theme::active(cx);
+        crate::located::note_text(&self.input, cx);
         let input = self.input.read(cx);
         let id = input.id.clone();
         let edge = if self.error.is_some() {

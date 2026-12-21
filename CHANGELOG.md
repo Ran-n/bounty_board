@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/21 06:43:14.976588
++ Revised: 	2026/12/21 13:34:25.039256
 -->
 
 # Changelog
@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
 - Changed the release signature to one anyone can check with minisign, made with a new release key whose public half is in the README; 0.x copies still update with the old one
 - Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
+- Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
 
 ### Fixed
 

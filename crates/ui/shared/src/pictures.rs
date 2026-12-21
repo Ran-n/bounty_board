@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.591353
-+ Revised: 	2026/12/20 22:50:23.637720
++ Revised: 	2026/12/21 09:00:31.797391
 */
 
 //! Pictures: shown small with what they are said, and enlarged in place, never in a dialog ([`stage`]).
 
 mod addresses;
+mod paint;
 pub mod stage;
 
 pub use addresses::read_with;
@@ -23,7 +24,7 @@ use bounty_board_core::pictures::ImageSource;
 use gpui::{
     AnyElement, App, Image, ImageFormat, ImgResourceLoader, InteractiveElement, IntoElement,
     Length, ObjectFit, ParentElement, RenderImage, RenderOnce, Resource, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use std::sync::{Arc, OnceLock};
 
@@ -142,17 +143,20 @@ impl RenderOnce for Picture {
             None => (self.width, self.height),
         };
         note_picture(&self.id, (&self.source, &label), (window, cx));
-        let picture = img(gpui::ImageSource::Resource(resource(&self.source)))
+        // a failure is logged where it is read, and the mark drawn says so
+        let shown = match window.use_asset::<ImgResourceLoader>(&resource(&self.source), cx) {
+            Some(Ok(read)) => paint::painted(read, self.fit, ROUND).into_any_element(),
+            Some(Err(_)) => stand_in(Icon::BrokenImageOutlined, cx)(),
+            None => stand_in(Icon::ImageOutlined, cx)(),
+        };
+        let picture = div()
             .id(self.id.clone())
             // Out of the flow, or its own shape would decide its height and the place cut it.
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .object_fit(self.fit)
-            .rounded(px(ROUND))
-            .with_loading(stand_in(Icon::ImageOutlined, cx))
-            .with_fallback(stand_in(Icon::BrokenImageOutlined, cx));
+            .child(shown);
         div()
             .id(crate::controls::part(&self.id, "place"))
             .relative()
@@ -211,10 +215,7 @@ pub fn built_in(
 ) -> AnyElement {
     let id = id.into();
     let shown = match picture.decoded(cx) {
-        Some(decoded) => img(decoded)
-            .size_full()
-            .object_fit(ObjectFit::Contain)
-            .into_any_element(),
+        Some(decoded) => paint::painted(decoded, ObjectFit::Contain, 0.0).into_any_element(),
         None => stand_in(Icon::BrokenImageOutlined, cx)(),
     };
     div()

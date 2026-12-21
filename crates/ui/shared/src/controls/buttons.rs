@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.387335
-+ Revised: 	2026/12/20 02:48:10.387335
++ Revised: 	2026/12/21 10:12:10.819937
 */
 
 //! Buttons: with words, with an icon alone, a link, and a whole tile or card that is one.
@@ -120,6 +120,7 @@ impl Button {
 
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        crate::located::note_label(&self.id, &self.label, cx);
         let colors = look(self.emphasis, self.availability, theme::active(cx));
         let mark = self.mark(&colors, cx);
         let has_mark = mark.is_some();

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.983752
-+ Revised: 	2026/12/20 22:50:23.938308
++ Revised: 	2026/12/21 10:12:10.588722
 */
 
 //! The window's state: which tab is open, what the header says, whether the tabs may be used, and where the window
@@ -16,7 +16,7 @@ mod saving;
 mod tests;
 
 use crate::{
-    parts::{Acted, AnyLock, AnyTab, MakeLock, MakeParts, Parts},
+    parts::{Acted, AnyLock, AnyTab, MakeLock, MakeParts, OnOpen, Parts},
     services::Services,
 };
 use bounty_board_check::CheckLog;
@@ -24,7 +24,7 @@ use bounty_board_core::{store::StoreError, words::maps_link};
 use bounty_board_i18n::t;
 use bounty_board_settings::{Frame, SettingsRepository, view_state::WindowPlacement};
 use bounty_board_ui_shared::{
-    Loader,
+    Loader, Runner,
     fields::finish_editing,
     links, messages,
     settings::save,
@@ -47,6 +47,10 @@ pub enum Tray {
 /// What the window is made of.
 pub struct Setup {
     pub services: Services,
+    /// Whether the window takes the keyboard when it is brought back: a test driver's never does.
+    pub runner: Runner,
+    /// What the app does as the window opens, licensed or not ("Updated to", the clean-up after an update).
+    pub on_open: OnOpen,
     pub make_parts: MakeParts,
     pub make_lock: MakeLock,
     pub tray: Tray,
@@ -63,6 +67,7 @@ pub struct Workspace {
     lock: Box<dyn AnyLock>,
     licensed: bool,
     tray: Tray,
+    runner: Runner,
     open: TabId,
     /// What the header reads of the database, as last read; none until the first read.
     log: Option<CheckLog>,
@@ -73,12 +78,16 @@ pub struct Workspace {
     opened_at: Option<Frame>,
     /// Asks Windows; gpui's own test windows have none to ask about.
     is_minimized: fn(&Window) -> bool,
+    /// Hides and shows the window through Windows; the same.
+    put: fn(&Window, crate::visibility::Put),
     theme_id: String,
     language: &'static str,
     /// The look a test asks for, whatever the system's.
     forced: Option<Brightness>,
     /// The window is going: nothing more is shown or asked.
     leaving: bool,
+    /// Opened out of sight and not shown since.
+    never_shown: bool,
     heard: Vec<Subscription>,
 }
 
@@ -103,28 +112,34 @@ impl Workspace {
     ) -> Self {
         let Setup {
             services,
+            on_open,
             make_parts,
             make_lock,
             tray,
             appearance,
+            runner,
         } = setup;
         let settings = services.settings.current();
+        on_open(window, cx);
         let mut workspace = Self {
             lock: make_lock(window, cx),
             make_parts,
             parts: None,
             licensed: services.data.licensed(),
             tray,
+            runner,
             open: TabId::from_key(&settings.view.tab).unwrap_or(TabId::Regionals),
             log: None,
             log_loader: log_loader(&services),
             placement,
             opened_at: None,
             is_minimized: crate::visibility::is_minimized,
+            put: crate::visibility::set,
             theme_id: settings.theme.clone(),
             language: bounty_board_i18n::language(),
             forced: appearance,
             leaving: false,
+            never_shown: false,
             heard: Vec::new(),
             services,
         };
@@ -134,7 +149,6 @@ impl Workspace {
         if workspace.licensed {
             workspace.open_tabs(window, cx);
         }
-        tracing::info!(target: TARGET, licensed = workspace.licensed, "window ready");
         workspace
     }
 
@@ -149,6 +163,11 @@ impl Workspace {
             self.parts = Some(parts);
         }
         self.show_tab(self.open, cx);
+    }
+
+    /// Whether the tabs may be used.
+    pub(crate) fn licensed(&self) -> bool {
+        self.licensed
     }
 
     fn tab(&self) -> Option<&dyn AnyTab> {
@@ -298,7 +317,7 @@ impl Workspace {
             tracing::warn!(target: TARGET, "the licence no longer holds: showing the licence screen");
             self.persist(cx); // what is typed, the tabs' filters and the open tab, as they are now
             self.licensed = false;
-            self.bring_back(window); // alerts stopped: say why, even from the tray
+            self.uncover(window); // alerts stopped: say why, even from the tray
         }
         cx.notify();
     }

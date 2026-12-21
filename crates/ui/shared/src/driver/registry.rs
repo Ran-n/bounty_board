@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.063290
-+ Revised: 	2026/12/20 15:56:54.126356
++ Revised: 	2026/12/21 12:37:02.282201
 */
 
 //! What the last frame showed: where each named element was drawn, and what the page said of itself then. Both are of
@@ -27,6 +27,16 @@ pub(crate) struct Registry {
     pictures: Map<String, Value>,
     /// The words of the hints under the pointer.
     hints: Vec<SharedString>,
+    /// The words on each button, by its name.
+    labels: Map<String, Value>,
+    /// What each text field shows, by its name: a composition under way included.
+    texts: Map<String, Value>,
+    /// What an input method is composing in a text field, by the field's name.
+    composing: Map<String, Value>,
+    /// What is selected in a text field, by the field's name.
+    selections: Map<String, Value>,
+    /// The names of the controls drawn as the one picked (the rail's open tab).
+    selected: Vec<SharedString>,
     inspector: Option<Inspector>,
     page: Value,
     /// What the frame's messages said, the newest last.
@@ -57,6 +67,11 @@ pub(crate) fn begin_frame(window: &Window, cx: &mut App) {
     registry.repeated.clear();
     registry.pictures.clear();
     registry.hints.clear();
+    registry.labels.clear();
+    registry.texts.clear();
+    registry.composing.clear();
+    registry.selections.clear();
+    registry.selected.clear();
     let Some(inspector) = registry.inspector.clone() else {
         return;
     };
@@ -105,6 +120,44 @@ pub(crate) fn hint(words: &SharedString, cx: &mut App) {
     }
 }
 
+/// Note that the button `name` is being drawn with `words` on it.
+pub(crate) fn label(name: &SharedString, words: &SharedString, cx: &mut App) {
+    if cx.has_global::<Registry>() {
+        let labels = &mut cx.global_mut::<Registry>().labels;
+        labels.insert(name.to_string(), Value::from(words.as_ref()));
+    }
+}
+
+/// What a text field shows: its text, what of it is being composed and what is selected.
+pub(crate) type FieldText = (String, Option<String>, Option<String>);
+
+/// Note that the text field `name` is being drawn showing `shown`.
+pub(crate) fn text(name: &SharedString, shown: FieldText, cx: &mut App) {
+    if cx.has_global::<Registry>() {
+        let (text, composing, selected) = shown;
+        let registry = cx.global_mut::<Registry>();
+        let name = name.to_string();
+        if let Some(composing) = composing {
+            registry
+                .composing
+                .insert(name.clone(), Value::from(composing));
+        }
+        if let Some(selected) = selected {
+            registry
+                .selections
+                .insert(name.clone(), Value::from(selected));
+        }
+        registry.texts.insert(name, Value::from(text));
+    }
+}
+
+/// Note that the control `name` is being drawn as the one picked.
+pub(crate) fn selected(name: &SharedString, cx: &mut App) {
+    if cx.has_global::<Registry>() {
+        cx.global_mut::<Registry>().selected.push(name.clone());
+    }
+}
+
 /// Where `name` was drawn in the last frame, for this crate's tests in gpui's own test application.
 #[cfg(test)]
 pub(crate) fn place_of(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
@@ -132,9 +185,12 @@ pub(super) fn snapshot(cx: &App) -> Value {
     let repeated: Vec<&str> = registry.repeated.iter().map(AsRef::as_ref).collect();
     let size = [registry.size.width, registry.size.height].map(f32::from);
     let hints: Vec<&str> = registry.hints.iter().map(AsRef::as_ref).collect();
+    let selected: Vec<&str> = registry.selected.iter().map(AsRef::as_ref).collect();
     let drawn = json!({
         "frame": registry.frame, "size": size, "elements": elements, "repeated": repeated,
-        "pictures": registry.pictures, "hints": hints,
+        "pictures": registry.pictures, "hints": hints, "labels": registry.labels,
+        "texts": registry.texts, "composing": registry.composing,
+        "selections": registry.selections, "selected": selected,
     });
     let given = super::given::told(cx);
     json!({"drawn": drawn, "page": registry.page, "messages": registry.messages, "given": given})

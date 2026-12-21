@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/21 06:27:04.320385
++ Revised: 	2026/12/21 12:30:09.816099
 -->
 
 # Rust port map (phases 2 and 3)
@@ -132,7 +132,8 @@ side by side because neither needs the other.
 
 How the window is made, for the builders of U0 to U8. What is marked *built* exists since this phase's opening step;
 the rest is the contract: U0 writes the shared parts with these names, and a later batch that needs one to change says
-so instead of making a second one.
+so instead of making a second one. U0 to U8 are built (2026-12-21): every Python test of their rows is ported or
+exempt, and what `scripts/rust_port.py tests` still lists is P4's.
 
 ### The crates
 
@@ -326,9 +327,9 @@ error's own text. Every failure is logged where it is caught: an expected one as
   their letters, and only those in sight have a name in the state. Never `AnyView::cached`: a cached view doesn't record its elements' places, and the tests would miss them.
 - **Pictures**: a `Picture` shows the saved copy, or else what `core::pictures::PictureReader` reads at its address: the
   app hands the reader in (`workspace::Services::pictures`), a page of the UI tests with `pictures::read_with` and the
-  fake `FakePictureReader`; without one, the mark of a missing picture. Give such pictures a page of their own when
-  baselines are taken: at its edge a picture shows a little of what lies beside it in the graphics card's memory, which
-  depends on the order they were read in.
+  fake `FakePictureReader`; without one, the mark of a missing picture. A picture lands on the same pixels in every run
+  (`pictures/paint.rs`): gpui samples a stretched picture's outermost pixels partly from what lies beside it in the
+  graphics card's memory, so those pixels are clipped away and its corners drawn rounder to stay as round.
   Whether a picture has a saved copy is asked of the disk, so it is found with the tab's read, on its worker, and
   kept as at the last read: Products' `images`, the tournament panels' `prize_images` (`TournamentPanels::show_images`);
   `render` only looks in what was kept.
@@ -387,7 +388,8 @@ fn rendered_a_category_chip_narrows_the_tiles() {
   driver: `shortcut`, because gpui reads Ctrl, Shift and Alt from the real keyboard (`GetKeyState`), which a posted message
   can't press; and `resize`. Besides the page's own words, a state has `messages()`, `hints()` (the hint under the
   pointer, half a second after a `hover`), `picture(name)` (what a `Picture` is drawn from, and its label), `clipboard()`,
-  `links()` and `offered()`.
+  `links()`, `offered()`, `text(name)` (what a text field shows), `composing(name)` (what an input method is composing
+  in it) and `selected()` (the controls drawn as the one picked, such as the rail's open tab).
 - **Mind**: a posted message can arrive after the next question, so wait for its effect, never for a time. A field takes
   characters only once a frame was drawn with it focused: wait for the page to say so after the click, or the first
   letters are lost. A state is of one drawn frame, its page's words included, so a change that forgets `cx.notify()`
@@ -406,7 +408,20 @@ fn rendered_a_category_chip_narrows_the_tiles() {
 - **Nothing of the user's**: `shared::clipboard` and `shared::links` keep what they were given in the state instead of
   touching the clipboard or a browser when the window is driven; a page's services are fakes; data folders are
   `harness::scratch()`.
-- **`desktop_real`** (`#[ignore]`, opt-in): what only real input shows, in the app crate, by U8.
+- **`desktop_real`** (`#[ignore]`, opt-in): what only real input shows, in the app crate (`tests/desktop/real/`),
+  through `harness::RealInput` (`SendInput`): a title drag, the wheel, Ctrl+A, a click on the tray icon and a Japanese
+  input method's Enter. Run alone, with nobody at the computer:
+  `cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 real::`. The Japanese check needs the
+  Microsoft IME among the user's input languages and fails, saying so, before switching anything when it isn't (a bare
+  `kbdjpn` layout types plain letters); `App::input_language` gives the window back the input language it had, waited
+  for, and unloads a layout it had to load, so nothing stays in the user's language bar. `App::input_method_on` turns
+  the input method itself on in Hiragana, whatever the user left it in, through its window's `WM_IME_CONTROL`, and back
+  as it was afterwards (the `KANJI` key only flips it). Real input waits for no time either: what `SendInput` queues is
+  handled in order, a test waits for each key's effect (a composition shown, then ended) before the next, and a title
+  drag waits for Windows' move loop to start and end.
+- **The tray** (`harness::Tray`): a test finds the icon's hidden window by its process and posts it what the menu would
+  send (`TrayEntry`: `muda` numbers the entries from 1000 in the order they are made). A posted left click on the icon
+  isn't delivered while it sits in the overflow area, where Windows tells it no place, so that click is `desktop_real`'s.
 
 `--appearance dark|light` picks the look the app opens in; the driver's `look` (a page) and `show` (the app) change it, so
 one process takes every baseline.

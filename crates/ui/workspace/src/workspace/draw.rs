@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.012991
-+ Revised: 	2026/12/20 22:50:24.015838
++ Revised: 	2026/12/21 10:44:38.333854
 */
 
 //! The frame drawn: the rail at the side, the header, and the open tab under it; or the licence screen alone.
@@ -16,7 +16,7 @@ use bounty_board_core::words::words;
 use bounty_board_i18n::t;
 use bounty_board_ui_shared::{
     Icon, Located, Palette, Role,
-    controls::{Button, Clamped, IconButton, spinner, tip},
+    controls::{Button, IconButton, Wrapped, spinner, tip},
     style::{CONTROL, ICON, SMALL, TITLE, column, row},
     theme,
 };
@@ -24,9 +24,6 @@ use gpui::{
     Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
-
-/// The header's status may take two lines in a narrow window; the rest of it is in its hint.
-const STATUS_LINES: usize = 2;
 
 impl Workspace {
     /// What the header says of the checks now.
@@ -75,6 +72,8 @@ impl Workspace {
             .children(self.hide_button(cx))
     }
 
+    /// As many lines as it takes, broken between words, as Python's: in a narrow window, beside the notice of a new
+    /// version, it is three.
     fn status_line(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (text, tone) = self.status();
         div()
@@ -84,7 +83,7 @@ impl Workspace {
             .line_height(px(SMALL * 1.3))
             .text_right()
             .text_color(tone_color(tone, theme::active(cx)))
-            .child(Clamped::new(text.clone(), STATUS_LINES))
+            .child(Wrapped::new(text.clone()))
             .tooltip(tip(text))
             .located("status")
     }

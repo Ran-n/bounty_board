@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/20 22:50:24.197412
++ Revised: 	2026/12/21 10:54:37.236217
 */
 
 //! A run of the app, once the log is open: take the one-copy lock (or hand over to the copy that has it), wire
@@ -22,8 +22,11 @@ use crate::{
     shutdown::Shutdown,
     window,
 };
-use bounty_board_ui_workspace::{Hooks, LaunchOptions, Runner, Tray};
-use bounty_board_windows::tray::{TrayIcon, TrayMenu};
+use bounty_board_ui_workspace::{Hooks, LaunchOptions, Opening, Runner, Tray};
+use bounty_board_windows::{
+    tray::{TrayIcon, TrayMenu},
+    updated_from,
+};
 use std::{
     fmt::Display,
     sync::{Arc, Mutex, PoisonError},
@@ -45,9 +48,6 @@ pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
         instance::ask_existing_to_show(&data.instance_port());
         return Ok(());
     };
-    if options.start == Start::Minimized {
-        tracing::info!(target: TARGET, "started minimized: starting hidden isn't ported yet (batch U8), so the window shows");
-    }
     let shutdown = Arc::new(Shutdown::new());
     let _steps_on_any_exit = RunOnDrop(shutdown.clone());
     let (quit_sender, quit_requests) = async_channel::unbounded();
@@ -68,11 +68,37 @@ pub fn run(options: &Options, data: &DataFolder) -> Result<(), String> {
         show_requests,
         quit_sender,
     };
-    let setup = window::setup(&services, tray, options.appearance);
-    let launch = LaunchOptions {
+    let wiring = window::Wiring {
+        tray,
+        appearance: options.appearance,
         runner: options.runner,
+        quit: hooks.quit_sender.clone(),
+        updated_from: updated_from(),
     };
-    bounty_board_ui_workspace::run(launch, setup, hooks)
+    let setup = window::setup(&services, wiring);
+    #[cfg(feature = "test-driver")]
+    demo::late_window(&twists(options.runner), &hooks.quit_requests);
+    bounty_board_ui_workspace::run(launch(options), setup, hooks)
+}
+
+/// The demo world's twists, in a run of the tests; [`services`] has refused the ones it doesn't know.
+#[cfg(feature = "test-driver")]
+fn twists(runner: Runner) -> Vec<demo::Twist> {
+    match runner {
+        Runner::TestDriver => demo::Twist::asked_for().unwrap_or_default(),
+        Runner::Person => Vec::new(),
+    }
+}
+
+/// How the window opens: in sight, or in the tray when started `--minimized`.
+fn launch(options: &Options) -> LaunchOptions {
+    LaunchOptions {
+        runner: options.runner,
+        opening: match options.start {
+            Start::Shown => Opening::Shown,
+            Start::Minimized => Opening::InTray,
+        },
+    }
 }
 
 fn cannot_start(error: &dyn Display) -> String {
@@ -105,7 +131,10 @@ fn hold_tray(
     let scheduler = services.scheduler.clone();
     let menu = TrayMenu::new(
         Arc::new(move || tell(&show, ())),
-        Arc::new(move || scheduler.check_now()),
+        Arc::new(move || {
+            tracing::info!(target: TARGET, "check requested from the tray");
+            scheduler.check_now();
+        }),
         Arc::new(move || tell(&quit, "Quit in the tray menu")),
     );
     let icon = Arc::new(TrayIcon::new(menu, services.tray.clone()));

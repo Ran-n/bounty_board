@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:21:35.472897
-+ Revised: 	2026/12/20 15:43:36.178320
++ Revised: 	2026/12/21 12:37:02.166210
 */
 
 //! The two country pickers inside their fields, the phone's and the player's: hovered, opened, searched and picked from.
@@ -61,10 +61,17 @@ impl Picker {
         codes.filter(code).collect()
     }
 
-    /// Type `text` in the open list's search, until it leaves only the country `code`.
+    /// Type `text` in the open list's search, until it leaves only the country `code`; the search field shows it.
     fn search(&self, app: &App, text: &str, code: &str) -> State {
         app.type_text(text);
-        app.wait_for("what was found", |state| self.rows(state) == [code])
+        let state = app.wait_for("what was found", |state| self.rows(state) == [code]);
+        let typed = state.text(&self.part("search"));
+        assert!(
+            typed.is_some_and(|typed| typed.ends_with(text)),
+            "{typed:?}"
+        );
+        assert_eq!(state.composing(&self.part("search")), None);
+        state
     }
 
     /// What is stored of the first player.

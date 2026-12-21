@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:47.997220
-+ Revised: 	2026/12/20 13:58:34.257249
++ Revised: 	2026/12/21 10:12:10.647628
 */
 
 //! The window's frame on made-up tabs and a made-up model: most of it in gpui's own test application, where a test can
@@ -53,10 +53,12 @@ fn window<'a>(
 fn setup(world: &World, tray: Tray) -> Setup {
     Setup {
         services: world.services(),
+        on_open: crate::empty::on_open(),
         make_parts: world.make_parts(),
         make_lock: crate::empty::make_lock(),
         tray,
         appearance: Some(Brightness::Dark),
+        runner: bounty_board_ui_shared::Runner::TestDriver,
     }
 }
 

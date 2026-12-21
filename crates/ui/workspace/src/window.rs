@@ -1,15 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.797755
-+ Revised: 	2026/12/20 13:58:34.175824
++ Revised: 	2026/12/21 09:00:32.715583
 */
 
 //! Opening the window: where it was left, while that is still on a screen, and the [`Workspace`] in it.
 
+const TARGET: &str = "bounty_board::window";
+
 use crate::{
-    LaunchOptions, Stop, TITLE,
+    LaunchOptions, Opening, Stop, TITLE,
     session_end::{self, Leave},
-    workspace::{Setup, Workspace},
+    workspace::{Setup, Tray, Workspace},
 };
 use bounty_board_core::APP_USER_MODEL_ID;
 use bounty_board_settings::{Frame, LEAST_HEIGHT, LEAST_WIDTH, view_state::WindowPlacement};
@@ -34,6 +36,23 @@ impl Render for Root {
 pub struct Opened {
     pub window: AnyWindowHandle,
     pub workspace: Entity<Workspace>,
+    pub hidden: bool,
+}
+
+/// Whether the window starts out of sight: asked for, with a tray icon to bring it back from, and licensed.
+fn starts_hidden(options: LaunchOptions, setup: &Setup) -> bool {
+    if options.opening != Opening::InTray {
+        return false;
+    }
+    if setup.tray != Tray::Shown {
+        tracing::warn!(target: TARGET, "started for the tray, but there is no tray icon: showing the window");
+        return false;
+    }
+    let licensed = setup.services.data.licensed();
+    if !licensed {
+        tracing::info!(target: TARGET, "started for the tray, but not licensed: showing the licence screen");
+    }
+    licensed
 }
 
 /// What ends with the window, and how it is told to go.
@@ -50,6 +69,7 @@ pub fn open(
 ) -> Result<Opened, String> {
     install(cx);
     read_with(Arc::clone(&setup.services.pictures), cx);
+    let hidden = starts_hidden(options, &setup);
     let placement = setup
         .services
         .settings
@@ -57,16 +77,11 @@ pub fn open(
         .view
         .window
         .on(&screens(cx));
+    let in_sight = !hidden;
     let window_options = WindowOptions {
-        window_bounds: Some(opening_bounds(&placement, cx)),
-        window_min_size: Some(size(pixels(LEAST_WIDTH), pixels(LEAST_HEIGHT))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(TITLE.into()),
-            ..Default::default()
-        }),
-        app_id: Some(APP_USER_MODEL_ID.into()),
-        focus: options.runner.takes_focus(),
-        ..Default::default()
+        focus: options.runner.takes_focus() && in_sight,
+        show: in_sight,
+        ..window_options(&placement, cx)
     };
     let mut workspace = None;
     let opened = cx.open_window(window_options, |window, cx| {
@@ -76,13 +91,36 @@ pub fn open(
     });
     let window: AnyWindowHandle = opened.map_err(|error| format!("{error:#}"))?.into();
     let workspace = workspace.ok_or("the window was made without its view")?;
-    let opened = Opened { window, workspace };
+    if hidden {
+        workspace.update(cx, |workspace, _| workspace.opened_out_of_sight());
+    }
+    let licensed = workspace.read(cx).licensed();
+    tracing::info!(target: TARGET, hidden, licensed, "window ready");
+    let opened = Opened {
+        window,
+        workspace,
+        hidden,
+    };
     watch_session(&opened, ending, cx);
     #[cfg(feature = "test-driver")]
     if options.runner == crate::Runner::TestDriver {
         crate::workspace::driven::attach(&opened, cx);
     }
     Ok(opened)
+}
+
+/// The window's place, least size, title and app ID, `placement` where it opens.
+fn window_options(placement: &WindowPlacement, cx: &App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(opening_bounds(placement, cx)),
+        window_min_size: Some(size(pixels(LEAST_WIDTH), pixels(LEAST_HEIGHT))),
+        titlebar: Some(TitlebarOptions {
+            title: Some(TITLE.into()),
+            ..Default::default()
+        }),
+        app_id: Some(APP_USER_MODEL_ID.into()),
+        ..Default::default()
+    }
 }
 
 /// The session's end saves what the window remembers before the shutdown steps run: Windows ends the process as soon
@@ -99,7 +137,9 @@ fn watch_session(opened: &Opened, ending: Ending, cx: &mut App) {
 
 /// Saves what the window remembers, and what is being typed in it, before it returns.
 pub fn leaving(opened: Opened, cx: &App) -> Leave {
-    let Opened { window, workspace } = opened;
+    let Opened {
+        window, workspace, ..
+    } = opened;
     let mut later = cx.to_async();
     Box::new(move || {
         let left = later.update_window(window, |_, _, cx| {
@@ -121,7 +161,7 @@ pub fn screens(cx: &App) -> Vec<Frame> {
 fn listed(screens: impl Iterator<Item = Frame>) -> Vec<Frame> {
     let screens: Vec<Frame> = screens.collect();
     if screens.is_empty() {
-        tracing::warn!(target: "bounty_board::window", "could not list the monitors");
+        tracing::warn!(target: TARGET, "could not list the monitors");
     }
     screens
 }

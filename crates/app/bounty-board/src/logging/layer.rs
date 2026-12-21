@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.175074
-+ Revised: 	2026/12/15 10:34:28.393006
++ Revised: 	2026/12/21 10:12:11.083167
 */
 
 //! The layer that writes each event, formatted once, to the console and the two files.

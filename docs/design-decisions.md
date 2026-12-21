@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/21 03:55:38.159573
++ Revised: 	2026/12/21 12:30:09.663882
 -->
 
 # Design decisions
@@ -770,3 +770,97 @@ The entry "Correction: read alerts on a dimmer card are not a difference" above 
 read entry and `SURFACE_CONTAINER` for an unread one, but its theme (`ui/themes.py`) maps both to the same card colour,
 so there a read entry differs only by its normal-weight title. The Rust tab also draws a read entry's card halfway
 between the card colour and the page background: a deliberate difference.
+
+## The window's cross quits through the app (2026-12-21)
+
+Python's window closed itself and the app followed. In gpui, a window Windows has already destroyed is dropped later
+and logs "Invalid window handle" errors, so when the cross may close the window (no tray, or quitting), the window asks
+the app to quit (`cx.quit()`) and keeps itself open until the shutdown steps have run and the app ends. The log says
+"Bounty Board is quitting" with "the window was closed" as its reason, then the same steps as a quit from the tray.
+
+## A window started for the tray shows itself only once asked (2026-12-21)
+
+`--minimized` opens the window unseen (gpui's `show: false`), as Python's hidden start did, and it takes the keyboard
+only when it is first brought back by a person (the tray's Open, a second launch). When there is no tray icon to bring
+it back by, or the licence screen has to be seen, the window opens in sight and the log says why. A licence revoked
+while the app runs brings the licence screen into sight without taking the keyboard from whatever the user is in.
+
+## The tray in the tests: commands, not clicks (2026-12-21)
+
+Python's desktop tests posted a left click to the tray icon's window. Windows tells the `tray-icon` crate of a click
+only together with the icon's place, which it has none for while the icon sits in the overflow area, so a posted click
+is lost there. The tests pick the menu's entries by the commands the menu would send (`harness::TrayEntry`), and the
+click on the icon itself is checked with the real mouse, in `desktop_real`, with the icon pinned to the taskbar.
+
+## The demo's clock moves for the update and entry tests (2026-12-21)
+
+Python's desktop world moved its clock by hand in each test. The demo world's `version-later` twist moves its clock a
+day on once the new version comes out, so the scheduler's daily update check finds it without waiting a day, and
+`auto-entry` lets the clock run from the demo's start, so an event opening 40 seconds in is entered at its opening. The
+demo's releases are checked by the real verified downloader against the tests' throwaway key.
+
+## A theme change rebuilds nothing (2026-12-21)
+
+Python rebuilt every view when the theme changed. The Rust window draws its colours from the theme at each frame, so a
+change of theme or of anything that changes nothing on screen rebuilds no tab; the ported test checks that the tabs are
+the same ones afterwards, and that the new look is drawn.
+
+## Pictures land on the same pixels in every run (2026-12-21)
+
+gpui keeps every picture in one atlas, side by side, and samples it with a linear filter: a picture drawn larger than it
+is read, at its outermost pixels, a little of its neighbour in the atlas, so its edges changed colour from run to run
+with the order the pictures were read in. A picture is now drawn where gpui would draw it, its outermost
+`(stretch - 1) / 2` pixels of each side (rounded up) clipped away, and its corners drawn rounder so they go as deep into
+the corner as before. A stretched picture is therefore up to a few pixels smaller at its edges than Python's, whose
+Flutter renderer has no such atlas. Only the first frame of an animated picture is drawn.
+
+## gpui's quit timeout of a test build is kept out of the errors log (2026-12-21)
+
+`cargo test --workspace` builds gpui with its test support for every crate, the app's executable included, and that
+gpui never waits for the quit hooks on a real window: it logs "timed out waiting on app_will_quit" at every quit,
+however quick the hooks were (the app's own is done before it returns). In a build with the demo world
+(`test-driver`), that one line of gpui's still goes to the main log but not to the log of warnings and errors
+(`logging/layer.rs`); a build for the user has no such gpui, and no such exception.
+
+## Withdrawn: gpui's quit timeout of a test build kept out of the errors log (2026-12-21)
+
+The entry "gpui's quit timeout of a test build is kept out of the errors log" above is withdrawn, and so is the filter
+it described: it hid an error rather than its cause. The cause is cargo's feature unification: built in one run with the
+other crates' tests, which ask for gpui's test support, the app's executable gets it too, and that gpui waits for no
+quit hook on a real window. The app and its desktop tests are now tested in a cargo run of their own
+(`cargo test -p bounty-board`, after `cargo test --workspace --exclude bounty-board`; docs/development.md and CI), whose
+gpui has no test support. A build that has it says so as the window opens, as an error, so a desktop test run on such a
+build fails at once and says why.
+
+## The header's status wraps whole (2026-12-21)
+
+Python's header status is a text that wraps and is never cut. The Rust header cut it to two lines (the entry "Text of a
+few lines ends in "…" by our own element" above named it as `Clamped`'s user), which in a narrow window beside the notice
+of a new version, in Spanish, lost the store events' count. It now takes as many lines as it needs, as Python's; the
+header grows to hold them. `Clamped` stays for the texts Python itself cuts. The status is drawn by `ui/shared`'s
+`Wrapped`, which breaks lines between words only: gpui 0.2.2's own wrapping also breaks before a sign it doesn't count
+as part of a word (";", "(", "…"), so "read; the next check" put the ";" at the start of a line, and it leaves the
+space where it broke at the end of a right-aligned line, which then stops a space short of the edge.
+
+## A failed shutdown step is said in Python's words, and the others still run (2026-12-21)
+
+Python releases everything before the window closes in one call, and logs "releasing resources before closing failed"
+when it fails: what came after the failure in that call was not released. The Rust shutdown runs its steps one by one
+(`shutdown.rs`); a step that fails or panics is logged in Python's words, with the step's name and the error or the
+panic's text, and the steps after it still run.
+
+## A licence revoked before the window was ever shown brings it to the front (2026-12-21)
+
+This corrects the last sentence of "A window started for the tray shows itself only once asked" above. A licence
+revoked while the app runs shows the licence screen without taking the keyboard, as that entry says, once the window
+has been in sight. A window opened unseen (`--minimized`) and never opened since has not been put in its place yet:
+gpui 0.2.2 applies the place it was opened with only as it activates the window, which also takes the foreground. So
+in that one case the window comes to the front with the keyboard, rather than in a place nobody chose
+(`Workspace::uncover`).
+
+## The tabs wait behind the licence screen (2026-12-21)
+
+When the licence stops holding while the app runs, Python saves the tabs' filters, drops its shell and makes a new one
+from the settings once a key is activated again. The Rust window saves the same first, then keeps its tabs out of sight
+behind the licence screen (nothing of them is drawn, and they take no keys), and shows them again as they were: the
+tabs are made once per window (`Workspace::open_tabs`). What the user sees on screen is the same.

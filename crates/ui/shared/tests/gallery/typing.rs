@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.943909
-+ Revised: 	2026/12/20 16:18:45.643888
++ Revised: 	2026/12/21 12:30:09.422179
 */
 
 //! What the keyboard, the clipboard and the pointer do in a field.
@@ -103,6 +103,7 @@ fn rendered_the_pointer_places_the_caret_and_selects() {
     let place = app.state().whole("name").expect("drawn");
     let (start, middle) = (place.left + 12.0, place.top + place.height / 2.0);
     app.drag((start, middle), (place.left + place.width - 20.0, middle));
+    shows(&app, "name_selected", &json!("Ana María 🎴 Pérez"));
     app.type_text("Eva");
     shows(&app, "name", &json!("Eva"));
     app.click_at((start - 8.0, middle));
@@ -135,6 +136,9 @@ fn regression_a_drag_that_leaves_the_field_goes_on_selecting() {
         place.top + place.height / 2.0,
     );
     app.drag(from, (from.0 - 60.0, from.1 + 160.0));
+    app.wait_for("all before it selected", |state| {
+        state.page()["port"]["selected"] == "12345"
+    });
     app.type_text("x");
     app.wait_for("all before it replaced", |_| text(&app) == "x678");
     app.close();

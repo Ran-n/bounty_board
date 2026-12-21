@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.124699
-+ Revised: 	2026/12/20 22:50:25.095984
++ Revised: 	2026/12/21 10:44:38.393347
 */
 
 //! The window around the tabs, on the demo world: as drawn, its language and theme, where it was left.
 
-use super::{again, app, saved};
+use super::{again, app, data::last_good_check, saved};
 use bounty_board_ui_shared::harness::{App, Appearance, HWND, Show};
 use serde_json::Value;
 use std::path::Path;
@@ -70,21 +70,15 @@ fn rendered_the_window_goes_down_to_its_least_size() {
 #[test]
 fn rendered_a_check_from_the_header_runs_to_its_end() {
     let app = App::drawn(app());
-    let before = checks(app.home());
+    let before = last_good_check(app.home());
     app.click("check-now");
-    app.wait_for("the end of the check", |state| {
+    app.wait_for("the end of the check, gone well", |state| {
         let header = &state.page()["header"];
-        checks(app.home()) > before && header["at_work"] == false && header["tone"] == "Quiet"
+        last_good_check(app.home()) > before
+            && header["at_work"] == false
+            && header["tone"] == "Quiet"
     });
     app.close();
-}
-
-/// How often the made-up site was asked for its events.
-fn checks(home: &Path) -> usize {
-    let asked = bounty_board::demo::outside::asked(home).into_iter();
-    asked
-        .filter(|(port, what)| port == "site" && what == "the events list")
-        .count()
 }
 
 #[test]
@@ -96,7 +90,7 @@ fn test_the_window_gets_the_app_icon_when_there_is_one() {
     app.close();
 }
 
-fn place(window: HWND) -> [i32; 4] {
+pub(super) fn place(window: HWND) -> [i32; 4] {
     let mut place = RECT::default();
     // SAFETY: the window of the process this test started; the rectangle outlives the call.
     let read = unsafe { GetWindowRect(window, &raw mut place) };

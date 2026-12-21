@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.897596
-+ Revised: 	2026/12/20 22:20:45.897596
++ Revised: 	2026/12/21 10:12:11.053839
 */
 
 //! The Settings tab and the buttons for a new version it shares with the header: what the notice offers, what a click
@@ -9,28 +9,70 @@
 
 use crate::{composition::Services, logging};
 use bounty_board_ui_settings::{FromModel, SettingsTab, UpdateActions};
-use bounty_board_ui_workspace::{Acted, Offer, Progress, UpdateNotice};
+use bounty_board_ui_workspace::{Acted, Offer, OnOpen, Progress, UpdateNotice};
 use bounty_board_update::Action;
 use gpui::{App, AppContext, Entity, Window};
-use std::{rc::Rc, sync::Arc};
+use std::{cell::OnceCell, rc::Rc, sync::Arc};
 
 const TARGET: &str = "bounty_board::update";
+/// Why the app quits for an update, as the log says it.
+const RESTARTING: &str = "restarting to update";
+
+/// How a run ends and begins for an update: the quit it asks for, and the version a start after one replaced.
+#[derive(Clone)]
+pub struct Ending {
+    pub quit: async_channel::Sender<&'static str>,
+    pub updated_from: Option<String>,
+}
+
+/// The buttons for a new version, made once, as the window opens, and kept with it: the Settings tab and the header's
+/// notice made later, once the app is licensed, use them.
+#[derive(Clone, Default)]
+pub struct Actions(Rc<OnceCell<Entity<UpdateActions>>>);
+
+impl Actions {
+    /// The buttons, made the first time they are asked for.
+    pub fn made(
+        &self,
+        services: &Services,
+        ending: &Ending,
+        cx: &mut App,
+    ) -> Entity<UpdateActions> {
+        self.0.get_or_init(|| make(services, ending, cx)).clone()
+    }
+}
+
+/// As the window opens, licensed or not, as Python's `announce_update` in `ui/app.py`: the first start after an update
+/// says "Updated to", one after a failed update says why, and what earlier updates left is deleted.
+pub fn on_open(services: &Services, ending: Ending, actions: Actions) -> OnOpen {
+    let services = services.clone();
+    Rc::new(move |_: &mut Window, cx: &mut App| {
+        actions.made(&services, &ending, cx);
+    })
+}
+
+fn make(services: &Services, ending: &Ending, cx: &mut App) -> Entity<UpdateActions> {
+    let actions = cx.new(|cx| {
+        let asked = ending.quit.clone();
+        // The tray's way: the window hears it on its own loop, saves what it remembers and runs the shutdown steps.
+        let quit = Rc::new(move |_: &mut App| asked.try_send(RESTARTING).is_ok());
+        let installs = services.installs.clone();
+        UpdateActions::new(services.updates.clone(), installs, quit, cx)
+    });
+    actions.update(cx, |actions, cx| {
+        actions.announce_update(ending.updated_from.as_deref(), cx);
+    });
+    follow(services, &actions, cx);
+    actions
+}
 
 /// The Settings tab, and the header's notice of a new version.
 pub fn settings_tab(
     services: &Services,
+    actions: Entity<UpdateActions>,
     window: &mut Window,
     cx: &mut App,
 ) -> (Entity<SettingsTab>, Rc<dyn UpdateNotice>) {
-    let actions = cx.new(|cx| {
-        let quit = Rc::new(|cx: &mut App| {
-            cx.quit();
-            true
-        });
-        let installs = services.installs.clone();
-        UpdateActions::new(services.updates.clone(), installs, quit, cx)
-    });
-    follow(services, &actions, cx);
     let wired = wired(services);
     let tab = cx.new(|cx| SettingsTab::new(wired, actions.clone(), window, cx));
     let notice = Notice {
@@ -69,10 +111,9 @@ fn wired(services: &Services) -> bounty_board_ui_settings::Services {
     }
 }
 
-/// Say at start how the last update went; look again after each background check, which may have found a version; and
+/// Look again after each background check, which may have found a version; and
 /// draw the header again whenever the buttons change.
 fn follow(services: &Services, actions: &Entity<UpdateActions>, cx: &mut App) {
-    actions.update(cx, |actions, cx| actions.announce_update(None, cx));
     cx.observe(actions, |_, cx| cx.refresh_windows()).detach();
     let (sender, checked) = async_channel::bounded(1);
     services.scheduler.subscribe(move || {

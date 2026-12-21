@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.471877
-+ Revised: 	2026/12/20 02:48:10.471877
++ Revised: 	2026/12/21 09:00:30.407879
 */
 
 //! Chips: one that is on or off, and the row of them that filters a list.
 
-use super::{Availability, Click, Picked, Pressable, part};
+use super::{Availability, Click, Picked, Pressable, part, tip};
 use crate::{
     Located,
     icons::{Icon, icon},
@@ -17,11 +17,11 @@ use bounty_board_core::option_filter::{OptionFilter, Toggle};
 use bounty_board_i18n::t;
 use gpui::{
     App, ClickEvent, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, prelude::FluentBuilder, px,
+    SharedString, StatefulInteractiveElement, Styled, Window, prelude::FluentBuilder, px,
 };
 use std::rc::Rc;
 
-const HEIGHT: f32 = 30.0;
+pub(super) const HEIGHT: f32 = 30.0;
 
 /// A short word that is picked or not.
 #[derive(IntoElement)]
@@ -30,6 +30,7 @@ pub struct Chip {
     label: SharedString,
     picked: bool,
     availability: Availability,
+    tooltip: Option<SharedString>,
     on_click: Option<Click>,
 }
 
@@ -40,8 +41,16 @@ impl Chip {
             label: label.into(),
             picked: false,
             availability: Availability::Enabled,
+            tooltip: None,
             on_click: None,
         }
+    }
+
+    /// The hint under the pointer: what a chip whose words are short stands for.
+    #[must_use]
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
+        self
     }
 
     #[must_use]
@@ -102,6 +111,7 @@ impl RenderOnce for Chip {
             .when(enabled, |chip| chip.hover(move |style| style.bg(hover)))
             .children(self.picked.then(|| icon(Icon::Check, 15.0, mark)))
             .child(self.label)
+            .when_some(self.tooltip, |chip, text| chip.tooltip(tip(text)))
             .located(self.id)
     }
 }

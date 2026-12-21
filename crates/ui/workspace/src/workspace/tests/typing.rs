@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 13:49:57.135204
-+ Revised: 	2026/12/20 13:58:34.363785
++ Revised: 	2026/12/21 10:12:10.733202
 */
 
 //! What is being typed when the window goes, or another tab takes its place: saved before anything else happens. On a
@@ -71,6 +71,7 @@ fn opened(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Opened {
     Opened {
         window,
         workspace: workspace.clone(),
+        hidden: false,
     }
 }
 
@@ -110,7 +111,8 @@ fn regression_closing_the_window_saves_what_is_being_typed_while_it_is_there(
 ) {
     let world = world();
     let (_workspace, cx) = typing(&world, cx);
-    assert!(cx.simulate_close());
+    assert!(!cx.simulate_close(), "the app quits, which closes it");
+    cx.run_until_parked();
     assert_eq!(saved(&world), NEW);
 }
 
@@ -146,4 +148,28 @@ fn unit_the_tab_already_open_goes_on_being_typed_in(cx: &mut TestAppContext) {
         workspace.act_on(&Request::OpenUpdates, cx);
     });
     assert_eq!(saved(&world), OLD);
+}
+
+/// The shutdown steps run while the app quits, in gpui's quit callbacks, before it closes its windows: what they
+/// release is let go of while the window is still there, and after what it remembers was saved. The window's view is
+/// let go of with the window (gpui's own quit tells no `on_window_closed`).
+#[gpui::test]
+fn test_quitting_releases_everything_before_the_window_closes(cx: &mut TestAppContext) {
+    let world = world();
+    let (workspace, cx) = typing(&world, cx);
+    let order: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+    let released = Arc::clone(&order);
+    let stop: Stop = Arc::new(move |_| released.lock().expect("the list").push("released"));
+    let closed = Arc::clone(&order);
+    workspace.update(cx, |_, cx| {
+        cx.on_release(move |_, _| closed.lock().expect("the list").push("closed"))
+            .detach();
+    });
+    let opened = opened(&workspace, cx);
+    cx.update(|_, cx| stop_on_quit(Some(opened), stop, cx));
+    drop(workspace); // the window holds the only one left
+    cx.quit();
+    let order = order.lock().expect("the list").clone();
+    assert_eq!(order, ["released", "closed"]);
+    assert_eq!(saved(&world), NEW, "saved before");
 }

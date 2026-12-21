@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.326386
-+ Revised: 	2026/12/20 11:52:11.939200
++ Revised: 	2026/12/21 09:00:33.489402
 */
 
 //! Going from one tab to another, what a hidden one costs, who hears a key, and what a tab may ask of the window.
@@ -207,5 +207,37 @@ fn unit_a_map_button_opens_the_map_tab_on_its_place(cx: &mut TestAppContext) {
     act(&workspace, &Request::PickHomeOnMap, cx);
     assert_eq!(world.asked()[1], "pick home");
     assert_eq!(shown(&workspace, cx), TabId::Map);
+    assert_eq!(told(cx), []);
+}
+
+/// A window whose Map tab isn't there to be asked: a located place stays in the window and is never sent to Google
+/// Maps; the place is logged.
+#[gpui::test]
+fn test_a_map_button_with_no_map_wired_never_opens_google_maps(cx: &mut TestAppContext) {
+    use bounty_board_core::log_capture::logs_at;
+    let world = remembering(|_| ());
+    bounty_board_i18n::choose("en");
+    let setup = crate::Setup {
+        make_parts: crate::empty::make_parts(),
+        ..super::setup(&world, Tray::None)
+    };
+    let placement = world.settings.now().view.window.clone();
+    let (workspace, cx) =
+        cx.add_window_view(|window, cx| Workspace::new(setup, placement, window, cx));
+    read(&workspace, cx);
+    let target = MapTarget::Tournament {
+        id: 1,
+        located: true,
+        address: "Porto, Portugal".to_owned(),
+    };
+    let ((), log) = logs_at(tracing::Level::WARN, || {
+        act(&workspace, &Request::ShowOnMap(target), cx);
+    });
+    assert!(log.contains("no map to show"), "{log}");
+    assert_eq!(
+        world.browsers.launches(),
+        Vec::<(String, String)>::new(),
+        "nothing opened"
+    );
     assert_eq!(told(cx), []);
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.461463
-+ Revised: 	2026/12/20 02:48:14.461463
++ Revised: 	2026/12/21 09:00:31.983069
 */
 
 //! Messages, the notice that speaks once, the clipboard, and the favourite star that can't be saved.
@@ -82,4 +82,17 @@ fn unit_a_favourite_that_cannot_be_saved_says_why(cx: &mut TestAppContext) {
     assert_eq!(refused, Saved::No);
     assert!(log.contains("favourite store 7"), "{log}");
     assert!(told(cx)[0].1.starts_with("Could not save the setting:"));
+}
+
+#[gpui::test]
+fn unit_a_failure_already_logged_is_shown_and_not_logged_again(cx: &mut TestAppContext) {
+    window(cx);
+    let ((), log) = logs_at(Level::TRACE, || {
+        cx.update(|cx| messages::failure("the vault is locked", cx));
+    });
+    assert!(!log.contains("the vault is locked"), "{log}");
+    assert_eq!(
+        told(cx),
+        [(Kind::Failure, "the vault is locked".to_owned())]
+    );
 }

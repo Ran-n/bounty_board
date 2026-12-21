@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.296071
-+ Revised: 	2026/12/20 23:23:57.170499
++ Revised: 	2026/12/21 09:00:31.337770
 */
 
 //! The process under test: started, found, asked, and always ended.
@@ -30,6 +30,13 @@ const PAUSE: Duration = Duration::from_millis(30);
 pub enum Appearance {
     Dark,
     Light,
+}
+
+/// Whether a window is on the screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    Shown,
+    Hidden,
 }
 
 /// A running window and the data folder it has to itself, which goes with it.
@@ -97,6 +104,35 @@ impl App {
             );
             std::thread::sleep(PAUSE);
         }
+    }
+
+    /// Whether the window is on the screen (cloaked or not) rather than hidden away, or gone. Unlike [`App::window`]
+    /// it doesn't wait: ask it again until it says what the test waits for.
+    pub fn shown(&self) -> bool {
+        find::any_window_of(self.child.id()).is_some_and(find::is_shown)
+    }
+
+    /// Wait until the window is [`shown`](App::shown), or hidden away.
+    pub fn wait_until(&self, seen: Seen) {
+        let deadline = Instant::now() + WINDOW_WAIT;
+        while self.shown() != (seen == Seen::Shown) {
+            assert!(
+                Instant::now() < deadline,
+                "the window was never {seen:?}; {}",
+                self.told()
+            );
+            std::thread::sleep(PAUSE);
+        }
+    }
+
+    /// Whether the process is still running.
+    pub fn is_running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    /// The process's tray icon.
+    pub fn tray(&self) -> super::Tray {
+        super::Tray::of(self.child.id())
     }
 
     /// What the window shows now.

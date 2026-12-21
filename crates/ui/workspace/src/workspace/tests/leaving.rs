@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.090886
-+ Revised: 	2026/12/20 13:05:19.602888
++ Revised: 	2026/12/21 10:45:10.449092
 */
 
 //! What the window remembers, and the ways to put it away.
@@ -14,13 +14,18 @@ use bounty_board_ui_shared::tab::TabId;
 use gpui::{TestAppContext, px, size};
 use tracing::Level;
 
-/// Without a tray icon nobody could bring a hidden window back; without the setting, the cross closes.
+/// Without a tray icon nobody could bring a hidden window back; without the setting, the cross quits the app, which
+/// closes the window: gpui isn't let close it itself.
 #[gpui::test]
 fn unit_the_cross_closes_unless_the_tray_and_the_setting_keep_the_window(cx: &mut TestAppContext) {
     for (close_to_tray, tray) in [(true, Tray::None), (false, Tray::Shown)] {
         let world = remembering(|settings| settings.close_to_tray = close_to_tray);
         let (_workspace, cx) = window(&world, tray, &mut *cx);
-        assert!(cx.simulate_close(), "{tray:?}");
+        let (closed, log) = logs_at(Level::INFO, || cx.simulate_close());
+        assert!(!closed, "{tray:?}: the quit closes it");
+        let quits =
+            log.contains("Bounty Board is quitting") && log.contains("the window was closed");
+        assert!(quits, "{tray:?}: {log}");
     }
 }
 
@@ -128,4 +133,80 @@ fn unit_the_state_is_saved_once_whichever_way_out_comes_first(cx: &mut TestAppCo
         .change(|settings| "stores".clone_into(&mut settings.view.tab));
     workspace.update(cx, |workspace, cx| workspace.leave(cx));
     assert_eq!(world.settings.now().view.tab, "stores");
+}
+
+/// Once the window is quitting, a hide that comes after does nothing: nothing more is saved or put away.
+#[gpui::test]
+fn test_hide_after_quit_is_skipped(cx: &mut TestAppContext) {
+    let world = remembering(|_| ());
+    let (workspace, cx) = window(&world, Tray::Shown, cx);
+    workspace.update(cx, |workspace, _| {
+        workspace.put = super::licence::put::record
+    });
+    workspace.update(cx, |workspace, cx| workspace.leave(cx));
+    cx.run_until_parked();
+    let saved = world.settings.now();
+    let ((), log) = logs_at(Level::DEBUG, || {
+        cx.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.hide(window, cx)));
+        cx.run_until_parked();
+    });
+    assert!(
+        log.contains("hide skipped: the window is quitting"),
+        "{log}"
+    );
+    assert_eq!(super::licence::put::seen(), [], "never put away");
+    assert!(
+        std::sync::Arc::ptr_eq(&saved, &world.settings.now()),
+        "nothing saved again"
+    );
+}
+
+/// The tray's Quit is heard before gpui quits, which it does only once the window's loop is idle: an Open that comes
+/// after finds the window going, and nothing is shown again or saved twice. On the app: the desktop test of this name.
+#[gpui::test]
+fn test_no_hook_reaches_the_page_once_quitting(cx: &mut TestAppContext) {
+    let world = remembering(|_| ());
+    let (workspace, cx) = window(&world, Tray::Shown, cx);
+    workspace.update(cx, |workspace, _| {
+        workspace.put = super::licence::put::record
+    });
+    let window = cx.update(|window, _| window.window_handle());
+    let opened = crate::window::Opened {
+        window,
+        workspace: workspace.clone(),
+        hidden: true,
+    };
+    let (quit, quits) = async_channel::unbounded();
+    let (show, shows) = async_channel::unbounded();
+    quit.try_send("Quit in the tray menu").expect("asked");
+    let ((), log) = logs_at(Level::INFO, || {
+        cx.update(|_, cx| crate::listen_for_quit(quits, opened.clone(), cx));
+        cx.run_until_parked();
+    });
+    assert!(log.contains("Bounty Board is quitting"), "{log}");
+    let saved = world.settings.now();
+    show.try_send(()).expect("asked");
+    let ((), log) = logs_at(Level::DEBUG, || {
+        cx.update(|_, cx| crate::listen_for_show(shows, opened, cx));
+        cx.run_until_parked();
+    });
+    assert!(
+        log.contains("show skipped: the window is quitting"),
+        "{log}"
+    );
+    assert_eq!(super::licence::put::seen(), [], "never shown again");
+    assert!(
+        std::sync::Arc::ptr_eq(&saved, &world.settings.now()),
+        "nothing saved again"
+    );
+}
+
+/// A gpui that waits for the quit hooks, as gpui's own test application does, is not told of: the app's desktop tests
+/// prove the same of the app's executable, whose log of errors stays empty.
+#[gpui::test]
+fn unit_a_gpui_that_waits_for_the_quit_hooks_says_nothing(cx: &mut TestAppContext) {
+    let ((), log) = logs_at(Level::ERROR, || {
+        cx.update(|cx| crate::tell_of_gpui_test_support(cx));
+    });
+    assert_eq!(log, "");
 }

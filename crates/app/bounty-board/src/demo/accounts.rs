@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.035073
-+ Revised: 	2026/12/20 22:50:24.771413
++ Revised: 	2026/12/21 10:44:38.020292
 */
 
 //! The made-up accounts: TCG+ and its sign-in window, the credential store and the licence server. Two players may
@@ -10,6 +10,7 @@
 use super::{
     Twist, data,
     outside::{Noted, Outside},
+    web,
 };
 use crate::composition::Accounts;
 use bounty_board_core::failures::SourceError;
@@ -28,7 +29,13 @@ use std::{collections::BTreeSet, sync::Arc, time::Duration};
 /// How long a save to the credential store takes in a world with [`Twist::SlowVault`].
 pub const VAULT_PACE: Duration = Duration::from_secs(2);
 
-pub fn accounts(outside: &Arc<Outside>, licence: &LicenceWorld, twists: &[Twist]) -> Accounts {
+/// The accounts around `tcg_plus`, which the demo's running clock keeps in step ([`TcgPlus`]).
+pub fn accounts(
+    outside: &Arc<Outside>,
+    licence: &LicenceWorld,
+    twists: &[Twist],
+    tcg_plus: TcgPlus,
+) -> Accounts {
     let ports = licence.ports();
     let window = FakeSignInWindow::default();
     let vault = Vault {
@@ -36,7 +43,7 @@ pub fn accounts(outside: &Arc<Outside>, licence: &LicenceWorld, twists: &[Twist]
         pace: twists.contains(&Twist::SlowVault).then_some(VAULT_PACE),
     };
     Accounts {
-        tcg_plus: Arc::new(Noted::new(outside, "TCG+", data::tcg_plus())),
+        tcg_plus,
         sign_in: Arc::new(Noted::new(outside, "sign-in window", window)),
         vault: Arc::new(Noted::new(outside, "credential store", vault)),
         licence: LicencePorts {
@@ -44,6 +51,24 @@ pub fn accounts(outside: &Arc<Outside>, licence: &LicenceWorld, twists: &[Twist]
             ..ports
         },
     }
+}
+
+/// The made-up TCG+.
+pub type TcgPlus = Arc<Noted<FakeTcgPlusApi>>;
+
+/// TCG+ as a new world finds it: Ana's account and her entry.
+pub fn tcg_plus(outside: &Arc<Outside>) -> TcgPlus {
+    Arc::new(Noted::new(outside, "TCG+", data::tcg_plus()))
+}
+
+/// TCG+'s clock, as its answers' Date header tells it: `now` in whole seconds, as Python's desktop world did.
+pub fn tell_the_time(tcg_plus: &TcgPlus, now: jiff::Timestamp) {
+    let server = jiff::Timestamp::from_second(now.as_second()).unwrap_or(now);
+    let clock = ServerClock {
+        server,
+        received: now,
+    };
+    tcg_plus.inner.with(|state| state.clock = Some(clock));
 }
 
 impl TcgPlusAccountApi for Noted<FakeTcgPlusApi> {
@@ -55,9 +80,15 @@ impl TcgPlusAccountApi for Noted<FakeTcgPlusApi> {
         self.note("whose session it is").account(token)
     }
 
+    /// In a world with `Twist::AutoEntry`, TCG+ says when [`web::OPENS_LATER`] opens for entries.
     fn conditions(&self, token: &str, event_id: i64) -> Result<EntryConditions, SourceError> {
-        self.note(json!({"conditions": event_id}))
-            .conditions(token, event_id)
+        let mut conditions = self
+            .note(json!({"conditions": event_id}))
+            .conditions(token, event_id)?;
+        if let Some(opens) = web::opening(self.folder()).filter(|_| event_id == web::OPENS_LATER) {
+            conditions.opens_at = Some(opens);
+        }
+        Ok(conditions)
     }
 
     fn register(

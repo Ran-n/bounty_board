@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.030054
-+ Revised: 	2026/12/21 00:28:46.024136
++ Revised: 	2026/12/21 10:54:37.046412
 */
 
 //! The Players tab in the whole window, on the demo world and its real database: the two players, one signed in to
 //! TCG+; a player added, named, kept and deleted; a name typed when the window closes; and a check that leaves the tab
 //! as it is.
 
-use super::{again, assert_every_look, on_tab};
+use super::{again, assert_every_look, data::last_good_check, on_tab};
 use bounty_board::{composition::Uow, paths::DataFolder};
 use bounty_board_core::testing::{FakeClock, start};
 use bounty_board_players::SavedPlayers;
@@ -116,10 +116,10 @@ fn test_a_name_typed_then_the_window_closed_is_kept() {
 fn test_background_refresh_leaves_the_players_tab_alone() {
     let app = read();
     add_a_player_behind_the_tab(&app);
-    let checks = checks_of_the_site(&app);
+    let before = last_good_check(app.home());
     app.click("check-now");
     app.wait_for("the check's end", |state| {
-        checks_of_the_site(&app) > checks && state.page()["header"]["at_work"] == false
+        last_good_check(app.home()) > before && state.page()["header"]["at_work"] == false
     });
     assert_eq!(
         titles(&app.state()),
@@ -141,12 +141,4 @@ fn add_a_player_behind_the_tab(app: &App) {
     let database = Uow::open(folder.database()).expect("the app's database, opened beside it");
     let players = SavedPlayers::new(database, Arc::new(FakeClock::new(start())));
     players.add().expect("a third player");
-}
-
-/// How often the made-up site was asked for its events: once a check.
-fn checks_of_the_site(app: &App) -> usize {
-    let asked = bounty_board::demo::outside::asked(app.home()).into_iter();
-    asked
-        .filter(|(port, what)| port == "site" && what == "the events list")
-        .count()
 }

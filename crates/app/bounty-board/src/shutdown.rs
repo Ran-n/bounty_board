@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.685312
-+ Revised: 	2026/12/15 10:34:28.794995
++ Revised: 	2026/12/21 12:30:08.192184
 */
 
 //! The one shutdown every quit path goes through (docs/architecture.md, "Threads and shutdown"): the steps run
@@ -92,10 +92,14 @@ impl Shutdown {
 fn run_step(name: &'static str, step: StepFn) {
     match catch_unwind(AssertUnwindSafe(step)) {
         Ok(Ok(())) => tracing::debug!(target: TARGET, step = name, "done"),
+        // Python's words: its one release of everything failed as a whole (design-decisions.md)
         Ok(Err(error)) => {
-            tracing::error!(target: TARGET, step = name, %error, "a shutdown step failed")
+            tracing::error!(target: TARGET, step = name, %error, "releasing resources before closing failed");
         }
-        Err(_) => tracing::error!(target: TARGET, step = name, "a shutdown step panicked"),
+        Err(panic) => {
+            let bug = bounty_board_core::panics::panic_text(&*panic);
+            tracing::error!(target: TARGET, step = name, bug, "releasing resources before closing failed");
+        }
     }
 }
 

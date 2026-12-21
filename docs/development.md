@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/21 05:08:37.812020
++ Revised: 	2026/12/21 12:30:09.896094
 -->
 
 # Development
@@ -27,7 +27,15 @@ app stays beside it until 1.0 ships: the goldens, the ported-test report and the
 cargo run -p bounty-board --features test-driver -- --test-driver   # the window on demo data, see "Seeing the window"
 cargo fmt --all
 cargo clippy --locked --workspace --all-targets -- -D warnings   # the clean-code limits (clippy.toml)
-cargo test --locked --workspace             # unit, golden, desktop and rendered tests
+cargo test --locked --workspace --exclude bounty-board   # unit, golden and rendered tests of every other crate
+cargo test --locked -p bounty-board         # the app's own and its desktop tests, in a cargo run of their own: built
+                                            # with the rest, the executable gets gpui's test support, which waits for
+                                            # no quit hook and logs an error at every quit (the app says so at start)
+cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 real::   # desktop_real: the real mouse and
+                                            # keyboard (title drag, wheel, Ctrl+A, tray click, Japanese IME); run alone;
+                                            # the IME check needs Japanese with the Microsoft IME in Settings, Language,
+                                            # and turns the IME on and back itself; the tray click needs the icon
+                                            # pinned to the taskbar, out of the overflow area
 cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
 uv run python scripts/rust_goldens.py       # rewrite the goldens after changing Python code a golden reads
 uv run python scripts/rust_port.py tests    # Python tests with no Rust counterpart yet
@@ -141,7 +149,7 @@ What a test can ask of `App`:
 | type, press a key, a shortcut | `type_text(text)` (into a focused field), `press(Key::Right)`, `shortcut("ctrl-a")` |
 | maximize, minimize, go back to the normal place | `maximize()`, `minimize()`, `restore()` |
 | scroll | `wheel(name, Notches::Down(3))` |
-| know what is shown | `state()`, `wait_for(what, \|state\| …)`: `page()`, `visible(name)`, `messages()`, `links()` |
+| know what is shown | `state()`, `wait_for(what, \|state\| …)`: `page()`, `visible(name)`, `label(name)` (a button's words), `messages()`, `links()` |
 | compare the look | `assert_looks(env!("CARGO_MANIFEST_DIR"), "events/list_dark")` |
 | quit | `close()`, `post_close()` and `exit()`; `close_and_keep()` then `App::start_in` for a restart |
 
@@ -157,8 +165,15 @@ down (port `sent`), as the Python app's desktop world does. `App::errors()` is t
 nothing went wrong. The Settings tab shows the data folder as
 `D:\Bounty Board demo` (`demo::SHOWN_FOLDER`). What is asked of the world outside is in `outside.jsonl`:
 `bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
-`app().environment(TWISTS_ENV, "new-version")` (`unlicensed`, `new-version`, `slow-vault`: a save to the credential store
-takes two seconds). A new kind of world is a new `Twist`, and new data goes in `src/demo/data.rs`: every name invented,
+`app().environment(TWISTS_ENV, "new-version")`, several joined by commas: `unlicensed`, `new-version`, `slow-vault` (a save
+to the credential store takes two seconds), `tray` (the real tray icon, its menu written down as it is shown),
+`from-source` (the run can't install an update), `unsigned` and `damaged-download` (a release the app must refuse),
+`version-later` (the new version comes out once the test writes `version_out`, and the clock moves a day on),
+`refused-saves` (settings saves fail while `refuse_saves` says so, or panic when it says `panic`), `broken-step` (a
+shutdown step panics), `auto-entry` (the clock runs, and event 101 opens 40 seconds in), `late-window` (the window opens
+only once a quit is asked for) and `empty` (a first start on nothing: the site and the shops list nothing and no player
+is added). The demo's releases are
+signed with the tests' own throwaway key (`signature::test_keys`), never a release key. A new kind of world is a new `Twist`, and new data goes in `src/demo/data.rs`: every name invented,
 every address `.test`. Two places can't be put on the map on purpose: the geocoder doesn't know Sydney, and TCG+ gives no
 position for Coruña Duel Hall, so their Map buttons go to Google Maps. Every tab is wired to the use cases in
 `src/window.rs` (Stores and Map in `src/window/places.rs`, with the door the window opens the Map tab by).
@@ -281,7 +296,7 @@ None of these change the app; they only steer its test harness.
 | `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
 | `BOUNTY_BOARD_TEST_UNLICENSED`, `BOUNTY_BOARD_TEST_LANGUAGE`, `BOUNTY_BOARD_TEST_QUESTIONNAIRE`, `BOUNTY_BOARD_TEST_CLASH`, `BOUNTY_BOARD_TEST_UPDATE`, `BOUNTY_BOARD_TEST_INSTALL` | `tests/desktop/world.py` | set by the desktop tests themselves to start their offline world in a given state |
 | `BOUNTY_BOARD_SHOW_TEST_WINDOW` | the Rust UI tests (`ui/shared`, `driver/cloak.rs`) | `1` shows the windows under test, which are cloaked |
-| `BOUNTY_BOARD_TEST_WORLD` | `crates/app/bounty-board/src/demo.rs` | set by the Rust desktop tests themselves: the demo world's twists (`unlicensed`, `new-version`) |
+| `BOUNTY_BOARD_TEST_WORLD` | `crates/app/bounty-board/src/demo.rs` | set by the Rust desktop tests themselves: the demo world's twists, joined by commas (see "A rendered test") |
 
 ## Database migrations
 

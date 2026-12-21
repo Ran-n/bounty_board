@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.405952
-+ Revised: 	2026/12/20 11:52:10.290043
++ Revised: 	2026/12/21 09:00:28.288287
 */
 
 //! The command line. The 0.x app's start-at-logon entry runs `bounty-board.exe --minimized`, so that option is
@@ -16,7 +16,7 @@ use std::ffi::OsString;
 pub enum Start {
     #[default]
     Shown,
-    /// Hidden in the tray (start at logon). Until the tray is ported, the window shows.
+    /// Hidden in the tray (start at logon), when the app is licensed.
     Minimized,
 }
 

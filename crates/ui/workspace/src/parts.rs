@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.864742
-+ Revised: 	2026/12/20 22:50:23.812588
++ Revised: 	2026/12/21 10:12:10.558466
 */
 
 //! What is plugged into the window: the tabs, and what the window asks of two of them. The shell knows them only by
@@ -145,6 +145,8 @@ impl<T: ShellTab> AnyTab for Plugged<T> {
 pub type MakeParts = Rc<dyn Fn(&mut Window, &mut App) -> Parts>;
 /// Makes what is shown instead of the tabs while the app isn't licensed.
 pub type MakeLock = Rc<dyn Fn(&mut Window, &mut App) -> Box<dyn AnyLock>>;
+/// Runs once as the window opens, licensed or not, before anything in it is made.
+pub type OnOpen = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The licence screen, whatever its type.
 pub trait AnyLock {
@@ -186,8 +188,8 @@ impl<T: LockScreen> AnyLock for Locked<T> {
 /// version and no licence screen.
 pub mod empty {
     use super::{
-        Acted, AnyTab, App, AppContext, MakeLock, MakeParts, MapDoor, MapTarget, Offer, Parts, Rc,
-        Tab, TabId, UpdateNotice, ViewState, lock, tab,
+        Acted, AnyTab, App, AppContext, MakeLock, MakeParts, MapDoor, MapTarget, Offer, OnOpen,
+        Parts, Rc, Tab, TabId, UpdateNotice, ViewState, lock, tab,
     };
     use crate::rail::icon_of;
     #[cfg(feature = "test-driver")]
@@ -265,6 +267,11 @@ pub mod empty {
     /// A map that can't be asked.
     pub fn map() -> Rc<dyn MapDoor> {
         Rc::new(Nowhere)
+    }
+
+    /// Nothing to do as the window opens.
+    pub fn on_open() -> OnOpen {
+        Rc::new(|_, _| {})
     }
 
     /// A lock without a way to open it.

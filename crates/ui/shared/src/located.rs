@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.428745
-+ Revised: 	2026/12/20 15:56:50.161343
++ Revised: 	2026/12/21 12:37:02.250289
 */
 
 //! Names for the parts of the window the UI tests click, type in and look at. A test asks for `check-now`, never
@@ -54,6 +54,37 @@ pub(crate) fn note_picture(
     }
     #[cfg(not(feature = "test-driver"))]
     let _ = (name, source, label, window, cx);
+}
+
+/// Tell the UI tests the words on the button `name` being drawn; nothing in a build for the user.
+pub(crate) fn note_label(name: &SharedString, words: &SharedString, cx: &mut App) {
+    #[cfg(feature = "test-driver")]
+    crate::driver::registry::label(name, words, cx);
+    #[cfg(not(feature = "test-driver"))]
+    let _ = (name, words, cx);
+}
+
+/// Tell the UI tests what the text field being drawn shows (a secret's bullets); nothing in a build for the user.
+pub(crate) fn note_text(input: &gpui::Entity<crate::fields::TextInput>, cx: &mut App) {
+    #[cfg(feature = "test-driver")]
+    {
+        let input = input.read(cx);
+        let composing = input.composing().map(str::to_owned);
+        let selected = Some(input.selected()).filter(|selected| !selected.is_empty());
+        let selected = selected.map(str::to_owned);
+        let (name, shown) = (input.id.clone(), input.shown());
+        crate::driver::registry::text(&name, (shown, composing, selected), cx);
+    }
+    #[cfg(not(feature = "test-driver"))]
+    let _ = (input, cx);
+}
+
+/// Tell the UI tests that the control `name` being drawn is the one picked; nothing in a build for the user.
+pub(crate) fn note_selected(name: &SharedString, cx: &mut App) {
+    #[cfg(feature = "test-driver")]
+    crate::driver::registry::selected(name, cx);
+    #[cfg(not(feature = "test-driver"))]
+    let _ = (name, cx);
 }
 
 /// Tell the UI tests the words of a hint being drawn; nothing in a build for the user.

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.070994
-+ Revised: 	2026/12/20 13:58:34.230575
++ Revised: 	2026/12/21 12:30:09.202692
 */
 
 //! What the window remembers, and putting it away: hidden to the tray, or closed.
 
 use super::{TARGET, Tray, Workspace};
-use crate::visibility;
+use crate::visibility::Put;
 use bounty_board_core::panics::panic_text;
 use bounty_board_settings::{Fills, Frame, Settings};
 use bounty_board_ui_shared::fields::finish_editing;
@@ -39,7 +39,17 @@ impl Workspace {
         let workspace = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             let may = workspace.update(cx, |workspace, cx| workspace.close(window, cx));
-            may.map_or(true, |may| may == MayClose::Yes)
+            match may {
+                Ok(MayClose::Yes) => {
+                    // The app quits, the way the tray's Quit does, and that closes the window. Closed by the system,
+                    // gpui would let go of a window Windows had already destroyed, and fail to destroy it again.
+                    tracing::info!(target: TARGET, reason = "the window was closed", "Bounty Board is quitting");
+                    cx.quit();
+                    false
+                }
+                Ok(MayClose::No) => false,
+                Err(_) => true, // nothing is left in it to save
+            }
         });
     }
 
@@ -69,16 +79,45 @@ impl Workspace {
         MayClose::No
     }
 
-    /// Put the window away into the tray; the app keeps running and alerting.
+    /// Put the window away into the tray; the app keeps running and alerting. Not once it is quitting.
     pub(crate) fn hide(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.leaving {
+            tracing::debug!(target: TARGET, "hide skipped: the window is quitting");
+            return;
+        }
         self.persist(cx);
-        visibility::hide(window);
+        (self.put)(window, Put::Away);
         tracing::info!(target: TARGET, "window hidden to the tray");
     }
 
-    /// Show the window again, wherever it was put.
-    pub(crate) fn bring_back(&self, window: &Window) {
-        visibility::show(window);
+    /// Show the window again, wherever it was put, and in front of the others when a person asked for it (the tray's
+    /// Open, a second launch). Not once it is quitting.
+    pub(crate) fn bring_back(&mut self, window: &mut Window) {
+        if self.leaving {
+            tracing::debug!(target: TARGET, "show skipped: the window is quitting");
+            return;
+        }
+        (self.put)(window, Put::Back);
+        if self.runner.takes_focus() {
+            window.activate_window();
+        }
+        self.never_shown = false;
+    }
+
+    /// Show the window without taking the keyboard (the licence no longer holds). One opened out of sight and never
+    /// shown since is put where it was left only by gpui's activation, so a person's is brought to the front then
+    /// (design-decisions.md, "A licence revoked before the window was ever shown brings it to the front").
+    pub(super) fn uncover(&mut self, window: &mut Window) {
+        if self.never_shown {
+            self.bring_back(window);
+        } else {
+            (self.put)(window, Put::Back);
+        }
+    }
+
+    /// The window was opened out of sight.
+    pub(crate) fn opened_out_of_sight(&mut self) {
+        self.never_shown = true;
     }
 
     /// The app is quitting: what the window remembers is saved, and nothing more is shown. Once, whichever way out

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.953850
-+ Revised: 	2026/12/20 13:58:34.147033
++ Revised: 	2026/12/21 09:00:32.550110
 */
 
 //! Hiding the window and showing it again. gpui 0.2.2 can't on Windows (its `hide` does nothing there), so Windows is
@@ -13,16 +13,6 @@ use gpui::Window;
 
 #[cfg(not(windows))]
 const TARGET: &str = "bounty_board::window";
-
-/// Takes the window off the screen and the taskbar; it lives on.
-pub fn hide(window: &Window) {
-    set(window, Put::Away);
-}
-
-/// Puts the window back where it was, also when it was minimized.
-pub fn show(window: &Window) {
-    set(window, Put::Back);
-}
 
 /// Whether the window is down in the taskbar. gpui then says it is neither maximized nor where it was.
 pub fn is_minimized(window: &Window) -> bool {
@@ -39,14 +29,17 @@ pub fn is_minimized(window: &Window) -> bool {
     minimized
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Put {
+/// Where the window is put: off the screen and the taskbar (it lives on), or back where it was, also when it was
+/// minimized.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Put {
     Away,
     Back,
 }
 
+/// Put the window away, or back on the screen.
 #[cfg(windows)]
-fn set(window: &Window, put: Put) {
+pub(crate) fn set(window: &Window, put: Put) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SW_HIDE, SW_RESTORE, SW_SHOWNA, ShowWindowAsync,
     };
@@ -65,6 +58,6 @@ fn set(window: &Window, put: Put) {
 }
 
 #[cfg(not(windows))]
-fn set(_: &Window, put: Put) {
+pub(crate) fn set(_: &Window, put: Put) {
     tracing::warn!(target: TARGET, ?put, "only Windows can hide the window");
 }
