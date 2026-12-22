@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:00.685282
-+ Revised: 	2026/12/20 16:16:03.866030
++ Revised: 	2026/12/22 14:28:51.144593
 */
 
 //! The tab as it is drawn, and as it answers posted clicks and keys (`test_views.py`, `test_updates_view.py`,
 //! `tests/desktop/test_settings.py`).
 
-mod credits;
 mod followed;
+mod licences;
 mod reached;
 mod running;
 mod updates;

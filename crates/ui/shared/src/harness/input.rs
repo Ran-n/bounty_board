@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.229394
-+ Revised: 	2026/12/22 12:17:32.153596
++ Revised: 	2026/12/22 14:28:51.454092
 */
 
 //! Input posted to the window: the messages Windows sends for a mouse or keyboard, without touching either.
 
 use super::{App, State};
+use std::time::{Duration, Instant};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, POINT, WPARAM},
     Graphics::Gdi::ClientToScreen,
@@ -25,6 +26,8 @@ const RIGHT_DOWN: WPARAM = 2;
 const NOTCH: i32 = 120;
 /// Moves between the press and the release of a drag.
 const DRAG_STEPS: u32 = 8;
+/// How long an element may keep moving away from the pointer: as long as any other wait for the window.
+const AIM_WAIT: Duration = Duration::from_secs(30);
 
 /// A key pressed on its own, by its Windows virtual-key code; one with Ctrl, Shift or Alt is [`App::shortcut`]'s.
 #[derive(Clone, Copy, Debug)]
@@ -53,9 +56,11 @@ pub enum Notches {
 }
 
 impl App {
-    /// Click the middle of the part in sight of the element called `name`.
+    /// Click the middle of the part in sight of the element called `name`, where it is once the pointer is there
+    /// ([`App::aim`]).
     pub fn click(&self, name: &str) {
-        self.click_at(self.centre_of(name));
+        let point = self.aim(name);
+        self.press_and_release(point);
     }
 
     /// Click a point, in pixels from the inside's top left corner (a place on the map; anything named is
@@ -63,15 +68,41 @@ impl App {
     pub fn click_at(&self, point: (f64, f64)) {
         self.mouse(WM_MOUSEMOVE, 0, point);
         self.handled();
+        self.press_and_release(point);
+    }
+
+    fn press_and_release(&self, point: (f64, f64)) {
         self.mouse(WM_LBUTTONDOWN, LEFT_DOWN, point);
         self.handled();
         self.mouse(WM_LBUTTONUP, 0, point);
     }
 
+    /// Rest the pointer on the middle of the element called `name` and answer that point once the frame drawn after
+    /// the move still has the element under it: gpui finds what a press is on in the last frame drawn, and a page that
+    /// is still settling moves things between the frame a place was read in and the press. The header's notice went
+    /// 317 px to the left in the frame after it was read, when the status line beside it got its words, and the click
+    /// landed on the status line (2026-12-22, `updates::*` on GitHub's runners).
+    fn aim(&self, name: &str) -> (f64, f64) {
+        let deadline = Instant::now() + AIM_WAIT;
+        let mut point = self.centre_of(name);
+        loop {
+            self.mouse(WM_MOUSEMOVE, 0, point);
+            self.handled();
+            let state = self.state();
+            match state.visible(name) {
+                Some(place) if place.contains(point) => return point,
+                Some(place) => point = place.centre(),
+                None => point = self.centre_of(name),
+            }
+            assert!(
+                Instant::now() < deadline,
+                "{name:?} never stood still under the pointer; the window says {state:?}"
+            );
+        }
+    }
+
     /// Wait until the window has handled everything posted so far and drawn the frame it made, as a person's move,
-    /// press and release are apart in time. gpui takes its input handler for the length of one event and drops an input
-    /// message a nested message loop hands it meanwhile, so a release posted right behind its press could be lost; clicks
-    /// were lost now and then on GitHub's slower runners (2026-12-22: a map pin, the questionnaire's Next).
+    /// press and release are apart in time.
     fn handled(&self) {
         self.ask(&serde_json::json!({"command": "presented"}));
     }
@@ -90,17 +121,15 @@ impl App {
 
     /// Click the element called `name` with the right button.
     pub fn right_click(&self, name: &str) {
-        let point = self.centre_of(name);
-        self.mouse(WM_MOUSEMOVE, 0, point);
-        self.handled();
+        let point = self.aim(name);
         self.mouse(WM_RBUTTONDOWN, RIGHT_DOWN, point);
         self.handled();
         self.mouse(WM_RBUTTONUP, 0, point);
     }
 
-    /// Move the pointer gpui sees onto the element called `name`.
+    /// Move the pointer gpui sees onto the element called `name`, where it is once the pointer is there.
     pub fn hover(&self, name: &str) {
-        self.hover_at(self.centre_of(name));
+        self.aim(name);
     }
 
     /// Move the pointer gpui sees to a point, such as an empty one before a capture.

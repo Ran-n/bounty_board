@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.209036
-+ Revised: 	2026/12/21 02:55:58.740083
++ Revised: 	2026/12/22 14:44:45.818654
 */
 
 //! The map itself: the tiles in the theme's shade, home, the pins over it, the camera buttons in its top right corner
@@ -126,13 +126,9 @@ impl MapTab {
     /// The tiles' credits, as their licences ask: behind the ⓘ, each a link to its terms.
     fn credits(&self, cx: &Context<Self>) -> Div {
         let palette = theme::active(cx);
-        let button = IconButton::new(
-            "map-credits",
-            Icon::InfoOutline,
-            t("settings.credits.title"),
-        )
-        .over_picture()
-        .on_click(cx.listener(|tab, _, _, cx| tab.toggle_credits(cx)));
+        let button = IconButton::new("map-credits", Icon::InfoOutline, t("map.credits"))
+            .over_picture()
+            .on_click(cx.listener(|tab, _, _, cx| tab.toggle_credits(cx)));
         let open = self.credits_open.then(|| {
             let esri = Link::new("map-credits-esri", ESRI_ATTRIBUTION)
                 .on_click(cx.listener(|tab, _, _, cx| tab.open(ESRI_TERMS, cx)));

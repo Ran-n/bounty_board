@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:18.799754
-+ Revised: 	2026/12/22 11:00:21.629307
++ Revised: 	2026/12/22 14:28:50.883073
 */
 
-//! What this app is: its version and build, who makes it, its licence, and where to find its source and its changes.
-//! What others made is on the Credits page.
+//! What this app is: its version and build, who makes it, its licence to read in place with the third-party licences
+//! under it, and where to find its source and its changes. It fits its window: the app and its author first, the links
+//! in one small row, and the notice that it isn't Bandai's in one small muted line at the end.
 
-use crate::{Services, SettingsTab};
+use crate::{Services, SettingsTab, licences::Licences};
 use bounty_board_i18n::{t, t_with};
 use bounty_board_ui_shared::{
     Located, TITLE,
@@ -19,8 +20,8 @@ use bounty_board_ui_shared::{
 };
 use bounty_board_update::names::release_target;
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, ImageFormat, IntoElement, ParentElement, Styled,
-    div, px,
+    AnyElement, App, Context, Div, Entity, FontWeight, ImageFormat, IntoElement, ParentElement,
+    Styled, div, px,
 };
 use std::sync::Arc;
 
@@ -98,8 +99,8 @@ fn app(version: &str, cx: &App) -> Div {
         .child(SelectableText::new("about-version", built(version)));
     let said = column()
         .child(name)
-        .child(div().child(t("settings.about.what")))
-        .child(version);
+        .child(version)
+        .child(div().child(t("settings.about.what")));
     let icon = built_in("about-icon", (&ICON, TITLE), PICTURE, cx);
     pictured(icon, said)
 }
@@ -110,16 +111,12 @@ fn makers(services: &Services, cx: &App) -> Div {
         t("settings.about.company"),
         (COMPANY.to_owned(), services),
     );
-    let licence = link(
-        "about-licence",
-        LICENCE.to_owned(),
-        (format!("{REPOSITORY}/blob/main/LICENSE"), services),
-    );
+    let licence = div().child(LICENCE).located("about-licence");
     let said = column()
         .gap(px(2.0))
         .child(SelectableText::new("about-author", AUTHOR))
         .child(div().flex().child(company))
-        .child(div().flex().child(licence));
+        .child(licence);
     let company = t("settings.about.company");
     pictured(
         built_in("about-logo", (logo(cx), company), PICTURE, cx),
@@ -127,28 +124,21 @@ fn makers(services: &Services, cx: &App) -> Div {
     )
 }
 
-fn small_links(services: &Services, cx: &Context<SettingsTab>) -> Div {
-    let pages = LINKS.map(|(id, key, page)| {
-        link(id, t(key), (format!("{REPOSITORY}{page}"), services)).into_any_element()
-    });
-    let credits = Link::new("about-credits", t("settings.credits.title"))
-        .on_click(cx.listener(|tab, _, _, cx| tab.open_credits(cx)));
-    let all: Vec<AnyElement> = pages
-        .into_iter()
-        .chain([credits.into_any_element()])
-        .collect();
+/// One small row.
+fn small_links(services: &Services) -> impl IntoElement + use<> {
+    let pages =
+        LINKS.map(|(id, key, page)| link(id, t(key), (format!("{REPOSITORY}{page}"), services)));
     row()
-        .flex_wrap()
         .gap_x(px(16.0))
-        .gap_y(px(4.0))
         .text_size(px(SMALL))
-        .children(all)
+        .children(pages)
+        .located("about-links")
 }
 
-/// `version` is the one in use.
+/// `version` is the one in use; `licences` the fold that reads the licence, and those of whose work the app is built with.
 pub(crate) fn drawn(
     version: &str,
-    services: &Services,
+    (services, licences): (&Services, &Entity<Licences>),
     cx: &Context<SettingsTab>,
 ) -> impl IntoElement + use<> {
     let independent = div()
@@ -159,7 +149,8 @@ pub(crate) fn drawn(
         .gap(px(14.0))
         .child(app(version, cx))
         .child(makers(services, cx))
-        .child(small_links(services, cx))
+        .child(licences.clone())
+        .child(small_links(services))
         .child(independent)
         .located("settings-about")
 }

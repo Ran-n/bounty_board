@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/22 12:13:51.168897
++ Revised: 	2026/12/22 15:03:47.385715
 -->
 
 # Design decisions
@@ -1138,3 +1138,33 @@ does unless `NO_PROXY` names them: the windows keep Chromium's rule, which the p
 proxy variable points at 127.0.0.1:9 and the fake TCG+ site is on 127.0.0.1). `wry` passes the switches it would add
 itself (`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`) along, since given switches replace its own; a
 local-only window (the tests) still goes through 127.0.0.1:9 whatever the variables say.
+
+## The third-party licences fold into About's licence, and About fits its window (2026-12-22)
+
+The standard every app follows changed on 2026-12-20: no Credits page and no link to one. About's licence line is now the
+licence's name, and a **Read the licence** fold under it opens the app's own licence (the repository's `LICENSE`, built
+into the program) and, at its bottom under a small **Third-party licences** heading, what the Credits page held: the
+Material Icons font, the flags, the places, the maps and every library, each licence opening in place. Closed, the fold
+is one line. Open, its rows are one list drawn only where it is in sight, in a box 420 px high inside the Settings page:
+the texts run to over half a megabyte, and the app's licence is a row per paragraph. About fits its window with the fold
+closed: the name, the version under it and what the app does; the author, Breren and the licence; the fold; the links in
+one small row; the note that it isn't Bandai's in one small muted line at the end. `credits.json` and
+`scripts/rust_credits.py` keep their names; Escape no longer has a page to leave.
+
+## The new-version notice sits beside Check now (2026-12-22)
+
+Python's header puts the notice of a new version left of the spinner and the status line, as this one did. Their width
+changes: the status line is empty until the check log is read, a moment after the window opens, and its words change with
+every check. Each change moved the notice, once by 317 px in the frame after it was first drawn, so a click aimed at it
+landed on the status line (the UI tests' clicks right after start-up were lost so on GitHub's runners). The notice now
+sits between the status line and **Check now**, whose width never changes, and the spinner and the status line move
+instead.
+
+The UI tests' clicks aim the same way a person does: `App::click`, `right_click` and `hover` rest the pointer on the
+element, wait for the frame that move makes, and move again while the element is elsewhere in it, since gpui finds what
+a press is on in the last frame drawn. `App::look` returns once a frame drawn in the new look is on its way, not on any
+frame after the one before, which could be of the old look.
+
+A map pin keeps what lies under it (home's pin, a pin drawn before it) from being under the pointer, scrolling aside
+(`block_mouse_except_scroll`): with both under the pointer, each started its tooltip's wait, and whichever came first
+showed, so Porto's dot over home's pin now and then said "Home".

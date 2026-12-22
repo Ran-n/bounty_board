@@ -519,6 +519,7 @@
     "located": {"one": "{count} torneo próximo no mapa", "other": "{count} torneos próximos no mapa"},
     "missing": {"one": "{count} aínda sen localizar (búscase en segundo plano)", "other": "{count} aínda sen localizar (búscanse en segundo plano)"},
     "store_summary": "{events} en {stores}",
+    "credits": "Créditos",
     "osm_contributors": "colaboradores de OpenStreetMap",
     "zoom_in": "Achegar",
     "zoom_out": "Afastar",
@@ -729,10 +730,9 @@
       "report": "Informar dun problema",
       "independent": "Un proxecto independente, non feito nin avalado por Bandai."
     },
-    "credits": {
-      "title": "Créditos",
-      "back": "Volver a Axustes",
-      "intro": "Bounty Board está feito co traballo destas persoas. Fai clic nun para ler a súa licenza.",
+    "licences": {
+      "read": "Ler a licenza",
+      "third_party": "Licenzas de terceiros",
       "icons": "Material Icons, de Google · Apache License 2.0",
       "flags": "Bandeiras dos países: flagcdn.com, dominio público",
       "places": "Lugares: © colaboradores de OpenStreetMap, Open Database License",

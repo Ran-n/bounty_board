@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/22 13:23:30.228244
++ Revised: 	2026/12/22 14:58:45.967640
 -->
 
 # Changelog
@@ -29,6 +29,8 @@ All notable changes to this project are documented here.
 - Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
 - Changed the TCG+ sign-in window and the hidden page reader to go through the proxy that `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` names (minding `NO_PROXY`), as the rest of the app does, instead of always taking Windows' own proxy settings
 - Changed the Rust checks on GitHub to run side by side in cached jobs on Windows Server 2022, on a desktop of 1920 x 1080 at 100 %, so a run takes 12 to 13 minutes with a warm cache instead of over an hour
+- Changed About in Settings to fit its window, with the version under the app's name, and to hold the licence in a **Read the licence** fold that opens in place, with the third-party licences (icons, flags, places, maps and libraries) at its bottom under **Third-party licences**, instead of a separate Credits page
+- Changed the header's notice of a new version to sit beside **Check now**, so it no longer moves when the status line's words change
 - Changed the checks CI runs into one script, `scripts/ci.sh` (jobs `python`, `python-lint`, `lint`, `domain`, `ui-1` to `ui-4`, `app`, `goldens`, `rust`, `rust-lint`), which the workflows call: `bash scripts/ci.sh` before a push runs the same checks as CI on this PC
 
 ### Fixed
@@ -38,6 +40,8 @@ All notable changes to this project are documented here.
 - Fixed a start on a data folder that can't be used (or whose log can't be opened) ending without a word when started from a shortcut: a box now says so, in your system's language, with the reason
 - Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
 - Fixed the log's first lines (and `about.txt` in Save diagnostics…) not naming the Windows version the app runs on, as 0.x did
+- Fixed a click on the header's new-version notice right after the window opened landing on the status line beside it: the notice moved over as the status line got its words
+- Fixed the map now and then showing home's tooltip instead of a venue's when the venue's dot lies over the home pin
 - Fixed the saved product pictures growing by one copy of every picture at each check (thousands of files over time): a copy no product shows any more is now deleted after the check, so `product_pictures\` shrinks to what the Products tab shows
 - Fixed Settings, About writing a warning to the error log on a light theme, from Breren's logo, each time the app was started
 

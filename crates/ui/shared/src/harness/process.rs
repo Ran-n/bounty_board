@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.296071
-+ Revised: 	2026/12/21 09:00:31.337770
++ Revised: 	2026/12/22 14:28:51.515939
 */
 
 //! The process under test: started, found, asked, and always ended.
@@ -171,17 +171,18 @@ impl App {
         self.wait_for("the new size", |state| state.size() == asked);
     }
 
-    /// Draw the window in `theme` (an ID of the catalogue), as the system's look asks for it, in `language`.
+    /// Draw the window in `theme` (an ID of the catalogue), as the system's look asks for it, in `language`, and wait
+    /// until a frame drawn so is on its way. Any frame after the one before would not do: one drawn between that and the
+    /// look's request is of the old look, and a test reading the page then judged it.
     pub fn look(&self, theme: &str, appearance: Appearance, language: &str) {
         let appearance = match appearance {
             Appearance::Dark => "dark",
             Appearance::Light => "light",
         };
-        let before = self.state().frame();
         self.ask(&serde_json::json!({
             "command": "look", "theme": theme, "appearance": appearance, "language": language,
         }));
-        self.wait_for("the new look", |state| state.frame() > before);
+        self.ask(&serde_json::json!({"command": "presented"}));
     }
 
     /// Put `text` on the window's own clipboard (never the user's) for the next paste.

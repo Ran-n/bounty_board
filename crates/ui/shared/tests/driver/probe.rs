@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.547403
-+ Revised: 	2026/12/20 13:58:33.992950
++ Revised: 	2026/12/22 14:28:51.712463
 */
 
 //! The page the driver is proven on: something to click, the least field that takes typed text, and a list to
@@ -13,6 +13,7 @@ use bounty_board_ui_shared::{
     driver::{Inspect, serve},
     harness::App as Harness,
     native::app_area,
+    theme,
 };
 use gpui::{
     App, Bounds, Context, ElementInputHandler, EntityInputHandler, FocusHandle, InteractiveElement,
@@ -64,6 +65,11 @@ pub fn open() -> Harness {
 
 struct Probe {
     clicks: u32,
+    /// Whether the pointer has come into the window: the skittish button is elsewhere from then on.
+    pointer_came: bool,
+    skittish_clicks: u32,
+    /// Asking for a frame in every frame, as an animation does, once the spin button is clicked.
+    spinning: bool,
     /// Drawn in another colour, and then so busy that the system waits for the frame.
     heavy: bool,
     text: String,
@@ -76,6 +82,9 @@ impl Probe {
     fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             clicks: 0,
+            pointer_came: false,
+            skittish_clicks: 0,
+            spinning: false,
             heavy: false,
             text: String::new(),
             keys: Vec::new(),
@@ -110,6 +119,24 @@ impl Probe {
             .located("field")
     }
 
+    /// A button that goes elsewhere as soon as the pointer comes into the window, as the header's notice did when the
+    /// status line beside it got its words: in the frame after the one its place was read in.
+    fn skittish(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let away = if self.pointer_came { 400.0 } else { 0.0 };
+        div()
+            .id("skittish")
+            .ml(px(away))
+            .w(px(160.0))
+            .h(px(30.0))
+            .bg(rgb(0x00cc_6600))
+            .on_click(cx.listener(|probe, _, _, cx| {
+                probe.skittish_clicks += 1;
+                cx.notify();
+            }))
+            .child("catch me")
+            .located("skittish")
+    }
+
     fn list(&self) -> impl IntoElement + use<> {
         let line = |index: usize| {
             div()
@@ -127,9 +154,22 @@ impl Probe {
     }
 }
 
-impl Render for Probe {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let button = div()
+impl Probe {
+    /// Once clicked, the page asks for a frame in every frame it draws.
+    fn spin(cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .id("spin")
+            .h(px(20.0))
+            .on_click(cx.listener(|probe, _, _, cx| {
+                probe.spinning = true;
+                cx.notify();
+            }))
+            .child("spin")
+            .located("spin")
+    }
+
+    fn button(cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
             .id("button")
             .h(px(40.0))
             .bg(rgb(0x0000_9966))
@@ -138,9 +178,11 @@ impl Render for Probe {
                 cx.notify();
             }))
             .child("click here")
-            .located("button");
-        let ground = if self.heavy { HEAVY } else { 0x00ff_ffff };
-        let heavy = div()
+            .located("button")
+    }
+
+    fn heavy(cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
             .id("heavy")
             .h(px(20.0))
             .on_click(cx.listener(|probe, _, _, cx| {
@@ -155,25 +197,45 @@ impl Render for Probe {
                 .detach();
             }))
             .child("be heavy")
-            .located("heavy");
+            .located("heavy")
+    }
+}
+
+impl Render for Probe {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.spinning {
+            window.request_animation_frame();
+        }
+        let ground = if self.heavy { HEAVY } else { 0x00ff_ffff };
         div()
+            .id("probe")
             .size_full()
             .flex()
             .flex_col()
             .gap_4()
             .p_4()
             .bg(rgb(ground))
-            .child(button)
+            .on_mouse_move(cx.listener(|probe, _, _, cx| {
+                if !probe.pointer_came {
+                    probe.pointer_came = true;
+                    cx.notify();
+                }
+            }))
+            .child(Self::button(cx))
             .child(self.field(cx))
             .child(self.list())
-            .child(heavy)
+            .child(Self::heavy(cx))
+            .child(self.skittish(cx))
+            .child(Self::spin(cx))
     }
 }
 
 impl Inspect for Probe {
-    fn inspect(&self, window: &Window, _: &App) -> Value {
+    fn inspect(&self, window: &Window, cx: &App) -> Value {
         json!({
             "clicks": self.clicks,
+            "skittish_clicks": self.skittish_clicks,
+            "dark": theme::active(cx).dark,
             "heavy": self.heavy,
             "text": self.text,
             "keys": self.keys,

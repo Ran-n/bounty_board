@@ -1,21 +1,25 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.044244
-+ Revised: 	2026/12/20 13:58:34.284477
++ Revised: 	2026/12/22 14:28:51.858817
 */
 
 //! What the header says and offers. Its words are `model/check`'s; here, that the window shows them, in their colour,
 //! and what its notice does.
 
 use super::{
-    made_up::{checked, version_out, went_well},
-    read, remembering, told, window,
+    made_up::{World, checked, version_out, went_well},
+    read, remembering, setup, told, window,
 };
 use crate::{Progress, Tray, Workspace, workspace::draw::tone_color};
 use bounty_board_check::{Activity, Reading, Tone};
 use bounty_board_core::store::{RunOutcome, StoreError};
-use bounty_board_ui_shared::{Role, tab::TabId, theme};
-use gpui::{Entity, Hsla, TestAppContext, VisualTestContext};
+use bounty_board_settings::Border;
+use bounty_board_ui_shared::{Role, begin_frame, driver::place_of, tab::TabId, theme};
+use gpui::{
+    AppContext, Bounds, Context, Entity, Hsla, IntoElement, Pixels, Render, TestAppContext,
+    VisualTestContext, Window,
+};
 
 fn says(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (String, Tone) {
     workspace.read_with(cx, |workspace, _| workspace.status())
@@ -153,4 +157,57 @@ fn test_header_has_no_hide_button_without_callback(cx: &mut TestAppContext) {
         let button = workspace.update(cx, |workspace, cx| workspace.hide_button(cx).is_some());
         assert_eq!(button, shown, "{tray:?}");
     }
+}
+
+/// The workspace in a root that notes where each named element is drawn, as the app's window does.
+struct Framed(Entity<Workspace>);
+
+impl Render for Framed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        begin_frame(window, cx);
+        self.0.clone()
+    }
+}
+
+fn framed<'a>(
+    world: &World,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workspace>, &'a mut VisualTestContext) {
+    bounty_board_i18n::choose("en");
+    let setup = setup(world, Tray::None);
+    let placement = world.settings.now().view.window.clone();
+    let (root, cx) = cx.add_window_view(|window, cx| {
+        Framed(cx.new(|cx| Workspace::new(setup, placement, window, cx)))
+    });
+    let workspace = root.read_with(cx, |root, _| root.0.clone());
+    workspace.update(cx, |workspace, _| {
+        workspace.asks.is_minimized = |_| false;
+        workspace.asks.border = |_| Border::default();
+    });
+    read(&workspace, cx);
+    (workspace, cx)
+}
+
+fn notice_place(cx: &mut VisualTestContext) -> Bounds<Pixels> {
+    cx.update(|window, _| window.refresh()); // no frame comes by itself here
+    cx.run_until_parked();
+    cx.update(|_, cx| place_of("update-notice", cx))
+        .expect("the notice is drawn")
+}
+
+/// The notice stays where it is while the status line beside it changes its words (they come a moment after the
+/// window opens, and with every check), so a click aimed at it lands on it.
+#[gpui::test]
+fn regression_the_notice_stays_put_when_the_status_line_changes(cx: &mut TestAppContext) {
+    let world = remembering(|_| ());
+    *world.doors.offer.borrow_mut() = Some(version_out(Progress::Waiting));
+    let (workspace, cx) = framed(&world, cx);
+    let before = notice_place(cx);
+    world
+        .data
+        .with(|model| model.activity.reading = Reading::Products);
+    world.data.tell();
+    read(&workspace, cx);
+    assert_eq!(says(&workspace, cx).0, "Reading the product list…");
+    assert_eq!(notice_place(cx), before);
 }

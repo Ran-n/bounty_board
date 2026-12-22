@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:33.642822
-+ Revised: 	2026/12/21 00:28:46.347662
++ Revised: 	2026/12/22 14:28:50.944254
 */
 
 //! The tab: its sections under each other, from where the user is and what they follow, over what alerts and how it
@@ -9,7 +9,7 @@
 
 use crate::{
     Services, UpdateActions,
-    credits::{Closed, Credits},
+    licences::Licences,
     sections::{
         about,
         alerts::Alerts,
@@ -35,7 +35,7 @@ use bounty_board_ui_shared::{
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, Keystroke,
-    ParentElement, Render, ScrollHandle, Styled, Subscription, Window, div, px,
+    ParentElement, Render, ScrollHandle, Styled, Window, div, px,
 };
 
 /// The room under each section.
@@ -52,8 +52,8 @@ pub struct SettingsTab {
     pub(crate) appearance: Entity<Appearance>,
     pub(crate) system: Entity<System>,
     pub(crate) updates: Entity<Updates>,
-    /// The Credits page, while it is open instead of the sections.
-    pub(crate) credits: Option<(Entity<Credits>, Subscription)>,
+    /// About's "Read the licence" fold.
+    pub(crate) licences: Entity<Licences>,
     pub(crate) scroll: ScrollHandle,
 }
 
@@ -81,7 +81,7 @@ impl SettingsTab {
             appearance: cx.new(|_| Appearance::new(of())),
             system: cx.new(|_| System::new(of())),
             updates: cx.new(|cx| Updates::new(of(), updates, cx)),
-            credits: None,
+            licences: cx.new(|_| Licences::new(of())),
             scroll: ScrollHandle::new(),
             services,
         }
@@ -89,7 +89,6 @@ impl SettingsTab {
 
     /// The Updates section comes to the top, as far as the page goes; on the next frame when the tab isn't shown yet.
     pub fn reveal_updates(&mut self, cx: &mut Context<Self>) {
-        self.credits = None;
         let updates = usize::from(self.warning().is_some()) + Self::UPDATES;
         self.scroll.scroll_to_top_of_item(updates);
         cx.notify();
@@ -97,19 +96,6 @@ impl SettingsTab {
 
     /// Where Updates is among the sections.
     const UPDATES: usize = 8;
-
-    pub(crate) fn open_credits(&mut self, cx: &mut Context<Self>) {
-        let services = self.services.clone();
-        let credits = cx.new(|_| Credits::new(services));
-        let closed = cx.subscribe(&credits, |tab, _, _: &Closed, cx| tab.close_credits(cx));
-        self.credits = Some((credits, closed));
-        cx.notify();
-    }
-
-    pub(crate) fn close_credits(&mut self, cx: &mut Context<Self>) {
-        self.credits = None;
-        cx.notify();
-    }
 
     /// Every field holds what is saved again, and what is kept outside the settings is read again.
     fn show_saved(&mut self, cx: &mut Context<Self>) {
@@ -146,7 +132,7 @@ impl SettingsTab {
             self.appearance.clone().into_any_element(),
             self.system.clone().into_any_element(),
             self.updates.clone().into_any_element(),
-            about::drawn(self.version(cx), &self.services, cx).into_any_element(),
+            about::drawn(self.version(cx), (&self.services, &self.licences), cx).into_any_element(),
         ]
     }
 
@@ -170,7 +156,6 @@ impl SettingsTab {
 impl Tab for SettingsTab {
     /// It is opened: what the user was typing is saved first, then every field shows what is saved.
     fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.credits = None;
         finish_editing(cx);
         let tab = cx.weak_entity();
         cx.defer(move |cx| {
@@ -187,21 +172,14 @@ impl Tab for SettingsTab {
 
     fn save_into(&self, _: &mut ViewState) {}
 
-    fn on_key(&mut self, key: &Keystroke, cx: &mut Context<Self>) -> Taken {
-        if self.credits.is_some() && key.key == "escape" {
-            self.close_credits(cx);
-            return Taken::Yes;
-        }
+    fn on_key(&mut self, _: &Keystroke, _: &mut Context<Self>) -> Taken {
         Taken::No
     }
 }
 
 impl Render for SettingsTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        match &self.credits {
-            Some((credits, _)) => div().size_full().child(credits.clone()),
-            None => self.settings(cx),
-        }
+        self.settings(cx)
     }
 }
 
@@ -221,7 +199,7 @@ impl Inspect for SettingsTab {
             "language": self.appearance.read(cx).language(),
             "system": self.system.read(cx).told(),
             "updates": self.updates.read(cx).told(cx),
-            "credits": self.credits.as_ref().map(|(credits, _)| credits.read(cx).told()),
+            "licences": self.licences.read(cx).told(),
         })
     }
 }

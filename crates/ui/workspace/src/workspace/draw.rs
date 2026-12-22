@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.012991
-+ Revised: 	2026/12/21 10:44:38.333854
++ Revised: 	2026/12/22 14:28:51.782912
 */
 
 //! The frame drawn: the rail at the side, the header, and the open tab under it; or the licence screen alone.
@@ -65,9 +65,11 @@ impl Workspace {
             .gap(px(10.0))
             .child(title.located("title"))
             .child(div().flex_1())
-            .children(self.notice(cx))
             .children(at_work)
             .child(self.status_line(cx))
+            // Beside Check now, whose width never changes: the status line's words come a moment after the window
+            // opens and change with every check, and a notice to their left moved away from under the pointer.
+            .children(self.notice(cx))
             .child(check)
             .children(self.hide_button(cx))
     }

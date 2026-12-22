@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.181329
-+ Revised: 	2026/12/21 02:55:58.714450
++ Revised: 	2026/12/22 14:58:33.675434
 */
 
 //! The pins (the Python app's `map_dots.venue_pin`): a round dot on the venue, filled with how soon its events are and
@@ -124,6 +124,9 @@ impl MapTab {
             .top(px((y - shape.height / 2.0) as f32))
             .w(px(shape.width as f32))
             .h(px(shape.height as f32))
+            // What lies under a pin (home's, a pin drawn before it) isn't under the pointer: its tooltip came up
+            // instead of the pin's now and then where Porto's dot covers home's.
+            .block_mouse_except_scroll()
             .tooltip(tip(pin.tooltip().join("\n")))
             .child(dot)
             .children(label)

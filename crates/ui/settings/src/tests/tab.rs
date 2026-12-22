@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:20.658607
-+ Revised: 	2026/12/20 15:59:20.658607
++ Revised: 	2026/12/22 14:28:51.269883
 */
 
 //! The tab as a whole: opening it again, what it asks of the window, the Credits page.
@@ -13,7 +13,6 @@ use super::{
 use bounty_board_settings::{LoadProblem, ViewState};
 use bounty_board_ui_shared::tab::{Request, Tab, Taken};
 use gpui::{Keystroke, TestAppContext};
-use serde_json::Value;
 
 const VIGO: &str = "Vigo, Spain";
 
@@ -85,27 +84,13 @@ fn press(shown: &mut Shown, key: &str) -> Taken {
     shown.tab.update(shown.cx, |tab, cx| tab.on_key(&key, cx))
 }
 
+/// No page of its own to leave: the tab takes no key, Escape included, and the licence fold is About's.
 #[gpui::test]
-fn unit_escape_leaves_the_credits_and_nothing_else(cx: &mut TestAppContext) {
+fn unit_the_tab_takes_no_key(cx: &mut TestAppContext) {
     let mut shown = show(World::new().at_home(), cx);
     assert_eq!(press(&mut shown, "escape"), Taken::No);
-    shown.tab.update(shown.cx, |tab, cx| tab.open_credits(cx));
-    assert!(shown.told()["credits"].is_object());
     assert_eq!(press(&mut shown, "a"), Taken::No);
-    assert_eq!(press(&mut shown, "escape"), Taken::Yes);
     let told = shown.told();
-    assert_eq!(told["credits"], Value::Null);
+    assert_eq!(told["licences"]["shown"], false);
     assert_eq!(told["home"]["place"], VIGO);
-}
-
-/// Opened again, or at its updates, the tab shows its sections.
-#[gpui::test]
-fn unit_the_credits_close_when_the_tab_is_opened_again(cx: &mut TestAppContext) {
-    let mut shown = show(World::new(), cx);
-    shown.tab.update(shown.cx, |tab, cx| tab.open_credits(cx));
-    shown.again();
-    assert_eq!(shown.told()["credits"], Value::Null);
-    shown.tab.update(shown.cx, |tab, cx| tab.open_credits(cx));
-    shown.tab.update(shown.cx, |tab, cx| tab.reveal_updates(cx));
-    assert_eq!(shown.told()["credits"], Value::Null);
 }

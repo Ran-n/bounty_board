@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.063290
-+ Revised: 	2026/12/21 12:37:02.282201
++ Revised: 	2026/12/22 14:28:51.392260
 */
 
 //! What the last frame showed: where each named element was drawn, and what the page said of itself then. Both are of
@@ -158,9 +158,9 @@ pub(crate) fn selected(name: &SharedString, cx: &mut App) {
     }
 }
 
-/// Where `name` was drawn in the last frame, for this crate's tests in gpui's own test application.
-#[cfg(test)]
-pub(crate) fn place_of(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
+/// Where `name` was drawn in the last frame, for tests in gpui's own test application (whose window's root view calls
+/// [`begin_frame`](crate::begin_frame)).
+pub fn place_of(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
     let drawn = cx.try_global::<Registry>()?.elements.get(name)?;
     Some(drawn.whole)
 }

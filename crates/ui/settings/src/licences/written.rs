@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:17.455379
-+ Revised: 	2026/12/20 15:58:17.455379
++ Revised: 	2026/12/22 14:28:50.808313
 */
 
 //! The libraries and their licences, as `scripts/rust_credits.py` wrote them down.
@@ -65,12 +65,12 @@ impl Works {
     }
 }
 
-/// Read the first time the page is opened. The file is part of the program and a test reads it, so it can't be wrong in
-/// a build that passed them; if it were, the page would be empty and the log would say why.
+/// Read the first time the Settings tab is made. The file is part of the program and a test reads it, so it can't be
+/// wrong in a build that passed them; if it were, the fold would list no library and the log would say why.
 pub(crate) fn works() -> &'static Works {
     static WORKS: LazyLock<Works> = LazyLock::new(|| {
         serde_json::from_str(FILE).unwrap_or_else(|error| {
-            tracing::error!(target: "bounty_board::window", "the credits can't be read: {error}");
+            tracing::error!(target: "bounty_board::window", "the third-party licences can't be read: {error}");
             Works::default()
         })
     });

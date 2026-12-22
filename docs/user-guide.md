@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/22 12:13:51.109929
++ Revised: 	2026/12/22 14:28:52.108692
 -->
 
 # User guide
@@ -78,7 +78,7 @@ Bounty Board needs a licence key, which looks like `BRN-XXXX-XXXX-XXXX-XXXX`. Th
 | Licence | Whether the licence is active (or a test licence), whether it's permanent or until when, and until when it works without internet. |
 | System | Keep running in the tray when the window closes; start with Windows; which browser opens links (the Windows default unless you pick one; notification clicks always use the default); open the data folder; **Detailed log (for troubleshooting)** adds more detail to the log at once and stays on until you turn it off (greyed out when the `LOG_LEVEL` environment variable sets the level); **Open logs folder**; **Save diagnostics…** (see [Reporting a problem](#reporting-a-problem)). |
 | Updates | The version you run; **Check for new versions** (on by default: at every start and once a day, on GitHub and GitLab); **Check now** (works with the switch off); what the last check found (up to date, a new version out, or why it couldn't check); **Release notes** of a newer version; **Skip this version** hides it until a newer one comes out (**Don't skip** brings it back). In the installed app and the portable one, **Install** and **Restart to update** (see [Updating](#updating)). |
-| About | What Bounty Board is, its version and build, who makes it, its licence, and links to the **Source code**, **Releases**, **Changes** and **Report a problem**. **Credits** opens a page of the work of others the app is built with (icons, flags, places, maps and libraries), each with its licence to read in place. |
+| About | What Bounty Board is, its version and build, who makes it and its licence, then links to the **Source code**, **Releases**, **Changes** and **Report a problem**. **Read the licence** opens the licence in place; at its bottom, under **Third-party licences**, are the work of others the app is built with (icons, flags, places, maps and libraries), each with its licence to read in place. |
 
 ### Email (Gmail)
 

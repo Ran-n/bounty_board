@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.247808
-+ Revised: 	2026/12/15 10:34:29.383577
++ Revised: 	2026/12/22 14:44:45.791721
 */
 
 //! Every catalog complete and consistent with English, and every text fillable.
 
 use super::{all_languages, bundled_in, capture, others};
 use crate::{Translator, fill};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
 /// Placeholder names; `x_lower` counts as `x` (a language may keep the original case).
 fn placeholders(text: &str) -> BTreeSet<String> {
@@ -157,5 +157,74 @@ fn unit_braces_fill_as_python_str_format_does() {
     assert_eq!(
         fill("{b}", &[("a", &1)]),
         Err(Unfilled::Missing("b".to_owned()))
+    );
+}
+
+/// The keys the Rust code asks for by name (`t("…")`, `t_with("…", …)`) in every crate's sources, its tests left out.
+fn keys_asked_for(folder: &Path, found: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(folder).expect("a folder of the workspace") {
+        let path = entry.expect("an entry").path();
+        let name = path.file_name().unwrap_or_default();
+        if name == "tests" || name == "tests.rs" || name == "target" {
+            continue; // tests ask for keys that aren't there on purpose
+        }
+        if path.is_dir() {
+            keys_asked_for(&path, found);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let code = std::fs::read_to_string(&path).expect("a source file");
+            found.extend(asked_in(&code));
+        }
+    }
+}
+
+/// The text keys `code` names right after `t(` or `t_with(`.
+fn asked_in(code: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for call in ["t(", "t_with("] {
+        for (at, _) in code.match_indices(call) {
+            let before = code[..at].chars().next_back();
+            if before.is_some_and(|sign| sign.is_alphanumeric() || sign == '_') {
+                continue; // `split(`, `print(`: another function
+            }
+            let rest = code[at + call.len()..].trim_start();
+            let Some(quoted) = rest.strip_prefix('"') else {
+                continue; // a key made at run time
+            };
+            let key = quoted.split('"').next().unwrap_or_default();
+            if !key.is_empty()
+                && key
+                    .chars()
+                    .all(|sign| sign.is_ascii_lowercase() || "._0123456789".contains(sign))
+            {
+                keys.push(key.to_owned());
+            }
+        }
+    }
+    keys
+}
+
+/// A key the code asks for that no catalog has shows as itself and logs an error: the map's ⓘ asked for the Credits
+/// page's title after that page went (2026-12-22).
+#[test]
+fn regression_every_key_the_code_asks_for_by_name_is_in_the_catalogs() {
+    let english = Translator::bundled();
+    let english = english.keys("en");
+    let mut asked = BTreeSet::new();
+    keys_asked_for(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        &mut asked,
+    );
+    assert!(asked.len() > 100, "the sources were read: {}", asked.len());
+    let missing: Vec<&String> = asked
+        .iter()
+        .filter(|key| {
+            ["", ".one", ".other"]
+                .iter()
+                .all(|end| !english.contains_key(format!("{key}{end}").as_str()))
+        })
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "asked for but in no catalog: {missing:?}"
     );
 }

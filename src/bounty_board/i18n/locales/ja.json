@@ -519,6 +519,7 @@
     "located": {"one": "地図上の今後の大会 {count}件", "other": "地図上の今後の大会 {count}件"},
     "missing": {"one": "{count}件はまだ位置未確定 (バックグラウンドで検索中)", "other": "{count}件はまだ位置未確定 (バックグラウンドで検索中)"},
     "store_summary": "{stores}で{events}",
+    "credits": "クレジット",
     "osm_contributors": "OpenStreetMap 協力者",
     "zoom_in": "拡大",
     "zoom_out": "縮小",
@@ -729,10 +730,9 @@
       "report": "問題を報告",
       "independent": "独立したプロジェクトです。バンダイが制作または承認したものではありません。"
     },
-    "credits": {
-      "title": "クレジット",
-      "back": "設定に戻る",
-      "intro": "Bounty Boardは、次の方々の成果を利用して作られています。クリックするとライセンスを読めます。",
+    "licences": {
+      "read": "ライセンスを読む",
+      "third_party": "サードパーティのライセンス",
       "icons": "Material Icons（Google） · Apache License 2.0",
       "flags": "国旗: flagcdn.com（パブリックドメイン）",
       "places": "場所: © OpenStreetMap contributors, Open Database License",

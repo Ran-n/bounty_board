@@ -156,6 +156,11 @@ fn rendered_map_home_pin() {
     );
     app.hover("pin-event-1-dot");
     let state = app.wait_for("the hint", |state| !state.hints().is_empty());
-    assert!(state.hints()[0].starts_with("Porto"), "{:?}", state.hints());
+    // Home's pin under the dot is not under the pointer: its hint never comes, before or after Porto's.
+    assert!(
+        state.hints().iter().all(|hint| hint.starts_with("Porto")),
+        "{:?}",
+        state.hints()
+    );
     app.close();
 }

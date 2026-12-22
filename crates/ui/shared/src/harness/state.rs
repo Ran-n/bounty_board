@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.397634
-+ Revised: 	2026/12/21 12:37:02.313638
++ Revised: 	2026/12/22 14:28:51.579787
 */
 
 //! What the window answered about itself.
@@ -25,6 +25,12 @@ pub struct Place {
 impl Place {
     pub fn centre(self) -> (f64, f64) {
         (self.left + self.width / 2.0, self.top + self.height / 2.0)
+    }
+
+    /// Whether `point` is inside, its edges included.
+    pub fn contains(self, (x, y): (f64, f64)) -> bool {
+        let across = self.left <= x && x <= self.left + self.width;
+        across && self.top <= y && y <= self.top + self.height
     }
 
     pub fn is_empty(self) -> bool {

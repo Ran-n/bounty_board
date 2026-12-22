@@ -519,6 +519,7 @@
     "located": {"one": "{count} upcoming tournament on the map", "other": "{count} upcoming tournaments on the map"},
     "missing": {"one": "{count} not located yet (looked up in the background)", "other": "{count} not located yet (looked up in the background)"},
     "store_summary": "{events} at {stores}",
+    "credits": "Credits",
     "osm_contributors": "OpenStreetMap contributors",
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
@@ -729,10 +730,9 @@
       "report": "Report a problem",
       "independent": "An independent project, not made or endorsed by Bandai."
     },
-    "credits": {
-      "title": "Credits",
-      "back": "Back to Settings",
-      "intro": "Bounty Board is built with the work of these people. Click one to read its licence.",
+    "licences": {
+      "read": "Read the licence",
+      "third_party": "Third-party licences",
       "icons": "Material Icons, by Google · Apache License 2.0",
       "flags": "Country flags: flagcdn.com, public domain",
       "places": "Places: © OpenStreetMap contributors, Open Database License",

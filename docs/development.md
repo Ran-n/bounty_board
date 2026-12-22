@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/22 13:23:30.190855
++ Revised: 	2026/12/22 14:28:51.985143
 -->
 
 # Development
@@ -57,8 +57,8 @@ uv run python scripts/rust_port_map_check.py  # docs/rust-port-map.md still plac
 uv run python scripts/rust_port.py checklist  # refresh the user guide's checklist in docs/parity.md (ticks kept)
 $env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; cargo test -p bounty-board --test desktop -- --ignored screenshots::   # retake docs/screenshots from the demo at 100 %
                                             # (all but the Map's); look at every picture before keeping it
-uv run python scripts/rust_credits.py       # after a change of dependencies: the Credits page's list (needs cargo-about);
-                                            # then rewrite and look at the settings_credits_* baselines
+uv run python scripts/rust_credits.py       # after a change of dependencies: the third-party licences in About's licence
+                                            # fold (needs cargo-about); then rewrite and look at settings_about_licence_*
 ```
 
 - **Crates** live in `crates/<app|model|platform|ui|tools>/<name>`, named `bounty-board`, `bounty-board-<name>`

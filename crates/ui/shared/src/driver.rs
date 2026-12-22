@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:18.844589
-+ Revised: 	2026/12/20 12:26:05.274466
++ Revised: 	2026/12/22 14:28:51.329831
 */
 
 //! The window's half of the UI tests (`harness` is the tests' half). A driven window is cloaked ([`cloak`]), answers
@@ -25,6 +25,7 @@ mod show;
 pub use cloak::{SHOW_WINDOW_ENV, hide_if_asked};
 pub use commands::{Appearance, attach};
 pub use host::{PAGE_ENV, serve};
+pub use registry::place_of;
 pub use show::{Show, on_show};
 
 use gpui::{App, Window};

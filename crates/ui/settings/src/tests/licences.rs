@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:45.633552
-+ Revised: 	2026/12/20 15:58:45.633552
++ Revised: 	2026/12/22 14:28:51.082159
 */
 
-//! The Credits page names everything that goes into the app.
+//! About's licence fold: the app's own licence, then everything that goes into the app, each with its licence.
 
 use super::{made_up::World, shown::show};
-use crate::credits::{Credits, Row, works};
+use crate::licences::{Licences, Row, works};
 use gpui::{AppContext, TestAppContext};
 use std::{collections::BTreeSet, process::Command};
 
@@ -67,20 +67,42 @@ fn unit_the_credits_name_no_folder() {
 }
 
 #[gpui::test]
-fn unit_a_licence_opens_and_closes_in_place(cx: &mut TestAppContext) {
+fn unit_the_fold_and_each_licence_in_it_open_and_close_in_place(cx: &mut TestAppContext) {
     let shown = show(World::new(), cx);
     let services = shown.world.services();
     shown.cx.update(|_, cx| {
-        let credits = cx.new(|_| Credits::new(services));
-        credits.update(cx, |credits, cx| {
-            credits.toggle(Row::Font, cx);
-            credits.toggle(Row::Library(3), cx);
+        let licences = cx.new(|_| Licences::new(services));
+        licences.update(cx, |licences, cx| {
+            assert_eq!(licences.told()["shown"], false, "closed, it is one line");
+            licences.fold(cx);
+            assert_eq!(licences.told()["shown"], true);
+            licences.toggle(Row::Font, cx);
+            licences.toggle(Row::Library(3), cx);
             assert_eq!(
-                credits.told()["open"],
+                licences.told()["open"],
                 serde_json::json!(["Font", "Library(3)"])
             );
-            credits.toggle(Row::Font, cx);
-            assert_eq!(credits.told()["open"], serde_json::json!(["Library(3)"]));
+            licences.toggle(Row::Font, cx);
+            assert_eq!(licences.told()["open"], serde_json::json!(["Library(3)"]));
+            licences.fold(cx);
+            assert_eq!(licences.told()["shown"], false);
         });
     });
+}
+
+/// The app's own licence is read whole, a row for each paragraph, from its first line to its last.
+#[gpui::test]
+fn unit_the_fold_holds_the_whole_licence_file(cx: &mut TestAppContext) {
+    let file = include_str!("../../../../../LICENSE");
+    let paragraphs = file
+        .split("\n\n")
+        .filter(|part| !part.trim().is_empty())
+        .count();
+    let shown = show(World::new(), cx);
+    let services = shown.world.services();
+    shown.cx.update(|_, cx| {
+        let licences = cx.new(|_| Licences::new(services));
+        assert_eq!(licences.read(cx).told()["paragraphs"], paragraphs);
+    });
+    assert!(file.starts_with("PayBack License (PBL)"));
 }

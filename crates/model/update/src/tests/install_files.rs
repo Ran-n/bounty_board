@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.868552
-+ Revised: 	2026/12/15 20:49:49.868552
++ Revised: 	2026/12/22 14:28:50.614497
 */
 
 //! `UpdateInstall` and the updates folder: a prepared version found again at the next start, the 0.x helper's
@@ -161,6 +161,8 @@ fn test_an_updates_folder_that_cant_be_listed_is_logged() {
     let w = installs();
     fs::create_dir_all(&w.updates).unwrap();
     let denied = super::install_world::refusals::Unlisted::deny(&w.updates);
+    // Said first, so a failure tells a folder Windows still lets this run list from warnings that went unheard.
+    assert!(fs::read_dir(&w.updates).is_err(), "the listing is refused");
     let (pending, logs) = logs_at(Level::WARN, || {
         w.install.clean_up_now();
         w.restarted().state()

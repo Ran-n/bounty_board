@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.519574
-+ Revised: 	2026/12/20 02:48:23.399163
++ Revised: 	2026/12/22 14:28:51.645122
 */
 
 //! Posted input reaches gpui's elements.
 
 use super::probe;
-use bounty_board_ui_shared::harness::{App, Key, Notches, State};
+use bounty_board_ui_shared::harness::{App, Appearance, Key, Notches, State};
 
 fn focused_field() -> App {
     let app = probe::open();
@@ -24,6 +24,21 @@ fn rendered_a_posted_click_reaches_the_element_under_it() {
     app.wait_for("one click", |state| state.page()["clicks"] == 1);
     app.click("button");
     app.wait_for("a second click", |state| state.page()["clicks"] == 2);
+    app.close();
+}
+
+/// A click aims where the element is once the pointer is there, not where it was in the frame its place was read in.
+#[test]
+fn regression_a_click_reaches_an_element_that_moved_in_the_frame_after_its_place_was_read() {
+    let app = probe::open();
+    let before = app.state().visible("skittish").expect("in sight");
+    app.click("skittish");
+    let state = app.wait_for("the click", |state| state.page()["skittish_clicks"] == 1);
+    let after = state.visible("skittish").expect("in sight");
+    assert!(
+        after.left > before.left + 300.0,
+        "it went away: {before:?} → {after:?}"
+    );
     app.close();
 }
 
@@ -75,5 +90,18 @@ fn rendered_a_posted_wheel_turn_scrolls_the_list_under_it_both_ways() {
     assert!(app.state().visible("line-0").is_none(), "it scrolled away");
     app.wheel("list", Notches::Up(100));
     app.wait_for("the first line", |state| scrolled(state) < scrolled(&down));
+    app.close();
+}
+
+/// A look is drawn by the time `look` returns, also while frames keep coming: one drawn before the look was handed
+/// over doesn't count.
+#[test]
+fn rendered_a_new_look_is_drawn_when_look_returns_while_frames_keep_coming() {
+    let app = probe::open();
+    app.click("spin");
+    for (appearance, dark) in [(Appearance::Light, false), (Appearance::Dark, true)].repeat(10) {
+        app.look("gruvbox", appearance, "en");
+        assert_eq!(app.state().page()["dark"], dark, "{appearance:?}");
+    }
     app.close();
 }

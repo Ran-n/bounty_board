@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:18.813332
-+ Revised: 	2026/12/20 16:16:03.537197
++ Revised: 	2026/12/22 14:28:50.674676
 */
 
-//! The Settings tab: every preference, edited in place, the updates and the About section, with the Credits page.
+//! The Settings tab: every preference, edited in place, the updates and the About section, whose licence fold
+//! holds the third-party licences too.
 //! [`UpdateActions`] is what the header's notice of a new version shares with the Updates section.
 
-mod credits;
 mod kept;
 mod layout;
+mod licences;
 mod sections;
 mod services;
 mod tab;
