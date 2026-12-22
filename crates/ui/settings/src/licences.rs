@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:16.603022
-+ Revised: 	2026/12/22 14:28:50.730168
++ Revised: 	2026/12/22 17:37:47.481279
 */
 
 //! About's "Read the licence" fold: the app's own licence, then, under a small "Third-party licences" heading, whose
@@ -35,12 +35,23 @@ const OWN: &str = include_str!("../../../../LICENSE");
 /// How high the open fold's box is: room to read, and About's first lines still in sight above it.
 const BOX: f32 = 420.0;
 
+/// `text`'s paragraphs, trimmed, whatever its line ends: a checkout that left `LICENSE` with CRLF splits as one
+/// with LF does, so the fold looks the same on every machine.
+pub(crate) fn paragraphs(text: &str) -> Vec<String> {
+    text.replace("\r\n", "\n")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The fold, and which of its licences are open.
 pub(crate) struct Licences {
     services: Services,
     works: &'static Works,
     /// The app's licence, a row for each of its paragraphs.
-    own: Vec<&'static str>,
+    own: Vec<String>,
     shown: bool,
     /// The third-party rows whose licence is open.
     open: BTreeSet<Row>,
@@ -57,11 +68,7 @@ pub(crate) enum Row {
 impl Licences {
     pub fn new(services: Services) -> Self {
         let works = works();
-        let own: Vec<&'static str> = OWN
-            .split("\n\n")
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .collect();
+        let own = paragraphs(OWN);
         Self {
             services,
             list: CardList::state(own.len() + 1 + works.libraries.len()),
@@ -167,7 +174,7 @@ impl Licences {
                 .px_2()
                 .pb_2()
                 .text_size(px(SMALL))
-                .child(*paragraph);
+                .child(paragraph.clone());
             return text.into_any_element();
         }
         let Some(at) = (at - self.own.len()).checked_sub(1) else {

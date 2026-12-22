@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:45.633552
-+ Revised: 	2026/12/22 14:28:51.082159
++ Revised: 	2026/12/22 17:37:47.513251
 */
 
 //! About's licence fold: the app's own licence, then everything that goes into the app, each with its licence.
 
 use super::{made_up::World, shown::show};
-use crate::licences::{Licences, Row, works};
+use crate::licences::{Licences, Row, paragraphs, works};
 use gpui::{AppContext, TestAppContext};
 use std::{collections::BTreeSet, process::Command};
 
@@ -95,6 +95,7 @@ fn unit_the_fold_and_each_licence_in_it_open_and_close_in_place(cx: &mut TestApp
 fn unit_the_fold_holds_the_whole_licence_file(cx: &mut TestAppContext) {
     let file = include_str!("../../../../../LICENSE");
     let paragraphs = file
+        .replace("\r\n", "\n")
         .split("\n\n")
         .filter(|part| !part.trim().is_empty())
         .count();
@@ -105,4 +106,21 @@ fn unit_the_fold_holds_the_whole_licence_file(cx: &mut TestAppContext) {
         assert_eq!(licences.read(cx).told()["paragraphs"], paragraphs);
     });
     assert!(file.starts_with("PayBack License (PBL)"));
+}
+
+/// A licence checked out with CRLF line ends is cut into the same paragraphs as one with LF: no paragraph keeps a
+/// blank line of `\r` inside it.
+#[test]
+fn unit_a_licence_with_crlf_line_ends_has_the_paragraphs_of_one_with_lf() {
+    let lf = "PayBack License (PBL)\nVersion 2.0\n\nCopyright\n\n\nPREAMBLE\n";
+    let crlf = lf.replace('\n', "\r\n");
+    assert_eq!(paragraphs(&crlf), paragraphs(lf));
+    assert_eq!(
+        paragraphs(lf),
+        [
+            "PayBack License (PBL)\nVersion 2.0",
+            "Copyright",
+            "PREAMBLE"
+        ]
+    );
 }
