@@ -61,12 +61,15 @@ pub(super) fn prepared(updates: &std::path::Path, version: &str) {
 }
 
 /// Windows refusing what the tests need it to refuse: a file held open so it can't be deleted, and a folder
-/// that can't be listed.
+/// held open so it can't be listed. Both are sharing refusals, which no privilege lifts: an administrator's run
+/// (as on CI, where a deny ACL is read through anyway) is refused like any other.
 #[cfg(windows)]
 pub(super) mod refusals {
-    use std::{fs::File, os::windows::fs::OpenOptionsExt, path::Path, process::Command};
+    use std::{fs::File, os::windows::fs::OpenOptionsExt, path::Path};
 
     const FILE_SHARE_READ: u32 = 1;
+    /// Needed to open a folder at all; it lifts no access check unless the backup privilege is turned on.
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 
     /// `path` held open, readable by others but not deletable, until the handle is dropped.
     pub(in crate::tests) fn held(path: &Path) -> File {
@@ -77,33 +80,14 @@ pub(super) mod refusals {
             .unwrap()
     }
 
-    /// `folder`'s listing denied to this user until the guard is dropped.
-    pub(in crate::tests) struct Unlisted<'a>(&'a Path);
-
-    impl<'a> Unlisted<'a> {
-        pub(in crate::tests) fn deny(folder: &'a Path) -> Self {
-            icacls(folder, &["/deny", &format!("{}:(RD)", user())]);
-            Self(folder)
-        }
-    }
-
-    impl Drop for Unlisted<'_> {
-        fn drop(&mut self) {
-            icacls(self.0, &["/remove:d", &user()]);
-        }
-    }
-
-    fn user() -> String {
-        std::env::var("USERNAME").unwrap()
-    }
-
-    fn icacls(folder: &Path, arguments: &[&str]) {
-        let status = Command::new("icacls")
-            .arg(folder)
-            .args(arguments)
-            .output()
+    /// `folder` held open, sharing nothing, until the handle is dropped: it is still seen as a folder (that look
+    /// asks for no access), but a listing, which asks to read it, is refused.
+    pub(in crate::tests) fn unlisted(folder: &Path) -> File {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(folder)
             .unwrap()
-            .status;
-        assert!(status.success(), "icacls {arguments:?}");
     }
 }
