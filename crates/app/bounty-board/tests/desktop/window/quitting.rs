@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:30.068762
-+ Revised: 	2026/12/21 15:42:44.789345
++ Revised: 	2026/12/22 12:30:55.082871
 */
 
 //! Every way out: the window's cross, the tray's Quit, hiding to the tray and back, and what each saves first; a save or a
@@ -102,16 +102,19 @@ fn test_hide_saves_state_and_hides_the_window() {
     let app = App::drawn(with_tray(""));
     typed_in_the_search(&app, "vigo");
     app.resize(1300.0, 850.0);
+    // what is saved is the whole window, its frame included, as 0.x saved it
+    let [left, _, right, _] = crate::shell::place(app.window());
+    let whole = f64::from(right - left);
     assert_ne!(
         saved(app.home())["view"]["window"]["width"],
-        1300.0,
+        whole,
         "not saved yet"
     );
     app.click("hide-to-tray");
     app.wait_until(Seen::Hidden);
     app.wait_for("the search and the size saved", |_| {
         let view = &saved(app.home())["view"];
-        view["regionals"]["query"] == "vigo" && view["window"]["width"] == 1300.0
+        view["regionals"]["query"] == "vigo" && view["window"]["width"] == whole
     });
     let mut app = app;
     app.tray().choose(TrayEntry::Quit);

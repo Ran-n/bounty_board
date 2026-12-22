@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.070994
-+ Revised: 	2026/12/21 12:30:09.202692
++ Revised: 	2026/12/22 12:14:02.836945
 */
 
 //! What the window remembers, and putting it away: hidden to the tray, or closed.
 
 use super::{TARGET, Tray, Workspace};
+use crate::placing::whole_of;
 use crate::visibility::Put;
 use bounty_board_core::panics::panic_text;
 use bounty_board_settings::{Fills, Frame, Settings};
@@ -25,7 +26,7 @@ pub(crate) enum MayClose {
 impl Workspace {
     /// Follow the window itself: its place, the system's look, its keys, and the cross that closes it.
     pub(super) fn watch_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.opened_at = Some(frame_of(window).0);
+        self.opened_at = Some(self.frame_of(window));
         let placed = cx.observe_window_bounds(window, |workspace, window, _| {
             workspace.track(window);
         });
@@ -53,18 +54,30 @@ impl Workspace {
         });
     }
 
-    /// Remember where the window is now. Until it was moved or resized its position stays the system's to choose; and
-    /// while it is minimized it has no place of its own, so what it goes back to stays as it was.
+    /// Remember where the window is now. Until it was moved or resized, what was remembered stays: the system's choice
+    /// of a position, or the place gpui couldn't open it at (`placing`); and while it is minimized it has no place of
+    /// its own, so what it goes back to stays as it was.
     fn track(&mut self, window: &Window) {
-        if (self.is_minimized)(window) {
+        if (self.asks.is_minimized)(window) {
             return;
         }
-        let (frame, fills) = frame_of(window);
-        let untouched = self.opened_at == Some(frame) && fills == Fills::Nothing;
-        if untouched && self.placement.position().is_none() {
+        let (frame, fills) = self.frame_of(window);
+        if self.opened_at == Some((frame, fills)) {
             return;
         }
+        self.opened_at = None; // moved once, every place it takes is its own
         self.placement.track(&frame, fills);
+    }
+
+    /// The whole window's normal place, its frame included, also while it fills the screen.
+    fn frame_of(&self, window: &Window) -> (Frame, Fills) {
+        let (bounds, fills) = match window.window_bounds() {
+            WindowBounds::Windowed(bounds) | WindowBounds::Fullscreen(bounds) => {
+                (bounds, Fills::Nothing)
+            }
+            WindowBounds::Maximized(bounds) => (bounds, Fills::Screen),
+        };
+        (whole_of(bounds, &(self.asks.border)(window)), fills)
     }
 
     /// The window's cross was clicked.
@@ -86,7 +99,7 @@ impl Workspace {
             return;
         }
         self.persist(cx);
-        (self.put)(window, Put::Away);
+        (self.asks.put)(window, Put::Away);
         tracing::info!(target: TARGET, "window hidden to the tray");
     }
 
@@ -97,7 +110,7 @@ impl Workspace {
             tracing::debug!(target: TARGET, "show skipped: the window is quitting");
             return;
         }
-        (self.put)(window, Put::Back);
+        (self.asks.put)(window, Put::Back);
         if self.runner.takes_focus() {
             window.activate_window();
         }
@@ -111,7 +124,7 @@ impl Workspace {
         if self.never_shown {
             self.bring_back(window);
         } else {
-            (self.put)(window, Put::Back);
+            (self.asks.put)(window, Put::Back);
         }
     }
 
@@ -166,21 +179,4 @@ impl Workspace {
             }
         }
     }
-}
-
-/// The window's normal place, also while it fills the screen.
-fn frame_of(window: &Window) -> (Frame, Fills) {
-    let (bounds, fills) = match window.window_bounds() {
-        WindowBounds::Windowed(bounds) | WindowBounds::Fullscreen(bounds) => {
-            (bounds, Fills::Nothing)
-        }
-        WindowBounds::Maximized(bounds) => (bounds, Fills::Screen),
-    };
-    let frame = Frame {
-        left: f32::from(bounds.origin.x).into(),
-        top: f32::from(bounds.origin.y).into(),
-        width: f32::from(bounds.size.width).into(),
-        height: f32::from(bounds.size.height).into(),
-    };
-    (frame, fills)
 }

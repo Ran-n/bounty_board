@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.676212
-+ Revised: 	2026/12/16 03:56:14.565523
++ Revised: 	2026/12/22 12:14:02.552857
 */
 
 //! The tests of the web windows. The real windows (WebView2, against the local fake site) are in `real_windows`;
@@ -14,6 +14,8 @@ mod fakes;
 mod live;
 mod os_refusals;
 mod process;
+#[cfg(windows)]
+mod proxied;
 mod reader_main;
 mod real_engine;
 mod real_windows;

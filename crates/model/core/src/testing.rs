@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:01.519049
-+ Revised: 	2026/12/20 13:05:18.114693
++ Revised: 	2026/12/22 12:14:01.347177
 */
 
 //! In-memory fakes of this crate's ports and the shared test values (`tests/fakes.py`'s part for the base), for
@@ -9,7 +9,7 @@
 
 use crate::clock::Clock;
 use crate::events::{EventPage, Regional};
-use crate::pictures::{PictureError, PictureFiles, PictureReader};
+use crate::pictures::{Clearing, PictureError, PictureFiles, PictureReader, Removed};
 use crate::store::{DataCounts, RunLog, RunOutcome, RunRecord, StatsStore, StoreError};
 use jiff::{Span, Timestamp};
 use std::{
@@ -90,12 +90,15 @@ impl Clock for FakeClock {
     }
 }
 
-/// Saved pictures kept as a set of URLs; downloads are recorded, and those in `failing` fail.
+/// Saved pictures kept as a set of URLs; downloads are recorded, and those in `failing` fail. A clear-out deletes
+/// the saved ones not kept, but those in `stuck`, which it counts as failed; each clear-out's kept list is recorded.
 #[derive(Debug, Default)]
 pub struct FakePictureFiles {
     pub saved: Mutex<BTreeSet<String>>,
     pub failing: Mutex<BTreeSet<String>>,
     pub downloads: Mutex<Vec<String>>,
+    pub stuck: Mutex<BTreeSet<String>>,
+    pub clearings: Mutex<Vec<Vec<String>>>,
 }
 
 impl FakePictureFiles {
@@ -132,6 +135,23 @@ impl PictureFiles for FakePictureFiles {
         let name = url.rsplit('/').next().unwrap_or(url);
         self.has(url)
             .then(|| PathBuf::from("C:/pictures").join(name))
+    }
+
+    fn remove_others(&self, clearing: &Clearing<'_>) -> Removed {
+        locked(&self.clearings).push(clearing.kept.to_vec());
+        let stuck = locked(&self.stuck).clone();
+        let mut saved = locked(&self.saved);
+        let gone: Vec<String> = saved
+            .iter()
+            .filter(|url| !clearing.kept.contains(url))
+            .cloned()
+            .collect();
+        let failed = gone.iter().filter(|url| stuck.contains(*url)).count();
+        saved.retain(|url| clearing.kept.contains(url) || stuck.contains(url));
+        Removed {
+            removed: gone.len() - failed,
+            failed,
+        }
     }
 }
 

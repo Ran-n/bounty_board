@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.137258
-+ Revised: 	2026/12/21 12:30:09.277794
++ Revised: 	2026/12/22 12:14:03.073397
 */
 
 //! The licence lock: the tabs while the app is licensed, the licence screen otherwise.
@@ -97,7 +97,7 @@ pub(super) mod put {
 fn test_a_licence_revoked_while_running_brings_the_screen_back(cx: &mut TestAppContext) {
     let world = remembering(|_| ());
     let (workspace, cx) = window(&world, Tray::Shown, cx);
-    workspace.update(cx, |workspace, _| workspace.put = put::record);
+    workspace.update(cx, |workspace, _| workspace.asks.put = put::record);
     cx.simulate_keystrokes("p o r t o");
     world.data.with(|model| model.licensed = false);
     world.data.look_at_licence(Licensed::No);
@@ -121,7 +121,7 @@ fn unit_a_licence_revoked_before_the_window_was_ever_shown_brings_it_back(cx: &m
     let world = remembering(|_| ());
     let (workspace, cx) = window(&world, Tray::Shown, cx);
     workspace.update(cx, |workspace, _| {
-        workspace.put = put::record;
+        workspace.asks.put = put::record;
         workspace.opened_out_of_sight();
     });
     world.data.with(|model| model.licensed = false);

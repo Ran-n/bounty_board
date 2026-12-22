@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.278092
-+ Revised: 	2026/12/21 14:16:46.290823
++ Revised: 	2026/12/22 12:14:01.043440
 */
 
 //! Use case: keep the official product list up to date, alert about new products and changed release dates or
@@ -33,6 +33,7 @@ use bounty_board_products::products::{is_announcement, release_alert_due};
 use bounty_board_products::{Product, ProductDetails, ProductSource, Products, TrackedProduct};
 use bounty_board_settings::SettingsRepository;
 use jiff::Timestamp;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 const TARGET: &str = "bounty_board::products";
@@ -90,6 +91,9 @@ pub struct ProductWatch<F> {
     problem: Mutex<Option<SourceError>>,
     /// The product pages read this session, by link, in the order they were read.
     details: Mutex<Vec<(String, ProductDetails)>>,
+    /// How many products the latest read of this run listed and stored: 0 before the first, and after one that
+    /// failed.
+    listed: AtomicUsize,
 }
 
 /// The products' log lookups: their last changes and the notification log.
@@ -124,6 +128,7 @@ where
             translator: bounty_board_i18n::shared(),
             problem: Mutex::default(),
             details: Mutex::default(),
+            listed: AtomicUsize::new(0),
         }
     }
 
@@ -146,14 +151,16 @@ where
     /// Reads the list, stores it and says which alerts it raises.
     pub fn read(&self) -> Result<SourceUpdate, StoreError> {
         let now = self.parts.clock.now(); // when the read began, however long it takes
+        self.listed.store(0, Ordering::SeqCst);
         let fetched = match self.parts.source.fetch_products() {
             Ok(fetched) => fetched,
             Err(error) => return Ok(self.unreadable(&error)),
         };
         *locked(&self.problem) = None;
         let stored = self.store(&fetched, now)?;
-        let found =
-            i64::try_from(stored.diff.added.len() + stored.diff.matched.len()).unwrap_or(i64::MAX);
+        let listed = stored.diff.added.len() + stored.diff.matched.len();
+        self.listed.store(listed, Ordering::SeqCst);
+        let found = i64::try_from(listed).unwrap_or(i64::MAX);
         tracing::info!(
             target: TARGET,
             "products: {found} listed ({} first seen, {} of them news; {} changed)",
@@ -289,6 +296,12 @@ where
         }
         drop(pages);
         Ok(found)
+    }
+
+    /// How many products the latest read of this run listed and stored: 0 before the first read, and while the
+    /// latest one failed (the saved pictures are cleared out only after a read that listed some).
+    pub fn listed(&self) -> usize {
+        self.listed.load(Ordering::SeqCst)
     }
 
     /// The page's details when already read this session, without reading it.

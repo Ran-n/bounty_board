@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.307170
-+ Revised: 	2026/12/15 14:29:26.464932
++ Revised: 	2026/12/22 12:14:01.415531
 */
 
 //! `SavedPictures` (`application/saved_pictures.py`), which the Python suite tested through the prize and product
@@ -10,12 +10,14 @@
 
 use crate::log_capture::logs_at;
 use crate::panics::panic_text;
-use crate::pictures::{ImageSource, PictureError, PictureFiles, SavedPictures, WantedPictures};
+use crate::pictures::{
+    Clearing, ImageSource, PictureError, PictureFiles, Removed, SavedPictures, WantedPictures,
+};
 use crate::stop::StopSignal;
 use crate::store::StoreError;
 use crate::testing::FakePictureFiles;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::SystemTime};
 
 struct Wanted(Result<Vec<String>, StoreError>);
 
@@ -140,4 +142,51 @@ fn unit_a_bug_in_a_download_is_raised_again_and_a_failed_picture_still_skipped()
     let stop = StopSignal::new();
     let raised = catch_unwind(AssertUnwindSafe(|| pictures.fill_missing(&wanted, &stop))).err();
     assert!(raised.is_some(), "fill_missing swallowed the bug");
+}
+
+fn clearing<'a>(kept: &'a [String], stop: &'a StopSignal) -> Clearing<'a> {
+    Clearing {
+        kept,
+        since: SystemTime::now(),
+        stop,
+    }
+}
+
+#[test]
+fn unit_a_clear_out_keeps_the_kept_and_with_nothing_kept_deletes_nothing() {
+    let files = Arc::new(FakePictureFiles::with_saved(&[
+        "https://img.test/a.webp",
+        "https://img.test/b.webp",
+    ]));
+    let pictures = SavedPictures::new(files.clone(), "product");
+    let stop = StopSignal::new();
+    assert_eq!(pictures.clear_out(&clearing(&[], &stop)), 0);
+    assert!(
+        files.clearings.lock().unwrap().is_empty(),
+        "an empty list deletes nothing"
+    );
+    let kept = urls(&["a.webp"]);
+    let (removed, logged) = logs_at(tracing::Level::INFO, || {
+        pictures.clear_out(&clearing(&kept, &stop))
+    });
+    assert_eq!(removed, 1);
+    assert!(
+        logged.contains("deleted 1 product picture(s) no longer shown"),
+        "{logged}"
+    );
+    assert!(pictures.has("https://img.test/a.webp") && !pictures.has("https://img.test/b.webp"));
+}
+
+#[test]
+fn unit_a_folder_of_no_files_of_its_own_deletes_nothing() {
+    let files = BuggyFiles {
+        files: FakePictureFiles::with_saved(&["https://img.test/a.webp"]),
+        bug: String::new(),
+    };
+    let stop = StopSignal::new();
+    let kept = urls(&["b.webp"]);
+    assert_eq!(
+        files.remove_others(&clearing(&kept, &stop)),
+        Removed::default()
+    );
 }

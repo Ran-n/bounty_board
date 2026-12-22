@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.786860
-+ Revised: 	2026/12/20 01:11:34.935921
++ Revised: 	2026/12/22 12:14:01.802137
 */
 
 //! The one HTTP client every Bounty Board service uses (the Python app's `adapters/http_*.py` and the official
@@ -25,10 +25,12 @@
 //! - **Route.** [`Route::Environment`] by default (the proxy variables, as the Python app); [`Route::Direct`]
 //!   ignores them; [`Route::Proxy`] takes a `socks5h://`, `socks5://` or `http://`
 //!   proxy address (with `socks5h` the proxy resolves the names, so the app makes no DNS lookups of its own).
+//!   [`BrowserRoute`] gives the web windows the same way out as Chromium switches.
 //!
 //! Log lines go to the `bounty_board::http` target.
 
 mod answer;
+mod browser;
 mod client;
 mod error;
 mod identity;
@@ -40,6 +42,7 @@ mod safe;
 pub mod testing;
 
 pub use answer::{Response, Stream};
+pub use browser::{BrowserProxy, BrowserRoute, NO_PROXY_VARIABLES, PROXY_VARIABLES};
 pub use client::{Client, MAX_REDIRECTS, PAGE_TIMEOUT, Route};
 pub use error::{Error, Reason};
 pub use identity::{

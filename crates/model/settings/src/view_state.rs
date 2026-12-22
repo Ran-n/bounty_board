@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:05.266990
-+ Revised: 	2026/12/15 14:29:26.788478
++ Revised: 	2026/12/22 12:14:01.728632
 */
 
 //! Window state kept between runs, as part of the settings: each tab's filters, what is open, the map camera and
@@ -157,7 +157,9 @@ pub struct AlertsState {
     pub open: Vec<i64>,
 }
 
-/// Where the window was and how big.
+/// Where the window was and how big: the whole window, its frame included, in pixels of its screen's own scale (what
+/// Windows' `GetWindowRect` says, divided by that scale), as the 0.x app's Flutter window saved it. Its normal place:
+/// a maximized window keeps the one it goes back to.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowPlacement {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.873330
-+ Revised: 	2026/12/19 22:51:08.873330
++ Revised: 	2026/12/22 12:14:01.120246
 */
 
 //! `ProductPictures` (Python's `tests/application/test_product_pictures.py`): local copies of the list's pictures
@@ -10,6 +10,8 @@
 
 use super::support::WAIT;
 use super::world::World;
+use bounty_board_core::failures::SourceError;
+use bounty_board_core::log_capture::logs_at;
 use bounty_board_core::pictures::{ImageSource, PictureFiles};
 use bounty_board_core::stop::StopSignal;
 use bounty_board_core::testing::{REG_URL, page, regional};
@@ -133,4 +135,112 @@ fn test_background_lookups_save_prize_pictures() {
     for url in every {
         assert!(w.picture_files.has(url), "{url}");
     }
+}
+
+/// `product()` as the site lists it after it gave its picture a new query string.
+fn repictured() -> Product {
+    Product {
+        image: format!("{}?_=new", product().image),
+        ..product()
+    }
+}
+
+fn saved(w: &World) -> BTreeSet<String> {
+    w.product_picture_files.saved.lock().unwrap().clone()
+}
+
+/// The trial on a copy of the user's data: every check saved one more copy of every product picture, as the site
+/// gives each a new query string, and none was ever deleted (19,000 files).
+#[test]
+fn regression_the_copy_of_a_picture_no_product_shows_any_more_is_deleted_after_the_check() {
+    let w = World::new();
+    listed(&w, &[product()]);
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    listed(&w, &[repictured()]);
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    assert_eq!(saved(&w), BTreeSet::from([repictured().image]));
+}
+
+#[test]
+fn test_the_pictures_of_a_page_read_this_session_are_kept() {
+    let w = World::new();
+    let details = ProductDetails {
+        pictures: PAGE_PICTURES.map(str::to_owned).to_vec(),
+        ..ProductDetails::default()
+    };
+    w.product_source.details(&product().link, Ok(details));
+    w.products.details(&product().link).unwrap();
+    listed(&w, &[product()]);
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    let mut expected: BTreeSet<String> = PAGE_PICTURES.map(str::to_owned).into();
+    expected.insert(product().image);
+    assert_eq!(saved(&w), expected);
+}
+
+#[test]
+fn test_nothing_is_deleted_before_the_list_was_read_or_once_its_read_failed() {
+    let w = World::new();
+    w.product_picture_files
+        .saved
+        .lock()
+        .unwrap()
+        .insert("https://img.test/old.webp".to_owned());
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    listed(&w, &[product()]);
+    w.product_source
+        .fails(SourceError::Unreachable("products down".to_owned()));
+    w.products.read().unwrap();
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    assert!(saved(&w).contains("https://img.test/old.webp"));
+    assert!(w.product_picture_files.clearings.lock().unwrap().is_empty());
+}
+
+#[test]
+fn test_nothing_is_deleted_when_the_list_read_nothing_or_the_lookup_was_stopped() {
+    let w = World::new();
+    w.product_picture_files
+        .saved
+        .lock()
+        .unwrap()
+        .insert("https://img.test/old.webp".to_owned());
+    listed(&w, &[]);
+    w.product_pictures.fill_missing(&StopSignal::new()).unwrap();
+    listed(&w, &[product()]);
+    let stop = StopSignal::new();
+    stop.set();
+    w.product_pictures.fill_missing(&stop).unwrap();
+    assert!(saved(&w).contains("https://img.test/old.webp"));
+    assert!(w.product_picture_files.clearings.lock().unwrap().is_empty());
+}
+
+#[test]
+fn test_a_copy_that_could_not_be_deleted_is_logged_and_the_rest_still_go() {
+    let w = World::new();
+    let files = &w.product_picture_files;
+    files
+        .saved
+        .lock()
+        .unwrap()
+        .extend(["https://img.test/a.webp", "https://img.test/b.webp"].map(str::to_owned));
+    files
+        .stuck
+        .lock()
+        .unwrap()
+        .insert("https://img.test/a.webp".to_owned());
+    listed(&w, &[product()]);
+    let (_, logged) = logs_at(tracing::Level::INFO, || {
+        w.product_pictures.fill_missing(&StopSignal::new())
+    });
+    assert_eq!(
+        saved(&w),
+        BTreeSet::from(["https://img.test/a.webp".to_owned(), product().image])
+    );
+    assert!(
+        logged.contains("deleted 1 product picture(s) no longer shown"),
+        "{logged}"
+    );
+    assert!(
+        logged.contains("1 product picture(s) no longer shown could not be deleted"),
+        "{logged}"
+    );
 }

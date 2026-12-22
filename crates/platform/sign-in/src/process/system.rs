@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.227923
-+ Revised: 	2026/12/16 03:56:14.043496
++ Revised: 	2026/12/22 12:14:02.475889
 */
 
 //! The window's child process as Windows runs it: no console, its pipes, and a job that ends it and everything it
@@ -27,25 +27,35 @@ pub struct SystemSpawner;
 
 impl Spawner for SystemSpawner {
     fn spawn(&self, command: &[String], log: File) -> io::Result<Box<dyn WindowChild>> {
-        let Some((program, args)) = command.split_first() else {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "no program to start",
-            ));
-        };
-        let mut start = Command::new(program);
-        start
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::from(log));
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut start, CREATE_NO_WINDOW);
-        let mut child = start.spawn()?;
-        // the settings go in only once the child is in the job, so nothing it starts escapes it
-        let job = job::Job::holding(&child).inspect_err(|_| ended_outside_job(child.kill()))?;
-        Ok(Box::new(SystemChild { child, job }))
+        started(command_of(command, log)?)
     }
+}
+
+/// `command` (the program, then its arguments) as the window's process is started: its pipes, its log, no console.
+pub(crate) fn command_of(command: &[String], log: File) -> io::Result<Command> {
+    let Some((program, args)) = command.split_first() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "no program to start",
+        ));
+    };
+    let mut start = Command::new(program);
+    start
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::from(log));
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut start, CREATE_NO_WINDOW);
+    Ok(start)
+}
+
+/// `start` running, in a job of its own.
+pub(crate) fn started(mut start: Command) -> io::Result<Box<dyn WindowChild>> {
+    let mut child = start.spawn()?;
+    // the settings go in only once the child is in the job, so nothing it starts escapes it
+    let job = job::Job::holding(&child).inspect_err(|_| ended_outside_job(child.kill()))?;
+    Ok(Box::new(SystemChild { child, job }))
 }
 
 /// How ending a window that could not be put in its job went (`kill`); a failure is logged.

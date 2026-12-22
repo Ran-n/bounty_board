@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.090886
-+ Revised: 	2026/12/21 10:45:10.449092
++ Revised: 	2026/12/22 12:14:02.995455
 */
 
 //! What the window remembers, and the ways to put it away.
@@ -54,7 +54,7 @@ fn regression_a_minimized_window_keeps_the_place_it_goes_back_to(cx: &mut TestAp
     let world = remembering(|settings| settings.view.window.maximized = true);
     let (workspace, cx) = window(&world, Tray::None, cx);
     let before = world.settings.now().view.window.clone();
-    workspace.update(cx, |workspace, _| workspace.is_minimized = |_| true);
+    workspace.update(cx, |workspace, _| workspace.asks.is_minimized = |_| true);
     cx.simulate_resize(size(px(160.0), px(28.0)));
     workspace.update(cx, |workspace, cx| workspace.leave(cx));
     assert_eq!(world.settings.now().view.window, before);
@@ -141,7 +141,7 @@ fn test_hide_after_quit_is_skipped(cx: &mut TestAppContext) {
     let world = remembering(|_| ());
     let (workspace, cx) = window(&world, Tray::Shown, cx);
     workspace.update(cx, |workspace, _| {
-        workspace.put = super::licence::put::record
+        workspace.asks.put = super::licence::put::record
     });
     workspace.update(cx, |workspace, cx| workspace.leave(cx));
     cx.run_until_parked();
@@ -168,7 +168,7 @@ fn test_no_hook_reaches_the_page_once_quitting(cx: &mut TestAppContext) {
     let world = remembering(|_| ());
     let (workspace, cx) = window(&world, Tray::Shown, cx);
     workspace.update(cx, |workspace, _| {
-        workspace.put = super::licence::put::record
+        workspace.asks.put = super::licence::put::record
     });
     let window = cx.update(|window, _| window.window_handle());
     let opened = crate::window::Opened {

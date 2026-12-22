@@ -1,14 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.124699
-+ Revised: 	2026/12/21 10:44:38.393347
++ Revised: 	2026/12/22 12:14:00.890205
 */
 
 //! The window around the tabs, on the demo world: as drawn, its language and theme, where it was left.
 
-use super::{again, app, data::last_good_check, saved};
+use super::{
+    again, app,
+    check::{VERSIONS, data_fixture},
+    data::last_good_check,
+    saved,
+};
 use bounty_board_ui_shared::harness::{App, Appearance, HWND, Show};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 use windows_sys::Win32::{
     Foundation::RECT,
@@ -150,6 +155,31 @@ fn test_moves_and_resizes_are_saved_on_close() {
     app.restore();
     assert_eq!(place(app.window()), first);
     app.close();
+}
+
+/// The trial on a copy of the user's data: a window 0.x left at the top of the screen opened 8 px left and 19 px up
+/// of where it was, its title bar off the screen, and 16 × 39 px bigger: 0.x kept the whole window's place, and the app
+/// read it as gpui's inside. Each 0.x's settings file, the window left at the top of the main screen, opens it there.
+#[test]
+fn regression_the_window_opens_where_each_0x_left_it() {
+    let left =
+        json!({"width": 900.0, "height": 640.0, "left": 40.0, "top": 0.0, "maximized": false});
+    let mut home = App::drawn(app()).close_and_keep();
+    for version in VERSIONS {
+        let fixture = data_fixture().join(format!("settings_{version}.json"));
+        let mut settings: Value =
+            serde_json::from_slice(&std::fs::read(fixture).expect("the 0.x settings"))
+                .expect("JSON");
+        settings["view"]["window"] = left.clone();
+        settings["close_to_tray"] = Value::Bool(false); // the cross quits
+        let text = serde_json::to_string_pretty(&settings).expect("JSON");
+        std::fs::write(home.path().join("settings.json"), text).expect("the settings");
+        let app = App::start_in(home, app());
+        app.wait_for("the window", |state| state.frame() > 0);
+        assert_eq!(place(app.window()), [40, 0, 940, 640], "{version}");
+        home = app.close_and_keep();
+        assert_eq!(saved_place(home.path()), left, "{version}: kept as it was");
+    }
 }
 
 /// Windows moves a window it minimizes, and gpui then says it isn't maximized: closed from the taskbar, quit from the

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/21 21:31:45.639721
++ Revised: 	2026/12/22 12:13:51.168897
 -->
 
 # Design decisions
@@ -1066,3 +1066,75 @@ Known places the switch does not reach, all test-only and cleaned by their tests
 - The 0.19 Python app (run by the installer tests) does not honour the switch: it gets `PYTHON_KEYRING_BACKEND` set to
   python-keyring's null backend, so it reads no secret; its other writes (the logon entry, if its settings were toggled) were
   not checked.
+
+## Product pictures nothing shows are deleted (2026-12-22)
+
+The site gives every product picture a query string that changes from time to time
+(`img_item1.webp?_=79aada…`), and a saved copy is named by the BLAKE3 hash of the whole address, as the Python app named
+it (so its copies are found again). Each check therefore saved one more copy of nearly every picture and none was ever
+deleted: a trial on a copy of the user's data found about 19,000 files (1.3 GB) in `product_pictures\`. The Python app
+grows the same way. The Rust app now clears the folder out after a check: once `ProductPictures::fill_missing` has
+saved the missing pictures, `SavedPictures::clear_out` deletes every copy whose name is none of those `file_name` gives
+the pictures still shown (every product's list picture in the database, and the pictures of the product pages read this
+session). It runs on the background lookup's thread, one file at a time, and stops when the lookup is told to.
+
+It deletes nothing when the latest read of the product list in this run failed, listed nothing, or hasn't happened
+(lookups also run at start), nor once the lookup was stopped, nor when the list of pictures still shown is empty. Only
+files named as `file_name` names copies are touched (a download being written, `*.part`, and anything else stays), and a
+copy saved after the pictures still shown were listed stays too, so a page opened meanwhile keeps its pictures. Each copy
+that can't be deleted is logged and counted, and the count of those deleted is logged.
+
+Pictures of product pages read in an earlier session are deleted with the rest: pages are read again when opened, and
+their pictures saved again then. Prize pictures are not cleared out: their addresses (`news/…/batch_OP15-092.webp`) carry
+no query string in any of the site's pages the tests keep (none of the 106 prize pictures they parse), so they don't
+grow from check to check, and a prize picture of a past event stays viewable.
+
+## The window opens where 0.x left it (2026-12-22)
+
+The 0.x app's window (Flutter, through Flet) saved its place as the whole window, its frame included: Windows'
+`GetWindowRect` divided by the scale of its screen, each screen measured in its own scale. gpui takes and gives the
+window's inside instead, and splits the frame evenly between top and bottom (8 px left and right, 19 px over and 20 px
+under at 100 %), so the Rust app opened a window 0.x left at (1273, 0) with its inside there: 8 px left and 19 px up of
+where it was, the title bar off the top of the screen, and 16 × 39 px bigger. gpui also keeps a new window on the main
+screen unless told the screen: a place on another screen was swapped for gpui's default (1536 × 864 in the middle of the
+main screen), and that place was saved over the one 0.x left.
+
+`settings.json` keeps 0.x's meaning (`WindowPlacement`), so a file goes back and forth between 0.x and 1.0 unchanged. The
+window opens with the inside gpui needs for that whole window (`placing::opening`), the frame's size asked of Windows
+(`AdjustWindowRectExForDpi` for gpui's window style at the screen's DPI), on the screen that holds the window's middle
+(`WindowOptions::display_id`); what it remembers is gpui's inside with that frame around it again. Until the window is
+moved or resized, or maximized or restored, nothing is remembered: what was saved stays as it was.
+
+The least size is 0.x's too: 760 × 520 for the whole window, so its inside may go down to 744 × 481 at 100 % (it was 760
+× 520 inside). A placement no window ever gave (no position: the defaults, or a 0.x window never moved) opens with an
+inside of 1180 × 820, as the Rust app always did, where 0.x's first window was 1180 × 820 whole.
+
+Not handled: gpui works out a new window's place in the main screen's scale, whatever screen it goes to, so a place on a
+screen whose scale differs from the main screen's opens in the middle of the main screen (logged), and the saved place is
+kept for the next time it can be used. Where screens of different scales overlap in their own pixels, as 0.x measured
+them, the one at the main screen's scale is taken. Windows places a window by its work area's coordinates
+(`SetWindowPlacement`), 0.x saved it by the screen's: with the taskbar on the top or the left of the screen the window
+opens that much lower or further right (every taskbar of the PC this was checked on is at the bottom). The exact numbers
+of the trial that found this, (1273, 0) coming back as (1180, 81), were not reproduced: on this PC the old code put the
+window at (1265, −19), and only a place off the main screen moved it (to gpui's default).
+
+## The web windows follow the proxy variables (2026-12-22)
+
+The app's HTTP client follows `ALL_PROXY`, `HTTPS_PROXY` and `HTTP_PROXY` (and `NO_PROXY`) by default
+(`Route::Environment`, as the Python app's httpx did), but WebView2, behind the TCG+ sign-in window and the hidden page
+reader, took Windows' own proxy settings whatever they said (the Python app's pywebview windows did the same). Both
+windows now go the client's way: their process reads the variables (`BrowserRoute::from_variables` in
+`bounty-board-http`, in ureq's order, the first one that is a proxy address) and starts WebView2 with
+`--proxy-server=<scheme>://<host>:<port>` and `--proxy-bypass-list` from `NO_PROXY` (`.x` and `*x` as suffixes, `x.` and
+`x*` as prefixes), so Chromium decides for every request, as the client does, also on the hosts a sign-in redirects
+through. `NO_PROXY=*` is `--no-proxy-server`. With no variable set nothing changes: Windows' proxy settings.
+
+With a proxy, `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` keeps WebRTC's UDP off the direct route. For
+`socks5h://` (Chromium's `socks5://` resolves names on the proxy already), `--host-resolver-rules="MAP * ~NOTFOUND ,
+EXCLUDE <proxy host> , EXCLUDE localhost , EXCLUDE <each bypassed host>"` stops the window's own DNS lookups (prefetches
+included). Chromium takes no user name or password in `--proxy-server`: they are left out and a warning logged (without
+them), so a proxy that asks for them refuses the windows. Chromium never sends loopback addresses to a proxy where ureq
+does unless `NO_PROXY` names them: the windows keep Chromium's rule, which the person runs of the tests rely on (every
+proxy variable points at 127.0.0.1:9 and the fake TCG+ site is on 127.0.0.1). `wry` passes the switches it would add
+itself (`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`) along, since given switches replace its own; a
+local-only window (the tests) still goes through 127.0.0.1:9 whatever the variables say.

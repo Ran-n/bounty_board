@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.660881
-+ Revised: 	2026/12/21 10:12:10.528881
++ Revised: 	2026/12/22 12:14:02.613093
 */
 
 //! Bounty Board's one window: where it opens, its theme, and every way it closes.
@@ -12,6 +12,7 @@
 //! later the tray's Quit) through [`Hooks::quit_requests`].
 
 mod parts;
+mod placing;
 mod rail;
 mod services;
 mod session_end;

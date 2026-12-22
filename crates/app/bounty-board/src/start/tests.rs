@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.642740
-+ Revised: 	2026/12/21 16:53:03.379808
++ Revised: 	2026/12/22 11:06:28.686680
 */
 
 //! The entry points (`tests/test_main.py`): the start-up order and clean-up of the app, the web windows' starts, the
@@ -300,6 +300,21 @@ fn test_a_second_window_never_holds_the_running_mark() {
         );
         assert!(!recorder.calls().contains(&"mark") && !recorder.calls().contains(&"lock"));
     }
+}
+
+#[test]
+fn regression_only_the_app_says_it_exited() {
+    // Every web window's process wrote "Bounty Board exited code=0" into page-window.log, as if the app had quit.
+    for mode in ["sign-in", "read-page"] {
+        let mut recorder = Recorder::new(&[]);
+        let start = Handed::nothing(Instant::now());
+        let (_, log) = logs_at(tracing::Level::INFO, || {
+            program(Ok(Entry::WebWindow(mode)), &start, &mut recorder)
+        });
+        assert!(!log.contains("Bounty Board exited"), "{mode}: {log}");
+    }
+    let (_, log) = logs_at(tracing::Level::INFO, || app(&mut Recorder::new(&[])));
+    assert!(log.contains("Bounty Board exited code=0"), "{log}");
 }
 
 #[test]

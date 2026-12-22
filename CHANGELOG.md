@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/22 01:24:13.890633
++ Revised: 	2026/12/22 12:13:51.140921
 -->
 
 # Changelog
@@ -27,6 +27,7 @@ All notable changes to this project are documented here.
 - Changed uninstalling to also remove the name and icon the app registered for its notifications (`HKCU\Software\Classes\AppUserModelId\com.breren.BountyBoard`)
 - Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
 - Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
+- Changed the TCG+ sign-in window and the hidden page reader to go through the proxy that `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` names (minding `NO_PROXY`), as the rest of the app does, instead of always taking Windows' own proxy settings
 
 ### Fixed
 
@@ -35,6 +36,7 @@ All notable changes to this project are documented here.
 - Fixed a start on a data folder that can't be used (or whose log can't be opened) ending without a word when started from a shortcut: a box now says so, in your system's language, with the reason
 - Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
 - Fixed the log's first lines (and `about.txt` in Save diagnostics…) not naming the Windows version the app runs on, as 0.x did
+- Fixed the saved product pictures growing by one copy of every picture at each check (thousands of files over time): a copy no product shows any more is now deleted after the check, so `product_pictures\` shrinks to what the Products tab shows
 
 ## [0.19.0] - 2026-11-30
 

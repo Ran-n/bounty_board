@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/21 19:29:07.617070
++ Revised: 	2026/12/22 11:06:28.630446
 */
 
 //! A start of the program, in the Python app's order (`__main__.py`): a web window's process does only that; the app opens its log, installs the crash hooks and writes its header, waits for the copy an update
@@ -105,12 +105,20 @@ impl Default for Wires {
     }
 }
 
-/// Run what `entry` asks for in `world`: the program's exit code.
+/// Run what `entry` asks for in `world`: the program's exit code. Only the app says it exited: a web window's process
+/// logs to its own window's log, where such a line would read as the app quitting.
 pub fn program(entry: Result<Entry, &'static str>, handed: &Handed, world: &mut dyn World) -> u8 {
-    match entry {
-        Ok(Entry::WebWindow(mode)) => return exit_code(world.web_window(mode)),
-        Ok(Entry::App(_)) | Err(_) => {}
+    if let Ok(Entry::WebWindow(mode)) = entry {
+        return exit_code(world.web_window(mode));
     }
+    let code = the_app(entry, handed, world);
+    let uptime_s = handed.started.elapsed().as_secs();
+    tracing::info!(target: EXIT, code, uptime_s, "Bounty Board exited");
+    code
+}
+
+/// The app's run, its log first: its exit code.
+fn the_app(entry: Result<Entry, &'static str>, handed: &Handed, world: &mut dyn World) -> u8 {
     if let Err(failure) = world.open_log() {
         world.tell(&failure);
         return 1;

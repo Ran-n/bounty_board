@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.839076
-+ Revised: 	2026/12/22 02:54:17.334208
++ Revised: 	2026/12/22 12:14:01.203886
 */
 
 //! The shared base every model crate builds on: dates and periods, places and distances, the tournament types and
@@ -60,7 +60,8 @@ pub use identity::{
 pub use money::{Money, TicketPrice};
 pub use period::{Period, parse_period};
 pub use pictures::{
-    ImageSource, PictureError, PictureFiles, PictureReader, SavedPictures, WantedPictures,
+    Clearing, ImageSource, PictureError, PictureFiles, PictureReader, Removed, SavedPictures,
+    WantedPictures,
 };
 pub use stop::StopSignal;
 pub use store::{

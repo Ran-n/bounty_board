@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.252472
-+ Revised: 	2026/12/16 03:56:14.068100
++ Revised: 	2026/12/22 12:14:02.410565
 */
 
 //! A web window in a child process of the app (the Python `adapters/windows/window_process.py`), shared by the TCG+
@@ -25,9 +25,9 @@ pub(crate) use messages::json_kind;
 pub use messages::{MAX_MESSAGE, Message, read_messages};
 #[cfg(test)]
 pub(crate) use system::ended_outside_job;
-#[cfg(all(test, windows))]
-pub(crate) use system::succeeded;
 pub use system::{SystemChild, SystemSpawner};
+#[cfg(all(test, windows))]
+pub(crate) use system::{command_of, started, succeeded};
 
 use crate::TARGET;
 use std::fs::{File, OpenOptions};

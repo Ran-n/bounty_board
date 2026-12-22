@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.203908
-+ Revised: 	2026/12/20 01:11:35.410417
++ Revised: 	2026/12/22 12:14:01.867054
 */
 
 //! The client against a local server on 127.0.0.1 and fake proxies: no test reaches the network. The waits
 //! between tries are recorded, not slept, unless a test says otherwise.
 
 mod answers;
+mod browser;
 mod decoding;
 mod errors;
 mod identity;

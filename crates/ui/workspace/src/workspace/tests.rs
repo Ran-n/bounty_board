@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:47.997220
-+ Revised: 	2026/12/21 10:12:10.647628
++ Revised: 	2026/12/22 12:14:02.918923
 */
 
 //! The window's frame on made-up tabs and a made-up model: most of it in gpui's own test application, where a test can
@@ -20,7 +20,7 @@ mod themes;
 mod typing;
 
 use crate::{Setup, Tray, Workspace};
-use bounty_board_settings::Settings;
+use bounty_board_settings::{Border, Settings};
 use bounty_board_ui_shared::{
     messages::{Kind, messages},
     theme::Brightness,
@@ -43,7 +43,10 @@ fn window<'a>(
     let placement = world.settings.now().view.window.clone();
     let (workspace, cx) =
         cx.add_window_view(|window, cx| Workspace::new(setup, placement, window, cx));
-    workspace.update(cx, |workspace, _| workspace.is_minimized = |_| false);
+    workspace.update(cx, |workspace, _| {
+        workspace.asks.is_minimized = |_| false;
+        workspace.asks.border = |_| Border::default();
+    });
     if world.data.is_licensed() {
         read(&workspace, cx);
     }

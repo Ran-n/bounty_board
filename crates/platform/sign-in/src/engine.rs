@@ -1,13 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.153440
-+ Revised: 	2026/12/16 03:56:13.945489
++ Revised: 	2026/12/22 12:14:02.335212
 */
 
 //! The browser engine of the window's process: WebView2 through `wry`, in a window of the app's own made with the
 //! Windows API (gpui has no web view, and `tao`'s event loop isn't needed for one window). The engine lives on the
 //! thread that runs the window's message loop; the work runs on a thread of its own and reaches the engine through
 //! [`Proxy`], which posts each step to that loop and waits for its answer.
+//!
+//! The engine goes out the way the app's client does: through the proxy the proxy variables name
+//! ([`BrowserRoute`]), else the system's; a local-only window (the tests) through a proxy that refuses everything.
 
 pub(crate) mod proxy;
 pub(crate) mod window;
@@ -17,16 +20,20 @@ pub use proxy::Proxy;
 use crate::TARGET;
 use crate::child::view::{Engine, EngineError, Flags, WindowSpec, Work};
 use bounty_board_entries::Area;
+use bounty_board_http::BrowserRoute;
 use proxy::Host;
 use std::sync::mpsc;
 use std::time::Duration;
-use wry::{ProxyConfig, ProxyEndpoint, WebContext, WebViewBuilder};
+use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 /// How long the app's work may take to end once its window is gone.
 const WORK_WAIT: Duration = Duration::from_secs(10);
-/// The address every request off this computer goes to when the window is local only: nothing listens there, so
+/// The proxy every request off this computer goes to when the window is local only: nothing listens there, so
 /// they fail.
-const NOWHERE: (&str, &str) = ("127.0.0.1", "9");
+const NOWHERE: &str = "--proxy-server=http://127.0.0.1:9";
+/// What `wry` starts WebView2 with when it is given no switches: no mini menu, PDF viewer UI or SmartScreen.
+pub(crate) const WRY_SWITCHES: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 /// WebView2 through `wry`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -88,8 +95,8 @@ struct Mount<'a> {
     tasks: &'a mpsc::Sender<proxy::Task>,
 }
 
-/// The web view in its window: its profile, first page, colour, messages from the page and, when local only, a
-/// proxy that refuses every request off this computer.
+/// The web view in its window: its profile, first page, colour, messages from the page, and its way out
+/// ([`switches`]).
 fn build(spec: &WindowSpec, flags: &Flags, mount: Mount<'_>) -> wry::Result<wry::WebView> {
     let Mount {
         parent,
@@ -111,16 +118,24 @@ fn build(spec: &WindowSpec, flags: &Flags, mount: Mount<'_>) -> wry::Result<wry:
             }
         });
     }
-    if spec.local_only {
-        builder = builder.with_proxy_config(ProxyConfig::Http(ProxyEndpoint {
-            host: NOWHERE.0.to_owned(),
-            port: NOWHERE.1.to_owned(),
-        }));
-    }
+    let route = BrowserRoute::from_variables(|name| std::env::var(name).ok());
+    builder = builder.with_additional_browser_args(switches(spec, &route));
     builder = match (&spec.url, &spec.html) {
         (Some(url), _) => builder.with_url(url),
         (None, Some(html)) => builder.with_html(html),
         (None, None) => builder,
     };
     builder.build(parent)
+}
+
+/// WebView2's switches: `wry`'s own, and the way out: `route`'s, or none past this computer when the window is local
+/// only.
+pub(crate) fn switches(spec: &WindowSpec, route: &BrowserRoute) -> String {
+    let mut switches = vec![WRY_SWITCHES.to_owned()];
+    if spec.local_only {
+        switches.push(NOWHERE.to_owned());
+    } else {
+        switches.extend(route.switches());
+    }
+    switches.join(" ")
 }

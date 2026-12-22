@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.983752
-+ Revised: 	2026/12/21 10:12:10.588722
++ Revised: 	2026/12/22 12:15:02.301631
 */
 
 //! The window's state: which tab is open, what the header says, whether the tabs may be used, and where the window
@@ -22,7 +22,9 @@ use crate::{
 use bounty_board_check::CheckLog;
 use bounty_board_core::{store::StoreError, words::maps_link};
 use bounty_board_i18n::t;
-use bounty_board_settings::{Frame, SettingsRepository, view_state::WindowPlacement};
+use bounty_board_settings::{
+    Border, Fills, Frame, SettingsRepository, view_state::WindowPlacement,
+};
 use bounty_board_ui_shared::{
     Loader, Runner,
     fields::finish_editing,
@@ -74,12 +76,10 @@ pub struct Workspace {
     log_loader: Loader<Self, (), CheckLog>,
     /// Where the window is, saved when it is put away.
     placement: WindowPlacement,
-    /// Where it opened: until it is moved from there, its position is the system's to choose.
-    opened_at: Option<Frame>,
-    /// Asks Windows; gpui's own test windows have none to ask about.
-    is_minimized: fn(&Window) -> bool,
-    /// Hides and shows the window through Windows; the same.
-    put: fn(&Window, crate::visibility::Put),
+    /// Where it opened, and whether it filled the screen: until it is moved from there, what was remembered stays.
+    opened_at: Option<(Frame, Fills)>,
+    /// What Windows is asked of the window, and told.
+    asks: Asks,
     theme_id: String,
     language: &'static str,
     /// The look a test asks for, whatever the system's.
@@ -89,6 +89,25 @@ pub struct Workspace {
     /// Opened out of sight and not shown since.
     never_shown: bool,
     heard: Vec<Subscription>,
+}
+
+/// What Windows is asked of the window and told; gpui's own test windows have nothing to ask about.
+pub(crate) struct Asks {
+    pub(crate) is_minimized: fn(&Window) -> bool,
+    /// Hides and shows the window.
+    pub(crate) put: fn(&Window, crate::visibility::Put),
+    /// The window's frame, as Windows draws it.
+    pub(crate) border: fn(&Window) -> Border,
+}
+
+impl Default for Asks {
+    fn default() -> Self {
+        Self {
+            is_minimized: crate::visibility::is_minimized,
+            put: crate::visibility::set,
+            border: crate::placing::border_of,
+        }
+    }
 }
 
 /// Reads what the header says of the database.
@@ -133,8 +152,7 @@ impl Workspace {
             log_loader: log_loader(&services),
             placement,
             opened_at: None,
-            is_minimized: crate::visibility::is_minimized,
-            put: crate::visibility::set,
+            asks: Asks::default(),
             theme_id: settings.theme.clone(),
             language: bounty_board_i18n::language(),
             forced: appearance,

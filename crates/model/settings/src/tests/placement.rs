@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 10:57:29.732405
-+ Revised: 	2026/12/20 11:52:10.991039
++ Revised: 	2026/12/22 12:14:01.648413
 */
 
 //! Where the window opens: the rules of `tests/ui/test_app.py`.
@@ -113,4 +113,42 @@ fn test_a_window_without_a_size_keeps_the_remembered_one_but_tracks_its_position
     placement.track(&frame(30.0, 40.0, 0.0, 0.0), Fills::Nothing);
     assert_eq!(placement.opening_size(), (1180.0, 820.0));
     assert_eq!(placement.position(), Some((30.0, 40.0)));
+}
+
+#[test]
+fn unit_a_frame_split_as_gpui_splits_it_turns_the_whole_window_into_its_inside_and_back() {
+    let border = crate::Border::split(16, 39, 1.0);
+    assert_eq!(
+        border,
+        crate::Border {
+            left: 8.0,
+            top: 19.0,
+            right: 8.0,
+            bottom: 20.0
+        }
+    );
+    let whole = frame(1273.0, 0.0, 1294.0, 1407.0);
+    let inside = whole.inside(&border);
+    assert_eq!(inside, frame(1281.0, 19.0, 1278.0, 1368.0));
+    assert_eq!(inside.around(&border), whole);
+    let at_150 = crate::Border::split(22, 51, 1.5);
+    assert_eq!(
+        (at_150.left, at_150.top, at_150.bottom),
+        (11.0 / 1.5, 25.0 / 1.5, 26.0 / 1.5)
+    );
+}
+
+#[test]
+fn unit_a_frame_holds_its_own_points_and_not_the_next_screens() {
+    let screen = frame(0.0, 0.0, 100.0, 50.0);
+    assert_eq!(frame(10.0, 10.0, 20.0, 10.0).centre(), (20.0, 15.0));
+    assert!(screen.holds((0.0, 0.0)) && screen.holds((99.5, 49.5)));
+    assert!(
+        !screen.holds((100.0, 10.0)) && !screen.holds((10.0, 50.0)) && !screen.holds((-1.0, 0.0))
+    );
+    assert_eq!(
+        saved_at(40.0, 50.0).whole(),
+        Some(frame(40.0, 50.0, 1000.0, 700.0))
+    );
+    assert_eq!(WindowPlacement::default().whole(), None);
 }

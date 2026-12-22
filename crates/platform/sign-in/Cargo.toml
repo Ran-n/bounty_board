@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:52.195154
-#+ Revised: 	2026/12/16 02:52:24.819623
+#+ Revised: 	2026/12/22 12:14:02.257722
 # ------------------------------------------------------------------------------
 
 [package]
@@ -28,13 +28,14 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+bounty-board-http.workspace = true
 windows-sys = { workspace = true, features = ["Win32_UI_Input_KeyboardAndMouse"] }
 wry.workspace = true
 
 [dev-dependencies]
 bounty-board-core = { workspace = true, features = ["test-support"] }
 bounty-board-events.workspace = true
-bounty-board-http.workspace = true
+bounty-board-http = { workspace = true, features = ["test-support"] }
 bounty-board-products.workspace = true
 tempfile.workspace = true
 tracing-subscriber.workspace = true

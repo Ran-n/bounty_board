@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:00.521290
-+ Revised: 	2026/12/20 13:05:18.076743
++ Revised: 	2026/12/22 12:14:01.272932
 */
 
 //! Local copies of pictures from the official site (prizes, products), so they show without it.
@@ -9,13 +9,14 @@
 //! [`SavedPictures::fill_missing`] downloads the pictures a [`WantedPictures`] wants that have no copy yet, as a
 //! background lookup after each check; [`SavedPictures::image`] gives the window the saved copy when there is
 //! one, else the URL. Downloads run side by side ([`DOWNLOADS_AT_ONCE`], or as many as
-//! [`SavedPictures::with_downloads_at_once`] says). Saved copies are never deleted, so
-//! pictures stay viewable offline and after the site drops them.
+//! [`SavedPictures::with_downloads_at_once`] says). Saved copies stay, so pictures are viewable offline and after
+//! the site drops them; only [`SavedPictures::clear_out`] deletes those of a kind that nothing shows any more (the
+//! product pictures, whose addresses change with every check).
 
 use crate::fan_out::{Plan, fan_out};
 use crate::stop::StopSignal;
 use crate::store::StoreError;
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::SystemTime};
 
 const TARGET: &str = "bounty_board::pictures";
 
@@ -38,6 +39,32 @@ pub trait PictureFiles: Send + Sync {
     /// rather than the bytes: the window reads the file itself, so a tab of many pictures doesn't send every one
     /// of them through the app.
     fn local_path(&self, url: &str) -> Option<PathBuf>;
+
+    /// Deletes the saved copies of every picture but those of `clearing.kept`, until `clearing.stop` is set. A copy
+    /// saved since `clearing.since` stays, and so does a file that is no picture's copy (a download being written).
+    /// The adapter logs every copy it could not delete. Folders that keep no files of their own delete nothing.
+    fn remove_others(&self, clearing: &Clearing<'_>) -> Removed {
+        let _ = clearing;
+        Removed::default()
+    }
+}
+
+/// What [`PictureFiles::remove_others`] is to keep.
+#[derive(Debug, Clone, Copy)]
+pub struct Clearing<'a> {
+    /// The addresses of the pictures still shown.
+    pub kept: &'a [String],
+    /// When the kept ones were listed: a copy saved since then may be one they don't name yet.
+    pub since: SystemTime,
+    pub stop: &'a StopSignal,
+}
+
+/// What a clear-out of saved copies did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Removed {
+    pub removed: usize,
+    /// Copies that could not be deleted (each logged by the adapter).
+    pub failed: usize,
 }
 
 /// Port: a picture read from its address, for the window to show while it has no saved copy. It is kept nowhere.
@@ -128,6 +155,25 @@ impl SavedPictures {
             tracing::info!(target: TARGET, "saved {saved} {} picture(s)", self.kind);
         }
         saved
+    }
+
+    /// Deletes the saved copies of every picture but `clearing.kept`'s (see [`PictureFiles::remove_others`]); how
+    /// many went. An empty `kept` deletes nothing: a list that came back empty is no reason to drop every picture.
+    pub fn clear_out(&self, clearing: &Clearing<'_>) -> usize {
+        if clearing.kept.is_empty() {
+            tracing::debug!(target: TARGET, "no {} picture is shown: none deleted", self.kind);
+            return 0;
+        }
+        let Removed { removed, failed } = self.files.remove_others(clearing);
+        if removed > 0 {
+            tracing::info!(target: TARGET, "deleted {removed} {} picture(s) no longer shown", self.kind);
+        } else {
+            tracing::debug!(target: TARGET, "no {} picture to delete", self.kind);
+        }
+        if failed > 0 {
+            tracing::warn!(target: TARGET, "{failed} {} picture(s) no longer shown could not be deleted", self.kind);
+        }
+        removed
     }
 
     pub fn has(&self, url: &str) -> bool {

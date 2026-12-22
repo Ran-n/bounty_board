@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/21 21:51:53.629053
++ Revised: 	2026/12/22 12:13:51.109929
 -->
 
 # User guide
@@ -196,7 +196,7 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 |---|---|
 | `bounty_board.db` | events, store events and their stores, products, change history (including prize changes), prizes and their pictures' addresses, entry prices, saved players and who's going where, alerts, check history, map locations |
 | `prize_pictures\` | saved copies of the prize pictures |
-| `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open |
+| `product_pictures\` | saved copies of the product pictures: every product's picture, plus the pictures of the product pages you open; a copy no product shows any more is deleted after the next check |
 | `tcg_plus_window\` | the TCG+ window's browser profile (sign-in and cancelling on TCG+): the TCG+ site's files and your language/region/game answer, never a session |
 | `page_window\` | the hidden page window's browser profile: cached files and the cookies ticket shops' bot walls hand out |
 | `licence.dat` | the licence on this computer (activation, the server's last answer, the device key), encrypted for your Windows account: a copy is useless on another account or computer |

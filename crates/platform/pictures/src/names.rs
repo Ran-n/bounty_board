@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.738807
-+ Revised: 	2026/12/15 15:20:22.738807
++ Revised: 	2026/12/22 12:14:02.095809
 */
 
 //! The file a picture is kept in: the BLAKE3 hash of its address plus the address's extension, lowercased, when
@@ -22,6 +22,22 @@ pub fn file_name(url: &str) -> String {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
     let hash = blake3::hash(url.as_bytes()).to_hex();
     format!("{hash}{}", if usable { &suffix } else { GENERIC })
+}
+
+/// Whether `name` is one [`file_name`] gives: 64 lowercase hex digits, a dot, and a short plain extension.
+pub fn is_file_name(name: &str) -> bool {
+    let Some((hash, extension)) = name.split_once('.') else {
+        return false;
+    };
+    let hex = hash.len() == 64
+        && hash
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    let plain = (1..=5).contains(&extension.len())
+        && extension
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
+    hex && plain
 }
 
 /// The path of `url`, as Python 3.12's `urllib.parse.urlsplit` splits it off.

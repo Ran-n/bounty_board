@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.367490
-+ Revised: 	2026/12/21 14:48:09.840252
++ Revised: 	2026/12/22 11:06:28.657799
 */
 
 //! Bounty Board's entry point: takes what an update handed it out of the environment, restricts where libraries load
@@ -54,10 +54,7 @@ fn main() -> ExitCode {
         ..options
     };
     let mut world = Real::new(options, &handed, search);
-    let code = start::program(entry, &handed, &mut world);
-    let uptime = handed.started.elapsed().as_secs();
-    tracing::info!(target: "bounty_board::exit", code, uptime_s = uptime, "Bounty Board exited");
-    ExitCode::from(code)
+    ExitCode::from(start::program(entry, &handed, &mut world))
 }
 
 /// Let libraries load only from Windows' own folders and the app's, never from the working folder.
