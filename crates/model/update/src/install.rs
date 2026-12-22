@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/21 15:42:44.855243
++ Revised: 	2026/12/22 15:52:38.568398
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -28,7 +28,7 @@ use crate::{
 use bounty_board_core::StopSignal;
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
     thread::JoinHandle,
     time::Duration,
 };
@@ -66,7 +66,12 @@ struct Inner {
     dir: PathBuf,
     current_version: String,
     current: Option<Version>,
+    /// Set when the app shuts down: no download runs after it.
     stop: StopSignal,
+    /// The running download's own stop, new for each: Cancel sets it, and the next download starts unstopped.
+    download_stop: Mutex<StopSignal>,
+    /// Set by Cancel: the download that ends cancelled goes back to nothing prepared, not to a failure.
+    cancelled: AtomicBool,
     starting: Mutex<()>,
     thread: Mutex<Option<JoinHandle<()>>>,
     listeners: Mutex<Vec<StateListener>>,
@@ -94,6 +99,8 @@ impl UpdateInstall {
             current_version: current_version.to_owned(),
             current: version_or_none(current_version),
             stop: StopSignal::new(),
+            download_stop: Mutex::new(StopSignal::new()),
+            cancelled: AtomicBool::new(false),
             starting: Mutex::new(()),
             thread: Mutex::new(None),
             listeners: Mutex::new(Vec::new()),
@@ -170,16 +177,20 @@ impl UpdateInstall {
         self.set(InstallState::new(InstallPhase::Downloading, &version));
         let target = self.0.dir.join(&version);
         let mut progress = self.progress();
+        let stop = self.download_stop();
         let watch = Watch {
             progress: &mut progress,
-            stop: &self.0.stop,
+            stop: &stop,
         };
         match self.0.downloader.download(release, &target, watch) {
+            // Cancelled after the last chunk: the program is kept for nothing, so it goes.
+            Ok(program) if stop.is_set() => self.dropped(&version, Some(&program)),
             Ok(program) => {
                 let mut ready = InstallState::new(InstallPhase::Ready, &version);
                 ready.path = Some(program);
                 self.set(ready)
             }
+            Err(error) if error.problem == UpdateProblem::Cancelled => self.dropped(&version, None),
             Err(error) => self.fail(&version, &error, None),
         }
     }
@@ -194,6 +205,11 @@ impl UpdateInstall {
             tracing::warn!(target: TARGET, "restart to update asked with nothing ready ({})", state.phase.name());
             return false;
         };
+        // Proven again just before it replaces the app: the file may have changed since it was checked.
+        if let Err(error) = self.proves(&state.version, prepared) {
+            self.fail(&state.version, &error, None);
+            return false;
+        }
         if let Err(error) = self
             .0
             .installer

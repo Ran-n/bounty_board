@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:26:01.001997
-+ Revised: 	2026/12/19 23:00:07.101523
++ Revised: 	2026/12/22 18:28:16.256403
 */
 
 //! What can keep the database from opening, and the one repository error every SQLite failure becomes.
@@ -16,11 +16,11 @@ pub enum OpenError {
     /// SQLite refused or failed (no access, a locked or corrupt file, a full disk…).
     #[error("the database failed: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    /// The Python app last left the database at an Alembic revision other than the one this app takes over from
-    /// ([`crate::HANDOVER_REVISION`]): that Python app must be updated and opened once first.
+    /// The Python app last left the database at an Alembic revision other than the ones this app takes over from
+    /// ([`crate::TAKEN_OVER_REVISIONS`]): that Python app must be updated and opened once first.
     #[error(
-        "the database is at Alembic revision(s) {revisions}; only revision {} is taken over from the Python app",
-        crate::HANDOVER_REVISION
+        "the database is at Alembic revision(s) {revisions}; only revisions {} are taken over from the Python app",
+        crate::TAKEN_OVER_REVISIONS.join(", ")
     )]
     PythonRevision { revisions: String },
     /// A newer version of this app upgraded the database past what this one knows.

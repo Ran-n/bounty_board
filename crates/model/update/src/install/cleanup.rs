@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/20 01:11:29.600055
++ Revised: 	2026/12/22 15:52:38.615867
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -54,8 +54,10 @@ impl UpdateInstall {
         Some(failed)
     }
 
-    /// Deletes, on a thread of its own, what earlier updates left: what they moved aside, and prepared
-    /// versions no newer than this one. A failure is logged and tried again at the next start.
+    /// On a thread of its own: brings what the system says about this copy up to date
+    /// ([`UpdateInstaller::settle`](crate::ports::UpdateInstaller::settle)), then deletes what earlier updates
+    /// left: what they moved aside, and prepared versions no newer than this one. A failure is logged and tried
+    /// again at the next start.
     pub fn clean_up(&self) -> std::io::Result<JoinHandle<()>> {
         let this = self.clone();
         self.start(CLEANUP_THREAD, Box::new(move || this.clean_up_now()))
@@ -65,6 +67,9 @@ impl UpdateInstall {
     }
 
     pub fn clean_up_now(&self) {
+        if self.supported() {
+            self.0.installer.settle(&self.0.current_version);
+        }
         let mut stale = self.0.installer.leftovers();
         if self.0.dir.is_dir() {
             match listed(&self.0.dir) {
@@ -109,22 +114,45 @@ impl UpdateInstall {
                 tracing::warn!(target: TARGET, "could not look for a prepared update in {}: {error}", self.0.dir.display());
             })
             .ok()?;
-        let (version, program) = entries
+        let mut prepared: Vec<_> = entries
             .into_iter()
             .filter(|folder| self.is_newer(&file_name(folder)))
-            .map(|folder| {
-                (
-                    version_or_none(&file_name(&folder)),
-                    Self::prepared_program(&folder),
-                )
+            .filter_map(|folder| {
+                let version = version_or_none(&file_name(&folder))?;
+                let program = Self::prepared_program(&folder);
+                program.is_file().then_some((version, program))
             })
-            .filter(|(_, program)| program.is_file())
-            .max()?;
-        let version = version?.to_string();
-        tracing::info!(target: TARGET, "version {version} was prepared by an earlier run: ready to install");
+            .collect();
+        prepared.sort();
+        // The newest that still proves to be the build its release signed; any other is deleted.
+        let (version, program) = prepared
+            .into_iter()
+            .rev()
+            .find(|(version, program)| self.proves(&version.to_string(), program).is_ok())?;
+        let version = version.to_string();
+        tracing::info!(target: TARGET, "version {version} was prepared by an earlier run and checked again: ready to install");
         let mut ready = InstallState::new(InstallPhase::Ready, version);
         ready.path = Some(program);
         Some(ready)
+    }
+
+    /// Whether the prepared `program` of `version` still proves to be its release's build; one that doesn't is
+    /// logged and its folder deleted, so it is never offered or run.
+    pub(super) fn proves(
+        &self,
+        version: &str,
+        program: &Path,
+    ) -> Result<(), crate::ports::UpdateError> {
+        let Err(error) = self.0.downloader.recheck(version, program) else {
+            return Ok(());
+        };
+        tracing::warn!(target: TARGET, "the prepared version {version} failed its check again, deleting it: {error}");
+        if let Some(folder) = program.parent()
+            && let Err(failure) = remove(folder)
+        {
+            tracing::warn!(target: TARGET, "could not delete {} (tried again at the next start): {failure}", folder.display());
+        }
+        Err(error)
     }
 }
 

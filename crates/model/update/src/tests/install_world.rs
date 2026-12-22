@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.940749
-+ Revised: 	2026/12/15 20:49:49.940749
++ Revised: 	2026/12/22 15:52:38.736668
 */
 
 //! The world of the install tests: an app folder, an updates folder, and fakes of the downloader and installer.
@@ -57,7 +57,7 @@ pub(super) fn installs() -> Installs {
 pub(super) fn prepared(updates: &std::path::Path, version: &str) {
     let folder = updates.join(version);
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(crate::names::EXECUTABLE), b"MZ").unwrap();
+    crate::testing::fake_prepared(&folder.join(crate::names::EXECUTABLE), b"MZ").unwrap();
 }
 
 /// Windows refusing what the tests need it to refuse: a file held open so it can't be deleted, and a folder

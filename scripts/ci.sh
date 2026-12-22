@@ -2,12 +2,13 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/10/27 12:11:17.661545
-#+ Revised: 	2026/12/22 13:23:30.113631
+#+ Revised: 	2026/12/22 15:32:16.320404
 # ------------------------------------------------------------------------------
 
-# The checks every CI (GitHub, GitLab, Codeberg) runs, and the same ones to run locally before pushing: `bash
-# scripts/ci.sh` before a push. The workflows pass the job they run (only runner setup, such as the toolchain, the
-# build cache and the desktop of the window tests, stays in their YAML); no argument runs every job this OS can run.
+# The checks every CI (GitHub, GitLab; Codeberg runs none: docs/design-decisions.md, "CI on GitHub and GitLab
+# only") runs, and the same ones to run locally before pushing: `bash scripts/ci.sh` before a push. The workflows
+# pass the job they run (only runner setup, such as the toolchain, the build cache and the desktop of the window
+# tests, stays in their YAML); no argument runs every job this OS can run.
 #
 #   python       the Python app: locked install, format, lint, the type check and the tests with the coverage gate
 #   python-lint  the Python format and lint only: the Linux runners, whose install lacks the Windows-only packages

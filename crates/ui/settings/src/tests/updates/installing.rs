@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:23.651248
-+ Revised: 	2026/12/20 17:09:11.588085
++ Revised: 	2026/12/22 18:31:50.886703
 */
 
 //! Installing a new version from the section or the header: its progress, Restart to update, and why it failed.
@@ -22,12 +22,12 @@ use std::path::PathBuf;
 use tracing::Level;
 
 /// The main button's words, and what it does.
-fn primary(shown: &mut Shown) -> Value {
+pub(super) fn primary(shown: &mut Shown) -> Value {
     section(shown)["primary"].clone()
 }
 
 /// What a click on the main button does.
-fn press(shown: &mut Shown) {
+pub(super) fn press(shown: &mut Shown) {
     let (tab, updates) = (shown.tab.clone(), shown.updates.clone());
     let offered = updates.read_with(shown.cx, |updates, _| updates.primary());
     let action = offered.expect("a button").action;
@@ -36,7 +36,7 @@ fn press(shown: &mut Shown) {
     shown.cx.run_until_parked();
 }
 
-fn until_phase(shown: &mut Shown, phase: InstallPhase) -> InstallState {
+pub(super) fn until_phase(shown: &mut Shown, phase: InstallPhase) -> InstallState {
     let installs = shown.world.installs.clone();
     shown.until("in that phase", |_| installs.state().phase == phase);
     shown.cx.run_until_parked();
@@ -44,7 +44,7 @@ fn until_phase(shown: &mut Shown, phase: InstallPhase) -> InstallState {
 }
 
 /// The new version found, in an app that can install it.
-fn packaged() -> World {
+pub(super) fn packaged() -> World {
     checked(World::new().packaged())
 }
 
@@ -68,8 +68,34 @@ fn failed(problem: UpdateProblem) -> World {
 
 #[gpui::test]
 fn test_from_source_there_is_no_install_button(cx: &mut TestAppContext) {
-    let mut shown = show(checked(World::new()), cx);
+    let mut shown = show(checked(World::new().built_from_source()), cx);
     assert_eq!(primary(&mut shown), Value::Null);
+}
+
+/// A build from source is updated with git: it offers nothing about new versions, in the section or the header.
+#[gpui::test]
+fn regression_from_source_only_the_version_and_how_to_update_it_are_shown(cx: &mut TestAppContext) {
+    let mut shown = show(checked(World::new().built_from_source()), cx);
+    let told = section(&mut shown);
+    assert_eq!(told["from_source"], true);
+    assert_eq!(told["version"], "Version 0.16.1");
+    let how = "This copy was built from source. Update it with git pull and a new build.";
+    assert_eq!(told["result"], json!([how, "Quiet"]));
+    assert_eq!(told["buttons"], json!([]));
+    let header = shown
+        .updates
+        .read_with(shown.cx, |updates, _| updates.header());
+    assert_eq!(header, None, "no notice in the header");
+}
+
+#[gpui::test]
+fn unit_from_source_check_now_asks_nobody(cx: &mut TestAppContext) {
+    let world = World::new().built_from_source();
+    let shown = show(world, cx);
+    let section = shown.tab.read_with(shown.cx, |tab, _| tab.updates.clone());
+    section.update(shown.cx, |updates, cx| updates.check_now(cx));
+    shown.cx.run_until_parked();
+    assert_eq!(shown.world.feed.calls(), 0, "no source asked");
 }
 
 #[gpui::test]
@@ -189,9 +215,12 @@ fn test_restart_to_update_starts_the_helper_then_quits(cx: &mut TestAppContext) 
     let meanwhile = act!(shown, updates, |updates, cx| {
         updates.act(Action::Restart, cx);
         updates.act(Action::Restart, cx); // a second click does nothing
-        updates.told(cx)["primary"].clone()
+        let told = updates.told(cx);
+        (told["primary"].clone(), told["cancel"].clone())
     });
+    let (meanwhile, cancel) = meanwhile;
     assert_eq!(meanwhile, json!(["Restart to update", "Wait"]), "dimmed");
+    assert_eq!(cancel, false, "nothing to cancel while it is put in place");
     let installer = shown.world.installer.clone();
     shown.until("quit", |_| installer.order().contains(&"quit"));
     assert_eq!(installer.order(), ["helper", "quit"]);
@@ -261,7 +290,9 @@ fn unit_the_header_installs_then_restarts(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn unit_a_header_that_only_tells_opens_settings(cx: &mut TestAppContext) {
-    let mut shown = show(checked(World::new()), cx);
+    let world = World::new();
+    world.feed.set(Ok(release_with(NEW, Files::Unsigned)));
+    let mut shown = show(checked(world), cx);
     let updates = shown.updates.clone();
     assert!(!updates.update(shown.cx, crate::UpdateActions::act_from_header));
     assert!(!shown.world.installs.state().busy());

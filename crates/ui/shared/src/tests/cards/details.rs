@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:31.034816
-+ Revised: 	2026/12/20 17:50:21.314792
++ Revised: 	2026/12/22 15:38:04.329151
 */
 
 //! A store event's details inside its card: opening them in two steps, closing them, and what each says.
@@ -62,6 +62,7 @@ fn test_first_step_shows_players_in_big_and_the_key_facts(cx: &mut TestAppContex
         (&summary["filled"], &summary["full"]),
         (&json!(0.75), &json!(false))
     );
+    assert_eq!(summary["count_colour"], "New");
     let text = details.to_string();
     for fact in [
         "Registration open",
@@ -138,7 +139,8 @@ fn test_closing_hides_the_details_and_is_saved(cx: &mut TestAppContext) {
     assert_eq!(shown.world.open_details(), (vec![], vec![]));
 }
 
-/// The colour itself is in the pictures of `rendered_a_full_event`.
+/// The colour as drawn is in the `cards_full_*` baselines of `rendered_a_full_event_a_lottery_and_one_being_read`
+/// (`cards/rendered.rs`).
 #[gpui::test]
 fn test_a_full_event_shows_its_count_in_the_removed_colour(cx: &mut TestAppContext) {
     let full = StoreEventDetails {
@@ -155,6 +157,7 @@ fn test_a_full_event_shows_its_count_in_the_removed_colour(cx: &mut TestAppConte
         (&summary["full"], &summary["filled"]),
         (&json!(true), &json!(1.0))
     );
+    assert_eq!(summary["count_colour"], "Removed");
 }
 
 #[gpui::test]

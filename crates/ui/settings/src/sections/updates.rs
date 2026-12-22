@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:32.470378
-+ Revised: 	2026/12/20 15:58:32.470378
++ Revised: 	2026/12/22 18:31:33.375820
 */
 
 //! The updates: whether to look for them, the version in use and what the last check found; Check now, Release notes,
-//! Skip this version and Don't skip; and, where a new version can be installed from here, Install, how far it is, and
-//! Restart to update.
+//! Skip this version and Don't skip; and, where a new version can be installed from here, Install, how far it is with
+//! Cancel beside it, and Restart to update. A build from source has none of it: the version, and that `git pull` and a
+//! build update it.
 
 use crate::{Services, UpdateActions};
 use bounty_board_i18n::{t, t_with};
@@ -20,7 +21,8 @@ use bounty_board_ui_shared::{
 };
 use bounty_board_update::{Action, Tone, UpdateStatus, notice::words};
 use gpui::{
-    App, ClickEvent, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
+    AnyElement, App, ClickEvent, Context, Div, Entity, IntoElement, ParentElement, Render, Styled,
+    Window, div,
 };
 use std::{convert::Infallible, sync::Arc};
 
@@ -54,6 +56,10 @@ impl Updates {
     /// Ask for a new version now, switch or no switch: the user asked for this one.
     pub fn check_now(&mut self, cx: &mut Context<Self>) {
         if self.checking {
+            return;
+        }
+        if self.is_source_build(cx) {
+            tracing::info!(target: TARGET, "no update check: this copy was built from source");
             return;
         }
         tracing::info!(target: TARGET, "update check requested from Settings");
@@ -107,6 +113,10 @@ impl Updates {
             .update(cx, |actions, cx| actions.act(action, cx));
     }
 
+    fn is_source_build(&self, cx: &App) -> bool {
+        self.actions.read(cx).is_source_build()
+    }
+
     /// The version in use.
     pub fn running<'a>(&self, cx: &'a App) -> &'a str {
         self.actions.read(cx).checker().current_version()
@@ -126,7 +136,9 @@ impl Updates {
     }
 
     fn primary(&self, cx: &Context<Self>) -> Option<Div> {
-        let primary = self.actions.read(cx).primary()?;
+        let actions = self.actions.read(cx);
+        let primary = actions.primary()?;
+        let cancel = actions.cancellable().then(|| self.cancel_button(cx));
         let action = primary.action;
         let icon = match action {
             Action::Restart => Icon::RestartAlt,
@@ -137,7 +149,19 @@ impl Updates {
             .icon(icon)
             .enabled(action != Action::Wait)
             .on_click(cx.listener(move |this, _, _, cx| this.act(action, cx)));
-        Some(div().flex().child(button))
+        Some(div().flex().gap_2().child(button).children(cancel))
+    }
+
+    /// Beside the progress while the new version is downloaded: stops the download.
+    fn cancel_button(&self, cx: &Context<Self>) -> Button {
+        Button::new("updates-cancel", t("common.cancel"))
+            .quiet()
+            .icon(Icon::Close)
+            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+    }
+
+    pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.actions.update(cx, UpdateActions::cancel);
     }
 
     fn button(&self, offered: &Offered, cx: &Context<Self>) -> Button {
@@ -216,8 +240,30 @@ fn line(name: &'static str, (text, tone): (String, Tone), cx: &App) -> impl Into
     div().text_color(color).child(text).located(name)
 }
 
+/// What a build from source says instead of the controls.
+fn how_to_update_from_source() -> String {
+    t("settings.updates.from_source")
+}
+
+impl Updates {
+    fn source_build_drawn(&self, cx: &Context<Self>) -> AnyElement {
+        section(&t("settings.updates.title"), None, cx)
+            .child(div().child(self.version(cx)))
+            .child(
+                div()
+                    .child(how_to_update_from_source())
+                    .located("updates-from-source"),
+            )
+            .located("settings-updates")
+            .into_any_element()
+    }
+}
+
 impl Render for Updates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.is_source_build(cx) {
+            return self.source_build_drawn(cx);
+        }
         let status = self.status(cx);
         let actions_of = self.actions.read(cx);
         let install = words().install_line(&actions_of.state());
@@ -241,6 +287,7 @@ impl Render for Updates {
         .children(install.map(|said| line("updates-install", said, cx)))
         .child(buttons)
         .located("settings-updates")
+        .into_any_element()
     }
 }
 
@@ -249,6 +296,13 @@ impl Updates {
     pub fn told(&self, cx: &App) -> serde_json::Value {
         let status = self.status(cx);
         let actions = self.actions.read(cx);
+        if actions.is_source_build() {
+            return serde_json::json!({
+                "version": self.version(cx), "restarting": false, "buttons": [], "checking": status.checking,
+                "result": [how_to_update_from_source(), "Quiet"], "primary": null, "install": null, "from_source": true,
+                "cancel": false,
+            });
+        }
         let said = |(text, tone): (String, Tone)| serde_json::json!([text, format!("{tone:?}")]);
         let primary = actions
             .primary()
@@ -258,7 +312,8 @@ impl Updates {
             "buttons": Offered::all(&status).iter().map(Offered::label).collect::<Vec<_>>(),
             "result": said(self.result(&status, cx)), "checking": status.checking,
             "primary": primary.map(|(label, action)| (label, format!("{action:?}"))),
-            "install": words().install_line(&actions.state()).map(said),
+            "cancel": actions.cancellable(),
+            "install": words().install_line(&actions.state()).map(said), "from_source": false,
         })
     }
 }

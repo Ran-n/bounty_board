@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:49.866587
-+ Revised: 	2026/12/20 23:23:57.466745
++ Revised: 	2026/12/22 18:56:15.537313
 */
 
 //! The licence screen in the whole window, on a world whose app isn't activated: the ported cases of
@@ -9,7 +9,7 @@
 //! refused in place; the right key, typed and sent with Enter, opens the tabs and lets the first check run.
 
 use super::{app, assert_every_look};
-use bounty_board::demo::{TWISTS_ENV, outside::asked};
+use bounty_board::demo::{TWISTS_ENV, outside::asked, pc::FINISH_DOWNLOAD};
 use bounty_board_licence::testing::KEY;
 use bounty_board_ui_shared::harness::{App, Key, State};
 use serde_json::Value;
@@ -93,6 +93,71 @@ fn test_the_right_key_opens_the_tabs_and_the_first_check_runs() {
     assert!(state.visible("tab-settings").is_some(), "the rail is drawn");
     app.wait_for("the first check", |_| asked_of(app.home(), "site") >= 1);
     app.wait_for_log("site check finished ok=True");
+    assert_eq!(app.errors(), "");
+    app.close();
+}
+
+/// The app on a world without a licence where a new version is out.
+fn locked_with_a_new_version() -> App {
+    let app = App::drawn(app().environment(TWISTS_ENV, "unlicensed,new-version"));
+    app.wait_for("the notice above the licence screen", |state| {
+        state.page()["header"]["update"] == "Install 99.0.0"
+    });
+    app
+}
+
+/// An unlicensed copy still updates: the notice above the licence screen downloads the new version and restarts into
+/// it (the in-app updater standard: every screen updates, the lock included).
+#[test]
+fn regression_a_new_version_is_installed_from_the_licence_screen() {
+    let mut app = locked_with_a_new_version();
+    assert_eq!(app.state().page()["locked"], true);
+    app.click("update-notice");
+    app.wait_for("the download", |state| {
+        state.page()["header"]["update"] == "Downloading… 50%"
+    });
+    std::fs::write(app.home().join(FINISH_DOWNLOAD), "").expect("the download let go on");
+    app.wait_for("ready", |state| {
+        state.page()["header"]["update"] == "Restart to update"
+    });
+    assert_eq!(
+        app.state().page()["locked"],
+        true,
+        "still behind the licence screen"
+    );
+    app.click("update-notice");
+    assert!(app.exit().success());
+    assert_eq!(asked_of(app.home(), "update install"), 1);
+    assert_eq!(app.errors(), "");
+}
+
+/// Settings opens from the licence screen with only what a locked copy needs, and Back returns to the key field, which
+/// takes what is typed at once.
+#[test]
+fn regression_settings_opens_from_the_licence_screen_and_back() {
+    let app = locked_with_a_new_version();
+    app.click("locked-settings");
+    let state = app.wait_for("Settings over the licence screen", |state| {
+        state.page()["locked_page"] == "Settings"
+    });
+    assert_eq!(state.page()["locked"], true);
+    assert!(
+        state.names().iter().all(|name| !name.starts_with("tab-")),
+        "no tab reachable"
+    );
+    app.click("locked-back");
+    app.wait_for("the licence screen again, its key field in use", |state| {
+        state.page()["locked_page"] == "Licence" && screen(state)["focused"] == true
+    });
+    app.type_text("BRN");
+    app.wait_for("the key typed at once", |state| {
+        screen(state)["key"] == "BRN"
+    });
+    assert_eq!(
+        asked_of(app.home(), "site"),
+        0,
+        "nothing checked while locked"
+    );
     assert_eq!(app.errors(), "");
     app.close();
 }

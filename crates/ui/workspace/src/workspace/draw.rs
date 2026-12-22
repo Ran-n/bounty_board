@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.012991
-+ Revised: 	2026/12/22 14:28:51.782912
++ Revised: 	2026/12/22 18:41:52.353518
 */
 
-//! The frame drawn: the rail at the side, the header, and the open tab under it; or the licence screen alone.
+//! The frame drawn: the rail at the side, the header, and the open tab under it; or, while the app isn't licensed, the
+//! licence screen (or Settings) under the notice of a new version.
 
 use super::{Tray, Workspace};
 use crate::{
@@ -36,8 +37,9 @@ impl Workspace {
         self.log.as_ref().map_or(0, |log| log.unread)
     }
 
+    /// What the notice of a new version offers now, over the tabs or over the licence screen.
     pub(crate) fn offer(&self, cx: &gpui::App) -> Option<Offer> {
-        self.parts.as_ref()?.updates.offer(cx)
+        self.update_notice()?.offer(cx)
     }
 
     fn header(&self, cx: &Context<Self>) -> Div {
@@ -70,6 +72,7 @@ impl Workspace {
             // Beside Check now, whose width never changes: the status line's words come a moment after the window
             // opens and change with every check, and a notice to their left moved away from under the pointer.
             .children(self.notice(cx))
+            .children(self.cancel_button(cx))
             .child(check)
             .children(self.hide_button(cx))
     }
@@ -90,7 +93,7 @@ impl Workspace {
             .located("status")
     }
 
-    fn notice(&self, cx: &Context<Self>) -> Option<Button> {
+    pub(super) fn notice(&self, cx: &Context<Self>) -> Option<Button> {
         let offer = self.offer(cx)?;
         let notice = Button::new("update-notice", offer.label)
             .accent()
@@ -98,6 +101,16 @@ impl Workspace {
             .enabled(offer.progress == Progress::Waiting)
             .on_click(cx.listener(|workspace, _, _, cx| workspace.click_update(cx)));
         Some(notice)
+    }
+
+    /// Beside the notice while the new version is downloaded, an icon alone (the header has little room): stops the
+    /// download.
+    pub(super) fn cancel_button(&self, cx: &Context<Self>) -> Option<IconButton> {
+        self.offer(cx)
+            .filter(|offer| offer.progress == Progress::Downloading)?;
+        let cancel = IconButton::new("update-cancel", Icon::Close, t("common.cancel"))
+            .on_click(cx.listener(|workspace, _, _, cx| workspace.cancel_update(cx)));
+        Some(cancel)
     }
 
     /// An icon alone: a secondary action beside the main Check now.
@@ -150,7 +163,7 @@ impl Render for Workspace {
         if self.licensed {
             self.shell(cx)
         } else {
-            div().size_full().child(self.lock.view())
+            self.locked_frame(cx)
         }
     }
 }

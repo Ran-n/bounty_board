@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:25.695242
-+ Revised: 	2026/12/20 17:50:20.022345
++ Revised: 	2026/12/22 15:38:04.287752
 */
 
 //! What the details of a store event say, as JSON for the UI tests.
 
-use super::details_parts::changes_title;
+use super::details_parts::{changes_title, count_role};
 use crate::history::history_lines;
 use bounty_board_stores::{Badge, Fact, StoreEventDetails, page_words};
 use serde_json::{Value, json};
@@ -28,6 +28,7 @@ pub(super) fn summary(page: &StoreEventDetails) -> Value {
     let entrants = shown.entrants;
     json!({
         "count": entrants.count, "places": entrants.places, "filled": entrants.filled, "full": entrants.full,
+        "count_colour": format!("{:?}", count_role(&entrants)),
         "standing": badges(&shown.badges), "facts": facts(&shown.facts), "read": page_words().read_at(page),
     })
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.199713
-+ Revised: 	2026/12/21 10:44:38.106071
++ Revised: 	2026/12/22 16:53:59.155812
 */
 
 //! The made-up PC: where alerts arrive, the start-at-logon entry, the browsers, the tray and the updates' files.
@@ -59,8 +59,8 @@ pub fn channels(outside: &Arc<Outside>) -> Channels {
 }
 
 pub fn system(outside: &Arc<Outside>, folder: &DataFolder, twists: &[Twist]) -> System {
-    let installed = twists.contains(&Twist::NewVersion) && !twists.contains(&Twist::FromSource);
-    let app = installed.then(|| folder.root().join(INSTALLED));
+    // A release build in its app folder, as a person runs it, unless the world runs from source.
+    let app = (!twists.contains(&Twist::FromSource)).then(|| folder.root().join(INSTALLED));
     let browsers = ["Firefox", "Vivaldi"].map(|name| InstalledBrowser {
         key: name.to_owned(),
         name: name.to_owned(),
@@ -274,6 +274,11 @@ impl UpdateDownloader for Noted<Held> {
         while !held.finish.exists() && !watch.stop.wait(Duration::from_millis(50)) {}
         held.inner.download(release, target_dir, watch)
     }
+
+    /// Checked as the app's own downloader checks it: the held download keeps the same proof beside the program.
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        self.inner.inner.recheck(version, program)
+    }
 }
 
 impl FolderOpener for Noted<FakeFolders> {
@@ -295,6 +300,10 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
 
     fn leftovers(&self) -> Vec<PathBuf> {
         self.inner.leftovers()
+    }
+
+    fn settle(&self, version: &str) {
+        self.inner.settle(version);
     }
 
     /// The folders as places in the data folder: its own path is this PC's.

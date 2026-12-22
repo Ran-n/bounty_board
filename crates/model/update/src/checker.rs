@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.698310
-+ Revised: 	2026/12/15 20:49:47.698310
++ Revised: 	2026/12/22 15:35:58.162991
 */
 
 //! Whether a new version of the app is out (`application/updates.py`'s `UpdateChecker`): asked of the release
 //! feeds at start and every 24 hours on the scheduler's thread (while the Check for new versions switch is on),
 //! and whenever the user presses Check now. The release interval has nothing to do with how often events change,
-//! so it is not the site check's interval. The last check's time is kept in memory only: every start checks once
-//! anyway.
+//! so it is not the site check's interval. A check that failed comes due again after [`UPDATE_RETRY_AFTER`], and
+//! only a check that worked starts the 24-hour wait (the in-app updater standard). The times are kept in memory
+//! only: every start checks once anyway.
 //!
 //! What is offered follows the skipped version live: Skip this version hides the offer at once, without a new
 //! check, and it stays hidden until a newer release comes out.
@@ -28,8 +29,11 @@ use std::{
 
 const TARGET: &str = "bounty_board::update";
 
-/// How often the automatic check runs, whether the last one worked or not (the forges' rate limits).
+/// How long after a check that worked the automatic check runs again (the forges' rate limits).
 pub const UPDATE_CHECK_EVERY: SignedDuration = SignedDuration::from_hours(24);
+/// How long after a check that failed the automatic check tries again: a network back minutes later isn't left
+/// unasked for a day.
+pub const UPDATE_RETRY_AFTER: SignedDuration = SignedDuration::from_hours(1);
 
 /// What the last check found.
 #[derive(Debug, Clone, Default)]
@@ -61,6 +65,8 @@ impl UpdateStatus {
 struct Known {
     latest: Option<Release>,
     checked_at: Option<Timestamp>,
+    /// When the feeds last answered: only this starts the 24-hour wait.
+    succeeded_at: Option<Timestamp>,
     error: Option<SourceError>,
     checking: bool,
     announced: HashSet<Version>,
@@ -132,14 +138,21 @@ impl UpdateChecker {
             .is_none_or(|current| release.version > *current)
     }
 
-    /// Whether the automatic check should run: the switch is on and the last one is 24 hours old (or none).
+    /// Whether the automatic check should run: the switch is on, and there was no check yet, the last one failed
+    /// an hour ago, or (when the last one worked) that was 24 hours ago. The waits never add up: while the checks
+    /// fail, they come due once an hour, however old the last one that worked is.
     pub fn due(&self, now: Timestamp) -> bool {
         if !self.settings.current().updates.check {
             return false;
         }
-        locked(&self.known)
-            .checked_at
-            .is_none_or(|checked| now.duration_since(checked) >= UPDATE_CHECK_EVERY)
+        let known = locked(&self.known);
+        match (known.checked_at, &known.error, known.succeeded_at) {
+            (None, ..) => true,
+            (Some(failed), Some(_), _) => now.duration_since(failed) >= UPDATE_RETRY_AFTER,
+            (Some(_), None, worked) => {
+                worked.is_none_or(|worked| now.duration_since(worked) >= UPDATE_CHECK_EVERY)
+            }
+        }
     }
 
     /// Asks the feeds now; a failure is logged and kept in [`UpdateStatus::error`], never returned.
@@ -153,6 +166,7 @@ impl UpdateChecker {
                 self.announce(&latest, &mut known.announced);
                 known.latest = Some(latest);
                 known.error = None;
+                known.succeeded_at = Some(self.clock.now());
             }
             Err(error) => {
                 tracing::warn!(target: TARGET, "checking for a new version failed: {error}");

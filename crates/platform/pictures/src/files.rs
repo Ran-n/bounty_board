@@ -1,24 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.553301
-+ Revised: 	2026/12/22 12:26:29.131989
++ Revised: 	2026/12/22 15:42:23.599653
 */
 
 //! [`PictureFiles`] on disk, one folder per kind of picture: one file per picture address, named by
 //! [`file_name`], written atomically (a temp file of its own, then renamed over the name).
 
 use crate::fetch::{Limits, fetch_picture};
-use crate::names::{file_name, is_file_name};
+use crate::names::{file_name, is_file_name, is_partial_name};
 use bounty_board_core::pictures::{Clearing, PictureError, PictureFiles, Removed};
 use bounty_board_http::{Client, safe_url};
 use std::collections::HashSet;
 use std::fs::DirEntry;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Once};
+use std::time::{Duration, SystemTime};
 use tempfile::NamedTempFile;
 
 const TARGET: &str = "bounty_board::picture_files";
+/// How old a copy's temp file (`.part`) must be to count as left by a run that was killed or crashed while
+/// writing it; one being written now is younger.
+pub const PART_GRACE: Duration = Duration::from_secs(10 * 60);
 
 /// How a written temp file takes its picture's name (a rename over it); the tests watch or break it.
 pub(crate) type Persist = Arc<dyn Fn(NamedTempFile, &Path) -> std::io::Result<()> + Send + Sync>;
@@ -31,6 +35,8 @@ pub struct HttpPictureFiles {
     limits: Limits,
     kind: String,
     persist: Persist,
+    /// Deletes the temp files earlier runs left, once, before the first picture this run saves.
+    swept: Arc<Once>,
 }
 
 impl HttpPictureFiles {
@@ -42,6 +48,7 @@ impl HttpPictureFiles {
             limits: Limits::default(),
             kind: "prize picture".to_owned(),
             persist: Arc::new(persist),
+            swept: Arc::new(Once::new()),
         }
     }
 
@@ -71,6 +78,9 @@ impl HttpPictureFiles {
     /// Writes `content` to `target` through a temp file of its own: two threads fetching the same address must
     /// not write one shared `.part`. The temp file is gone afterwards, whatever happened.
     fn save(&self, content: &[u8], target: &Path) -> std::io::Result<()> {
+        self.swept.call_once(|| {
+            self.sweep_partials(SystemTime::now());
+        });
         std::fs::create_dir_all(&self.dir)?;
         let mut partial = partial_file(&self.dir, target)?;
         partial.write_all(content)?;
@@ -157,13 +167,21 @@ impl PictureFiles for HttpPictureFiles {
     }
 }
 
-/// `entry`'s path when it is the copy of a picture not kept, saved before the kept ones were listed.
+/// `entry`'s path when it is the copy of a picture not kept, saved before the kept ones were listed, or a temp
+/// file older than [`PART_GRACE`] then (a write a killed or crashed run never finished).
 fn unshown(
     entry: &DirEntry,
     kept: &HashSet<String>,
     clearing: &Clearing<'_>,
 ) -> std::io::Result<Option<PathBuf>> {
     let name = entry.file_name();
+    if name.to_str().is_some_and(is_partial_name) {
+        let before = clearing
+            .since
+            .checked_sub(PART_GRACE)
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        return left_before(entry, before);
+    }
     let Some(name) = name.to_str().filter(|name| is_file_name(name)) else {
         return Ok(None);
     };
@@ -174,7 +192,52 @@ fn unshown(
     Ok((saved < clearing.since).then(|| entry.path()))
 }
 
+/// `entry`'s path when it was last written before `before`.
+fn left_before(entry: &DirEntry, before: SystemTime) -> std::io::Result<Option<PathBuf>> {
+    let written = entry.metadata()?.modified()?;
+    Ok((written < before).then(|| entry.path()))
+}
+
 impl HttpPictureFiles {
+    /// Deletes the copies' temp files earlier runs left in the folder (older than [`PART_GRACE`] at `now`); each
+    /// one that can't be read or deleted is logged and counted. The first picture a run saves does it.
+    pub fn sweep_partials(&self, now: SystemTime) -> Removed {
+        let mut done = Removed::default();
+        let entries = match std::fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return done,
+            Err(error) => {
+                tracing::warn!(target: TARGET, "the {}s in {} can't be listed: {error}", self.kind, self.dir.display());
+                done.failed += 1;
+                return done;
+            }
+        };
+        let before = now
+            .checked_sub(PART_GRACE)
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        for entry in entries {
+            let left = entry.and_then(|entry| {
+                if entry.file_name().to_str().is_some_and(is_partial_name) {
+                    left_before(&entry, before)
+                } else {
+                    Ok(None)
+                }
+            });
+            match left {
+                Ok(None) => {}
+                Ok(Some(path)) => self.delete(&path, &mut done),
+                Err(error) => {
+                    tracing::warn!(target: TARGET, "a {} in {} can't be read: {error}", self.kind, self.dir.display());
+                    done.failed += 1;
+                }
+            }
+        }
+        if done.removed > 0 {
+            tracing::info!(target: TARGET, "deleted {} unfinished {} writes left by an earlier run", done.removed, self.kind);
+        }
+        done
+    }
+
     fn delete(&self, path: &Path, done: &mut Removed) {
         match std::fs::remove_file(path) {
             Ok(()) => done.removed += 1,

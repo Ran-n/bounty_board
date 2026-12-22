@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:12.163988
-+ Revised: 	2026/12/20 17:09:12.746789
++ Revised: 	2026/12/22 18:31:54.900023
 */
 
 //! The Updates section in each of its states (`test_updates_view.py`).
@@ -55,10 +55,26 @@ fn rendered_a_new_version_being_prepared() {
     assert_looks(Found::Preparing, "update_preparing", &primary);
 }
 
+/// Cancel stands beside the progress, on its row.
 #[test]
 fn rendered_a_new_version_on_its_way() {
+    let app = Found::Downloading.open();
+    let state = bring(&app, UPDATES);
     let primary = json!(["Downloading 99.0.0… 40%", "Wait"]);
-    assert_looks(Found::Downloading, "update_downloading", &primary);
+    assert_eq!(state.page()["updates"]["primary"], primary);
+    assert_eq!(state.page()["updates"]["cancel"], true);
+    let progress = state.visible("updates-primary").expect("the progress");
+    let cancel = state.visible("updates-cancel").expect("Cancel");
+    assert!(
+        cancel.left >= progress.left + progress.width,
+        "{cancel:?} beside {progress:?}"
+    );
+    assert!(
+        (cancel.top - progress.top).abs() < 1.0,
+        "{cancel:?} level with {progress:?}"
+    );
+    assert_every_look(&app, "update_downloading", Some(UPDATES));
+    app.close();
 }
 
 #[test]
@@ -126,5 +142,26 @@ fn rendered_a_new_version_is_installed_and_restarted_into() {
     app.click("updates-primary");
     let order = json!(["helper", "quit"]);
     app.wait_for("the restart", |state| state.page()["order"] == order);
+    app.close();
+}
+
+/// A build from source names its version and how it is updated, and offers nothing else.
+#[test]
+fn rendered_a_build_from_source_shows_no_update_controls() {
+    let app = Found::FromSource.open();
+    let state = bring(&app, UPDATES);
+    assert_eq!(state.page()["updates"]["from_source"], true);
+    assert!(state.visible("updates-from-source").is_some());
+    for control in [
+        "updates-switch",
+        "updates-check",
+        "updates-notes",
+        "updates-skip",
+        "updates-primary",
+        "updates-cancel",
+    ] {
+        assert!(state.whole(control).is_none(), "{control} shown");
+    }
+    assert_every_look(&app, "update_from_source", Some(UPDATES));
     app.close();
 }

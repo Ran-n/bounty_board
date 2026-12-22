@@ -1,18 +1,24 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:54.443027
-+ Revised: 	2026/12/20 15:58:54.443027
++ Revised: 	2026/12/22 16:02:36.503273
 */
 
 //! The licence's section (`test_licence_view.py`).
 
-use super::{made_up::World, shown::show};
+use super::{
+    made_up::World,
+    shown::{Shown, show},
+};
+use crate::sections::licence::Stood;
 use bounty_board_core::Clock;
+use bounty_board_i18n::t;
 use bounty_board_licence::{
     LicenceKind, LicenceStatus, Tone,
     testing::{CANONICAL, FakeLicenceRecord, KEY},
     words::words,
 };
+use bounty_board_ui_shared::{messages::Kind, tab::Request};
 use gpui::TestAppContext;
 use jiff::{ToSpan, tz::TimeZone};
 
@@ -70,7 +76,7 @@ fn test_settings_warn_when_the_offline_days_are_running_out(cx: &mut TestAppCont
     let mut shown = show(world, cx);
     let standing = shown
         .tab
-        .read_with(shown.cx, |tab, _| tab.licence.standing());
+        .read_with(shown.cx, |tab, _| Stood::now(&tab.services).standing());
     let (warning, tone) = standing.offline.expect("how long it works offline");
     assert!(warning.starts_with("Connect to the internet"), "{warning}");
     assert_eq!(tone, Tone::Problem);
@@ -97,4 +103,54 @@ fn unit_opening_the_tab_again_says_where_the_licence_stands_now(cx: &mut TestApp
         headline.starts_with("Bounty Board needs to confirm"),
         "{headline}"
     );
+}
+
+/// Check now, as its click does it.
+fn check_now(shown: &mut Shown) {
+    shown.tab.update(shown.cx, |tab, cx| tab.check_licence(cx));
+}
+
+/// The days without internet running out, and the server back: Check now confirms the licence, the warning goes, and
+/// the window is told to follow it.
+#[gpui::test]
+fn regression_check_now_confirms_the_licence_and_the_warning_goes(cx: &mut TestAppContext) {
+    let world = activated();
+    world.licences.server.go_down();
+    world.clock.advance((26 * 24).hours());
+    let mut shown = show(world, cx);
+    let warned = shown.told()["licence"][1].as_str().map(str::to_owned);
+    assert!(warned.is_some_and(|line| line.starts_with("Connect to the internet")));
+    shown.world.licences.server.come_back();
+    check_now(&mut shown);
+    assert_eq!(shown.told()["licence_asking"], true, "dimmed while it asks");
+    let told = shown.until("checked", |told| told["licence_asking"] == false);
+    let offline = told["licence"][1].as_str().unwrap_or_default();
+    assert!(offline.starts_with("Works without internet"), "{offline}");
+    assert_eq!(*shown.asked.borrow(), [Request::FollowLicence]);
+    assert_eq!(shown.messages(), []);
+}
+
+#[gpui::test]
+fn test_check_now_with_the_server_down_says_why_and_keeps_the_licence(cx: &mut TestAppContext) {
+    let mut shown = show(activated(), cx);
+    shown.world.licences.server.go_down();
+    check_now(&mut shown);
+    shown.until("checked", |told| told["licence_asking"] == false);
+    let failed = (Kind::Failure, t("licence.check_failed"));
+    assert_eq!(shown.message(), failed);
+    assert_eq!(shown.told()["licence"][0], "Active · permanent");
+    assert_eq!(*shown.asked.borrow(), [Request::FollowLicence]);
+}
+
+/// The daily check runs on a thread of its own: what it finds shows while the tab is open, without opening it again.
+#[gpui::test]
+fn regression_the_section_follows_a_check_that_ends_while_it_is_open(cx: &mut TestAppContext) {
+    let mut shown = show(activated(), cx);
+    shown.world.licences.server.reset(CANONICAL);
+    let revoked = |told: &serde_json::Value| told["licence"][0] != "Active · permanent";
+    assert!(!revoked(&shown.told()));
+    shown.world.licence.check().expect("an answer");
+    let told = shown.until("the new standing", revoked);
+    let headline = told["licence"][0].as_str().unwrap_or_default();
+    assert!(!headline.starts_with("Active"), "{headline}");
 }

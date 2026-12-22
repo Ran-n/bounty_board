@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:55:22.141484
-+ Revised: 	2026/12/20 01:11:17.211628
++ Revised: 	2026/12/22 15:35:58.352244
 */
 
 //! JSON as Python's `json` module reads and writes it, for the files and tokens the Python app made: `json.loads`
@@ -21,8 +21,7 @@ use bounty_board_core::python::repr::str_of;
 use decode::decode;
 pub(crate) use dump::{dumps, quoted};
 
-/// The most digits Python turns into a whole number (`sys.get_int_max_str_digits`); a longer one is refused.
-pub(crate) const MAX_INT_DIGITS: usize = 4300;
+pub(crate) use bounty_board_core::python::numbers::MAX_INT_DIGITS;
 /// How deep lists and objects may nest (Python's recursion limit stops it near 1000).
 const MAX_DEPTH: usize = 500;
 

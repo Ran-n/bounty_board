@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:34.060041
-+ Revised: 	2026/12/15 19:35:34.060041
++ Revised: 	2026/12/22 15:40:15.344168
 */
 
 //! [`EsriTiles`]: the basemap's tiles from Esri's canvas services, through the disk cache.
@@ -45,10 +45,7 @@ impl EsriTiles {
     pub fn new(cache_dir: impl Into<PathBuf>, client: Client) -> Self {
         Self {
             client,
-            cache: TileCache {
-                dir: cache_dir.into(),
-                max_age: MAX_AGE,
-            },
+            cache: TileCache::new(cache_dir.into(), MAX_AGE),
             base: ESRI_BASE.to_owned(),
         }
     }
@@ -64,6 +61,12 @@ impl EsriTiles {
     /// The same tiles, a kept copy used for `max_age` before it is fetched again.
     pub fn with_max_age(mut self, max_age: Duration) -> Self {
         self.cache.max_age = max_age;
+        self
+    }
+
+    /// The same tiles, the kept ones held to `bytes` on disk rather than [`CACHE_LIMIT`](crate::CACHE_LIMIT).
+    pub fn with_cache_limit(mut self, bytes: u64) -> Self {
+        self.cache.bounds.limit = bytes;
         self
     }
 

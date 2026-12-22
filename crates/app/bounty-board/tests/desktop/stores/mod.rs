@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.171837
-+ Revised: 	2026/12/21 06:16:08.942858
++ Revised: 	2026/12/22 17:15:50.090632
 */
 
 //! The Stores tab in the whole window, on the demo world: the store events near home by day, a store's own page, the
@@ -165,18 +165,17 @@ fn test_store_without_coordinates_falls_back_to_google_maps() {
     let app = listed();
     into_sight(&app, ("stores-list", "event-103-map"));
     app.click("event-103-map");
-    let state = app.wait_for("Google Maps", |state| !state.links().is_empty());
+    // The link opens, then the message says so: a frame drawn between the two has only the link.
+    let state = app.wait_for("Google Maps opened and told", |state| {
+        let told = state.messages();
+        !state.links().is_empty() && told.iter().any(|(_, words)| words.contains("Google Maps"))
+    });
     let link = state.links()[0];
     assert!(
         link.starts_with("https://www.google.com/maps") && link.contains("Coru"),
         "{link}"
     );
     assert_eq!(state.page()["tab"], "stores", "the tab stays");
-    let told = state.messages();
-    assert!(
-        told.iter().any(|(_, words)| words.contains("Google Maps")),
-        "{told:?}"
-    );
     app.close();
 }
 

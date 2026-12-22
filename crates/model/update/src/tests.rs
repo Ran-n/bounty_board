@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.576618
-+ Revised: 	2026/12/20 16:16:04.067514
++ Revised: 	2026/12/22 15:52:38.524168
 */
 
 //! The tests of the updater rules.
@@ -12,7 +12,9 @@ mod edges;
 mod feeds;
 mod golden;
 mod install;
+mod install_cancel;
 mod install_files;
+mod install_recheck;
 mod install_world;
 mod names;
 mod notice;

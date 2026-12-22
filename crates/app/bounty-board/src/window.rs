@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.779648
-+ Revised: 	2026/12/21 10:12:11.024674
++ Revised: 	2026/12/22 16:53:59.360678
 */
 
 //! The window on the app's use cases: every tab, the licence screen, the door to the Map tab and what the header's
@@ -46,8 +46,8 @@ pub fn setup(services: &Services, wiring: Wiring) -> Setup {
     Setup {
         services: shell::frame(services, &unlocked),
         on_open: updates::on_open(services, ending.clone(), actions.clone()),
-        make_parts: make_parts(services.clone(), ending, actions),
-        make_lock: lock::make_lock(services, unlocked),
+        make_parts: make_parts(services.clone(), ending.clone(), actions.clone()),
+        make_lock: lock::make_lock(services, unlocked, ending, actions),
         tray,
         appearance,
         runner,

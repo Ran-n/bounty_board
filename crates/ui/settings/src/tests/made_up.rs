@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:55.220168
-+ Revised: 	2026/12/20 17:09:10.919937
++ Revised: 	2026/12/22 16:08:17.681927
 */
 
 //! The model under test: in memory, held back or broken as a test needs.
@@ -63,7 +63,12 @@ pub fn folders() -> Folders {
 }
 
 impl World {
+    /// A release build's settings, before any check for a new version.
     pub fn new() -> Self {
+        Self::made().packaged()
+    }
+
+    fn made() -> Self {
         let settings = Arc::new(FakeSettings::default());
         let licences = LicenceWorld::new();
         let clock = licences.clock.clone();
@@ -95,11 +100,18 @@ impl World {
         }
     }
 
-    /// The app runs from a folder of its own, so a new version can be installed.
+    /// The app runs from a folder of its own, so a new version can be installed: a release build, as [`new`](Self::new)
+    /// makes it.
     pub fn packaged(self) -> Self {
         let app = self.scratch.path().join("Bounty Board");
         std::fs::create_dir_all(&app).expect("the app's folder");
         *locked(&self.installer.app) = Some(app);
+        self
+    }
+
+    /// A build from source: no folder of its own to put a new version in.
+    pub fn built_from_source(self) -> Self {
+        *locked(&self.installer.app) = None;
         self
     }
 

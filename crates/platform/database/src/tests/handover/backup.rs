@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:58:45.175884
-+ Revised: 	2026/12/19 23:00:07.813473
++ Revised: 	2026/12/22 18:28:16.487867
 */
 
 //! The copy of the Python app's database the hand-over leaves: whole, checked, and never a half-written one.
 
 use super::{cell_tables, fixture_copy, golden, schema_json};
-use crate::Database;
 use crate::errors::OpenError;
 use crate::migrate::{MIGRATIONS, keep, migrate};
 use crate::tests::migrations::rows::{schema, tables};
 use crate::tests::{file_in, scratch_folder};
+use crate::{Database, HANDOVER_REVISION};
 use bounty_board_core::log_capture::logs_at;
 use rusqlite::{Connection, OpenFlags};
 use std::fs;
@@ -162,10 +162,10 @@ fn unit_a_copy_that_is_not_whole_never_becomes_the_backup() {
     let (part, backup) = (file_in(&folder, PART), file_in(&folder, BACKUP));
     write(&part, &truncated());
     write(&backup, b"as it was");
-    let refused = keep(&part, &backup);
+    let refused = keep(&part, &backup, HANDOVER_REVISION);
     assert!(refused.is_err(), "{refused:?}");
     write(&part, &at_an_older_revision());
-    let refused = keep(&part, &backup);
+    let refused = keep(&part, &backup, HANDOVER_REVISION);
     assert!(
         matches!(&refused, Err(error @ OpenError::UnusableBackup { .. }) if error.user_message().is_none()),
         "{refused:?}"

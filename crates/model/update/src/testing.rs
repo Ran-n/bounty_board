@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.196286
-+ Revised: 	2026/12/15 20:49:49.196286
++ Revised: 	2026/12/22 15:52:38.697406
 */
 
 //! In-memory fakes of this crate's ports (`tests/fakes.py`'s part for the updates), for the tests of this crate
@@ -9,7 +9,7 @@
 
 mod install;
 
-pub use install::{FakeUpdateDownloader, FakeUpdateInstaller, Gate, Outcome};
+pub use install::{FakeUpdateDownloader, FakeUpdateInstaller, Gate, Outcome, fake_prepared};
 
 use crate::{
     names::{TARGET, asset_name, checksum_name, signature_name},

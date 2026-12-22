@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/22 15:03:47.385715
++ Revised: 	2026/12/22 18:28:15.969317
 -->
 
 # Design decisions
@@ -1168,3 +1168,120 @@ frame after the one before, which could be of the old look.
 A map pin keeps what lies under it (home's pin, a pin drawn before it) from being under the pointer, scrolling aside
 (`block_mouse_except_scroll`): with both under the pointer, each started its tooltip's wait, and whichever came first
 showed, so Porto's dot over home's pin now and then said "Home".
+
+## Data a newer version wrote is answered with the update, in a box (2026-12-22)
+
+The in-app updater standard asks that data written by a newer version start a check at once, whatever the automatic
+switch and a skipped version say, through a process-wide flag the window's updater polls, with the offer in the banner
+above every screen. The Rust app meets such data in one place only, the database's `schema_version` (`OpenError::TooNew`),
+and there before any window: the use cases can't be built on it, so there is no window, no banner and no updater
+polling. The start answers it itself (`crates/app/bounty-board/src/start/real/newer.rs`): an updater built on nothing
+but the updates folder and the real adapters (`composition::Updater`, on default settings: neither the database nor
+the settings file, which may be one this version can't read, is opened)
+asks the feeds at once and takes the release they name when it is newer and has a signed build, the skipped version
+counting for nothing (`update_to_offer` with no skip; `check` never reads the switch). A Yes/No box under the
+newer-data message offers it; Yes runs what Install and Restart to update run in the window (`UpdateInstall::prepare`,
+then `restart`), so the program is swapped as there, and the start quits on its own quit path for
+the new version to open. No ends the start with nothing more to read; a failed install is told in the start's box in
+the updater's words (`settings.updates.install_failed`). The feeds down, nothing newer, no build for this system or a
+build from source leave the newer-data box as it was. There is no progress window: the question says the download
+runs in the background and the new version opens by itself. With no network the box comes only once the release feeds have been tried with the HTTP client's
+retries, about 9 s, as Check now's answer does. A run whose error output is read (a terminal, a script,
+a test) asks nothing, as it shows no box. No process-wide flag exists until something past the start can meet newer
+data (a newer settings file is not detected today).
+
+## The updater follows the standard where 0.x did not (2026-12-22)
+
+Four of the in-app updater standard's rules the Python app never had, now in `model/update` and `platform/windows`:
+
+- **A failed check is retried after an hour.** `UpdateChecker::due` waits `UPDATE_CHECK_EVERY` (24 h) after a check
+  that worked and `UPDATE_RETRY_AFTER` (1 h) after one that failed; the two never add up, so while the forges stay
+  down the scheduler asks once an hour, however old the last good check is. Python waited a day after any check.
+- **A prepared program is proven again before it is used.** The download keeps the release's `.b3` line and
+  `.minisig` beside `updates/<version>/bounty-board.exe` (`download::CHECKSUM_KEPT`, `SIGNATURE_KEPT`).
+  `UpdateInstall::new` offers a version an earlier run prepared, and `restart` swaps it in, only after
+  `UpdateDownloader::recheck` finds the signature a release key's, its trusted comment naming that version's build
+  and the kept checksum, the file's BLAKE3 that checksum and the signature covering its bytes; anything else is
+  deleted and logged. The port's default refuses, so a downloader that keeps no proof never has a prepared program
+  run. Python trusted any newer `bounty-board.exe` it found there.
+- **Cancel.** `UpdateInstall::cancel` stops the download under way through a stop signal made for that download, so
+  the next Install runs unstopped; the partial file is deleted as on any failure, a program kept just as Cancel was
+  pressed is deleted too, and the install goes back to nothing prepared (no failure shown). A stop at shutdown is
+  still the quiet `cancelled` failure.
+- **The installed-app record follows the running version.** The swap writes the record only once the new version
+  has started (a start that fails puts the old program back and leaves the record naming it), and every start
+  (`UpdateInstaller::settle`, run first by `clean_up`) rewrites it when it names any other version than the one
+  running from the installer's folder: the program in that folder is the running one, so a record ahead of it
+  (written for a version that never started) is as wrong as one behind. It writes `VersionMajor`/`MajorVersion` and
+  `VersionMinor`/`MinorVersion` as Inno Setup does, `DisplayVersion` last so a write that fails part-way is tried
+  again at the next start. `DisplayName` is the installer's constant `Bounty Board` and is left alone.
+
+The swap replaces the running program under its own name (`Packaged::host_executable`), so the portable file kept
+under its download name updates too, and its `.previous` is what the next start deletes. `<app folder>.previous` is
+deleted only when it holds a 0.x copy (`bounty-board.exe` with `data\flutter_assets` or the bridge's `pythonw.exe`):
+beside a portable copy that folder may be anyone's.
+
+Installed copies still update by this swap, not through their setup as the standard asks since 2026-12-21: running
+the setup needs the installer to wait for the closing copy, reopen the app and delete a note, which `bounty-board.iss`
+does not do yet, and the app's restart path to run it. Until then an update from inside the app leaves the
+installer's shortcuts and uninstaller as the installed version wrote them, and a portable copy in a folder this user
+can't write is told so (`not_writable`) instead of being offered the elevated helper.
+
+## The map's tile cache is held to 200 MB (2026-12-22)
+
+Flet kept no tiles; the Rust map keeps every tile it fetched (`platform/map-tiles`), up to four services at every zoom
+to 16, so without a bound the folder only grew. `tidy` runs on the tile thread at the first tile kept in a run and
+every `TIDY_EVERY` (2000) after, so an app left in the tray for weeks is tidied too: it deletes `.part` files older
+than `PART_GRACE` (10 minutes: a write a killed run never finished), tiles not written for `KEEP_FOR` (90 days, three
+times `MAX_AGE`: a tile shown past its age is written again, so one this old has not been shown for two months), and
+then the oldest tiles while the rest take more than `CACHE_LIMIT` (200 MB, a few thousand tiles: whole regions at
+street zoom in both themes). Anything else in the folder stays. Picture folders get the same sweep of their own
+`<copy>.<random>.part` files: before the first picture a run saves, and in the product pictures' clear-out, where a
+temp file older than ten minutes before the listing goes; one being written is always younger.
+
+## The licence screen keeps the updater and Settings within reach (2026-12-22)
+
+Python's licence screen replaced the whole window: no notice of a new version, no Settings, and no link to a key. The
+standards ask that a copy that isn't licensed can still update itself and reach Settings, so the window draws, while
+locked, a bar above the licence screen with the header's notice of a new version (**Install**, **Restart to update**,
+or one that only tells and opens Settings at Updates) and a **Settings** button; Settings opened from there has **Back
+to the licence** in its place. What the window is handed for it is optional (`workspace::lock_with` and its
+`LockDoors`: the notice and a Settings tab of its own); `workspace::lock` alone draws the licence screen as before. The
+tabs are still made only once the app is licensed, so the Settings of the licence screen is its own entity
+(`SettingsTab::for_licence_screen`: Licence, Appearance, System, Updates and About; where the app is and what it
+follows wait with the tabs), the window does only what may be done locked of what it asks (its updates, following the
+licence), and the page it shows is not remembered: every lock starts at the licence screen. The screen also has **How to get a key**,
+which opens `https://clavren.breren.com/apply?product=<code>` (`ui/licence::apply_page`, the product code the licence
+holds) in the Windows default browser until the screen is given the one picked in Settings (`set_link_opener`).
+
+## The licence is followed wherever it was checked (2026-12-22)
+
+Settings › Licence has **Check now**, which Python's had not. It runs `Licence::check` as a background job, which tells
+no listener, so the tab then asks the window to follow the licence (`Request::FollowLicence`), which looks at it on the
+window's loop as after the daily check: the licence screen comes back when it no longer holds. The section reads the
+licence as it is drawn instead of when the tab was opened, and the window redraws after every look at the licence,
+so the daily check's answer shows while Settings is open. The licence screen, made as the window opens and kept,
+compares the licence with what it last saw each time it is drawn and says the new standing when it changed; what an
+answer said (a key refused without asking) stays while the licence itself is as it was.
+
+## A build from source offers nothing about new versions (2026-12-22)
+
+Python's Updates section was the same in every build, and its header told of a new version in a run from source too.
+The updater standard says a build from source never updates itself: in one (the install port has no app folder,
+`UpdateInstall::supported`), the Updates section shows the version and "This copy was built from source. Update it with
+git pull and a new build." (`settings.updates.from_source`) and nothing else, `UpdateActions::header` offers nothing,
+and the section's Check now asks nobody. The scheduler is given no new-version check there (`composition::build`),
+so it never asks the forges.
+
+## A 0.x database at 0013 or 0014 is taken over too (2026-12-22)
+
+The hand-over first took only a database at the Python app's last Alembic revision (0015, 0.19's) and asked for any
+other to be opened by 0.19 first. But every 0.x with an updater before 0.19 (0.15 to 0.18) leaves its database at 0013,
+and a 0.x copy's updater sees only the newest release: such a copy updates straight to 1.0, which then refused its data,
+with no 0.x left to update to from inside it. The two later revisions only create tables and indexes (automatic
+entries, 0014; their rules and skips, 0015), already in `schema.sql`, so the hand-over of a database at 0013 or 0014
+creates them in its transaction, after the backup and before `schema_version` records version 1, from
+`revision_0014.sql` and `revision_0015.sql`, which a test keeps equal to the end of `schema.sql` statement for statement;
+the result is the database a 0015 one becomes. The backup kept from an earlier start must be at the same revision as the
+database, or it is replaced. Anything older than 0013, or unknown, is still refused untouched with the box asking to
+install and open 0.19, which takes any older database on (its wording still holds, so it is unchanged).

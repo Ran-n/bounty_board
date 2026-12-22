@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:05.111083
-+ Revised: 	2026/12/22 03:11:15.446094
++ Revised: 	2026/12/22 18:28:17.206781
 */
 
 //! A person's run on the data folder the last 0.x left (docs/rust-rewrite.md, "Data hand-over"): its database, the
@@ -43,7 +43,8 @@ const LICENCE_SCREEN: &str = "window ready hidden=false licensed=false";
 /// What one running copy keeps in its data folder.
 const RUNNING: [&str; 2] = ["instance.lock", "instance.port"];
 /// What the start says of a database a 0.x copy left at an older revision.
-const OLDER: &str = "the database is at Alembic revision(s) 0014; only revision 0015 is taken over";
+const OLDER: &str =
+    "the database is at Alembic revision(s) 0012; only revisions 0013, 0014, 0015 are taken over";
 
 /// The release build `bounty-board-package build` makes.
 fn release_build() -> OsString {
@@ -58,12 +59,12 @@ fn person(program: impl AsRef<std::ffi::OsStr>, profile: &Path, pc: &ScratchPc) 
         .environment("APPDATA", profile)
 }
 
-/// The 0.x folder in `data` set back to the Alembic revision before the last one, as an older 0.x copy leaves it.
+/// The 0.x folder in `data` set back to an Alembic revision before the ones taken over, as a copy older than 0.15 leaves it.
 fn at_an_older_revision(data: &Path) {
     let connection =
         rusqlite::Connection::open(data.join("bounty_board.db")).expect("the 0.x database");
     connection
-        .execute_batch("UPDATE alembic_version SET version_num = '0014'")
+        .execute_batch("UPDATE alembic_version SET version_num = '0012'")
         .expect("left by an older 0.x");
 }
 
@@ -151,7 +152,7 @@ fn entry_point_a_person_run_refuses_a_0x_database_at_an_older_revision_and_chang
         .strip_prefix(old.as_str())
         .unwrap_or_else(|| panic!("the 0.x log goes on: {log}"));
     assert!(
-        run.contains("not 0015: refused") && !run.contains("Bounty Board started"),
+        run.contains("not 0013, 0014, 0015: refused") && !run.contains("Bounty Board started"),
         "{run}"
     );
     assert_nothing_changed(home.path(), &before);
@@ -261,5 +262,5 @@ fn release_a_persons_run_on_an_older_0x_revision_asks_in_a_box_to_update_0x_firs
     assert_eq!(run.answered(), 1);
     assert_nothing_changed(home.path(), &before);
     let log = fs::read_to_string(home.path().join("logs/bounty_board.log")).expect("the log");
-    assert!(log.contains("not 0015: refused"), "{log}");
+    assert!(log.contains("not 0013, 0014, 0015: refused"), "{log}");
 }

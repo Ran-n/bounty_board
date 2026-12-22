@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.711264
-+ Revised: 	2026/12/20 01:11:56.878520
++ Revised: 	2026/12/22 15:53:24.936605
 */
 
 //! The tests of the release feeds and downloads, on a local server.
@@ -13,6 +13,7 @@ mod github;
 mod gitlab;
 #[cfg(windows)]
 mod partial;
+mod recheck;
 mod release_world;
 mod server;
 mod short_body;

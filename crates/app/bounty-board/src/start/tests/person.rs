@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 16:32:55.104510
-+ Revised: 	2026/12/22 02:00:43.593592
++ Revised: 	2026/12/22 18:28:17.273808
 */
 
 //! A person's start on the real adapters, which reach this computer only here ([`crate::composition::nowhere`]): the
@@ -19,12 +19,12 @@ use bounty_board_ui_workspace::Runner;
 use std::sync::Arc;
 
 /// The language and the system's language before a test changes them, put back when it ends.
-struct Spoken {
+pub(super) struct Spoken {
     before: (&'static str, &'static str),
 }
 
 impl Spoken {
-    fn now() -> Self {
+    pub(super) fn now() -> Self {
         Self {
             before: (
                 bounty_board_i18n::system_language(),
@@ -42,12 +42,12 @@ impl Drop for Spoken {
 }
 
 /// A person's world on `folder`, reaching out as `reach` says, telling in `error_box`.
-fn persons(folder: &DataFolder, reach: Reach, error_box: &Arc<Recorded>) -> Real {
+pub(super) fn persons(folder: &DataFolder, reach: Reach, error_box: &Arc<Recorded>) -> Real {
     telling_as(Runner::Person, folder.root(), error_box).reaching(reach)
 }
 
 /// A language that isn't the system's.
-fn not_the_systems() -> &'static str {
+pub(super) fn not_the_systems() -> &'static str {
     crate::start::real::pc::speak_the_systems(&crate::start::real::pc::system_tag());
     if bounty_board_i18n::language() == "ja" {
         "es"
@@ -238,7 +238,7 @@ fn regression_a_log_the_start_cannot_open_is_told_in_the_systems_language() {
     );
 }
 
-/// The database a 0.x copy left at an Alembic revision before its last one (here 0014): the start refuses it before
+/// The database a 0.x copy left at an Alembic revision before the ones taken over (here 0012, before 0.15): the start refuses it before
 /// anything changes, and the box asks the person, in the system's language, to update that 0.x copy and open it
 /// first (docs/rust-rewrite.md, "Data hand-over").
 #[test]
@@ -254,7 +254,7 @@ fn regression_a_persons_0x_database_at_an_older_revision_is_told_to_update_0x_fi
     );
     std::fs::copy(fixture, folder.database()).expect("the 0.x database");
     rusqlite::Connection::open(folder.database())
-        .and_then(|raw| raw.execute_batch("UPDATE alembic_version SET version_num = '0014'"))
+        .and_then(|raw| raw.execute_batch("UPDATE alembic_version SET version_num = '0012'"))
         .expect("left by an older 0.x");
     let left = std::fs::read(folder.database()).expect("the 0.x file");
     let error_box = Arc::new(Recorded::default());
@@ -269,7 +269,7 @@ fn regression_a_persons_0x_database_at_an_older_revision_is_told_to_update_0x_fi
     let told = bounty_board_i18n::t("startup.database_older");
     assert_eq!(failure.told.as_deref(), Some(told.as_str()));
     assert!(
-        failure.reason.contains("Alembic revision(s) 0014;"),
+        failure.reason.contains("Alembic revision(s) 0012;"),
         "{failure:?}"
     );
     real.tell(&failure);
@@ -281,4 +281,21 @@ fn regression_a_persons_0x_database_at_an_older_revision_is_told_to_update_0x_fi
     );
     assert!(!folder.root().join("bounty_board.db.0x-backup").exists());
     assert!(real.built().is_none());
+}
+
+/// A copy older than 0.15 leaves its data before the revisions taken over: the box names the last 0.x release, which
+/// takes it on (a 0.15 to 0.18 copy, updated straight to 1.0, is taken over at 0013 and never shown this box).
+#[test]
+fn regression_the_older_data_box_names_the_last_0x_release_in_every_language() {
+    let _alone = language_alone();
+    let _spoken = Spoken::now();
+    let release = "https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0";
+    for (code, _) in bounty_board_i18n::LANGUAGES {
+        bounty_board_i18n::choose(code);
+        let told = bounty_board_i18n::t("startup.database_older");
+        assert!(
+            told.contains(release) && told.contains("Bounty Board 0.19.0"),
+            "{code}: {told}"
+        );
+    }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.503046
-+ Revised: 	2026/12/21 01:08:48.612628
++ Revised: 	2026/12/22 15:48:38.383911
 */
 
 //! The real registry, through `advapi32`.
@@ -14,9 +14,9 @@ use windows_sys::Win32::{
     },
     System::Registry::{
         HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, KEY_READ,
-        KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
-        RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteKeyW, RegDeleteTreeW,
-        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+        KEY_SET_VALUE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_EXPAND_SZ,
+        RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteKeyW,
+        RegDeleteTreeW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
     },
 };
 
@@ -125,6 +125,22 @@ impl Registry for WinRegistry {
                 REG_SZ,
                 data.as_ptr().cast(),
                 bytes,
+            )
+        })
+    }
+
+    fn write_number(&self, key: RegKey<'_>, name: &str, value: u32) -> io::Result<()> {
+        let key = self.open(key, KEY_SET_VALUE)?;
+        let data = value.to_le_bytes();
+        // SAFETY: the key is open for writing, the name is NUL-ended and the data is the 4 bytes of a DWORD.
+        checked(unsafe {
+            RegSetKeyValueW(
+                key.0,
+                ptr::null(),
+                wide(name).as_ptr(),
+                REG_DWORD,
+                data.as_ptr().cast(),
+                4,
             )
         })
     }

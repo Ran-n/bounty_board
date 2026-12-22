@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:44.469210
-+ Revised: 	2026/12/15 16:30:04.326820
++ Revised: 	2026/12/22 15:35:58.379880
 */
 
 //! Clavren's application API over HTTPS (`../clavren/docs/api.md`, "Application API"). A plain `http://`
 //! address is refused unless it is this computer, because the key travels in the activation.
 
+use bounty_board_core::python::numbers::MAX_INT_DIGITS;
 use bounty_board_http::{Client, LICENCE_USER_AGENT, Method, Request, Timeouts};
 use bounty_board_licence::{LicenceServer, ServerAnswer, ServerUnreachable};
 use serde_json::Value;
@@ -66,9 +67,6 @@ impl HttpLicenceServer {
         self
     }
 }
-
-/// The most digits Python's `int()` reads (`sys.get_int_max_str_digits`).
-const MAX_INT_DIGITS: usize = 4300;
 
 /// `Retry-After` in seconds, when it is a whole number of them; one past 64 bits is the most there is (the
 /// licence takes any wait past Python's longest as the Python app does).

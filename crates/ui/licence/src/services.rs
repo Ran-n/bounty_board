@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:11.668023
-+ Revised: 	2026/12/20 15:58:11.668023
++ Revised: 	2026/12/22 16:02:36.795747
 */
 
 //! What the licence screen asks of the model.
@@ -9,7 +9,8 @@
 use bounty_board_licence::{
     Licence, LicenceCheckFailed, LicenceChecks, LicenceStatus, LicenceStoreError,
 };
-use std::sync::Arc;
+use gpui::App;
+use std::{rc::Rc, sync::Arc};
 
 /// Told of a change, on whatever thread made it.
 pub type Told = Arc<dyn Fn() + Send + Sync>;
@@ -26,6 +27,19 @@ pub trait LicenceData: Send + Sync {
 
     /// `told` whenever the daily check found the licence to stand otherwise.
     fn on_change(&self, told: Told);
+
+    /// The licence server's page that says how to get a key for this app, if there is one.
+    fn apply_page(&self) -> Option<String> {
+        None
+    }
+}
+
+/// The licence server's page that says how to get a key; the app asks for none itself.
+const APPLY_PAGE: &str = "https://clavren.breren.com/apply";
+
+/// [`APPLY_PAGE`] for `licence`'s product.
+pub fn apply_page(licence: &Licence) -> String {
+    format!("{APPLY_PAGE}?product={}", licence.config().product)
 }
 
 /// [`LicenceData`] on the use cases.
@@ -50,6 +64,10 @@ impl LicenceData for FromModel {
     fn on_change(&self, told: Told) {
         self.checks.subscribe(Arc::new(move |_| told()));
     }
+
+    fn apply_page(&self) -> Option<String> {
+        Some(apply_page(&self.licence))
+    }
 }
 
 /// What the screen is wired to.
@@ -57,3 +75,7 @@ impl LicenceData for FromModel {
 pub struct Services {
     pub data: Arc<dyn LicenceData>,
 }
+
+/// Opens a link: in the browser picked in Settings, once the screen is told of it
+/// ([`LicenceScreen::set_link_opener`](crate::LicenceScreen::set_link_opener)).
+pub type OpenLink = Rc<dyn Fn(&str, &mut App)>;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.135457
-+ Revised: 	2026/12/15 10:34:29.300010
++ Revised: 	2026/12/22 15:32:31.493330
 */
 
 //! Ported from `tests/i18n/test_i18n.py`, case by case: catalogs complete and consistent in every language, plural
@@ -11,6 +11,7 @@
 mod capture;
 mod catalogs;
 mod formatting;
+mod paths;
 
 use crate::{DEFAULT, LANGUAGES, Translator};
 use jiff::civil::{DateTime, date};

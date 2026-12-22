@@ -1,3 +1,12 @@
+# GitLab's free CI minutes are scarce (December 2026 ran out), so GitLab runs a pipeline only for main, tags,
+# merge requests and a pipeline started by hand (Build > Pipelines > Run pipeline); GitHub checks every push.
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
 # GitLab's shared runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
 check:
   image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
@@ -9,12 +18,14 @@ check:
   script:
     - bash scripts/ci.sh python-lint
 
-# The Rust rewrite: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint
-# and test the crates without a window; GitHub's Windows job runs everything.
+# The Rust app: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint and
+# test the crates without a window; GitHub's Windows job runs everything. On main too, which 1.0 ships from once rust
+# merges.
 rust:
   image: rust:1.95-slim-bookworm
   rules:
-    - if: $CI_COMMIT_BRANCH == "rust"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "rust"
   script:
     - rustup show active-toolchain
     - bash scripts/ci.sh rust-lint

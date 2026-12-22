@@ -1,17 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/20 01:12:17.917384
++ Revised: 	2026/12/22 15:48:38.575479
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
 //!
-//! This app is one program, `bounty-board.exe`. [`WindowsUpdateInstaller::start`] moves the running program aside
-//! to `bounty-board.exe.previous` (Windows lets a running program be renamed, not overwritten), copies the new
-//! version in, tells Windows' list of installed apps the new version when the installer put the app there, and
-//! starts it with the version it replaced ([`UPDATED_ENV`]) and this process's id ([`WAIT_PID_ENV`]), which it
-//! waits for. Any failure puts the old program back where it was: the app keeps running and says why. The next
-//! start deletes what was moved aside.
+//! This app is one program: `bounty-board.exe` installed, or the portable file under whatever name it was saved.
+//! [`WindowsUpdateInstaller::start`] moves the running program aside to `<its name>.previous` (Windows lets a
+//! running program be renamed, not overwritten), copies the new version in under the same name, starts it with the
+//! version it replaced ([`UPDATED_ENV`]) and this process's id ([`WAIT_PID_ENV`]), which it waits for, and only
+//! then tells Windows' list of installed apps the new version when the installer put the app there. Any failure
+//! puts the old program back where it was: the app keeps running and says why. The next start deletes what was
+//! moved aside and brings the installed-app record up to date if it names another version.
 //!
 //! Not the `self-replace` crate the plan first named (`docs/design-decisions.md`, "Updates"): it replaces only the running
 //! program and gives no way to put the old one back. The swap here takes any target folder (the one the

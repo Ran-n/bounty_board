@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.465631
-+ Revised: 	2026/12/20 16:16:04.001449
++ Revised: 	2026/12/22 15:35:58.190502
 */
 
 //! Signed self-updates (`domain/updates.py`, `application/updates.py`, `application/ports/updates.py`, and the
@@ -30,7 +30,7 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 
-pub use checker::{UPDATE_CHECK_EVERY, UpdateChecker, UpdateStatus};
+pub use checker::{UPDATE_CHECK_EVERY, UPDATE_RETRY_AFTER, UpdateChecker, UpdateStatus};
 pub use download::{Body, FetchError, ReleaseFiles, VerifiedDownloader};
 pub use feeds::Forges;
 pub use install::{FailedUpdate, InstallPhase, InstallState, UpdateInstall};

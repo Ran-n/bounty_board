@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.660881
-+ Revised: 	2026/12/22 12:14:02.613093
++ Revised: 	2026/12/22 16:02:37.240963
 */
 
 //! Bounty Board's one window: where it opens, its theme, and every way it closes.
@@ -22,8 +22,8 @@ mod workspace;
 
 pub use bounty_board_ui_shared::{Runner, TITLE};
 pub use parts::{
-    Acted, AnyLock, AnyTab, LockScreen, MakeLock, MakeParts, MapDoor, Offer, OnOpen, Parts,
-    Progress, ShellTab, UpdateNotice, empty, lock, tab,
+    Acted, AnyLock, AnyTab, LockDoors, LockScreen, MakeLock, MakeParts, MapDoor, Offer, OnOpen,
+    Parts, Progress, ShellTab, UpdateNotice, empty, lock, lock_with, tab,
 };
 pub use rail::{icon_of, name_of};
 pub use services::{FromModel, Services, ShellData, Told};

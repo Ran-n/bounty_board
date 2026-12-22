@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:11.037774
-+ Revised: 	2026/12/20 15:58:11.037774
++ Revised: 	2026/12/22 16:02:36.905529
 */
 
 //! The screen drawn: one card in the middle of the window.
@@ -14,7 +14,7 @@ use bounty_board_licence::{
 };
 use bounty_board_ui_shared::{
     Icon, Located, Role, TITLE,
-    controls::{Button, SelectableText, card, spinner},
+    controls::{Button, Link, SelectableText, card, spinner},
     fields::TextField,
     icon,
     style::{CONTROL, SMALL, column, row},
@@ -85,6 +85,16 @@ impl LicenceScreen {
             .children((!free).then(|| self.at_work(cx)))
     }
 
+    /// The licence server's page on how to get a key.
+    fn apply_link(&self, cx: &Context<Self>) -> Option<Div> {
+        let page = self.services.data.apply_page()?;
+        let open = cx.listener(|screen, _, _, cx| screen.open_apply_page(cx));
+        let link = Link::new("licence-get-key", t("licence.get_key"))
+            .tooltip(page)
+            .on_click(open);
+        Some(div().flex().child(link))
+    }
+
     fn at_work(&self, cx: &Context<Self>) -> AnyElement {
         let mark = spinner(18.0, theme::active(cx).fg_dim, cx);
         div()
@@ -96,6 +106,7 @@ impl LicenceScreen {
 
 impl Render for LicenceScreen {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_model();
         let asked = div()
             .text_size(px(16.0))
             .font_weight(FontWeight::SEMIBOLD)
@@ -116,6 +127,7 @@ impl Render for LicenceScreen {
             .child(self.message(cx))
             .child(self.key_field(cx))
             .child(self.buttons(cx))
+            .children(self.apply_link(cx))
             .child(support);
         column()
             .size_full()

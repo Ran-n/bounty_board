@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.868552
-+ Revised: 	2026/12/22 14:28:50.614497
++ Revised: 	2026/12/22 15:48:38.749856
 */
 
 //! `UpdateInstall` and the updates folder: a prepared version found again at the next start, the 0.x helper's
@@ -98,6 +98,25 @@ fn test_clean_up_deletes_the_old_folder_and_stale_versions_but_keeps_a_newer_one
     w.install.clean_up_now();
     assert!(!left.exists());
     assert_eq!(names(&w.updates), ["0.17.0"]);
+}
+
+#[test]
+fn regression_each_start_settles_the_running_version_with_the_system_before_the_clean_up() {
+    let w = installs();
+    w.install.clean_up_now();
+    assert_eq!(*w.installer.settled.lock().unwrap(), ["0.16.1"]);
+    let from_source = Arc::new(FakeUpdateInstaller::new(None));
+    UpdateInstall::new(
+        w.downloader.clone(),
+        from_source.clone(),
+        &w.updates,
+        "0.16.1",
+    )
+    .clean_up_now();
+    assert!(
+        from_source.settled.lock().unwrap().is_empty(),
+        "a build from source has no record"
+    );
 }
 
 #[test]

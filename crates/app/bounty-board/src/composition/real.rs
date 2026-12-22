@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.517305
-+ Revised: 	2026/12/22 02:54:12.290578
++ Revised: 	2026/12/22 15:53:29.127722
 */
 
 //! The adapters of a person's run, as the Python app's `bootstrap/container.py` wires them: one HTTP client for every
@@ -23,7 +23,7 @@ pub use people::sign_in_look;
 pub use reach::Reach;
 pub use scratch::Names;
 
-use super::{Adapters, BuildError, Halt, Services, build};
+use super::{Adapters, BuildError, Halt, Services, Updater, build};
 use crate::paths::DataFolder;
 use bounty_board_check::scheduler::TICK;
 use bounty_board_clavren::{NeedsWindows, NotHttps, keys::KeyError};
@@ -155,6 +155,12 @@ pub fn open(folder: &DataFolder) -> Result<Services, RealError> {
 /// [`open`] builds, on a reach of the caller's.
 pub fn open_on(folder: &DataFolder, reach: &Reach) -> Result<Services, RealError> {
     Ok(build(folder, Adapters::reaching(folder, reach)?)?)
+}
+
+/// Only the updater of a person's data in `folder`, reaching out as `reach` says: what a start offers the update with
+/// when the use cases can't be built on data a newer version wrote ([`Updater::on`]).
+pub fn updater_on(folder: &DataFolder, reach: &Reach) -> Result<Updater, RealError> {
+    Ok(Updater::on(folder, Adapters::reaching(folder, reach)?))
 }
 
 /// Off Windows there is nothing to run the app on.

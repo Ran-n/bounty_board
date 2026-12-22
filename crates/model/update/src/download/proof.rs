@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.773559
-+ Revised: 	2026/12/15 20:49:47.773559
++ Revised: 	2026/12/22 15:52:38.807809
 */
 
 //! Proving a download: the signed checksum that vouches for it, and the check that the saved file matches that
@@ -40,23 +40,30 @@ pub(super) fn read_small(files: &dyn ReleaseFiles, url: &str) -> Result<Vec<u8>,
 /// The BLAKE3 hash the `.b3` file at `url` holds, in lowercase: its first word, which must be 64 hex digits.
 pub(super) fn expected_hash(files: &dyn ReleaseFiles, url: &str) -> Result<String, UpdateError> {
     let data = read_small(files, url)?;
-    let text = String::from_utf8_lossy(&data);
+    hash_in(&data).ok_or_else(|| {
+        let detail = format!("{} holds no BLAKE3 hash", files.shown(url));
+        UpdateError::new(UpdateProblem::Damaged, detail)
+    })
+}
+
+/// The BLAKE3 hash a `.b3` file's bytes hold, in lowercase: its first word, which must be 64 hex digits, in a file
+/// no longer than [`MAX_SMALL_BYTES`].
+pub(super) fn hash_in(data: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(data);
     let digest = split_whitespace(&text)
         .next()
         .unwrap_or_default()
         .to_lowercase();
     let hex = digest.chars().count() == HEX_DIGITS && digest.bytes().all(|b| b.is_ascii_hexdigit());
-    if data.len() as u64 > MAX_SMALL_BYTES || !hex {
-        let detail = format!("{} holds no BLAKE3 hash", files.shown(url));
-        return Err(UpdateError::new(UpdateProblem::Damaged, detail));
-    }
-    Ok(digest)
+    (data.len() as u64 <= MAX_SMALL_BYTES && hex).then_some(digest)
 }
 
-/// The checksum a release publishes, with the signature that vouches for it.
+/// The checksum a release publishes, with the signature that vouches for it (and its text, kept beside the
+/// program for the check just before it is used).
 pub(super) struct Vouched {
-    expected: String,
-    accepted: Accepted,
+    pub(super) expected: String,
+    pub(super) accepted: Accepted,
+    pub(super) signature: String,
 }
 
 /// Refuses `release` unless its `.minisig` is a trusted key's signature of this version, this file and
@@ -76,10 +83,12 @@ pub(super) fn check_signature(
         &asset_name(&release.version, TARGET),
         &digest,
     );
-    minisign::accept(keys, &comment, &String::from_utf8_lossy(&data))
+    let signature = String::from_utf8_lossy(&data).into_owned();
+    minisign::accept(keys, &comment, &signature)
         .map(|accepted| Vouched {
             expected: digest,
             accepted,
+            signature,
         })
         .map_err(|error| refuse(release, why(&error)))
 }
@@ -108,7 +117,7 @@ pub(super) fn is_program(head: &[u8]) -> bool {
     head.starts_with(PROGRAM_MARK)
 }
 
-fn why(error: &SignatureError) -> &'static str {
+pub(super) fn why(error: &SignatureError) -> &'static str {
     match error {
         SignatureError::Parse(minisign::RELEASE_KEY) => "a trusted key can't be read",
         SignatureError::Parse(_) => "it isn't a minisign signature",

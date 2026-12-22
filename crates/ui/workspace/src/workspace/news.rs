@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:39.042449
-+ Revised: 	2026/12/20 11:52:11.705423
++ Revised: 	2026/12/22 16:02:37.098721
 */
 
 //! What changes without the window asking: the model's data, the settings, the licence, the system's look. The
@@ -55,8 +55,9 @@ fn together(first: News, waiting: &async_channel::Receiver<News>) -> Vec<News> {
 
 impl Workspace {
     /// Hear of every change from now on.
-    pub(super) fn listen(&self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn listen(&mut self, window: &Window, cx: &mut Context<Self>) {
         let (sender, news) = async_channel::unbounded();
+        self.licence_news = Some(tells(&sender, News::Licence));
         let (data, settings) = (&self.services.data, &self.services.settings);
         data.on_change(tells(&sender, News::Data));
         data.on_licence(tells(&sender, News::Licence));

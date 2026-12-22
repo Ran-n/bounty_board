@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:58.595987
-+ Revised: 	2026/12/20 16:16:03.732795
++ Revised: 	2026/12/22 16:22:55.073849
 */
 
 //! The tab served on a real, cloaked window, where the app's own window has it: beside the rail and under the header.
@@ -33,7 +33,8 @@ use std::{io, path::Path, sync::Arc};
 #[ignore = "the window the tests of `rendered` start"]
 fn the_page() {
     serve("tests::pages::the_page", |window, cx| {
-        let world = Found::asked_for().world();
+        let found = Found::asked_for();
+        let world = found.world();
         let (checker, installs) = (world.updates.clone(), world.installs.clone());
         let quit = quits(&world);
         let updates = cx.new(|cx| UpdateActions::new(checker, installs, quit, cx));
@@ -42,7 +43,13 @@ fn the_page() {
             opener: Arc::clone(&world.opener),
             tell: draw_when_told(&world.settings, cx),
         });
-        let tab = cx.new(|cx| SettingsTab::new(services, updates, window, cx));
+        let tab = cx.new(|cx| {
+            if found == Found::OnLicenceScreen {
+                SettingsTab::for_licence_screen(services, updates, window, cx)
+            } else {
+                SettingsTab::new(services, updates, window, cx)
+            }
+        });
         tab.update(cx, |tab, cx| tab.refresh(cx));
         cx.observe_keystrokes(Page::bring).detach();
         cx.subscribe(&tab, |page: &mut Page, _, asked: &Request, cx| {

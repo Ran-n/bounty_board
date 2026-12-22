@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/22 01:24:13.932375
++ Revised: 	2026/12/22 18:28:15.211033
 -->
 
 # Rust + gpui rewrite: plan
@@ -159,12 +159,19 @@ Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisio
 ## Data hand-over (the user keeps everything)
 
 1. **Database.** On first start, `platform/database` opens the Python app's `bounty_board.db`. If it carries
-   Alembic's `alembic_version` at the last Python revision (`0015` today, whatever the last 0.x ships), the Rust
-   schema baseline is that exact schema: the app records `schema_version = 1` in its own table, drops
-   `alembic_version`, and continues with its own migrations. Any other revision: the app refuses with a message
-   asking to update the Python app first (an old 0.x copy updates to the last 0.x before 1.0, see the bridge).
-   A test builds a database with the Python migrations at the last revision from demo data (fixture committed),
-   opens it with the Rust app and compares every table row by row.
+   Alembic's `alembic_version` at the last Python revision (`0015`, what 0.19 leaves), the Rust schema baseline is
+   that exact schema: the app records `schema_version = 1` in its own table, drops `alembic_version`, and continues
+   with its own migrations. At `0013` (what every 0.x with an updater before 0.19 leaves: 0.15, 0.16.x, 0.17, 0.18)
+   or `0014`, the same transaction first creates what the Python app's later migrations create (only tables and
+   indexes: `auto_entry` and its index for 0014; `auto_entry_rule`, `auto_entry_rule_day`, `auto_entry_rule_kind`,
+   `auto_entry_skip` and their indexes for 0015), statement for statement as `schema.sql` holds them
+   (`platform/database/src/revision_0014.sql`, `revision_0015.sql`), so the result is the database a 0015 one
+   becomes. A 0.x copy's updater sees only the newest release, so those copies update straight to 1.0: refusing
+   them would strand them. Any other revision (older than 0013, or unknown): the app refuses with a message asking
+   to install and open 0.19 first. A test builds a database with the Python migrations at the last revision from
+   demo data (fixture committed), opens it with the Rust app and compares every table row by row; the 0013 and 0014
+   cases are that fixture with the later revisions' tables dropped, taken over with the same schema and rows (the
+   later tables empty) (`tests/handover/older.rs`).
 2. **Settings.** `settings.json` keeps its format; the Rust `serde` structs read every field the Python app
    writes, and a test reads files written by each 0.x version since 0.15 (fixtures).
 3. **Secrets.** Same Credential Manager names; nothing to move.
@@ -173,15 +180,15 @@ Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisio
 
 *Status (2026-12-21):* built and tested end to end (wave 12, H). The data folder the last 0.x leaves is put together from
 fixtures (`crates/app/bounty-board/tests/handover/check.rs`): C1's database, and the settings file of every 0.x since
-0.15 (0.15.0, 0.16.0, 0.16.1, 0.17.0, 0.18.0, 0.19.0), its pictures and a log, each written by that release's own code
+0.15 (0.15.0, 0.16.0, 0.16.1, 0.17.0, 0.18.0, 0.19.0; the database at 0013 for all but 0.19), its pictures and a log, each written by that release's own code
 (`scripts/goldens/h_fixture.py`, the settings by each tag's own `JsonSettingsRepository`), with what the Python app
 reads from each settings file in `crates/app/bounty-board/goldens/handover_settings.json` (`scripts/goldens/h.py`).
 The real composition opened on it takes the database over with every row as Python reads it, the arms for automatic
 entries included, and reads the settings as Python does (`tests/handover.rs`; it never starts the auto-entry timer);
 a person's run of the release build on it does the same, keeps a whole copy of
 the 0.x file, the pictures and the log (which goes on after the 0.x lines), saves the settings back unchanged but for
-where the window was, and opens the folder as its own the next time (`tests/desktop/handover.rs`, opt-in); an older
-revision is refused before anything changes, said in the error output and, when nothing reads it, in a box asking in
+where the window was, and opens the folder as its own the next time (`tests/desktop/handover.rs`, opt-in); a revision
+older than 0013 is refused before anything changes, said in the error output and, when nothing reads it, in a box asking in
 the system's language to update the 0.x copy first (the same file, the box with the release build). For the runs of
 the executable (here and the 0.19 tests) the folder's arms for automatic entries are dropped first
 (`tests/handover/logged.rs`): all are for events of autumn 2026, long started, and a run would drop them at its start
@@ -492,6 +499,10 @@ release key here). Each is ticked with its evidence when it is done:
       are made up; the picture is still the Python app's).
 - [ ] A build tried on a copy of the user's data (never the real data folder).
 - [ ] The release key's two secret halves saved in KeePass, then the plain files shredded.
+- [ ] At the merge, the Python app's CI goes with `src/`: `.github/workflows/ci.yml`, GitLab's `check` job and the
+      `python`, `python-lint` and `goldens` jobs of `scripts/ci.sh` (with `rust_goldens.py`, `rust_port.py` and their
+      call in `rust.yml`), and the no-argument run of `ci.sh` becomes `rust` (Windows) or `rust-lint`. The Rust jobs
+      already run on `main`: `rust.yml` on pushes there, GitLab's `rust` job on `main` and on merge requests.
 
 ## Folded TODO items
 

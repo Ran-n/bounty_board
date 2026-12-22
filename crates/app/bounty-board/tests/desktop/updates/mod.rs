@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.872507
-+ Revised: 	2026/12/21 10:44:38.250642
++ Revised: 	2026/12/22 16:53:59.470512
 */
 
 //! A new version, from the header to the restart, on demo worlds where one is out (`Twist::NewVersion`): the notice
@@ -17,9 +17,12 @@ use bounty_board_ui_shared::harness::{App, State};
 use serde_json::Value;
 
 const OUT: &str = "Version 99.0.0 is out";
+/// What the header offers for a version this copy can install.
+const INSTALL: &str = "Install 99.0.0";
 /// A new version, out and installable from the app.
 const INSTALLABLE: &str = "new-version";
-/// A new version, out, while the app runs from source.
+/// A new version, out, while the app runs from source: it offers nothing (docs/design-decisions.md, "A build from
+/// source offers nothing about new versions").
 const FROM_SOURCE: &str = "new-version,from-source";
 
 /// What the header offers.
@@ -72,23 +75,23 @@ fn test_the_header_shows_nothing_until_a_version_is_out() {
 
 #[test]
 fn test_the_header_shows_the_new_version_in_the_accent_colour() {
-    let app = on(FROM_SOURCE);
-    assert_eq!(offered(&app.state()), OUT);
-    assert_every_look(&app, "updates/notice");
+    let app = on(INSTALLABLE);
+    assert_eq!(offered(&app.state()), INSTALL);
+    assert_every_look(&app, "updates/install");
     app.close();
 }
 
 #[test]
 fn test_the_header_says_the_new_version_is_out() {
-    let app = on(FROM_SOURCE);
-    assert_eq!(offered(&app.state()), OUT);
+    let app = on(INSTALLABLE);
+    assert_eq!(offered(&app.state()), INSTALL);
     app.wait_for_log("version 99.0.0 is out");
     app.close();
 }
 
 #[test]
 fn test_the_header_with_the_notice_looks_as_reviewed_in_the_dark_theme() {
-    let app = on(FROM_SOURCE);
+    let app = on(INSTALLABLE);
     app.hover_at((1174.0, 6.0));
     app.assert_looks(env!("CARGO_MANIFEST_DIR"), "updates/notice_dark");
     app.close();
@@ -97,7 +100,7 @@ fn test_the_header_with_the_notice_looks_as_reviewed_in_the_dark_theme() {
 /// The light theme picked on its card in Settings, then the Tournaments tab's header.
 #[test]
 fn test_the_header_with_the_notice_looks_as_reviewed_in_the_light_theme() {
-    let app = on(FROM_SOURCE);
+    let app = on(INSTALLABLE);
     app.click("tab-settings");
     app.wait_for("Settings", |state| state.page()["tab"] == "settings");
     into_sight(&app, ("settings", "theme-gruvbox_light"));
@@ -136,9 +139,10 @@ fn test_an_unsigned_version_is_never_offered() {
     app.close();
 }
 
+/// The notice only tells of the version once an install failed (installing::failed): a click opens Settings.
 #[test]
 fn test_clicking_the_notice_opens_settings_scrolled_to_updates() {
-    let app = on(FROM_SOURCE);
+    let app = installing::failed();
     app.click("update-notice");
     let state = app.wait_for("Settings at Updates", |state| {
         state.page()["tab"] == "settings" && state.whole("updates-result").is_some()
@@ -152,7 +156,7 @@ fn test_clicking_the_notice_opens_settings_scrolled_to_updates() {
 
 #[test]
 fn test_clicking_the_notice_opens_settings_at_updates() {
-    let app = on(FROM_SOURCE);
+    let app = installing::failed();
     app.click("tab-regionals");
     app.wait_for("Tournaments", |state| state.page()["tab"] == "regionals");
     app.click("update-notice");
@@ -182,7 +186,7 @@ fn skip(app: &App) {
 
 #[test]
 fn test_a_skipped_version_leaves_the_header() {
-    let app = on(FROM_SOURCE);
+    let app = on(INSTALLABLE);
     skip(&app);
     app.wait_for("the notice gone", |state| offered(state).is_null());
     app.close();
@@ -190,9 +194,7 @@ fn test_a_skipped_version_leaves_the_header() {
 
 #[test]
 fn test_skipping_in_settings_hides_the_header_notice_at_once() {
-    let app = on(FROM_SOURCE);
-    app.click("update-notice");
-    app.wait_for("Settings", |state| state.page()["tab"] == "settings");
+    let app = on(INSTALLABLE);
     skip(&app);
     let state = app.wait_for("the notice gone", |state| offered(state).is_null());
     assert_eq!(
@@ -204,10 +206,10 @@ fn test_skipping_in_settings_hides_the_header_notice_at_once() {
 
 #[test]
 fn test_skip_hides_the_notice_and_it_stays_hidden_after_a_restart() {
-    let app = on(FROM_SOURCE);
+    let app = on(INSTALLABLE);
     skip(&app);
     app.wait_for("the notice gone", |state| offered(state).is_null());
-    let app = again_on(app, FROM_SOURCE);
+    let app = again_on(app, INSTALLABLE);
     assert_eq!(saved(app.home())["updates"]["skipped"], "99.0.0");
     assert!(
         offered(&app.state()).is_null(),
@@ -218,14 +220,14 @@ fn test_skip_hides_the_notice_and_it_stays_hidden_after_a_restart() {
 
 #[test]
 fn test_dont_skip_brings_it_back() {
-    let app = on(FROM_SOURCE);
+    let app = on(INSTALLABLE);
     skip(&app);
     into_sight(&app, ("settings", "updates-unskip"));
     app.click("updates-unskip");
     app.wait_for("the skip cleared", |_| {
         saved(app.home())["updates"]["skipped"] == ""
     });
-    app.wait_for("the notice back", |state| offered(state) == OUT);
+    app.wait_for("the notice back", |state| offered(state) == INSTALL);
     app.close();
 }
 
@@ -233,7 +235,7 @@ fn test_dont_skip_brings_it_back() {
 /// again.
 #[test]
 fn test_a_background_check_redraws_the_open_updates_section() {
-    let app = on("new-version,from-source,version-later");
+    let app = on("new-version,version-later");
     at_updates(&app);
     let state = app.state();
     // Python's world had never looked ("Not checked yet"); the demo's first check, two hours before the window opened,
@@ -247,16 +249,28 @@ fn test_a_background_check_redraws_the_open_updates_section() {
         section(state)["result"][0] == OUT
     });
     assert_eq!(state.page()["tab"], "settings");
-    assert_eq!(offered(&state), OUT);
+    assert_eq!(offered(&state), INSTALL);
     app.close();
 }
 
+/// A build from source: no notice, no check of the forges, and Settings says how such a copy is updated.
 #[test]
-fn test_from_source_the_header_only_tells_and_opens_settings() {
+fn test_from_source_the_header_offers_nothing_and_settings_says_how_to_update() {
     let app = on(FROM_SOURCE);
-    assert_eq!(offered(&app.state()), OUT);
-    app.click("update-notice");
-    app.wait_for("Settings", |state| state.page()["tab"] == "settings");
+    assert!(offered(&app.state()).is_null(), "{}", offered(&app.state()));
+    at_updates(&app);
+    let state = app.state();
+    assert_eq!(section(&state)["from_source"], true, "{}", section(&state));
+    assert_eq!(
+        section(&state)["result"][0],
+        "This copy was built from source. Update it with git pull and a new build."
+    );
+    assert!(section(&state)["primary"].is_null(), "{}", section(&state));
+    assert!(
+        !app.log().contains("is out"),
+        "nothing asked the forges: {}",
+        app.log()
+    );
     assert_eq!(downloads(&app), 0, "nothing to install it with");
     app.close();
 }

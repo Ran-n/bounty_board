@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:47.997220
-+ Revised: 	2026/12/22 12:14:02.918923
++ Revised: 	2026/12/22 16:02:37.276722
 */
 
 //! The window's frame on made-up tabs and a made-up model: most of it in gpui's own test application, where a test can
@@ -10,6 +10,9 @@
 mod header;
 mod leaving;
 mod licence;
+mod locked;
+#[cfg(windows)]
+mod locked_rendered;
 mod made_up;
 mod navigation;
 #[cfg(windows)]

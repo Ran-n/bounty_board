@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:49:05.046050
-+ Revised: 	2026/12/15 15:49:05.046050
++ Revised: 	2026/12/22 15:35:58.406211
 */
 
 //! Python's `json.loads` (3.12, strict), for the structured data of ticket pages: what it reads this reads the
@@ -16,12 +16,11 @@
 //! The reader keeps its open containers on a stack of its own, so a deep block never deepens the call stack.
 
 use crate::python_json::Json;
+use bounty_board_core::python::numbers::MAX_INT_DIGITS;
 
 /// The deepest Python 3.12 reads containers: `json.loads` of 2997 nested lists works, of 2998 raises
 /// `RecursionError` (measured with `offer_lines` called from a script's top level; a deeper caller lowers it).
 pub(crate) const MAX_NESTING: usize = 2997;
-/// The most digits Python's `int()` converts (`sys.get_int_max_str_digits()`).
-const MAX_INT_DIGITS: usize = 4300;
 const WORDS: [(&str, Json); 6] = [
     ("null", Json::Null),
     ("true", Json::Bool(true)),

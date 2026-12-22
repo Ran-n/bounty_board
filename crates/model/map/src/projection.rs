@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:30.502259
-+ Revised: 	2026/12/15 19:35:30.502259
++ Revised: 	2026/12/22 15:35:58.242956
 */
 
 //! Web Mercator pixels: where a point is at a zoom, the point at a pixel, and the pixels a view shows.
@@ -11,8 +11,8 @@ use bounty_board_core::geo::Coordinates;
 /// Web Mercator pixels across the world at zoom 0.
 pub const TILE_SIZE: f64 = 256.0;
 
-/// The latitude the projection stops at (the edge of the square world tile).
-const LATITUDE_LIMIT: f64 = 85.0511;
+/// The latitude the projection stops at (the edge of the square world tile); the camera's centre stops there too.
+pub(crate) const LATITUDE_LIMIT: f64 = 85.0511;
 
 /// A rectangle in Web Mercator pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]

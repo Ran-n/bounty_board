@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.936884
-+ Revised: 	2026/12/15 20:49:47.936884
++ Revised: 	2026/12/22 15:53:52.685395
 */
 
 //! Downloading a release's build and proving it is the one the release published (`adapters/update_download.py`,
@@ -16,10 +16,14 @@
 //! 3. The build streams into a temporary `bounty-board-update-*` file in 64 KiB chunks, hashed on the way;
 //!    quitting the app stops it, and so do a size past [`MAX_DOWNLOAD`] and [`MAX_DOWNLOAD_TIME`].
 //! 4. Its BLAKE3 hash must match the checksum, the signature must cover its bytes, and it must be a Windows
-//!    program; only then is it kept, as `bounty-board.exe` in the version's folder.
+//!    program; only then is it kept, as `bounty-board.exe` in the version's folder, with the `.b3` line and the
+//!    `.minisig` beside it ([`CHECKSUM_KEPT`], [`SIGNATURE_KEPT`]), so it is proven again before it is used.
 
+mod kept;
 mod proof;
 mod transfer;
+
+pub use kept::{CHECKSUM_KEPT, SIGNATURE_KEPT};
 
 use crate::{
     names::{EXECUTABLE, TARGET, asset_name},
@@ -96,6 +100,13 @@ impl<F: ReleaseFiles> VerifiedDownloader<F> {
     }
 }
 
+impl<F: ReleaseFiles> VerifiedDownloader<F> {
+    /// Checks a prepared `program` of `version` again against the proof kept beside it, just before it is used.
+    pub fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        kept::recheck(&self.keys, version, program)
+    }
+}
+
 impl<F: ReleaseFiles> UpdateDownloader for VerifiedDownloader<F> {
     fn download(
         &self,
@@ -110,6 +121,10 @@ impl<F: ReleaseFiles> UpdateDownloader for VerifiedDownloader<F> {
             time_limit: self.time_limit,
         };
         proving.download(release, target_dir, watch)
+    }
+
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        VerifiedDownloader::recheck(self, version, program)
     }
 }
 
@@ -146,6 +161,13 @@ impl Proving<'_> {
         };
         let (file, hashes) = transfer.save(binary, target_dir, watch)?;
         proof::verify(release, &name, &vouched, &hashes)?;
-        transfer::keep(file, &target_dir.join(EXECUTABLE), &name)
+        let program = transfer::keep(file, &target_dir.join(EXECUTABLE), &name)?;
+        // A program without its proof would be refused at its next use: it isn't kept either.
+        kept::keep_proof(&program, &name, &vouched).inspect_err(|_| {
+            if let Err(failure) = std::fs::remove_file(&program) {
+                tracing::warn!(target: LOG, "could not delete {}: {failure}", program.display());
+            }
+        })?;
+        Ok(program)
     }
 }

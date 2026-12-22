@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.688002
-+ Revised: 	2026/12/15 20:49:53.688002
++ Revised: 	2026/12/22 16:06:06.022623
 */
 
 //! This app's one-program update and writing to the app folder (`tests/adapters/windows/test_update_install.py`).
@@ -126,6 +126,94 @@ fn test_a_helper_windows_wont_start_is_an_update_error() {
 }
 
 #[test]
+fn regression_a_new_version_that_wont_start_leaves_the_installed_record_alone() {
+    let install = Install::new();
+    let world = Arc::new(TestWorld::new(RecordingSpawner::failing(
+        io::ErrorKind::PermissionDenied,
+    )));
+    let error = install
+        .installer(world.clone())
+        .start(&install.prepared(), &install.app(), "0.16.1")
+        .unwrap_err();
+    assert_eq!(error.problem, UpdateProblem::Start);
+    assert!(
+        locked(&world.recorded).is_empty(),
+        "the old version runs on: the record keeps naming it"
+    );
+}
+
+#[test]
+fn regression_a_portable_program_is_swapped_under_its_own_name() {
+    let install = Install::new();
+    let portable = install
+        .app()
+        .join("bounty-board-0.16.1-windows-x86_64-portable.exe");
+    fs::rename(install.program(), &portable).unwrap();
+    let world = Arc::new(TestWorld::new(RecordingSpawner::new()));
+    let installer = WindowsUpdateInstaller::new(
+        Packaged::new(Some(TARGET), Some(portable.clone())),
+        world.clone(),
+    );
+    installer
+        .start(&install.prepared(), &install.app(), "0.16.1")
+        .unwrap();
+    assert_eq!(fs::read(&portable).unwrap(), b"MZ new");
+    assert_eq!(fs::read(previous_of(&portable)).unwrap(), b"MZ old");
+    assert!(
+        !install.program().exists(),
+        "no bounty-board.exe is made beside it"
+    );
+    let [start] = world.spawner.starts().try_into().unwrap();
+    assert_eq!(start.argv(), [portable.display().to_string()]);
+    assert_eq!(installer.leftovers(), [previous_of(&portable)]);
+}
+
+#[test]
+fn regression_a_portable_copys_stranger_previous_folder_is_never_a_leftover() {
+    let install = Install::new();
+    let installer = install.installer(Arc::new(TestWorld::new(RecordingSpawner::new())));
+    let beside = previous_of(&install.app());
+    fs::create_dir_all(beside.join("photos")).unwrap();
+    fs::write(beside.join("bounty-board.exe"), b"MZ mine").unwrap();
+    assert!(
+        installer.leftovers().is_empty(),
+        "a folder that holds no 0.x copy"
+    );
+    fs::create_dir_all(beside.join("data").join("flutter_assets")).unwrap();
+    assert_eq!(
+        installer.leftovers(),
+        std::slice::from_ref(&beside),
+        "a 0.x Flet build"
+    );
+    fs::remove_dir_all(beside.join("data")).unwrap();
+    fs::write(beside.join("pythonw.exe"), b"MZ").unwrap();
+    assert_eq!(
+        installer.leftovers(),
+        [beside],
+        "a 0.x copy with the bridge's helper"
+    );
+}
+
+#[test]
+fn test_each_start_brings_the_installed_record_to_the_running_version() {
+    let install = Install::new();
+    let world = Arc::new(TestWorld::new(RecordingSpawner::new()));
+    install.installer(world.clone()).settle("0.17.0");
+    assert_eq!(
+        *locked(&world.refreshed),
+        [(install.app(), "0.17.0".to_owned())]
+    );
+    let from_source =
+        WindowsUpdateInstaller::new(Packaged::new(None, Some(install.program())), world.clone());
+    from_source.settle("0.17.0");
+    assert_eq!(
+        locked(&world.refreshed).len(),
+        1,
+        "a build from source has no record"
+    );
+}
+
+#[test]
 fn unit_a_copy_that_fails_puts_the_old_program_back() {
     let install = Install::new();
     let mut world = TestWorld::new(RecordingSpawner::new());
@@ -194,7 +282,9 @@ fn test_packaged_the_app_folder_is_the_executables_and_a_leftover_is_found() {
     let installer = install.installer(Arc::new(TestWorld::new(RecordingSpawner::new())));
     assert_eq!(installer.app_folder(), Some(install.app()));
     assert!(installer.leftovers().is_empty());
-    fs::create_dir(previous_of(&install.app())).unwrap();
+    let old_copy = previous_of(&install.app());
+    fs::create_dir_all(old_copy.join("data").join("flutter_assets")).unwrap();
+    fs::write(old_copy.join("bounty-board.exe"), b"MZ 0.19").unwrap();
     assert_eq!(
         installer.leftovers(),
         [install.root.path().join("Bounty Board.previous")]
@@ -256,6 +346,7 @@ fn unit_the_system_world_does_the_real_steps() {
         .rename(&root.path().join("b"), &root.path().join("c"))
         .unwrap();
     world.remove(&root.path().join("c")).unwrap();
+    world.refresh(root.path(), "0.17.0"); // nothing installed there: the record is left alone
     assert_eq!(world.pid(), std::process::id());
     world
         .spawn(&Launch::new("x", Vec::<String>::new(), 0))

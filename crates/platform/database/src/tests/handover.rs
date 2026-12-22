@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:16.660072
-+ Revised: 	2026/12/19 23:00:07.469670
++ Revised: 	2026/12/22 18:28:16.396878
 */
 
 //! The hand-over: a database the Python app made at its last revision (`fixtures/python_0015.db`, built by
 //! `scripts/goldens/c1_fixture.py` from demo data) opens here with every row and every repository answer as the
-//! Python app read them (`goldens/python_0015.json`, written by `scripts/goldens/c1.py`); any other revision is
-//! refused untouched.
+//! Python app read them (`goldens/python_0015.json`, written by `scripts/goldens/c1.py`); one left at 0013 or 0014
+//! is taken over as the same database (`older.rs`); any other revision is refused untouched.
 
 mod backup;
+mod older;
 mod reads;
 
 use super::migrations::rows::{as_the_python_app_left_it, schema, tables};
@@ -199,7 +200,7 @@ fn left_by_python_at(revisions: &[String]) -> (TempDir, PathBuf, Connection) {
 
 #[test]
 fn regression_every_other_python_revision_is_refused_untouched() {
-    let others = ["0001", "0007", "0014", "0016"].map(|r| vec![r.to_owned()]);
+    let others = ["0001", "0007", "0012", "0016"].map(|r| vec![r.to_owned()]);
     let cases = others.into_iter().chain([
         vec![],
         vec!["0014".to_owned(), HANDOVER_REVISION.to_owned()],
@@ -208,7 +209,7 @@ fn regression_every_other_python_revision_is_refused_untouched() {
         let (folder, path, connection) = left_by_python_at(&revisions);
         let before = schema(&connection);
         let (refused, logged) = logs_at(Level::ERROR, || Database::open(&path));
-        let error = refused.expect_err("only the last revision is taken over");
+        let error = refused.expect_err("only the revisions 0013 to 0015 are taken over");
         let shown = if revisions.is_empty() {
             "none".to_owned()
         } else {

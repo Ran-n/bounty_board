@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.621345
-+ Revised: 	2026/12/16 04:46:17.488561
++ Revised: 	2026/12/22 18:28:16.314859
 */
 
 //! The SQLite database (`rusqlite`): the schema, its migrations, the hand-over from the Python app's last Alembic
@@ -25,5 +25,5 @@ mod tests;
 
 pub use database::Database;
 pub use errors::OpenError;
-pub use migrate::{HANDOVER_REVISION, SCHEMA_VERSION};
+pub use migrate::{HANDOVER_REVISION, SCHEMA_VERSION, TAKEN_OVER_REVISIONS};
 pub use work::Work;

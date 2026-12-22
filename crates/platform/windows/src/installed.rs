@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.160495
-+ Revised: 	2026/12/16 00:37:09.550630
++ Revised: 	2026/12/22 15:48:38.253574
 */
 
 //! What the app shares with its Windows installer (`adapters/windows/installed.py`, Inno Setup).
@@ -12,11 +12,12 @@
 //!
 //! [`RunningMark`] is a named mutex the running app holds: Setup and the uninstaller look for it and ask for the
 //! app to be quit first. [`record_version`] keeps the version Windows lists under Installed apps true after an
-//! update from inside the app, which the installer never sees; a copy unpacked elsewhere has no such entry and
-//! is left alone.
+//! update from inside the app, which the installer never sees, and [`refresh_record`] brings it up to date at
+//! start when it names another version; a copy unpacked elsewhere has no such entry and is left alone.
 
 use crate::registry::{RegKey, Registry, is_missing};
 use bounty_board_core::text::casefold;
+use bounty_board_update::version_or_none;
 use std::path::Path;
 
 const TARGET: &str = "bounty_board::installed";
@@ -36,6 +37,36 @@ pub fn record_version(
     app_folder: &Path,
     version: &str,
 ) -> bool {
+    is_installed_copy(registry, key, app_folder, version) && write_version(registry, key, version)
+}
+
+/// At start: brings the installed-app record to the running `version` when `app_folder` is the installer's and
+/// the record names another one (an update whose record write failed, or a record written for a version that
+/// never started); whether it was written. A portable copy elsewhere never touches it.
+pub fn refresh_record(
+    registry: &dyn Registry,
+    key: &str,
+    app_folder: &Path,
+    version: &str,
+) -> bool {
+    if !is_installed_copy(registry, key, app_folder, version) {
+        return false;
+    }
+    let shown = match registry.read(RegKey::user(key), "DisplayVersion") {
+        Ok(shown) if shown == version => {
+            tracing::debug!(target: TARGET, "the installed-app record already names {version}");
+            return false;
+        }
+        Ok(shown) => shown,
+        Err(error) if is_missing(&error) => String::new(),
+        Err(error) => return refused(version, &error),
+    };
+    tracing::info!(target: TARGET, "the installed-app record names {shown:?}, this copy is {version}: bringing it up to date");
+    write_version(registry, key, version)
+}
+
+/// Whether `app_folder` is the copy the installer put in its `InstallLocation` (an unreadable record is logged).
+fn is_installed_copy(registry: &dyn Registry, key: &str, app_folder: &Path, version: &str) -> bool {
     let location = match registry.read(RegKey::user(key), "InstallLocation") {
         Ok(location) => location,
         Err(error) if is_missing(&error) => {
@@ -48,7 +79,32 @@ pub fn record_version(
         tracing::debug!(target: TARGET, "{} is not the installed copy ({location}): its version is left alone", app_folder.display());
         return false;
     }
-    if let Err(error) = registry.write(RegKey::user(key), "DisplayVersion", version) {
+    true
+}
+
+/// Writes `version` in the record as the installer does: its major and minor numbers (`VersionMajor` and
+/// `MajorVersion`, `VersionMinor` and `MinorVersion`), then `DisplayVersion` last, so a write that fails part-way
+/// leaves the record behind and the next start tries again.
+fn write_version(registry: &dyn Registry, key: &str, version: &str) -> bool {
+    let entry = RegKey::user(key);
+    if let Some(parsed) = version_or_none(version) {
+        let fields = [
+            (["VersionMajor", "MajorVersion"], &parsed.major),
+            (["VersionMinor", "MinorVersion"], &parsed.minor),
+        ];
+        for (names, part) in fields {
+            let Ok(number) = part.to_string().parse::<u32>() else {
+                tracing::warn!(target: TARGET, "version {version} has a number too large for the record: {names:?} left as they are");
+                continue;
+            };
+            for name in names {
+                if let Err(error) = registry.write_number(entry, name, number) {
+                    return refused(version, &error);
+                }
+            }
+        }
+    }
+    if let Err(error) = registry.write(entry, "DisplayVersion", version) {
         return refused(version, &error);
     }
     tracing::info!(target: TARGET, "recorded {version} as the installed version");

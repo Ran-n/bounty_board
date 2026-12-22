@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.124159
-+ Revised: 	2026/12/16 00:14:08.853268
++ Revised: 	2026/12/22 15:52:38.659157
 */
 
 //! Fakes of the install's ports: the downloader and the installer.
@@ -100,6 +100,11 @@ impl UpdateDownloader for FakeUpdateDownloader {
                 // Longer than any wait for a stop, so a test that stops while it is held sees it still running.
                 gate.wait(Duration::from_secs(60));
             }
+            // As the real download does between chunks, with nothing kept.
+            if watch.stop.is_set() {
+                let detail = format!("stopped at {done} bytes");
+                return Err(UpdateError::new(UpdateProblem::Cancelled, detail));
+            }
         }
         match locked(&self.outcome).clone() {
             Outcome::Fail(error) => return Err(error),
@@ -108,10 +113,37 @@ impl UpdateDownloader for FakeUpdateDownloader {
         }
         let program = target_dir.join(EXECUTABLE);
         std::fs::create_dir_all(target_dir)
-            .and_then(|()| std::fs::write(&program, b"MZ new"))
+            .and_then(|()| fake_prepared(&program, b"MZ new"))
             .map_err(|error| fake_disk(&error))?;
         Ok(program)
     }
+
+    /// The program proves when the `.b3` kept beside it names its BLAKE3 hash, as [`fake_prepared`] writes it.
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        let damaged = |detail: String| UpdateError::new(UpdateProblem::Damaged, detail);
+        let kept = std::fs::read_to_string(kept_checksum(program)).map_err(|error| {
+            UpdateError::new(UpdateProblem::Unsigned, format!("{version}: {error}"))
+        })?;
+        let bytes = std::fs::read(program).map_err(|error| damaged(error.to_string()))?;
+        if kept.trim() != blake3::hash(&bytes).to_hex().as_str() {
+            return Err(damaged(format!("{version}: checksum mismatch")));
+        }
+        Ok(())
+    }
+}
+
+/// Where the fake keeps a prepared program's checksum.
+fn kept_checksum(program: &Path) -> PathBuf {
+    program.with_file_name(format!("{EXECUTABLE}.b3"))
+}
+
+/// Writes `content` as the prepared `program` with its checksum beside it, as a download that proved it leaves it.
+pub fn fake_prepared(program: &Path, content: &[u8]) -> std::io::Result<()> {
+    std::fs::write(program, content)?;
+    std::fs::write(
+        kept_checksum(program),
+        blake3::hash(content).to_hex().as_str(),
+    )
 }
 
 fn fake_disk(error: &std::io::Error) -> UpdateError {
@@ -126,6 +158,8 @@ pub struct FakeUpdateInstaller {
     pub error: Mutex<Option<UpdateError>>,
     pub left: Mutex<Option<PathBuf>>,
     pub order: Arc<Mutex<Vec<&'static str>>>,
+    /// The versions [`UpdateInstaller::settle`] was told, in order.
+    pub settled: Mutex<Vec<String>>,
 }
 
 impl FakeUpdateInstaller {
@@ -137,6 +171,7 @@ impl FakeUpdateInstaller {
             error: Mutex::new(None),
             left: Mutex::new(None),
             order: Arc::new(Mutex::new(Vec::new())),
+            settled: Mutex::new(Vec::new()),
         }
     }
 
@@ -164,6 +199,10 @@ impl UpdateInstaller for FakeUpdateInstaller {
             .filter(|left| left.exists())
             .cloned()
             .collect()
+    }
+
+    fn settle(&self, version: &str) {
+        locked(&self.settled).push(version.to_owned());
     }
 
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {

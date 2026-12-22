@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.759064
-+ Revised: 	2026/12/22 02:54:17.062755
++ Revised: 	2026/12/22 16:53:59.217691
 */
 
 //! The use cases, wired: what they share (the database, the settings file, the clock) and the adapters behind their
@@ -12,6 +12,7 @@ mod adapters;
 mod real;
 mod running;
 mod services;
+mod updater;
 
 pub use adapters::{Accounts, Adapters, Channels, Halt, Pictures, Sources, System};
 /// A reach of this computer only, and a scratch data folder, for the tests of a person's start.
@@ -19,17 +20,18 @@ pub use adapters::{Accounts, Adapters, Channels, Halt, Pictures, Sources, System
 pub(crate) use real::tests::{nowhere, scratch};
 pub use real::{
     Ground, LICENCE_FILE, LICENCE_PRODUCT, Names, Reach, RealError, Variables, device_name, open,
-    open_on, platform_name, sign_in_look,
+    open_on, platform_name, sign_in_look, updater_on,
 };
 pub use running::{Starting, close, follow_language, hold, start};
 pub use services::{Services, Uow};
+pub use updater::Updater;
 
 use crate::{logging, paths::DataFolder};
 use bounty_board_alerts::{AlertPictures, DispatchSetup, Dispatcher, PlayerAlerts, TimedAlerts};
 use bounty_board_check::{
     CheckSite, EntryBook, Lookup, Lookups, ProductPictures, ProductWatch, Scheduler,
     SchedulerParts, SiteCheckParts, StoreWatch, products::ProductParts, scheduler::Allowed,
-    store_events::StoreParts,
+    scheduler::VersionCheck, store_events::StoreParts,
 };
 use bounty_board_core::clock::Clock;
 use bounty_board_database::OpenError;
@@ -41,7 +43,6 @@ use bounty_board_licence::Licence;
 use bounty_board_products::TicketPrices;
 use bounty_board_settings::{JsonSettingsRepository, SettingsRepository};
 use bounty_board_stores::GeocodeVenues;
-use bounty_board_update::UpdateChecker;
 use std::sync::Arc;
 
 /// Why the app could not be put together.
@@ -99,15 +100,13 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
     let watched = base.watched(&adapters);
     let looked = base.looked(&adapters, &watched.products);
     let entered = base.entered(&watched, &licence)?;
-    let updates = Arc::new(UpdateChecker::new(
-        adapters.sources.releases.clone(),
-        base.settings.clone(),
-        &adapters.version,
-        base.clock.clone(),
-    ));
+    let updates = updater::checker(&adapters, base.settings.clone(), base.clock.clone());
+    // A build from source is updated with git and a new build: the scheduler never asks the forges for it
+    // (docs/design-decisions.md, "A build from source offers nothing about new versions").
+    let released = adapters.system.installer.app_folder().is_some();
     let parts = SchedulerParts {
         allowed: while_licensed(&licence),
-        updates: Some(updates.clone()),
+        updates: released.then(|| updates.clone() as Arc<dyn VersionCheck>),
         ..base.scheduled(&adapters, &watched, &looked)
     };
     let scheduler = Arc::new(Scheduler::new(base.uow.clone(), parts));

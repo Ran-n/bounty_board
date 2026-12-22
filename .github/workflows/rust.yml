@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/22 13:27:26.242821
+#+ Revised: 	2026/12/22 15:32:24.515895
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -15,8 +15,9 @@ name: rust
 
 on:
   push:
-    # ci/*: the throwaway branches a CI-only change is tried on before it lands on rust in one commit.
-    branches: [rust, 'ci/**']
+    # main: the branch 1.0 ships from once rust merges, so a push there runs every check before a tag does. ci/*: the
+    # throwaway branches a CI-only change is tried on before it lands in one commit.
+    branches: [main, rust, 'ci/**']
   pull_request:
     branches: [main]
   workflow_dispatch:

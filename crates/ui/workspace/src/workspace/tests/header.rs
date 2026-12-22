@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.044244
-+ Revised: 	2026/12/22 14:28:51.858817
++ Revised: 	2026/12/22 18:31:14.866079
 */
 
 //! What the header says and offers. Its words are `model/check`'s; here, that the window shows them, in their colour,
@@ -146,6 +146,26 @@ fn unit_the_notice_does_what_it_offers_or_opens_the_updates_section(cx: &mut Tes
     *world.doors.installs.borrow_mut() = false;
     assert_eq!(click(cx), TabId::Settings);
     assert_eq!(world.asked(), ["act", "act", "reveal updates"]);
+}
+
+/// Cancel stands beside the notice only while the new version is downloaded, and stops the download.
+#[gpui::test]
+fn unit_cancel_beside_the_notice_stops_the_download(cx: &mut TestAppContext) {
+    let world = remembering(|_| ());
+    let (workspace, cx) = window(&world, Tray::None, cx);
+    let offers_cancel = |cx: &mut VisualTestContext| {
+        workspace.update(cx, |workspace, cx| workspace.cancel_button(cx).is_some())
+    };
+    for progress in [Progress::Waiting, Progress::UnderWay, Progress::Downloading] {
+        *world.doors.offer.borrow_mut() = Some(version_out(progress));
+        assert_eq!(
+            offers_cancel(cx),
+            progress == Progress::Downloading,
+            "{progress:?}"
+        );
+    }
+    workspace.update(cx, Workspace::cancel_update);
+    assert_eq!(world.asked(), ["cancel"]);
 }
 
 /// Hiding needs a tray to come back from.

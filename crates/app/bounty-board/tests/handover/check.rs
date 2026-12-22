@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.835482
-+ Revised: 	2026/12/21 22:55:13.344472
++ Revised: 	2026/12/22 18:28:17.015063
 */
 
 //! The data folder the last 0.x left (docs/rust-rewrite.md, "Data hand-over"), and what a run of this app must have
 //! made of it: the database taken over in place with every row as the Python app reads it, a whole copy of the old
-//! file beside it, the pictures and the old log kept. Shared by the app's hand-over tests and `tools/release`'s 0.19
+//! file beside it, the pictures and the old log kept. 0.15 to 0.18 left their database at Alembic revision 0013, 0.19
+//! at 0015: the folder of each is as that version left it. Shared by the app's hand-over tests and `tools/release`'s 0.19
 //! tests (each includes this file; `logged.rs` adds what a run of the app's executable writes in its log).
 //!
 //! The folder is put together from fixtures: the database the Python migrations built at their last revision from
@@ -23,6 +24,14 @@ use std::{
 
 /// Every 0.x since 0.15, whose settings file a person may still have.
 pub const VERSIONS: [&str; 6] = ["0.15.0", "0.16.0", "0.16.1", "0.17.0", "0.18.0", "0.19.0"];
+/// The tables the Python app's revisions after 0013 created, the last created first: none is in a 0.15 to 0.18 file.
+const ADDED_AFTER_0013: [&str; 5] = [
+    "auto_entry_skip",
+    "auto_entry_rule_kind",
+    "auto_entry_rule_day",
+    "auto_entry_rule",
+    "auto_entry",
+];
 /// The line the database writes when it takes a 0.x file over.
 pub const TAKEN_OVER: &str = "taken over from the Python app at Alembic revision 0015";
 /// What the data folder holds besides the database and the settings, copied whole.
@@ -75,11 +84,36 @@ fn files_in(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     found
 }
 
-/// Writes into `data` the folder 0.x `version` left, as it left it: its database (its arms for automatic entries
-/// included), settings, pictures and log.
+/// The Alembic revision 0.x `version` left its database at: 0.15 to 0.18 never had automatic entries (0014, 0015).
+pub fn revision_left_by(version: &str) -> &'static str {
+    if version == VERSIONS[5] {
+        "0015"
+    } else {
+        "0013"
+    }
+}
+
+/// The database at `path`, made at the last revision, as the Python app left it at 0013.
+fn back_to_0013(path: &Path) {
+    let connection = Connection::open(path).expect("the 0.x database");
+    for table in ADDED_AFTER_0013 {
+        connection
+            .execute_batch(&format!("DROP TABLE {table}"))
+            .expect("a later revision's table");
+    }
+    connection
+        .execute("UPDATE alembic_version SET version_num = '0013'", [])
+        .expect("its revision");
+}
+
+/// Writes into `data` the folder 0.x `version` left, as it left it: its database (at 0.19, its arms for automatic
+/// entries included), settings, pictures and log.
 pub fn left_by_0x(data: &Path, version: &str) {
     fs::create_dir_all(data).expect("the data folder");
     fs::copy(database_fixture(), data.join(DATABASE)).expect("the 0.x database");
+    if revision_left_by(version) == "0013" {
+        back_to_0013(&data.join(DATABASE));
+    }
     let settings = data_fixture().join(format!("settings_{version}.json"));
     fs::copy(&settings, data.join("settings.json"))
         .unwrap_or_else(|error| panic!("{}: {error}", settings.display()));
@@ -94,11 +128,17 @@ pub fn left_by_0x(data: &Path, version: &str) {
 
 /// What this app must have made of a folder [`left_by_0x`] wrote in `data`, once it opened it: the database taken
 /// over at this app's schema version 1, Alembic's table gone, with every row of `python`, the tables the Python app
-/// reads from the 0.x file left there ([`python_tables`] for one left as written); a whole copy of that file beside
-/// it; the pictures untouched.
-pub fn assert_kept(data: &Path, mut python: Map<String, Value>) {
+/// reads from the 0.x file left there at the last revision ([`python_tables`] for one left as written; a file left at
+/// 0013 has the later revisions' tables empty); a whole copy of that file beside it; the pictures untouched.
+pub fn assert_kept(data: &Path, python: Map<String, Value>) {
     let backup = opened(&data.join("bounty_board.db.0x-backup"));
-    assert_holds(&backup, &python, "the copy of the 0.x file");
+    let revision: String = backup
+        .query_row("SELECT version_num FROM alembic_version", [], |row| {
+            row.get(0)
+        })
+        .expect("the copy's revision");
+    let (as_left, mut python) = at_revision(python, &revision);
+    assert_holds(&backup, &as_left, "the copy of the 0.x file");
     python.remove("alembic_version");
     let taken_over = opened(&data.join(DATABASE));
     let version: i64 = taken_over
@@ -135,6 +175,24 @@ pub fn python_tables() -> Map<String, Value> {
         "the 0.x file holds arms, so their take-over is compared"
     );
     tables
+}
+
+/// `python`, the tables at the last revision, as a file left at `revision` holds them, and as this app takes it over.
+fn at_revision(
+    python: Map<String, Value>,
+    revision: &str,
+) -> (Map<String, Value>, Map<String, Value>) {
+    if revision == "0015" {
+        return (python.clone(), python);
+    }
+    assert_eq!(revision, "0013", "only 0013 and 0015 are left by a 0.x");
+    let (mut as_left, mut taken_over) = (python.clone(), python);
+    for table in ADDED_AFTER_0013 {
+        as_left.remove(table);
+        taken_over[table]["rows"] = json!([]);
+    }
+    as_left["alembic_version"]["rows"] = json!([[revision]]);
+    (as_left, taken_over)
 }
 
 fn opened(path: &Path) -> Connection {

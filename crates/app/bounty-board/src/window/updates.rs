@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.897596
-+ Revised: 	2026/12/21 10:12:11.053839
++ Revised: 	2026/12/22 18:31:59.879496
 */
 
 //! The Settings tab and the buttons for a new version it shares with the header: what the notice offers, what a click
@@ -82,6 +82,23 @@ pub fn settings_tab(
     (tab, Rc::new(notice))
 }
 
+/// The part of the Settings tab the licence screen opens (Licence, Appearance, System, Updates, About), and the notice
+/// of a new version shown above that screen: an unlicensed copy can still be updated.
+pub fn licence_settings(
+    services: &Services,
+    actions: Entity<UpdateActions>,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Entity<SettingsTab>, Rc<dyn UpdateNotice>) {
+    let wired = wired(services);
+    let tab = cx.new(|cx| SettingsTab::for_licence_screen(wired, actions.clone(), window, cx));
+    let notice = Notice {
+        actions,
+        settings: tab.clone(),
+    };
+    (tab, Rc::new(notice))
+}
+
 fn wired(services: &Services) -> bounty_board_ui_settings::Services {
     let data = FromModel {
         board: services.board.clone(),
@@ -140,8 +157,10 @@ struct Notice {
 
 impl UpdateNotice for Notice {
     fn offer(&self, cx: &App) -> Option<Offer> {
-        let notice = self.actions.read(cx).header()?;
+        let actions = self.actions.read(cx);
+        let notice = actions.header()?;
         let progress = match notice.action {
+            Some(Action::Wait) if actions.cancellable() => Progress::Downloading,
             Some(Action::Wait) => Progress::UnderWay,
             Some(Action::Install | Action::Restart) | None => Progress::Waiting,
         };
@@ -154,6 +173,10 @@ impl UpdateNotice for Notice {
     fn act(&self, cx: &mut App) -> Acted {
         let acted = self.actions.update(cx, UpdateActions::act_from_header);
         if acted { Acted::Yes } else { Acted::No }
+    }
+
+    fn cancel(&self, cx: &mut App) {
+        self.actions.update(cx, UpdateActions::cancel);
     }
 
     fn reveal(&self, cx: &mut App) {

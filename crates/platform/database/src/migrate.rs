@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:26:01.105488
-+ Revised: 	2026/12/19 23:00:06.729401
++ Revised: 	2026/12/22 18:28:16.098383
 */
 
 //! The schema's version and how a database is brought to it.
@@ -9,10 +9,13 @@
 //! A database is in one of these states when it opens:
 //!
 //! - **No tables** (a new file): every migration runs, the first one building the schema.
-//! - **The Python app's, at its last Alembic revision** ([`HANDOVER_REVISION`]): its schema is this app's first
-//!   version, statement for statement (`schema.sql`). It is copied aside (`<file>.0x-backup`; a whole
-//!   copy that is there already is kept, any other is replaced), then in one transaction `schema_version` records version 1 and `alembic_version` goes; the
-//!   later migrations follow.
+//! - **The Python app's, at one of the Alembic revisions taken over** ([`TAKEN_OVER_REVISIONS`]): its last
+//!   revision's schema ([`HANDOVER_REVISION`]) is this app's first version, statement for statement (`schema.sql`).
+//!   It is copied aside (`<file>.0x-backup`; a whole copy at the same revision that is there already is kept, any
+//!   other is replaced), then in one transaction the tables and indexes the Python app's later revisions add are
+//!   created (`revision_0014.sql`, `revision_0015.sql`: every 0.x with an updater before 0.19 left 0013, and
+//!   updates straight to this app), `schema_version` records version 1 and `alembic_version` goes; the later
+//!   migrations follow.
 //! - **The Python app's at any other revision**: refused untouched; that Python app must be updated and opened
 //!   once first (`startup.database_older`).
 //! - **This app's** (`schema_version`): the migrations past its version run, or nothing does when there are none
@@ -39,11 +42,16 @@ use std::path::Path;
 #[cfg(test)]
 pub(crate) use backup::keep;
 pub(crate) use checked::in_migration;
+#[cfg(test)]
+pub(crate) use handover::{LATER_REVISIONS, catch_up};
 
 pub(super) const TARGET: &str = "bounty_board::database";
 
 /// The last revision of the Python app's Alembic migrations: the schema this app takes over.
 pub const HANDOVER_REVISION: &str = "0015";
+/// The Alembic revisions of the Python app's databases this app takes over, oldest first: 0013, the one every 0.x
+/// with an updater before 0.19 (0.15 to 0.18) left, up to [`HANDOVER_REVISION`], the one 0.19 left.
+pub const TAKEN_OVER_REVISIONS: [&str; 3] = ["0013", "0014", HANDOVER_REVISION];
 /// The newest schema version this app knows (the last of its migrations).
 pub const SCHEMA_VERSION: i64 = 1;
 
@@ -92,16 +100,27 @@ pub(crate) fn migrate(
         }
         Start::Version(version) => upgrade(connection, migrations, version),
         Start::Alembic(revisions) => {
-            if revisions.len() != 1 || !revisions.contains(HANDOVER_REVISION) {
+            let Some(revision) = taken_over(&revisions) else {
                 return Err(refuse_revisions(&revisions));
-            }
-            hand_over(connection, path)?;
+            };
+            hand_over(connection, path, revision)?;
             upgrade(connection, migrations, 1)
         }
         Start::Unrecognised => {
             tracing::error!(target: TARGET, "the database file holds tables but no schema version");
             Err(OpenError::Unrecognised)
         }
+    }
+}
+
+/// The revision of [`TAKEN_OVER_REVISIONS`] the Python app left the database at, when it left one only.
+fn taken_over(revisions: &BTreeSet<String>) -> Option<&'static str> {
+    let mut each = revisions.iter();
+    match (each.next(), each.next()) {
+        (Some(only), None) => TAKEN_OVER_REVISIONS
+            .into_iter()
+            .find(|known| *known == only.as_str()),
+        _ => None,
     }
 }
 
@@ -113,7 +132,8 @@ fn refuse_revisions(revisions: &BTreeSet<String>) -> OpenError {
     };
     tracing::error!(
         target: TARGET,
-        "the Python app left the database at Alembic revision(s) {revisions}, not {HANDOVER_REVISION}: refused"
+        "the Python app left the database at Alembic revision(s) {revisions}, not {}: refused",
+        TAKEN_OVER_REVISIONS.join(", ")
     );
     OpenError::PythonRevision { revisions }
 }

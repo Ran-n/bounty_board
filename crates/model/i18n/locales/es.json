@@ -194,7 +194,7 @@
       "unreachable": "No se pudo conectar con el servidor de correo: revisa el servidor y el puerto SMTP en Ajustes → Correo, y la conexión.",
       "refused": "El servidor de correo ha rechazado el mensaje. Los detalles están en el registro.",
       "bad_message": "No se pudo crear el mensaje: una dirección de correo o el asunto tiene caracteres que un correo no admite. Revisa las direcciones en Ajustes → Correo.",
-      "no_account": "no hay cuenta de email configurada (Ajustes → Email: De y servidor SMTP)"
+      "no_account": "no hay cuenta de email configurada (Ajustes → Correo: De y servidor SMTP)"
     },
     "photo": {
       "unavailable": "No se pudo descargar la imagen. Los detalles están en el registro.",
@@ -299,7 +299,8 @@
   },
   "startup": {
     "database_newer": "Tus datos los abrió por última vez una versión más nueva de Bounty Board, que esta versión no puede leer. Instala la versión más reciente desde la página de versiones de Bounty Board para volver a abrirlos.",
-    "database_older": "Tus datos los abrió por última vez una versión más antigua de Bounty Board. Actualiza esa versión a la más reciente de las suyas, ábrela una vez y vuelve a iniciar esta.",
+    "database_newer_update": "Ya está disponible Bounty Board {version}, que puede abrir tus datos. ¿Instalarla ahora? Se descarga en segundo plano y se abre sola cuando está lista.",
+    "database_older": "Tus datos los abrió por última vez una versión más antigua de Bounty Board. Instala Bounty Board 0.19.0 desde https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 y ábrelo una vez: pone tus datos al día y después se actualiza solo a esta versión.",
     "failed": "Bounty Board no pudo iniciarse. El motivo está en el registro, en {log}.",
     "no_data_folder": "Bounty Board no puede iniciarse: no se puede usar su carpeta de datos ({reason}).",
     "update_no_data_folder": "Bounty Board no pudo terminar su actualización: no se puede usar su carpeta de datos ({reason}).",
@@ -539,7 +540,7 @@
       "birth_date": "AAAA-MM-DD",
       "bandai_id": "solo cifras",
       "phone": "600 000 000",
-      "alert_email": "dónde enviarlos (no hay Email guardado)",
+      "alert_email": "dónde enviarlos (no hay Correo guardado)",
       "telegram_chat_id": "escribe al bot de la app y pulsa buscar"
     },
     "phone_country": "País del teléfono",
@@ -741,6 +742,7 @@
     },
     "updates": {
       "title": "Actualizaciones",
+      "from_source": "Esta copia se compiló desde el código. Actualízala con git pull y una nueva compilación.",
       "check": "Buscar versiones nuevas",
       "check_now": "Buscar ahora",
       "version": "Versión {version}",
@@ -749,12 +751,12 @@
       "up_to_date": "Bounty Board {version} está al día (comprobado {ago})",
       "out": "Ya está la versión {version}",
       "out_skipped": "Ya está la versión {version} (omitida)",
-      "no_build": "Ya está la versión {version}, pero aún no tiene versión para este sistema",
+      "no_build": "Ya está la versión {version}, pero aún no hay descarga para este sistema",
       "skip": "Omitir esta versión",
       "unskip": "No omitir",
       "notes": "Notas de la versión",
       "failed": "No se pudo buscar actualizaciones: {error}",
-      "note": "Bounty Board busca una versión nueva en GitHub al arrancar y una vez al día. Una versión omitida no se vuelve a ofrecer hasta que salga otra más nueva.",
+      "note": "Bounty Board busca una versión nueva en GitHub y GitLab al arrancar y una vez al día. Una versión omitida no se vuelve a ofrecer hasta que salga otra más nueva.",
       "install": "Instalar {version}",
       "preparing": "Preparando {version}…",
       "downloading": "Descargando {version}… {percent} %",
@@ -917,6 +919,8 @@
     "key": "Clave de licencia",
     "activate": "Activar",
     "check_now": "Comprobar ahora",
+    "get_key": "Cómo conseguir una clave",
+    "back": "Volver a la licencia",
     "support": "¿Necesitas una clave o ayuda con la tuya? Escribe a {email}.",
     "save_failed": "No se pudo guardar la licencia en este ordenador. Inténtalo de nuevo; si sigue fallando, escribe a {email}.",
     "check_failed": "No se pudo confirmar la licencia: no se puede contactar con el servidor de licencias. Comprueba tu conexión a internet e inténtalo de nuevo.",

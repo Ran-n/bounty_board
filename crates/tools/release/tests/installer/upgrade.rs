@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.390359
-+ Revised: 	2026/12/22 02:54:16.976074
++ Revised: 	2026/12/22 15:53:29.442445
 */
 
 //! The 1.0 installer over a 0.19 install (the same AppId), and the installed release build itself.
@@ -9,7 +9,8 @@
 use super::{
     compile::{compiler, old_setup_exe, setup_around},
     support::{
-        VERSION, files, fresh, install, start_menu_entry, tree, uninstall, uninstall_values,
+        PUBLISHER, VERSION, files, fresh, install, start_menu_entry, tree, uninstall,
+        uninstall_values,
     },
 };
 use bounty_board_core::SCRATCH_PC_ENV;
@@ -46,6 +47,10 @@ fn unit_installing_over_a_0_19_install_upgrades_it_in_place_and_keeps_its_start_
     assert_eq!(
         values["DisplayVersion"], VERSION,
         "the same entry, now 1.0's"
+    );
+    assert_eq!(
+        values["Publisher"], PUBLISHER,
+        "0.x named the person; 1.0 names Breren, as the program's own properties do"
     );
     assert_eq!(
         values["InstallLocation"],

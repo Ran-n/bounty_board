@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.445058
-+ Revised: 	2026/12/21 14:48:08.849818
++ Revised: 	2026/12/22 15:53:29.201052
 */
 
 //! The start-up error box: what it asks Windows for, a system without one, and when it is shown
@@ -38,7 +38,7 @@ impl Recorded {
 }
 
 /// The UTF-16 text at `pointer`, up to its NUL.
-fn read_wide(pointer: *const u16) -> String {
+pub fn read_wide(pointer: *const u16) -> String {
     let mut length = 0;
     // SAFETY: `show_with` passes NUL-terminated buffers that live for the whole call.
     while unsafe { *pointer.add(length) } != 0 {

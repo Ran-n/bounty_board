@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/22 15:37:05.340471
++ Revised: 	2026/12/22 15:37:05.340471
+*/
+
 //! The map moved and clicked with the pointer on a real window: a drag pans it, the wheel and a double click zoom it,
 //! a click sets home while picking (and a drag doesn't), and home sits under the venue pins.
 

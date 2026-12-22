@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:10.605746
-+ Revised: 	2026/12/20 15:58:10.605746
++ Revised: 	2026/12/22 18:32:01.723585
 */
 
 //! The screen: what is typed, what was last said of the licence, and the question to the server under way.
 
 mod draw;
 
-use crate::{Services, TARGET};
+use crate::{OpenLink, Services, TARGET};
 use bounty_board_licence::{
     LicenceKind, LicenceStatus, Tone, normalize_key,
     words::{LONGEST_KEY, SUPPORT_EMAIL, tone_of, words},
@@ -18,9 +18,12 @@ use bounty_board_ui_shared::driver::Inspect;
 use bounty_board_ui_shared::{
     background::{self, Job, JobError},
     fields::{InputEvent, TextInput},
+    links,
 };
-use gpui::{AnyWindowHandle, AppContext, Context, Entity, EventEmitter, Window};
-use std::sync::Arc;
+use gpui::{
+    AnyWindowHandle, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, Window,
+};
+use std::{rc::Rc, sync::Arc};
 
 const ACTIVATION_THREAD: &str = "bounty-board-licence-activation";
 const CHECK_THREAD: &str = "bounty-board-licence-check";
@@ -77,6 +80,10 @@ pub struct LicenceScreen {
     confirmable: bool,
     asking: Asking,
     window: AnyWindowHandle,
+    /// Where the licence stood when the screen last looked: a check that tells nobody (one from Settings) is followed
+    /// as the screen is drawn.
+    seen: LicenceStatus,
+    open_link: OpenLink,
 }
 
 impl LicenceScreen {
@@ -94,14 +101,43 @@ impl LicenceScreen {
         .detach();
         let screen = Self {
             confirmable: status.kind == LicenceKind::NeedsCheck,
+            seen: status.clone(),
             said: Said::Status(status),
             services,
             key,
             asking: Asking::Nothing,
             window: window.window_handle(),
+            open_link: Rc::new(|url: &str, cx: &mut App| links::open_in_windows_default(url, cx)),
         };
         screen.listen(cx);
         screen
+    }
+
+    /// Links open with `open`, in the browser picked in Settings, rather than in the Windows default.
+    pub fn set_link_opener(&mut self, open: OpenLink) {
+        self.open_link = open;
+    }
+
+    /// Open the licence server's page on how to get a key.
+    pub(crate) fn open_apply_page(&self, cx: &mut App) {
+        if let Some(page) = self.services.data.apply_page() {
+            tracing::info!(target: TARGET, "how to get a key opened");
+            (self.open_link)(&page, cx);
+        }
+    }
+
+    /// Say where the licence stands, when the model says otherwise than the screen last saw: as it is drawn, so even a
+    /// check nobody was told of shows. What an answer said stays until the licence itself changes.
+    pub(crate) fn follow_model(&mut self) {
+        if self.asking == Asking::Something {
+            return;
+        }
+        let status = self.services.data.status();
+        if status != self.seen {
+            self.seen = status.clone();
+            self.confirmable = status.kind == LicenceKind::NeedsCheck;
+            self.said = Said::Status(status);
+        }
     }
 
     /// Hear of what the daily check finds, from now on.
@@ -137,6 +173,7 @@ impl LicenceScreen {
     fn say_status(&mut self, status: LicenceStatus, cx: &mut Context<Self>) {
         self.confirmable = status.kind == LicenceKind::NeedsCheck;
         self.said = Said::Status(status);
+        self.seen = self.services.data.status();
         cx.notify();
     }
 
@@ -203,6 +240,7 @@ impl LicenceScreen {
             Err(JobError::Expected(_)) => self.said = failed,
             Err(JobError::Bug) => self.said = Said::Bug,
         }
+        self.seen = self.services.data.status();
         self.focus_key(cx);
     }
 
@@ -226,6 +264,13 @@ fn cut(key: &Entity<TextInput>, cx: &mut Context<LicenceScreen>) {
     }
 }
 
+/// The keyboard's place on the screen: the key field, given it whenever the window shows the screen again.
+impl Focusable for LicenceScreen {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.key.read(cx).focus_handle()
+    }
+}
+
 #[cfg(feature = "test-driver")]
 impl Inspect for LicenceScreen {
     fn inspect(&self, window: &Window, cx: &gpui::App) -> serde_json::Value {
@@ -235,6 +280,7 @@ impl Inspect for LicenceScreen {
             "key": key.text(), "focused": key.is_focused(window),
             "confirmable": self.confirmable, "asking": self.asking == Asking::Something,
             "licensed": self.services.data.status().licensed(),
+            "apply_page": self.services.data.apply_page(),
         })
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.738807
-+ Revised: 	2026/12/22 12:14:02.095809
++ Revised: 	2026/12/22 15:42:23.648043
 */
 
 //! The file a picture is kept in: the BLAKE3 hash of its address plus the address's extension, lowercased, when
@@ -22,6 +22,17 @@ pub fn file_name(url: &str) -> String {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
     let hash = blake3::hash(url.as_bytes()).to_hex();
     format!("{hash}{}", if usable { &suffix } else { GENERIC })
+}
+
+/// Whether `name` is a temp file a picture's copy is written through: `<file_name>.<random>.part`.
+pub fn is_partial_name(name: &str) -> bool {
+    name.strip_suffix(".part")
+        .and_then(|rest| rest.rsplit_once('.'))
+        .is_some_and(|(copy, random)| {
+            is_file_name(copy)
+                && !random.is_empty()
+                && random.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
 }
 
 /// Whether `name` is one [`file_name`] gives: 64 lowercase hex digits, a dot, and a short plain extension.

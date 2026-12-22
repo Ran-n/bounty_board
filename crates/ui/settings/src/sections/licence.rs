@@ -1,25 +1,34 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:24.194236
-+ Revised: 	2026/12/20 15:58:24.194236
++ Revised: 	2026/12/22 16:02:36.338184
 */
 
-//! The licence as Settings shows it: whether it holds and until when, and how long it works without internet.
+//! The licence as Settings shows it: whether it holds and until when, how long it works without internet, and Check
+//! now, which asks the licence server off the window's thread. What it shows is read as it is drawn, so a check that
+//! ends while the tab is open, the daily one or this one, shows at once.
 
-use crate::Services;
+use crate::{Services, SettingsTab};
 use bounty_board_i18n::t;
 use bounty_board_licence::{LicenceStatus, Standing, Tone, words::words};
 use bounty_board_ui_shared::{
     Icon, Located, Role,
-    controls::section,
+    background::{self, Job, JobError},
+    controls::{Button, section},
     icons::small_icon,
+    messages,
     style::{SMALL, row},
+    tab::Request,
     theme,
 };
-use gpui::{App, Div, IntoElement, ParentElement, Styled, div, px};
+use gpui::{App, Context, Div, IntoElement, ParentElement, Styled, div, px};
 use jiff::Timestamp;
+use std::sync::Arc;
 
-/// Where the licence stood when the tab was opened.
+const TARGET: &str = "bounty_board::licence";
+const CHECK_THREAD: &str = "bounty-board-licence-check";
+
+/// Where the licence stands now.
 pub(crate) struct Stood {
     status: LicenceStatus,
     /// The licence server's time.
@@ -39,7 +48,60 @@ impl Stood {
     }
 }
 
-pub(crate) fn drawn(stood: &Stood, cx: &App) -> impl IntoElement + use<> {
+/// Whether the licence server is being asked from this section.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Asking {
+    #[default]
+    Nothing,
+    Check,
+}
+
+impl SettingsTab {
+    /// Ask the licence server whether the licence still holds; the window then follows what it says.
+    pub(crate) fn check_licence(&mut self, cx: &mut Context<Self>) {
+        if self.asking == Asking::Check {
+            return;
+        }
+        tracing::info!(target: TARGET, "licence check requested from Settings");
+        self.asking = Asking::Check;
+        cx.notify();
+        let licence = Arc::clone(&self.services.licence);
+        background::run(
+            Job::new(CHECK_THREAD).label("licence check"),
+            cx,
+            move || licence.check(),
+            |tab, answer, cx| {
+                tab.asking = Asking::Nothing;
+                match answer {
+                    Ok(status) => {
+                        tracing::info!(target: TARGET, "licence checked from Settings: {}", status.kind.as_str())
+                    }
+                    Err(JobError::Expected(_)) => messages::error(t("licence.check_failed"), cx),
+                    Err(JobError::Bug) => messages::error(t("failure.bug"), cx),
+                }
+                cx.emit(Request::FollowLicence);
+                cx.notify();
+            },
+        );
+    }
+
+    /// Check now, dimmed while the server is asked.
+    fn licence_button(&self, cx: &Context<Self>) -> Button {
+        Button::new("licence-check", t("licence.check_now"))
+            .icon(Icon::Refresh)
+            .enabled(self.asking == Asking::Nothing)
+            .on_click(cx.listener(|tab, _, _, cx| tab.check_licence(cx)))
+    }
+
+    pub(crate) fn licence_section(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let check = self.licence_button(cx);
+        drawn(&Stood::now(&self.services), cx)
+            .child(div().flex().child(check))
+            .located("settings-licence")
+    }
+}
+
+fn drawn(stood: &Stood, cx: &App) -> Div {
     let standing = stood.standing();
     let palette = theme::active(cx);
     let headline = div().min_w_0().child(standing.headline);
@@ -60,5 +122,4 @@ pub(crate) fn drawn(stood: &Stood, cx: &App) -> impl IntoElement + use<> {
     section(&t("licence.settings.title"), None, cx)
         .child(headline.located("licence-standing"))
         .children(offline)
-        .located("settings-licence")
 }

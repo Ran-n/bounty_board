@@ -1,21 +1,42 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/22 14:28:51.985143
++ Revised: 	2026/12/22 17:18:51.567300
 -->
 
 # Development
 
 ## Setup
 
+You need [rustup](https://rustup.rs/) with the Visual Studio C++ build tools it asks for (it installs the toolchain
+`rust-toolchain.toml` pins on the first `cargo` command), and for a `--release` build the Windows SDK, whose `fxc.exe`
+gpui compiles its shaders with (`winget install Microsoft.WindowsSDK.10.0.26100`, or `GPUI_FXC_PATH` naming another
+`fxc.exe`). The Python app beside it (`uv sync`, `uv run bounty-board`) is the 0.x reference until 1.0 ships.
+
 ```powershell
-uv sync
-uv run bounty-board
+cargo run --release -p bounty-board                  # open the window
+cargo run --release -p bounty-board -- --minimized   # start hidden in the tray
 ```
 
-Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data, and `BOUNTY_BOARD_RELEASES_URL` to an address serving a release JSON of your own (the shape of GitHub's `/releases/latest`: `tag_name`, `html_url`, `assets` with `name` and `browser_download_url`) to try the new-version notice and the in-app update without GitHub. The notice works with any such JSON, but the in-app install only installs a zip whose `.sig` was made with the release key (see Packaging): with your own release, **Install** refuses it with *This update isn't signed by Bounty Board, so it wasn't installed.* Leave out a release's `.sig` to see that refusal; to install your own build, sign it with the release key, which only the maintainer has.
+Set `BOUNTY_BOARD_HOME` to a scratch folder to keep test runs away from your real data (and see "Seeing the window"
+below for a run that reaches no live service). To try the new-version notice and the in-app update without the forges,
+set both `BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL` (`platform/releases`, `forge.rs`) to
+addresses serving a release JSON of your own: the first in the shape of GitHub's `/releases/latest` (`tag_name`,
+`html_url`, `assets[]` with `name` and `browser_download_url`), the second in GitLab's
+(`/releases/permalink/latest`: `tag_name`, `_links.self`, `assets.links[]` with `name` and `direct_asset_url`). The
+check asks both side by side, so with only the first set it still asks gitlab.com, and a real release there can be
+offered over yours. The notice works with any such JSON. **Install** needs the release's
+`bounty-board-<version>-windows-x86_64-portable.exe` with its `.b3` and its `.minisig`, signed with the release key,
+which only the maintainer has, or, on a debug build only, with the key whose public half (hex) is in
+`BOUNTY_BOARD_UPDATE_KEY` (`model/update`, `signature.rs`). Leave out the `.minisig`, or sign with another key, to see
+*This update isn't signed by Bounty Board, so it wasn't installed.* A build from source never installs an update: a
+debug build acts as a release build when `BOUNTY_BOARD_RELEASE_TARGET=windows-x86_64` is set at run time
+(`model/update`, `names.rs`).
 
-Without `BOUNTY_BOARD_HOME`, `uv run bounty-board` uses the installed app's data folder and upgrades its database to the source's newest migration. An installed copy older than that migration then refuses to start (since 0.19.0 with a message box saying to install the newest version; 0.18.0 and older crash with *Can't locate revision*). Use a scratch folder for unreleased migrations, or install the release that ships them.
+Without `BOUNTY_BOARD_HOME`, `cargo run -p bounty-board` is a person's run on the installed app's data folder: it takes a
+0.x database over (a copy kept as `bounty_board.db.0x-backup`; rust-rewrite.md, "Data hand-over") and brings the schema
+to the source's newest version. An installed copy older than that version then refuses to start
+(`startup.database_newer`). Use a scratch folder for unreleased migrations, or install the release that ships them.
 
 ## The Rust rewrite (`rust` branch)
 
@@ -136,10 +157,13 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   interface crates in the shards of its `UI_SHARDS`), `app`, `goldens`, and `rust` for all of them; `python`,
   `python-lint` and `rust-lint` (Linux: format, and the crates that need no window). `.github/workflows/rust.yml` runs
   `lint`, `domain`, the four `ui-*`, `app` and `goldens` side by side, each in a job of its own with its build cache,
-  and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, uv, `.github/scripts/desktop.ps1`'s desktop of
-  1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint`;
+  on pushes to `main`, `rust` and `ci/**` and on pull requests into `main`, and keeps only the runner's setup
+  (toolchain, cache, cargo-llvm-cov, uv, `.github/scripts/desktop.ps1`'s desktop of 1920 x 1080 at 100 %) in its
+  YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`, `rust` and merge requests;
   `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`, started by hand, for the
-  `desktop_real` group on a runner nobody sits at. No Codeberg CI.
+  `desktop_real` group on a runner nobody sits at. The Python app's `.github/workflows/ci.yml` (`python`) and GitLab's
+  `check` job (`python-lint`) run on `main` until the Python app goes at the merge. No Codeberg CI (design-decisions.md,
+  "CI on GitHub and GitLab only").
 
 ### A rendered test
 
@@ -223,7 +247,8 @@ nothing went wrong. The Settings tab shows the data folder as
 `bounty_board::demo::outside::asked(app.home())`. For another world start it with a `Twist`:
 `app().environment(TWISTS_ENV, "new-version")`, several joined by commas: `unlicensed`, `new-version`, `slow-vault` (a save
 to the credential store takes two seconds), `tray` (the real tray icon, its menu written down as it is shown),
-`from-source` (the run can't install an update), `unsigned` and `damaged-download` (a release the app must refuse),
+`from-source` (a build from source: no app folder, so no new version is looked for or offered; every other world is a
+release build in its app folder), `unsigned` and `damaged-download` (a release the app must refuse),
 `version-later` (the new version comes out once the test writes `version_out`, and the clock moves a day on),
 `refused-saves` (settings saves fail while `refuse_saves` says so, or panic when it says `panic`), `broken-step` (a
 shutdown step panics), `auto-entry` (the clock runs, and event 101 opens 40 seconds in), `late-window` (the window opens
@@ -286,7 +311,15 @@ Pyright checks the folders listed under `[tool.pyright]` in `pyproject.toml` and
 
 ## Continuous integration
 
-`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the type check and the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh python-lint`: the Python format and lint.
+`scripts/ci.sh` runs the checks every CI runs, one job per argument (the list and the workflows that call each are under
+"CI" in [The Rust rewrite](#the-rust-rewrite-rust-branch)). `bash scripts/ci.sh rust` runs the Rust app's: format, lint
+at the clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards, the
+app's tests and the goldens. `bash scripts/ci.sh` with no argument runs every job the PC can run: on Windows the Python
+app's (`python`: a locked install, format, lint, the type check and its tests with the coverage gate) and then all of
+`rust`, which takes a while; on Linux `python-lint` and `rust-lint`. GitHub runs everything on Windows; GitLab has only
+Linux runners, which can't build the window, so it runs `python-lint` and `rust-lint`. Codeberg runs no CI: its hosted
+runners stop a job after 10 minutes and are meant for free/libre projects (design-decisions.md, "CI on GitHub and GitLab
+only").
 
 ## Translations
 
@@ -340,7 +373,7 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 
 - **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
 - **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. This app's own update moves `bounty-board.exe` aside to `bounty-board.exe.previous` and copies the new one in; installing and uninstalling delete `app` and `app.previous` whole.
-- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). After an update from inside the app the app writes the new version there (`installed::record_version`); a portable copy has no entry and is left alone.
+- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). Once the new version of an update from inside the app has started, the app writes it there (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`); a portable copy has no entry and is left alone.
 - **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use.
 - **The Start menu entry carries the app's AppUserModelID** (`com.breren.BountyBoard`), the one its window and toasts carry, so Windows shows toasts in the app's name. A desktop entry is offered, unticked.
 - **Start at logon**: installing over a 0.x install rewrites its Run value (which started the 0.x `pythonw.exe`) to `"…\app\bounty-board.exe" --minimized`; uninstalling deletes the value when it starts this copy, and never touches the data folder.
@@ -420,11 +453,16 @@ While the GitHub, GitLab and Codeberg repos are private (since the history rewri
 
 ### Variables the tests read
 
-None of these change the app; they only steer its test harness.
+Most of these only steer the test harness. The ones the app itself reads say so; each of them only narrows what a run
+reaches, or is honoured by a debug build alone.
 
 | Variable | Read by | What it does |
 |---|---|---|
-| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `tests/adapters/test_live_clavren.py` | a test licence's key for the two live licence tests (skipped without it) |
+| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `crates/platform/clavren/src/tests/live.rs` (and the Python `tests/adapters/test_live_clavren.py`) | a test licence's key for the two live licence tests (skipped without it) |
+| `BOUNTY_BOARD_SCRATCH_PC` | the app (`SCRATCH_PC_ENV` in `model/core`'s `identity.rs`), set by `Launch::person` | a run's name: a person's run under test keeps its registry under `HKCU\Software\BountyBoardTests\<run>`, its credentials in the service `bounty_board-test-<run>` and its toasts under `com.breren.BountyBoard.test`, off the user's own (design-decisions.md, "A scratch PC keeps a person's run under test off the user's own places") |
+| `BOUNTY_BOARD_RELEASES_URL`, `BOUNTY_BOARD_GITLAB_RELEASES_URL` | the app (`platform/releases`, `forge.rs`) | replace GitHub's and GitLab's latest-release feeds; tests and a developer's run serve their own ("Setup"). Set both, or the other forge is still asked |
+| `BOUNTY_BOARD_UPDATE_KEY` | the app, debug builds only (`model/update`, `signature.rs`) | the public key (hex) an update must be signed with instead of the release keys, so tests can sign their own releases; a release build ignores it |
+| `BOUNTY_BOARD_RELEASE_TARGET` | the app, at run time in debug builds only (`model/update`, `names.rs`) | `windows-x86_64` makes a debug build act as a release build, which can install updates; a release build is compiled with it |
 | `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py`, `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
 | `BOUNTY_BOARD_WRITE_SCREENSHOTS` | `tests/desktop/screenshots.rs` | `1` lets `docs_screenshots_of_the_demo` write over `docs/screenshots`; without it the test writes nothing |
 | `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
@@ -438,6 +476,13 @@ None of these change the app; they only steer its test harness.
 
 ## Database migrations
 
+The Rust app's (`platform/database`): `schema.sql` is version 1, the Python app's last schema statement for statement,
+and every later change is a new `Migration` appended to `MIGRATIONS` in `migrate.rs`, with `SCHEMA_VERSION` raised to
+its version; a database records its version in `schema_version`. Keep the schema in BCNF and add its notes to the top
+of `schema.sql` (see [architecture](architecture.md#data-model), which also lists the states a database opens in).
+The app only ever upgrades; a version past the newest is refused untouched (`startup.database_newer`).
+
+The rest of this section is the Python 0.x app's, which the Rust app takes over at its last revision (`0015`).
 The app upgrades its database on start-up. A database already at the newest revision is recognised by comparing its `alembic_version` with the `revision`/`down_revision` lines of the migration files, without loading Alembic; keep those two lines as plain string literals (`revision: str = "0013"`), or every start falls back to Alembic and logs a warning. To add a migration after changing `adapters/sqlite/tables.py`:
 
 ```powershell
@@ -452,9 +497,13 @@ The app only ever upgrades. A database at a revision the files don't have (a new
 
 ## Code layout
 
-See [architecture.md](architecture.md). In short:
-- `domain/` is pure;
-- `application/` holds the use cases and the ports they need;
-- `adapters/` implement those ports;
-- `ui/` only talks to `application/`;
-- `bootstrap/` wires everything together.
+See [architecture.md](architecture.md). In short, under `crates/`:
+- `model/` holds the rules, the use cases and the ports (traits) they need, with no I/O, gpui or platform crate;
+- `platform/` implements those ports (the database, HTTP, the sites, the notifiers, Windows);
+- `ui/` is the window: `ui/shared`'s controls, one crate per tab, and `ui/workspace`, which alone knows the tabs; it
+  talks to `model/` only;
+- `app/bounty-board` wires everything together (`src/composition`) and owns the start, the shutdown and the CLI;
+- `tools/release` builds, signs and checks a release.
+
+`crates/app/bounty-board/tests/component_boundaries.rs` holds these rules. Until 1.0 ships, the Python app's
+`src/bounty_board/{domain,application,adapters,ui,bootstrap}` stays beside it as the reference.

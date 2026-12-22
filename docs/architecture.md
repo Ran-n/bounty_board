@@ -1,95 +1,144 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/22 12:13:51.079167
++ Revised: 	2026/12/22 18:28:16.013308
 -->
 
 # Architecture
 
-Bounty Board is a single-process desktop app with a hexagonal (ports and adapters) layout. The business rules don't know about Flet, SQLite, HTTP or Windows, so any of those can be replaced. The most likely replacement is a FastAPI backend for a future multi-user version.
+Bounty Board is a single-process desktop app (gpui) with a ports and adapters layout. The rules don't know about gpui,
+SQLite, HTTP or Windows: they ask for what they need through traits, so any of those can be replaced (a test does it
+with fakes, the UI tests' demo world with made-up services). The Python app in `src/bounty_board/` is the 0.x reference
+until 1.0 ships ([`parity.md`](parity.md) maps each part to its Rust counterpart; [`rust-port-map.md`](rust-port-map.md)
+each Python file to its crate).
 
 ---
 
 ## Layers
 
+Every crate is `crates/<group>/<name>`, named `bounty-board-<name>` (`bounty-board-ui-<name>` in `ui/`, and the app
+`bounty-board`). The workspace's `Cargo.toml` lists every crate and every third-party crate once; a crate's manifest
+names them with `x.workspace = true`.
+
 ```
-src/bounty_board/
-  domain/        pure rules and value objects; no I/O, no framework imports
-  application/   use cases + the ports (interfaces) they need
-    ports/       site, products, store_events, store_entries, store, notify, geocoding, tickets, pictures, settings, system,
-                 browsers, licence, updates
-  adapters/      implementations of the ports
-    official_site/   httpx client + HTML parser          → EventSource (tournaments + prize table and pictures)
-                     product list parser (products.py)    → ProductSource (every page of /products/, one product's page)
-    tcg_plus/        Bandai TCG+ event search JSON        → StoreEventSource (store events near home)
-                     one event's page (details.py)        → StoreEventDetailSource (entrants, format, notes…)
-                     the user's TCG+ account (account.py) → TcgPlusAccountApi (token sign-in, enter, cancel, entries)
-                     refusal codes in words (refusals.py, TCG+'s own catalog in messages/) for account.py
-                     sign-in window (sign_in_window.py)   → SignInWindow (pywebview, in a second process)
-    clavren/         the licence server (Clavren): HTTPS API (server.py), Ed25519 tokens and device key + BLAKE3 device hash (crypto.py, with the server's trusted token keys), licence.dat under DPAPI (store.py) → LicenceServer, LicenceCrypto, LicenceStore
-    ed25519_keys.py  Ed25519 keys as text (unpadded base64url), read and refused the same way by clavren/crypto.py and release_signing.py
-    release_signing.py the pinned release keys (TRUSTED_RELEASE_KEYS) and the `.sig` check: the downloader verifies a release's signed checksum before the zip is fetched; the build signs with it → ReleaseVerifier
-    ticket_pages.py  organizers' ticket pages             → TicketPages
-    page_window.py   a page behind a bot wall, in a hidden pywebview window (second process), for ticket_pages
-    picture_files.py prize pictures saved on disk          → PictureFiles (checked to be a picture, at most 20 MB, before saving)
-    http_identity.py the app's User-Agents, one place (the geocoder's names the installed version)
-    http_retry.py    reads tried again (3 attempts, 1 s then 2 s; Retry-After on 429, at most 10 s) after a dropped connection, a timeout or 502/503/504/429; writes go out once
-    http_errors.py   error text for a failed request, the address shown without its query (`safe_url`: the store search sends home's coordinates)
-    html_text.py     HTML → plain text, shared by the page readers
-    sqlite/          SQLAlchemy tables, Alembic, repos    → UnitOfWork + repositories
-    notifiers/       toast (PowerShell/WinRT; the toast's XML goes in an environment variable, never into the script), SMTP, Telegram → Notifier; photos: saved product/prize pictures (fetched when not saved yet) as JPEG uploads for Telegram
-    nominatim/       OpenStreetMap geocoding              → Geocoder
-    settings_json.py                                      → SettingsRepository
-    keyring_vault.py                                      → SecretVault
-    system_locale.py Windows display language (else the process locale) → i18n.configure
-    windows/         Run-key autostart, tray, single instance, icon, the app's own start command (self_launch.py), the Flet-built app's executable, version and logon flag (packaged.py), what the app shares with its installer (installed.py: the mutex Setup looks for while the app runs, the installed version kept true after an in-app update), installed browsers (StartMenuInternet) → BrowserCatalog, a pywebview window's second process (window_process.py: start, one-time secret, answer over 127.0.0.1, end)
-  ui/            Flet views (a driving adapter); talks to application/ only; background.py runs a handler's slow call (network, SMTP) off the UI loop (`run_off_ui`, optionally gated); monitors.py lists the screens so a saved window position off every screen is dropped; toolkit.save_settings shows a write that failed. The app has no modal dialogs: pictures enlarge in place (`picture_stage`), and dates are typed
-  i18n/          translations: t()/tn()/format_date(), JSON catalogs in locales/ (shared kernel)
-  bootstrap/     composition root: paths, logging (crash_hooks.py, run_header.py), wiring
-  __main__.py    entry point and shutdown
+crates/
+  model/            the rules, the use cases and the ports (traits) they need; no I/O, no framework crate
+    core/           dates, places, tournament types and their diff, prices, store event kinds, web links, the clock
+                    (Clock), the bounded fan-out (fan_out), the failure kinds and their words (failures.rs), saved
+                    pictures (PictureFiles, PictureReader) and the transaction every repository shares (UnitOfWork,
+                    UnitOfWorkFactory, RunLog, StatsStore), the app's Windows identity (identity.rs)
+    events/         tournaments, event pages, prizes, registration openings, the calendar export → EventSource,
+                    EventStore, PrizeStore; PrizePictures
+    stores/         store events, venues, distance, details, geocoding → StoreEventSource, StoreEventDetailSource,
+                    Geocoder, StoreEventStore, VenueCache; GeocodeVenues, StoreEventPages
+    entries/        entering and withdrawing on TCG+, questionnaires, refusals, arming, the automatic entry timer
+                    and rules → TcgPlusAccountApi, SignInWindow, AutoEntryStore, AutoEntryRuleStore; StoreEntries,
+                    AutoEntries, AutoEntryRules
+    players/        players, their fields and alert switches, attendance → PlayerStore, AttendanceStore; SavedPlayers
+    alerts/         alert kinds and words, the policy (policy.rs), timed alerts, dispatch, batches, per-player
+                    channels, pictures → Notifier, PersonalNotifier, ChatFinder, NotificationLog; TimedAlerts,
+                    Dispatcher, PlayerAlerts, AlertPictures, NotificationSetup
+    products/       products, release dates, ticket prices → ProductSource, ProductStore, TicketPages,
+                    TicketPriceStore; TicketPrices
+    check/          what ties them together: CheckSite, StoreWatch, ProductWatch, ProductPictures, the Scheduler
+                    and its lookups, the Board (the window's read model) and the lists each tab shows, Diagnostics
+    licence/        the Clavren licence: key format, claims, the lock → LicenceServer, LicenceStore, LicenceCrypto;
+                    Licence, LicenceChecks
+    settings/       every preference and its defaults, the view state, settings.json in every 0.x format since 0.12
+                    (JsonSettingsRepository) → SettingsRepository, SecretVault, Autostart, BrowserCatalog,
+                    FolderOpener; Browsers, StartAtLogon
+    update/         which release is newer, the minisign signature and BLAKE3 proof, the install steps, the build
+                    names → ReleaseFeed, ReleaseFiles, UpdateDownloader, UpdateInstaller; UpdateChecker, UpdateInstall
+    map/            the map's pure layout: Web Mercator projection, dot and label sizes, clusters, labels → TileSource
+    i18n/           the 7 locale catalogs (include_str!), translations, plurals, number and date formats; a shared
+                    kernel every crate may use
+  platform/         the model's ports implemented, on the OS and outside services
+    database/       rusqlite: schema.sql, migrate.rs (migrations, the hand-over from Alembic), one repository per
+                    store port, all on one Work (UnitOfWork) from Database (UnitOfWorkFactory)
+    http/           the one HTTP client (ureq + rustls): User-Agent, timeouts, retries of reads, body limits, the route
+                    out (Route::Direct or a socks5h:// / http:// proxy), stopped at shutdown through its Stopper
+    official-site/  the official site (scraper)               → EventSource, ProductSource (OfficialSite);
+                    organizers' ticket pages                  → TicketPages (HttpTicketPages)
+    tcg-plus/       TCG+ search and one event's page          → StoreEventSource, StoreEventDetailSource;
+                    a player's account, one write at a time   → TcgPlusAccountApi (TcgPlusAccounts)
+    sign-in/        wry/WebView2 in a child process (`bounty-board.exe sign-in` / `read-page`): the TCG+ sign-in
+                    and visit window → SignInWindow (AppSignInWindow), the hidden page reader for bot-walled shops
+    clavren/        the licence server's HTTPS API, Ed25519 tokens, licence.dat under DPAPI → LicenceServer
+                    (HttpLicenceServer), LicenceCrypto (Ed25519Crypto), LicenceStore (FileLicenceStore)
+    notify/         Telegram, SMTP (lettre), Windows toasts (WinRT) → Notifier, PersonalNotifier, ChatFinder
+    vault/          Windows Credential Manager in python-keyring's layout → SecretVault (KeyringVault)
+    geocode/        Nominatim, one request a second → Geocoder (NominatimGeocoder)
+    pictures/       prize, product and alert pictures: download, check, keep → PictureFiles, PictureReader
+    map-tiles/      Esri canvas tiles: fetch, disk cache, decode → TileSource (EsriTiles)
+    releases/       GitHub's and GitLab's release feeds, side by side → ReleaseFeed (ForgeFeed); downloads →
+                    ReleaseFiles, UpdateDownloader
+    windows/        tray (tray-icon), start at logon → Autostart, installed browsers → BrowserCatalog, Explorer →
+                    FolderOpener, the one-file update swap → UpdateInstaller (WindowsUpdateInstaller), the system
+                    language, how the app was installed
+  ui/               gpui views, one-way data flow; talks to model/ only
+    shared/         themes, controls, fields, icons, flags, pictures, messages, background work (background::run,
+                    Loader), settings saves, links; the UI tests' driver and harness (features, never in a user's build)
+    workspace/      the one window: placement, navigation, header, theme, every way it closes; the only crate that
+                    knows the tabs
+    tournaments/ events/ stores/ products/ map/ players/ alerts/ settings/   one tab each
+    licence/        the licence screen, shown in place of the tabs until the app is licensed
+  app/
+    bounty-board/   the composition root: main and the command line (options.rs), the data folder, logging and
+                    crash hooks, the start (start.rs), the one running copy (instance.rs), the shutdown (shutdown.rs),
+                    the bridge zip's pythonw.exe (bridge_helper), the demo world (demo.rs, a feature) and
+                    composition/, which builds the use cases on the adapters it is given: Adapters::real for a
+                    person's run, the demo's for the UI tests
+  tools/
+    release/        bounty-board-sign, bounty-board-asset-name and bounty-board-package (build, check, notes, sign)
 ```
 
 ### Dependency rules
 
-Enforced by `tests/test_architecture.py`:
+Decided in [`design-decisions.md`](design-decisions.md), "Dependency direction", and held by
+`crates/app/bounty-board/tests/component_boundaries.rs` (every crate in a group and named after its folder, the layer
+dependencies, no I/O or framework crate in `model/`, only `ui/workspace` knowing the tabs):
 
-| Package | May import |
+| Group | May depend on |
 |---|---|
-| `i18n` | nothing from the app (a shared kernel every layer may use) |
-| `domain` | `i18n`; no flet/sqlalchemy/httpx/keyring/pystray/alembic/smtplib/subprocess/socket |
-| `application` | `domain`, `i18n` |
-| `adapters` | `domain`, `application` (to implement its ports), `i18n` |
-| `ui` | `domain`, `application`, `i18n` |
-| `bootstrap`, `__main__` | everything |
+| `model/` | other `model/` crates only; never gpui, `ui/` or `platform/`, nor ureq, rusqlite, keyring, lettre, tray-icon, wry, scraper, the Windows crates or another I/O or framework crate |
+| `platform/` | `model/` (to implement its ports), other `platform/` crates (every reader builds on `platform/http`), the OS and third-party crates |
+| `ui/` | `model/`, gpui and `ui/shared`; a tab never uses another tab, and only `ui/workspace` knows them all |
+| `tools/` | `model/`, `platform/` |
+| `app/` | everything: it wires each port to its adapter |
 
-Inside each layer, modules are named after the domain (Screaming Architecture): `check_site`, `timed_alerts`, `dispatch`, `board`, rather than `services` or `utils`.
+Inside each crate, modules are named after the domain (Screaming Architecture): `check_site`, `timed`, `dispatch`,
+`board`, rather than `services` or `utils`. Each module's own documentation (`//!`) says which Python module it ports.
 
 ## Use cases
 
-| Use case | What it does |
-|---|---|
-| `UpdateChecker` | Ask the release feed (`ReleaseFeed`: `adapters.github_releases`, GitHub's `/releases/latest`, which finds the zip, its `.b3` and its `.sig` by name; `BOUNTY_BOARD_RELEASES_URL` replaces it) for the latest release, at start and every 24 hours on the scheduler's thread while **Check for new versions** is on, and on **Check now**. Versions compare as numbers (`domain.updates`); what is offered is newer than the running version and than `settings.updates.skipped`, read live, so Skip needs no new check. A failure (offline, 403/429 rate limit, a malformed answer) is logged at WARNING and kept in the status for Settings, never the header. |
-| `UpdateInstall` | In the packaged app, for a release with its Windows zip, `.b3` and `.sig`: check the app folder can be written, then the `.b3`'s digest must carry a signature by a pinned release key (`adapters.release_signing`), or the release is refused (`UpdateProblem.UNSIGNED`) before the zip is requested; download, check (BLAKE3) and unpack it into `<data>/updates/<version>/app` (`adapters.update_download`), any other error on the download thread (a bug) ends it as failed (`UpdateProblem.UNEXPECTED`, traceback in the log) so **Install** works again; then on **Restart to update** start the helper (`adapters.windows.update_install`) and quit the clean way. A prepared version is found again at the next start; the helper's `updates/result.json` (a failed swap) is read once; the old version's folder and stale prepared versions are deleted in the background at every start. |
-| `CheckSite` | Fetch the event list and every Regionals page, diff against storage, store changes (including a changed prize table, as an `event_page_change` row with field `prizes`), build alerts per the preferences (`alert_policy`), dispatch. The first run sends one summary. Store events and the product list are read in the same run, at the same time as the event list, so an official-site outage doesn't hold their alerts back; each stores what it read itself, so a bug in one (anything but a `SourceError`, logged in full) is reported as that source's problem and the others' alerts still go out, and a bug reading the event list still sends them and closes the run as failed. |
-| `StoreEvents` | Search TCG+ around home (the wider of the radius in settings and the Stores tab's, `Settings.store_search_radius_km`, 1–500 km, sent as is: the API takes any radius though the TCG+ website offers 5–50 km; next 60 days), diff by TCG+ ID, store changes, and alert about new / changed / cancelled / removed events of the alerting types (`StoreEventSettings.alert_kinds`) at favourite stores or within the alert radius. An event counts as new only when TCG+ says it was listed after the previous search, so events that merely come into range are stored quietly. Also the clock-driven store reminders and registration openings (`due`; with `alerts.reminders_entered_only`, reminders only for events `EntryBook.entered_by_anyone`, i.e. `StoreEntries`, says a signed-in player is entered in), favourite stores, and whether the last search this run `covers` a radius around the current home. |
-| `Products` | Read every page of the official product list in the same check (after store events, before the event list, so an event list outage doesn't hold its alerts back) and diff it (`domain.products.diff_products`): a product is its link + title; a new title alone on its link on both sides is a rename. Nothing is ever reported removed: the paged list's order shifts between pages, so any read misses a few products. The first read is stored quietly. After that a product seen for the first time is news only when `is_announcement` says so: put up since the previous read (the day in its picture's path, when the list has one, with a day of slack) or, without that day, not out yet. Only news alerts (`alerts.new_products`) and shows as NEW; changed title, category, release date or price alert under `alerts.changes`. Also the clock-driven release alerts (`due`, under `alerts.product_releases`): a reminder `release_remind_days_before` days ahead and one on release day, each once per release date. `details(link)` reads a product's own page (description, facts, fine print, every picture) when the user opens the product, kept in memory for the session and never stored. |
-| `StoreEntries` | Each saved player's own TCG+ account: sign in with the session token read from the sign-in window (`SignInWindow`), or one the user copies from the TCG+ site (Bandai Namco ID only returns to its own registered pages, so the app can't receive the sign-in itself); keep the token per player in the `SecretVault` (`tcg_plus_token_<player id>`, the account beside it); refuse an account another player already uses (`AccountTakenError`, by the Bandai Namco ID in the token); renew a token once when TCG+ turns it down, sign that player out when that fails. Sessions of deleted players are ignored and signed out on delete. Register a player only after reading the event's entry conditions (`domain.store_entries.entry_blocker`: store takes entries itself, not open, closed, team/ID check, a questionnaire with a question type or follow-up questions the app can't show, logged as a WARNING; a questionnaire it can show (`Questionnaire`: text, number, one or several choices) is handed back by `enter` and answered in place, then `register` reads the conditions again and refuses with `MISSING_ANSWERS` while a required question is unanswered, before sending the answers as the site does (`questionnaire_items`, sorted by question id), counted in the log, never written there; TCG+'s refusal codes go through `adapters/tcg_plus/refusals`: a code meaning a known outcome becomes it (`EVEventAppliedUser002`, an entry in another event within 2 hours, is `TIME_CLASH`; already applying is `ALREADY_ENTERED`), the ones players meet have the app's own words (`tcg_plus_refusal.*`), the rest TCG+'s own text from the catalog its site ships (`adapters/tcg_plus/messages/`, refreshed with `scripts/tcg_plus_messages.py`), an unknown one a "not known yet" text with the code, logged; never a bare code, and TCG+'s own sentences only to the log; a `TIME_CLASH` names the player's entry starting within `CLASH_WINDOW` (2 h) when it is among the stored store events, after reading the entries again; a cancel TCG+ finds no entry for, `EVUserCheckinCode002`, is `NOT_ENTERED` and unmarks the entry); cancel (every call asks for API version `v1` as the site's script does, `X-Accept-Version`, which since October 2026 is the only one with a withdraw route; the adapter withdraws by the event's ID, then by its entry's own `id` from the entry list when TCG+ has no route for the first; `CANCEL_ON_SITE` when neither has one; `cancel_on_site` then shows the event's TCG+ page in the same window as the sign-in (`SignInWindow.visit`: the player's token put in the site's local storage first, the token the site holds at the end kept, as TCG+ may renew it) and reads the entries again once it closes: `CANCELLED` or `STILL_ENTERED`); each player's entered events, read after sign-in and as a scheduler lookup. Enters only when asked: a chip click, or an arm made ahead of time (`AutoEntries`, through `warm_up` and `fire`). Tokens are never logged. |
-| `AutoEntries` | Arm a signed-in player for a store event whose registration hasn't opened (the chip's ⏰): the event's conditions are read first and an event the app couldn't enter at the opening is refused then (`domain.auto_entries.arm_refusal`: a questionnaire, `ARM_NEEDS_ANSWERS`, since answers are never kept; entries at the store; a step for the TCG+ site); an event already open is entered at once instead. Arms live in `auto_entry` and are read into memory for the chips after every change. Its thread runs `AutoEntryTimer.tick`: 90 s before the opening (`WARM_UP`) it reads the event with each armed player's session (`StoreEntries.warm_up`, renewing the session then) and measures TCG+'s clock from the answer's `Date` header (`TcgPlusAccountApi.server_clock`, kept per thread; whole seconds, so the middle of the second is taken); a blocker found then drops that arm. At the opening by that clock (`fire_at`) it sends each armed player's entry with no other call (`StoreEntries.fire`), one after another in the order armed; `NOT_OPEN`, or `CLOSED` within 10 s of the opening, is tried again a second later, at most `FIRE_TRIES` (5) calls per player. Each call is logged with its try, outcome and latency. One `AUTO_ENTRY` alert per event lists each player's outcome and goes to every player it names (`Alert.player_ids`, read by `PlayerAlerts`). An opening missed (app closed, PC asleep) fires once when the app is back if within `LATE_LIMIT` (24 h) and the event hasn't started (the alert says late); otherwise, and on removed, cancelled or started events, the arm is dropped with an alert saying why. |
-| `AutoEntryRules` | Each player's automatic entry rules (`domain.auto_entry_rules`: a place, weekdays in the store's own zone, event types by `alert_kind`, so a new season of a type matches with nothing to do and an unknown kind counts as "Other"), edited in place from the Players tab (`ui.views.auto_entry_rules`) or added from a store event's details (`add_habit`, `ui.views.entry_habits`). `apply` runs on the `bounty-board-auto-entry` thread after a rule change and after every scheduler notice (a check may have listed new events), but never within `RULES_QUIET` (90 s + 1 min) of an armed opening, so its TCG+ calls can't hold up an entry: for each signed-in player, every tracked event that a ready rule matches, not removed or cancelled, opening later, not entered, armed or disarmed by hand (`auto_entry_skip`, written by `AutoEntries.disarm`) is armed through `AutoEntries.arm`. Clashing matches (`CLASH_WINDOW`, 2 h) keep the more specific rule's (store, favourites, radius), then the earlier (`pick`). A refused arming is logged once and not asked again while the app runs; one TCG+ couldn't be asked about waits `RETRY_AFTER` (10 min). |
-| `StoreEventPages` | One store event's full TCG+ page (`domain.store_event_details`), read without an account when the user opens its Details, and for the players-in badge on every card of an event that can still be entered (`EventDetails.load_counts`, when the card is shown, at most once per `COUNT_FRESH_FOR`, 15 minutes; a failure keeps the places badge with the reason in its tooltip and is tried again after as long): status, entrants out of places, entry method, registration window, formats (named from TCG+'s master data, read once per run, and again only for a format it hasn't named yet), team size, identity checks, phone, the organiser's conditions and notes, the series' description and TCG+'s own change log. Kept in memory for `FRESH_FOR` (5 minutes) so the Stores tab and the Map tab share one read; never stored, tracked or alerted on. The UI unfolds it in two steps: players in (count, places and a filling bar), status, entry, registration and format first; the rest under "More details". Which events have their details open, and which the second step, is UI state (`StoreFilters.open_details` and `more_details`, the latest 200 each). |
-| `TimedAlerts` | Reminders N days before an event (with `alerts.reminders_entered_only`, only for tournaments a saved player is going to) and registration-opening alerts, plus other clock-driven sources passed as `also` (store events, product releases). Each one is deduplicated against the notification log since the last change of the relevant field. |
-| `Dispatcher` | Log alerts, then send one batched message per enabled channel (all channels side by side, each one's messages in order; a notifier's bug is logged and recorded as a failed delivery like a refusal), or one per alert on a `per_alert` channel (Telegram, so each alert can carry its picture, `Alert.image`: a product's own, or a tournament page's top prize filled in by `AlertPictures` via `prizes.cover`); record each message's result on the alerts it held (`batches.deliver`). Then `PlayerAlerts` sends each player with contacts (`Player.contacts`) the alerts about their own events (a tournament they're going to, a store event `StoreEntries` says they're entered in), through the same email account and bot (`PersonalNotifier.send_to`). Each address gets its alerts once: players sharing one are merged, and an address equal to the channel's own (`main_address`, while it is on) is skipped. Those deliveries are recorded as `<channel> → #<id>[, …]`, ids only, so no name reaches the log or the database; the Alerts tab and test results put the names in when shown (`formatting.channel_label`), and older rows with names still read as they were. `Dispatcher.test_player` (Send test on a player's card) logs a test alert and sends it to that player's contacts only, the main address included. |
-| `GeocodeVenues` | Fill the venue cache (coordinates and country) in the background, asking again for venues located before countries were kept, and set the home location. |
-| `TicketPrices` | Read each upcoming tournament's ticket page in the background (schema.org offers first, following Eventbrite links when the page has none) and keep the likeliest entry price (`domain.pricing`), `PAGES_AT_ONCE` (4) pages at once, each price stored as its page comes in. A page behind a bot wall (Tixr's DataDome, Cloudflare) is read again in the hidden page window (`adapters.page_window`), one at a time. Prices only come from ticket pages. |
-| `PrizePictures`, `ProductPictures` | Save a local copy of every stored prize picture, every product's list picture and the pictures of product pages read this session, in the background (`prize_pictures\`, `product_pictures\` in the data folder, named by the URL's BLAKE3 hash; shared logic in `SavedPictures`). The UI shows the saved copy, by its file path, when there is one, else the URL: a path lets the window read the file itself, where the bytes would go through the app (a tab of 200 product pictures, 13 MB, didn't render). Prize copies are never deleted; a product copy nothing shows any more (the site changes the pictures' query strings) is deleted after a check that listed the products (`SavedPictures::clear_out`). |
-| `Licence` + `LicenceChecks` | The licence from Clavren (`../clavren`), a port of its Rust `clavren-client` with the same behaviour and test vectors (`domain.licence`: key normalisation, the check message, the saved state with how far the clock was set back). `status()` answers from the saved state without network or disk, so the window asks it at start and the scheduler before every iteration (`allowed`): until it says licensed, the window shows the licence screen (`ui.views.licence`) and the scheduler checks, alerts and looks up nothing. `activate(key)` saves a device key first, then binds the key to it; `check()` signs a one-time challenge with it and renews the token. Tokens (EdDSA JWTs, 30 days) are verified against the keys the app ships, by the server's time (measured from the signed `iat`), so a wrong clock works and a clock set back gains nothing; set back more than an hour in all, the licence needs an online check. A definitive refusal (revoked, reset, expired, withdrawn) is kept until a new activation; anything else changes nothing. `LicenceChecks` checks when due (daily; 1, 5, 15, 60 min backoff after a failure, longer when the server asks), saves the time seen every 10 minutes, and tells the window when the outcome's kind changes, which then locks or unlocks. Keys, tokens and device keys are never logged. |
-| `Players` | The saved players copied into registration forms, and who's going to which tournament; validates each field as it is saved and never logs the values. |
-| `Board` + `board_filters` | Read side for the UI: enriched Regional views (with price, prizes, the venue's country and who's going; "last changed" and the history include the page's changes such as prizes), filtering, month and venue grouping, `.ics`. |
-| `NotificationSetup`, `StartAtLogon` | Settings actions that touch secrets or the OS. |
-| `Diagnostics` | **Save diagnostics…**: one zip with every log file, `about.txt` (the run header, theme, language, `debug_log`, and row counts from the unit of work's `stats.counts()`, never rows) and `settings.json` with the personal values in `diagnostics.MASKED` shown as `<set>`/`<empty>`. The database is never included; a log that can't be read is skipped and noted. |
-| `Browsers` | Which installed browser opens links (`BrowserCatalog`); none saved, or the saved one uninstalled, means the Windows default. The UI's `toolkit.open_url` asks it first and falls back to Flet's `launch_url`. Only `http(s)` links with a host are ever opened (`domain.web_links.is_web_link`, also checked by the browser adapter and the toast's click): a scraped `file:` or `-flag` link is refused with a message. |
-| `failures` | What to tell the user when reading a source failed, in the language in use (`failure_text(error, Source)`), by the kind of error, never its text: `RefusedError` (the source's own reason, in words), `SignedOutError`, `MissingError` (HTTP 404: `official_site.client.PageMissingError`), `SiteLayoutError`, any other `SourceError` (unreachable), `SecretVaultError`, anything else a bug ("details in the log"); `unexpected_failure_text(error)` words a failure no source explains (the vault, else a bug). Every view and use case that reports a failure to the user goes through it (entry chips, sign-in, event details, product pages, the check's and store search's problems, the scheduler's error line); the exception itself goes to the log. `os_failure_text(OSError)` does the same for files and folders (calendar export, diagnostics zip, Explorer, start at logon): `PermissionError`, `FileNotFoundError`, a full disk (`ENOSPC`, Windows 39/112), anything else. The notifiers raise `NotifyError` with a translated reason the same way (email: `SMTPAuthenticationError`, refused addresses, unreachable, refused; Telegram by `error_code`: bad token 401/404, blocked 403, busy 429, chat not found; toasts), logging the library's own error, never the Telegram URL with its token. |
-| `Scheduler` | Worker thread: check when due (sooner after a failure, and at start-up when tournaments are stored but no prizes at all, or a check has run but no product list is stored, as after the upgrades that started reading them), timed alerts every minute, background lookups after checks and at start-up, all side by side so a slow one (bot-walled ticket pages) holds back no other: those passed as `first` (the user's TCG+ entries), geocoding, ticket prices, prize pictures, and those passed as `also` (product pictures), each refreshing the window when it is done (listeners are called one at a time, whichever thread finishes). Reads the product list (`trigger_products_check`) or searches the store events (`trigger_stores_check`, flagged `checking_stores` at once) on their own when asked; a requested one is served by a full check too. |
+Each use case is a type of a model crate, built once in `app/bounty-board`'s `composition` (`Services` holds what the
+window uses) on the adapters it is given, and ported from the Python use case of the same name (its behaviour is the
+parity reference; the module documentation gives the details).
+
+| Use case | Crate, file | What it does |
+|---|---|---|
+| `UpdateChecker` | `model/update`, `checker.rs` | Ask GitHub's and GitLab's latest-release feeds (`ReleaseFeed`, both at once; `BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL` replace them) at start and every 24 hours on the scheduler's thread while **Check for new versions** is on, and on **Check now**. What is offered is newer than the running version and than the skipped one, read live, so Skip needs no new check. A failure is logged and kept for Settings, and comes due again sooner. |
+| `UpdateInstall` | `model/update`, `install.rs` | In a release build, for a release with its portable program, `.b3` and `.minisig`: check the app's folder can be written and the `.minisig` is by a release key before the program is downloaded, then download it and prove it with BLAKE3; on **Restart to update**, quit the clean way and let `platform/windows` swap the program ("Threads and shutdown"). A build from source never installs. |
+| `CheckSite` | `model/check`, `check_site.rs` | Fetch the event list and every Regionals page, diff against storage, store the changes (a changed prize table included), build alerts per the settings (`model/alerts`' `policy`) and dispatch them. The first run sends one summary. Store events and the product list are read in the same run, side by side, each storing what it read itself, so one source's failure holds back no other's alerts. |
+| `StoreWatch` | `model/check`, `store_events.rs` | Search TCG+ around home (the wider of the settings' radius and the Stores tab's; the next 60 days), diff by TCG+ ID, store the changes, and alert about new, changed, cancelled and removed events of the alerting types at favourite stores or within the alert radius. An event is new only when TCG+ listed it after the previous search. Also the store reminders and registration openings (`DueAlerts`). |
+| `ProductWatch` | `model/check`, `products.rs` | Read every page of the official product list in the same check and diff it: the first read is stored quietly; later a product seen for the first time is news only when it was put up since the previous read or isn't out yet; changed titles, categories, release dates or prices alert as changes; nothing is ever reported removed. Also the release reminders (`DueAlerts`). A product's own page is read when it is opened, kept for the session, never stored. |
+| `StoreEntries` | `model/entries`, `store_entries.rs` | Each saved player's own TCG+ account (`TcgPlusAccountApi`): sign in through the sign-in window (`SignInWindow`) or a pasted token, kept per player in the `SecretVault`; refuse an account another player already uses; enter after reading the event's conditions (a questionnaire the app can show is answered in place), withdraw, or show the event's TCG+ page to cancel on when TCG+ has no route; every refusal in words. Tokens are never logged. |
+| `AutoEntries` | `model/entries`, `arming.rs` | Arm a signed-in player for a store event whose registration hasn't opened; 90 s before the opening read the event with each armed player's session and measure TCG+'s clock; at the opening by that clock send each entry, one player after another, "too early" tried again a second later, at most 5 calls per player; one `AUTO_ENTRY` alert per event to every player it names. A missed opening fires late within 24 hours, else the arm is dropped with an alert. |
+| `AutoEntryRules` | `model/entries`, `rules.rs` | Each player's automatic entry rules (a place, weekdays in the store's zone, event types), applied after a rule change and after each check, never within 90 s + 1 min of an armed opening: every matching event that opens later is armed through `AutoEntries`, unless it was disarmed by hand. |
+| `StoreEventPages` | `model/stores`, `pages.rs` | One store event's full TCG+ page (`StoreEventDetailSource`), read without an account when its Details open and for the players-in badge, kept in memory for 5 minutes (the counts 15) so the Stores and Map tabs share one read; never stored or alerted on. |
+| `TimedAlerts` | `model/alerts`, `timed.rs` | Reminders N days before an event and registration openings, plus the other clock-driven sources (store events, product releases), each one deduplicated against the notification log since the relevant field last changed. |
+| `Dispatcher`, `PlayerAlerts` | `model/alerts`, `dispatch.rs`, `player_alerts.rs` | Log the alerts, then send one batched message per channel that is on (channels side by side), or one per alert on Telegram so each can carry its picture (`AlertPictures`); record each delivery. Then each player with contacts gets the alerts about their own events, each address once, recorded by player ids only. |
+| `GeocodeVenues` | `model/stores`, `geocode_venues.rs` | Fill the venue cache (coordinates and country) in the background, and set the home location (`Geocoder`). |
+| `TicketPrices` | `model/products`, `ticket_prices.rs` | Read each upcoming tournament's ticket page in the background, 4 at once (a bot-walled page in the hidden page window, one at a time), and keep the likeliest entry price. |
+| `PrizePictures`, `ProductPictures` | `model/events`, `prize_pictures.rs`; `model/check`, `product_pictures.rs` | Keep a local copy of every prize picture and every product picture shown (`core`'s `SavedPictures`), named by the address's BLAKE3 hash; the window shows the saved copy when there is one. Product copies nothing shows any more are deleted after a check that listed the products. |
+| `Licence`, `LicenceChecks` | `model/licence`, `licence.rs`, `checks.rs` | The Clavren licence: `status` from the saved state alone (the window and the scheduler ask it; until licensed the licence screen shows and nothing is checked or sent), activation on a device key, the daily check with backoff, tokens verified by the server's time so a clock set back gains nothing. Keys and tokens are never logged. |
+| `SavedPlayers` | `model/players`, `saved.rs` | The players copied into registration forms and who's going to which tournament; each field checked as it is saved, the values never logged. |
+| `Board` | `model/check`, `board.rs` | The window's read model: tournaments with price, prizes, country and who's going, store events, filtering, grouping, the `.ics` export; each tab's list (`regional_list`, `store_list`, `event_list`, `product_list`) on top of it. |
+| `NotificationSetup`, `StartAtLogon` | `model/alerts`, `setup.rs`; `model/settings`, `startup.rs` | Settings actions that touch secrets (`SecretVault`) or Windows (`Autostart`). |
+| `Diagnostics` | `model/check`, `diagnostics.rs` | **Save diagnostics…**: one zip with every log, the run header and row counts (never rows), and `settings.json` with the personal values masked; never the database. |
+| `Browsers` | `model/settings`, `browsers.rs` | Which installed browser opens links (`BrowserCatalog`), the Windows default when none is saved or the saved one is gone; only `http(s)` links with a host are opened. |
+| failure words | `model/core`, `failures.rs` | What to tell the user when a source failed, in the language in use, by the kind of error, never its text (`failure_text`, `unexpected_failure_text`, `os_failure_text`); the error itself goes to the log. |
+| `Scheduler` | `model/check`, `scheduler.rs` | The `bounty-board-scheduler` thread: a check when due (sooner after a failure), timed alerts every minute, the lookups after checks and at start-up side by side (`Lookups`), the product list or a store search on their own when a tab asks, and the new-version check when due. |
 
 ## Change detection
 
@@ -101,13 +150,33 @@ Regionals have no ID on the site. Identity is inferred per page in tiers:
 
 Leftovers are new or removed. A removed event that matches again is *restored*. A Regionals page that suddenly parses as empty is skipped rather than diffed, so a broken parse can never mark everything as removed.
 
-An event page or tournament that leaves the site is said as *ended* when its dates are over by the day of the check (`alerts.ended_on`), the usual reason it comes off the list, and as *removed* otherwise (or when its dates can't be read). `alert_policy` sends the first under `alerts.ended` (off by default) and the second under `alerts.removals`, and every removal alert carries a line saying why it left and what to do.
+An event page or tournament that leaves the site is said as *ended* when its dates are over by the day of the check (`model/alerts`' `page_alerts::ended_on`), the usual reason it comes off the list, and as *removed* otherwise (or when its dates can't be read). The alert policy (`model/alerts`' `policy`) sends the first under `alerts.ended` (off by default) and the second under `alerts.removals`, and every removal alert carries a line saying why it left and what to do.
 
-Store events carry TCG+'s own ID, so they are matched by ID alone and each tracked field is compared in the form it's shown (`domain.store_events.STORE_EVENT_FIELDS`). A missing store event is only reported removed when it should still be listed: not started yet, inside the searched area and window, and the search wasn't cut short.
+Store events carry TCG+'s own ID, so they are matched by ID alone and each tracked field is compared in the form it's shown (`model/stores`' `STORE_EVENT_FIELDS`). A missing store event is only reported removed when it should still be listed: not started yet, inside the searched area and window, and the search wasn't cut short.
 
 ## Data model
 
-SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-up; Alembic is only loaded when the database is behind). Migrations run in one transaction with foreign keys off (`db.migration_connection`), because SQLite alters a table by re-creating it and dropping the old one with foreign keys on cascades into the tables pointing at it; the transaction is opened explicitly (`BEGIN`), so table changes roll back with the data, and `PRAGMA foreign_key_check` runs before the commit: a reference the migration broke rolls it all back, while ones broken before it are only logged. A database at a revision the migration files don't have was upgraded by a newer version: `migrate` raises `DatabaseTooNewError` before touching it, and `__main__` shows a start-up failure (no window yet) in a Windows message box (`adapters/windows/startup_error.py`), only in the packaged app. Every reference column of `notification` is indexed.
+SQLite through rusqlite (`platform/database`). `schema.sql` is the schema the Python app's Alembic migrations built up
+to their last revision (`0015`), statement for statement, so a database the app creates and one it took over are the
+same; it is version 1 of the app's own migrations (`migrate.rs`, `MIGRATIONS`), and `schema_version` keeps the version a
+database is at. A database opens in one of these states:
+
+- **new** (no tables): every migration runs;
+- **the Python app's at its last revision, or at 0013 or 0014** (`TAKEN_OVER_REVISIONS`; 0.15 to 0.18 leave 0013 and
+  update straight to 1.0): copied aside first (`bounty_board.db.0x-backup`), then in one transaction the tables and
+  indexes of the Python revisions after it are created (`revision_0014.sql`, `revision_0015.sql`, the end of
+  `schema.sql`), `schema_version` records version 1 and `alembic_version` goes, and the later migrations follow;
+- **the Python app's at any other revision**: refused untouched, asking to install and open 0.19 first
+  (`startup.database_older`);
+- **the app's own**: the migrations past its version run; a version past the newest was written by a newer app and is
+  refused untouched (`startup.database_newer`), told in a box when nothing reads the error output;
+- **tables but neither version table**: not this app's database, refused untouched.
+
+Migrations run in one transaction with foreign keys off, because SQLite changes a table's columns by rebuilding it;
+`PRAGMA foreign_key_check` runs before the commit: a reference the migration broke rolls it all back, ones broken
+before it are only logged. Foreign keys are on for the app itself; connections use WAL and a busy timeout, and each
+transaction (`Work`, the `UnitOfWork`) begins with `BEGIN IMMEDIATE`. Times are UTC text as SQLAlchemy wrote them
+(`time.rs`), booleans 0 and 1. Every reference column of `notification` is indexed.
 
 | Table | Key | Notes |
 |---|---|---|
@@ -129,7 +198,7 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 | `prize_item` | (`page_url`, `tier_position`, `position`) | text; FK to its tier |
 | `prize_picture` | (`page_url`, `position`) | caption |
 | `prize_picture_image` | (`page_url`, `picture_position`, `position`) | url; FK to its picture |
-| `player` | `id` | first/last name, bandai_id, username, email, phone_country (ISO code), phone, country (name from `domain.phone_countries`), birth_date (ISO text), email_alerts, alert_email (empty = email), telegram_chat_id, telegram_alerts |
+| `player` | `id` | first/last name, bandai_id, username, email, phone_country (ISO code), phone, country (name from `model/events`' `phone_countries`), birth_date (ISO text), email_alerts, alert_email (empty = email), telegram_chat_id, telegram_alerts |
 | `ticket_price` | `regional_id` | amount_minor, currency (both NULL = page read, no price), checked_at |
 | `attendance` | (`regional_id`, `player_id`) | (none: a row says that player is going) |
 | `auto_entry` | (`player_id`, `store_event_id`) | armed_at (orders who is entered first); the opening time is the event's `registration_opens_at`, never copied; both keys cascade on delete |
@@ -137,16 +206,17 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 | `auto_entry_rule_day` | (`rule_id`, `weekday`) | (none: 0 = Monday … 6, checked) |
 | `auto_entry_rule_kind` | (`rule_id`, `kind`) | (none: an event type as the alert settings name it) |
 | `auto_entry_skip` | (`player_id`, `store_event_id`) | (none: that player was disarmed for that event by hand, so no rule arms it again) |
+| `schema_version` | `id` (always 1) | version: the app's schema version (`version_table.sql`) |
 
-**BCNF.** In every table, each non-trivial functional dependency has a superkey as its determinant. Values that could be derived are not stored:
+**BCNF** (the notes are also at the top of `schema.sql`). In every table, each non-trivial functional dependency has a superkey as its determinant. Values that could be derived are not stored:
 
 - a Regional's start/end dates come from `date_text`;
 - the registration opening comes from `registration_note`;
 - "last changed" comes from `MAX(regional_change.detected_at)`;
 - "reminder already sent" comes from the notification log;
-- a player's dialling code comes from `phone_country` (`domain.phone_countries`); the country is stored, not the code, because several countries share one (+1, +44, +7).
+- a player's dialling code comes from `phone_country` (`model/events`' `phone_countries`); the country is stored, not the code, because several countries share one (+1, +44, +7).
 
-`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string. `check_run`'s counts (`pages_found`, `regionals_found`, `store_events_found`, `alerts`) are likewise a record of what that run saw at that moment, not totals of rows stored now (events come and go afterwards), so they depend only on the run's own key. Prizes and their pictures belong to the tournament page (every event on it shares them), so they hang off `event_page`, not `regional`, and each item or image is its own row rather than a list in one column. A tournament's type (Regional, Treasure Cup, Extra Grand Battle) is derived from its page's title (`domain.events.tournament_type`), never stored. Likewise an event page's level (`domain.events.event_level`) and dated period (`domain.dates.parse_period`) are derived from its title, tags and period text for the All events tab, never stored. The `regional` table and `Regional` class keep their original name although they now hold every tournament type. A CHECK keeps `ticket_price.amount_minor` and `currency` both set or both NULL. A store's name and link depend on the store alone, so they live in `store`, not on each `store_event`; CHECKs keep a store event's fee amount/currency and latitude/longitude pairs both set or both NULL. The time of the latest store search is `MAX(store_event.last_seen)`, not a stored value. A product has two candidate keys, our `id` and (`link`, `title`); every other column depends on either. Its shop tags are rows of `product_tag`, not a list in one column. The day a product was put up is read from its picture's path at read time and not stored (it would depend on `image`, which is no key); `announced` keeps the decision made with it, which can't be made again later. The time of the latest product read is `MAX(product.last_seen)`.
+`notification.title`/`body` are a historical record of what was actually sent, not copies of current event data, so they depend only on the notification's own key. `venue_location` caches an external system's answer keyed on its own query string. `check_run`'s counts (`pages_found`, `regionals_found`, `store_events_found`, `alerts`) are likewise a record of what that run saw at that moment, not totals of rows stored now (events come and go afterwards), so they depend only on the run's own key. Prizes and their pictures belong to the tournament page (every event on it shares them), so they hang off `event_page`, not `regional`, and each item or image is its own row rather than a list in one column. A tournament's type (Regional, Treasure Cup, Extra Grand Battle) is derived from its page's title (`model/core`'s `events::tournament_type`), never stored. Likewise an event page's level (`events::event_level`) and dated period (`period::parse_period`, both `model/core`) are derived from its title, tags and period text for the All events tab, never stored. The `regional` table and `Regional` class keep their original name although they now hold every tournament type. A CHECK keeps `ticket_price.amount_minor` and `currency` both set or both NULL. A store's name and link depend on the store alone, so they live in `store`, not on each `store_event`; CHECKs keep a store event's fee amount/currency and latitude/longitude pairs both set or both NULL. The time of the latest store search is `MAX(store_event.last_seen)`, not a stored value. A product has two candidate keys, our `id` and (`link`, `title`); every other column depends on either. Its shop tags are rows of `product_tag`, not a list in one column. The day a product was put up is read from its picture's path at read time and not stored (it would depend on `image`, which is no key); `announced` keeps the decision made with it, which can't be made again later. The time of the latest product read is `MAX(product.last_seen)`.
 
 ## Threads and shutdown
 
@@ -232,10 +302,14 @@ being typed in is saved.
 4. `running mark`: let go of the mark the installer looks for (`RunningMark`), last.
 
 **Restart to update** quits through the same path, then swaps the program (`platform/windows`' `WindowsUpdateInstaller`):
-it moves the running `bounty-board.exe` aside to `bounty-board.exe.previous` (Windows lets a running program be renamed,
-not overwritten), copies the new version in, records it under Installed apps when the installer put the app there, and
-starts it with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. The new version takes both out of its
-environment first thing, waits for the old process to end before it takes the instance lock, says **Updated to X.Y.Z**,
+first it checks the prepared program again against the `.b3` line and `.minisig` kept beside it
+(`UpdateDownloader::recheck`; one that fails is deleted and nothing starts), then moves the running program aside under
+its own name (`bounty-board.exe`, or the portable download's `bounty-board-<version>-windows-x86_64-portable.exe`) to
+`<name>.previous` (Windows lets a running program be renamed, not overwritten), copies the new version in and starts it
+with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. Only once it has started is the new version recorded
+under Installed apps, when the installer put the app there (`installed::record_version`); every start also rewrites a
+record that names another version than the running one (`installed::refresh_record`, through `UpdateInstaller::settle`).
+The new version takes the two variables out of its environment first thing, waits for the old process to end before it takes the instance lock, says **Updated to X.Y.Z**,
 and deletes what was moved aside. Any failure puts the old program back where it was, and the app says why. A 0.x copy
 updates through the bridge zip instead, whose `pythonw.exe` (a Rust program of the app crate) does the 0.x helper's folder
 swap.
@@ -244,6 +318,10 @@ Closing the window quits, unless the "close to tray" setting is on; then it only
 tray button takes the same path (save the state, then hide) whatever that setting says.
 
 ## Logging
+
+*This section and the ones after it still describe the Python 0.x app (`src/bounty_board/`); the Rust app keeps
+its behaviour (log files, levels and line format: design-decisions.md, "Logs, single instance and data folder as the
+Python app"), and [`parity.md`](parity.md) names the Rust counterpart of each part.*
 
 `bootstrap/logging_setup.py` puts the console and the two rotating files (`bounty_board.log`, and `bounty_board-errors.log` from WARNING up) on the root logger, every line with milliseconds and the thread name, and the user's home folder written as `~` wherever it appears, tracebacks included (`HomeAsTilde`), so a shared log or diagnostics zip doesn't carry the Windows user name. Third parties (Flet, asyncio, `py.warnings` from `logging.captureWarnings`) reach the files at WARNING and up; the `bounty_board` tree logs at INFO, at DEBUG while `Settings.debug_log` (Settings → System → Detailed log) is on, applied at once by a settings listener (`container.follow_debug_log` → `apply_level`), or at whatever `LOG_LEVEL` says, which always wins (a value that names no level is ignored with a warning). A second setup replaces only its own handlers, so pytest's `caplog` survives. `bootstrap/crash_hooks.py` routes exceptions that escape a thread, the main program or a finaliser (`threading.excepthook`, `sys.excepthook`, `sys.unraisablehook`) and failures in the window's event loop (`DesktopApp(on_loop=install_asyncio)`) into `bounty_board.crash`, then calls the original hooks (but not the event loop's own handler, which would only log the same failure a second time on `asyncio`). `bootstrap/run_header.py` writes the block each run starts with (version, Python, Flet, Windows, source or packaged, data folder written from `~` so the user name isn't in it, log level, pid); the diagnostics zip reuses it. The last line gives the uptime.
 

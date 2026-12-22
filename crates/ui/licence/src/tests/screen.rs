@@ -1,10 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:15.939932
-+ Revised: 	2026/12/20 15:58:15.939932
++ Revised: 	2026/12/22 18:32:03.697296
 */
 
 //! What the screen does (`tests/ui/test_licence_view.py`).
+
+mod following;
 
 use super::made_up::{Answers, MadeUp};
 use crate::{FromModel, LicenceData, LicenceScreen, Licensed, screen::Said};
@@ -359,6 +361,21 @@ fn test_an_expired_licence_says_when_it_ended(cx: &mut TestAppContext) {
     let day = bounty_board_i18n::format_date(day, "date").expect("a date");
     let message = shown.message();
     assert!(message.contains(&day), "{message}");
+}
+
+/// The window gives the screen the keyboard when it shows it again (back from Settings, a licence that stopped
+/// holding): its key field takes it.
+#[gpui::test]
+fn unit_the_screen_s_focus_is_its_key_field(cx: &mut TestAppContext) {
+    use gpui::Focusable;
+    let mut shown = show(&MadeUp::new(), cx);
+    shown.unfocus();
+    let screen = shown.screen.clone();
+    shown.cx.update(|window, cx| {
+        let field = screen.read(cx).focus_handle(cx);
+        window.focus(&field);
+    });
+    assert!(shown.focused());
 }
 
 #[gpui::test]

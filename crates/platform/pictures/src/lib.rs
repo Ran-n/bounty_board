@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.080546
-+ Revised: 	2026/12/22 12:14:02.009670
++ Revised: 	2026/12/22 15:42:23.686992
 */
 
 //! Pictures on disk: prize, product and alert pictures downloaded, checked to be pictures, size-limited and kept.
@@ -20,7 +20,8 @@ pub mod reader;
 
 pub use fetch::{Limits, fetch_picture};
 pub use files::HttpPictureFiles;
-pub use names::{file_name, is_file_name};
+pub use files::PART_GRACE;
+pub use names::{file_name, is_file_name, is_partial_name};
 pub use reader::HttpPictureReader;
 
 #[cfg(test)]

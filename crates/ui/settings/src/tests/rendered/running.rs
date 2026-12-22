@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:09.447437
-+ Revised: 	2026/12/20 17:44:07.470229
++ Revised: 	2026/12/22 16:02:36.754159
 */
 
 //! The licence, the looks, the app on this PC, and what is said when nothing holds (`test_views.py`,
@@ -206,5 +206,19 @@ fn rendered_the_settings_licence_has_an_icon() {
     let icon = state.visible("licence-icon").expect("its icon");
     assert!(icon.left >= standing.left && icon.top >= standing.top);
     assert!(icon.left + icon.width < standing.left + standing.width / 4.0);
+    app.close();
+}
+
+/// Check now asks the licence server from the section, and the window is asked to follow what it says.
+#[test]
+fn rendered_check_now_asks_the_licence_server_from_settings() {
+    let app = Found::Offline.open();
+    let state = bring(&app, LICENCE);
+    assert!(state.visible("licence-check").is_some());
+    app.click("licence-check");
+    let state = app.wait_for("the answer", |state| {
+        state.page()["asked"] == json!(["FollowLicence"])
+    });
+    assert_eq!(state.page()["licence_asking"], false);
     app.close();
 }

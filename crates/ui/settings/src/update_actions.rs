@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:25.695316
-+ Revised: 	2026/12/21 00:28:46.239863
++ Revised: 	2026/12/22 18:31:28.159682
 */
 
 //! What can be done about a new version, shared by the header's notice and the Updates section so that both always say
-//! and do the same: install it, restart to update, and why that failed.
+//! and do the same: install it, cancel its download, restart to update, and why that failed.
 
 use bounty_board_i18n::t;
 use bounty_board_ui_shared::{
@@ -66,12 +66,20 @@ impl UpdateActions {
         self.installs.state()
     }
 
+    /// A build from source: it is never updated from inside the app, so nothing about new versions is offered.
+    pub fn is_source_build(&self) -> bool {
+        !self.installs.supported()
+    }
+
     fn installing(&self, status: &UpdateStatus) -> Installing {
         self.installs.offers(status.offered.as_ref()).into()
     }
 
-    /// What the header says now, if anything.
+    /// What the header says now, if anything: never anything in a build from source.
     pub fn header(&self) -> Option<HeaderNotice> {
+        if self.is_source_build() {
+            return None;
+        }
         let status = self.status();
         let notice = words().header(
             &self.state(),
@@ -127,6 +135,21 @@ impl UpdateActions {
         tracing::info!(target: TARGET, "install of {} requested", offered.version);
         self.told = None;
         self.installs.install(&offered);
+        self.look_again(cx);
+    }
+
+    /// Whether Cancel is offered: while the new version is downloaded (or its folder checked first), not once it is
+    /// being put in place.
+    pub fn cancellable(&self) -> bool {
+        !self.restarting && self.state().busy()
+    }
+
+    /// Stop the download under way; Install is offered again.
+    pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        tracing::info!(target: TARGET, "cancel of the update download requested");
+        if self.installs.cancel() {
+            self.told = None;
+        }
         self.look_again(cx);
     }
 

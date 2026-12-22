@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.491265
-+ Revised: 	2026/12/15 20:49:54.491265
++ Revised: 	2026/12/22 15:48:38.538591
 */
 
 //! What installing an update does to the system, behind a trait: files and folders, processes, the pause between
 //! tries and the installer's registry entry.
 
 use crate::{
-    installed::{UNINSTALL_KEY, record_version},
+    installed::{UNINSTALL_KEY, record_version, refresh_record},
     process::{Launch, Spawner},
     registry::Registry,
 };
@@ -22,6 +22,10 @@ pub trait UpdateWorld: Send + Sync {
     fn pause(&self, pause: Duration);
     /// Tells Windows' list of installed apps that the app in `folder` is now `version` (when it is the installer's).
     fn record(&self, folder: &Path, version: &str);
+    /// At start: the same, when the list names another version than `version`, the one running from `folder`.
+    fn refresh(&self, folder: &Path, version: &str) {
+        let _ = (folder, version);
+    }
     /// Renames `from` to `to`, replacing a file there.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// Copies the folder `from`, with everything in it, to the new folder `to`.
@@ -72,6 +76,10 @@ impl UpdateWorld for SystemWorld {
 
     fn record(&self, folder: &Path, version: &str) {
         record_version(self.registry.as_ref(), &self.uninstall_key, folder, version);
+    }
+
+    fn refresh(&self, folder: &Path, version: &str) {
+        refresh_record(self.registry.as_ref(), &self.uninstall_key, folder, version);
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {

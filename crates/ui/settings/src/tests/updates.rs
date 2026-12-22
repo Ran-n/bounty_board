@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:22.438849
-+ Revised: 	2026/12/20 15:59:22.438849
++ Revised: 	2026/12/22 18:31:38.188024
 */
 
 //! The Updates section: each state's words and buttons, checking, skipping and the switch (`test_updates_view.py`).
-//! Installing is in [`installing`], what the first start after an update says in [`starting`].
+//! Installing is in [`installing`], cancelling its download in [`cancelling`], what the first start after an update
+//! says in [`starting`].
 
+mod cancelling;
 mod installing;
 mod starting;
 
@@ -192,7 +194,7 @@ fn test_check_now_tells_the_header(cx: &mut TestAppContext) {
     let told = told_to_the_header(&mut shown);
     check_now(&mut shown);
     let last = told.borrow().last().cloned().flatten();
-    assert_eq!(last.as_deref(), Some("Version 99.0.0 is out"));
+    assert_eq!(last.as_deref(), Some("Install 99.0.0"));
 }
 
 /// The feed itself fails: a check keeps what the feeds answer in its status, so only a bug gets this far.

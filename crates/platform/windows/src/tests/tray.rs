@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.454502
-+ Revised: 	2026/12/15 20:49:53.454502
++ Revised: 	2026/12/22 15:58:32.251695
 */
 
 //! The tray icon (`tests/adapters/windows/test_windows.py`, the tray cases): its menu's labels follow the
@@ -138,22 +138,98 @@ fn test_tray_thread_that_will_not_stop_is_logged() {
 /// The real icon's handlers are global to the process: one test at a time sets them.
 static REAL_TRAY: Mutex<()> = Mutex::new(());
 
+/// Whether this process shows a tray icon now: asked of Windows' notification area itself, which answers a change
+/// that changes nothing (`NIM_MODIFY` with no flags) only for an icon it holds. Unlike the icon's place on screen,
+/// this works for an icon in the overflow area too.
+#[cfg(windows)]
+fn icon_shown() -> bool {
+    use windows_sys::Win32::{
+        Foundation::{HWND, LPARAM},
+        System::Threading::GetCurrentProcessId,
+        UI::{
+            Shell::{NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW},
+            WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowThreadProcessId},
+        },
+    };
+    /// The window class `tray-icon` gives each icon's window.
+    const TRAY_CLASS: &str = "tray_icon_app";
+    unsafe extern "system" fn visit(window: HWND, found: LPARAM) -> i32 {
+        // SAFETY: `found` is the Vec `icon_shown` passed, alive for the enumeration.
+        let found = unsafe { &mut *(found as *mut Vec<HWND>) };
+        let (mut process, mut class) = (0, [0_u16; 64]);
+        // SAFETY: a window Windows gave; `process` and the buffer (its length given) outlive the calls.
+        let length = unsafe {
+            GetWindowThreadProcessId(window, &raw mut process);
+            GetClassNameW(window, class.as_mut_ptr(), 64)
+        };
+        let class = String::from_utf16_lossy(&class[..usize::try_from(length).unwrap_or(0)]);
+        // SAFETY: no arguments.
+        if process == unsafe { GetCurrentProcessId() } && class == TRAY_CLASS {
+            found.push(window);
+        }
+        1
+    }
+    let mut windows: Vec<HWND> = Vec::new();
+    // SAFETY: the callback reads `windows` only during this call.
+    unsafe { EnumWindows(Some(visit), (&raw mut windows) as LPARAM) };
+    windows.into_iter().any(|window| {
+        (0..256).any(|id| {
+            let icon = NOTIFYICONDATAW {
+                cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+                hWnd: window,
+                uID: id,
+                ..Default::default()
+            };
+            // SAFETY: a live NOTIFYICONDATAW with no flags: nothing of the icon is changed.
+            unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const icon) != 0 }
+        })
+    })
+}
+
+/// Whether an icon is shown, or gone.
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Icon {
+    Shown,
+    Gone,
+}
+
+/// Waits up to 20 s until the icon is as `wanted`; whether it came to be.
+#[cfg(windows)]
+fn icon_comes_to(wanted: Icon) -> bool {
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while std::time::Instant::now() < deadline {
+        let now = if icon_shown() {
+            Icon::Shown
+        } else {
+            Icon::Gone
+        };
+        if now == wanted {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
 #[cfg(windows)]
 #[test]
 fn lifecycle_the_real_tray_icon_shows_relabels_and_goes() {
     use crate::tray::SystemTray;
     let _one = locked(&REAL_TRAY);
+    assert!(!icon_shown(), "no icon before the test");
     let backend = Arc::new(SystemTray::new());
     let tray = TrayIcon::new(quiet_menu(), backend.clone());
     let ((), logs) = logs_at(Level::WARN, || {
         tray.start().unwrap();
-        std::thread::sleep(Duration::from_millis(200));
+        assert!(icon_comes_to(Icon::Shown), "the icon is shown");
         tray.relabel();
         backend.post(0); // WM_NULL: handed on to Windows like any other message
-        std::thread::sleep(Duration::from_millis(50));
+        assert!(icon_shown(), "the icon stays through a relabel");
         tray.stop();
     });
     assert_eq!(tray.thread(), None);
+    assert!(icon_comes_to(Icon::Gone), "the icon is gone once stopped");
     assert_eq!(
         logs, "",
         "shown, relabelled and taken away without a problem"
@@ -164,10 +240,12 @@ fn lifecycle_the_real_tray_icon_shows_relabels_and_goes() {
 #[test]
 fn unit_the_real_tray_stopped_before_its_thread_runs_shows_nothing() {
     use crate::tray::SystemTray;
+    let _one = locked(&REAL_TRAY);
     let backend = SystemTray::new();
     backend.stop();
     backend.relabel();
     backend.run(quiet_menu());
+    assert!(!icon_shown(), "no icon was shown");
 }
 
 #[cfg(windows)]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.002044
-+ Revised: 	2026/12/20 02:48:14.002044
++ Revised: 	2026/12/22 16:02:36.250577
 */
 
 //! What a tab is to the window, and what it may ask of it. A tab never reaches another one: it emits a [`Request`]
@@ -90,6 +90,9 @@ pub enum Request {
     OpenUpdates,
     RefreshHeader,
     CheckNow,
+    /// The licence was checked from the tab: the window follows what it says now, the licence screen if it no longer
+    /// holds.
+    FollowLicence,
 }
 
 /// What a Map button is about, and whether it has coordinates.

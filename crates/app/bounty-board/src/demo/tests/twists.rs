@@ -1,16 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 10:27:25.866628
-+ Revised: 	2026/12/21 11:02:15.677198
++ Revised: 	2026/12/22 18:28:16.576217
 */
 
-//! The twists the window's own tests need: TCG+'s clock in a world whose clock runs, a world with nothing in it and a
-//! window that waits for a quit.
+//! The twists the window's own tests need: TCG+'s clock in a world whose clock runs, a world with nothing in it, a
+//! window that waits for a quit and an update whose download waits.
 
 use super::{close, folder, opened};
-use crate::demo::{Twist, accounts, late_window, outside::Outside};
-use bounty_board_core::{store::Stats, store::UnitOfWorkFactory, testing::start};
+use crate::demo::{Twist, accounts, late_window, outside::Outside, pc, web::NEW_VERSION};
+use bounty_board_core::{StopSignal, store::Stats, store::UnitOfWorkFactory, testing::start};
 use bounty_board_entries::TcgPlusAccountApi;
+use bounty_board_update::{Watch, testing::release};
 use jiff::SignedDuration;
 use std::sync::Arc;
 
@@ -66,5 +67,36 @@ fn unit_a_late_window_waits_for_a_quit_asked_for() {
         quits.try_recv(),
         Ok("Quit in the tray menu"),
         "left for the window"
+    );
+}
+
+#[test]
+fn regression_the_held_download_is_rechecked_as_the_app_s_own_downloader_checks_it() {
+    // Without forwarding the recheck, the demo's downloader refused every prepared build, so its Restart to update
+    // deleted the build it had just prepared.
+    let (_scratch, folder) = folder();
+    let system = pc::system(
+        &Arc::new(Outside::of(&folder)),
+        &folder,
+        &[Twist::NewVersion],
+    );
+    std::fs::write(folder.root().join(pc::FINISH_DOWNLOAD), "").expect("the download goes on");
+    let watch = Watch {
+        progress: &mut |_, _| {},
+        stop: &StopSignal::new(),
+    };
+    let target = folder.root().join("updates").join(NEW_VERSION);
+    let program = system
+        .downloader
+        .download(&release(NEW_VERSION), &target, watch)
+        .expect("downloaded and proven");
+    system
+        .downloader
+        .recheck(NEW_VERSION, &program)
+        .expect("the prepared build passes its recheck");
+    std::fs::write(&program, b"MZ changed since").expect("the build changed");
+    assert!(
+        system.downloader.recheck(NEW_VERSION, &program).is_err(),
+        "a changed build is refused"
     );
 }

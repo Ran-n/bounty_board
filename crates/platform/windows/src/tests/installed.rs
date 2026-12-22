@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/22 02:54:17.304031
++ Revised: 	2026/12/22 15:48:38.141329
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -10,7 +10,7 @@
 
 use super::fakes::MemoryRegistry;
 use crate::{
-    installed::{RUNNING_MUTEX, RunningMark, UNINSTALL_KEY, record_version},
+    installed::{RUNNING_MUTEX, RunningMark, UNINSTALL_KEY, record_version, refresh_record},
     registry::{Hive, RegKey},
 };
 use bounty_board_core::log_capture::logs_at;
@@ -52,13 +52,100 @@ fn test_an_update_of_the_installed_copy_records_its_version() {
         "0.18.0"
     ));
     assert_eq!(shown(&registry).as_deref(), Some("0.18.0"));
-    // Python opened the one key once, to query and set (access 3): here it is read once, then written once.
+    // Read once, then the four numbers and the shown version written, as the installer writes them.
     let touched = registry.touched.lock().unwrap().clone();
     assert_eq!(
         touched,
-        vec![(Hive::CurrentUser, UNINSTALL_KEY.to_owned()); 2],
+        vec![(Hive::CurrentUser, UNINSTALL_KEY.to_owned()); 6],
         "{touched:?}"
     );
+}
+
+#[test]
+fn regression_the_major_and_minor_numbers_are_recorded_as_the_installer_writes_them() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    assert!(record_version(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "1.12.3"
+    ));
+    for (name, number) in [
+        ("VersionMajor", 1),
+        ("MajorVersion", 1),
+        ("VersionMinor", 12),
+        ("MinorVersion", 12),
+    ] {
+        assert_eq!(registry.number(entry(), name), Some(number), "{name}");
+    }
+}
+
+#[test]
+fn regression_a_record_left_behind_is_brought_up_to_date_at_start() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    assert!(refresh_record(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "0.18.0"
+    ));
+    assert_eq!(shown(&registry).as_deref(), Some("0.18.0"));
+    assert_eq!(registry.number(entry(), "MinorVersion"), Some(18));
+    let (again, logs) = logs_at(Level::INFO, || {
+        refresh_record(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
+    });
+    assert!(
+        !again && logs.is_empty(),
+        "already right: nothing written ({logs})"
+    );
+}
+
+#[test]
+fn test_a_record_naming_a_version_that_never_started_is_set_back_to_the_running_one() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    registry.set(entry(), "DisplayVersion", "1.1.0");
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    assert!(refresh_record(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "1.0.0"
+    ));
+    assert_eq!(shown(&registry).as_deref(), Some("1.0.0"));
+}
+
+#[test]
+fn test_a_portable_copy_never_refreshes_the_record() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    let portable = Path::new(r"D:\Tools");
+    assert!(!refresh_record(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        portable,
+        "0.18.0"
+    ));
+    assert_eq!(shown(&registry).as_deref(), Some("0.17.0"));
+    assert!(!refresh_record(
+        MemoryRegistry::new().as_ref(),
+        UNINSTALL_KEY,
+        portable,
+        "0.18.0"
+    ));
+}
+
+#[test]
+fn regression_a_number_that_wont_write_leaves_the_shown_version_behind_for_the_next_start() {
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    *registry.refuse_writes.lock().unwrap() = true;
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let (written, logs) = logs_at(Level::WARN, || {
+        refresh_record(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
+    });
+    assert!(!written);
+    assert!(logs.contains("could not record version 0.18.0"), "{logs}");
+    assert_eq!(shown(&registry).as_deref(), Some("0.17.0"));
 }
 
 #[test]

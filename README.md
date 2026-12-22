@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.170707
-+ Revised: 	2026/12/21 15:42:44.119192
++ Revised: 	2026/12/22 15:39:27.615675
 -->
 
 <div align="center">
@@ -94,7 +94,7 @@ Bounty Board runs on Windows 10 and 11. Download the installer from the [latest 
 | `….minisig` | Each file's signature, made with Bounty Board's release key, which anyone can check with [minisign](https://jedisct1.github.io/minisign/). The app checks it before it installs an update, so an update not made by Bounty Board is refused (the zip's `.sig` is the one 0.x copies check) |
 
 > [!NOTE]
-> The app isn't signed, so the first time you run the installer (or the app from the zip) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the zip, unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
+> The app isn't signed, so the first time you run the installer (or the portable program) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the portable program, keep it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
 
 <details>
 <summary>Check a download yourself</summary>
@@ -182,22 +182,23 @@ No. Bounty Board is an independent project, not made or endorsed by Bandai.
 
 ## Run from source
 
-You need Windows 10 or 11, [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it fetches the right Python, 3.12 or newer, for you).
+You need Windows 10 or 11, [Git](https://git-scm.com/), [rustup](https://rustup.rs/) with the Visual Studio C++ build tools it asks for (the first `cargo` command fetches the Rust version `rust-toolchain.toml` pins), and the Windows SDK, `winget install Microsoft.WindowsSDK.10.0.26100`, whose shader compiler a release build uses.
 
 ```powershell
 git clone https://github.com/Ran-n/bounty_board.git
 cd bounty_board
-uv sync
 ```
 
 **Run it:**
 
 ```powershell
-uv run bounty-board              # open the window
-uv run bounty-board --minimized  # start hidden in the tray
+cargo run --release -p bounty-board                  # open the window
+cargo run --release -p bounty-board -- --minimized   # start hidden in the tray
 ```
 
-**Build it** into the files a release ships (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), `winget install JRSoftware.InnoSetup`, and the Windows SDK, `winget install Microsoft.WindowsSDK.10.0.26100`):
+It uses your real data folder: set `BOUNTY_BOARD_HOME` to another folder to try it on fresh data ([Development](docs/development.md#setup)).
+
+**Build it** into the files a release ships (also needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), `winget install JRSoftware.InnoSetup`):
 
 ```powershell
 cargo run --locked -p bounty-board-release --bin bounty-board-package -- build   # → dist\bounty-board-X.Y.Z-windows-x86_64-portable.exe, …-setup.exe, …-windows.zip and their .b3
@@ -217,7 +218,7 @@ See [Packaging](docs/development.md#packaging) for what to check in the built ap
 | [Contributing](CONTRIBUTING.md) | How to report problems and send changes |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
-**Built with** Python, [Flet](https://flet.dev/), SQLAlchemy and Alembic on SQLite, httpx, and pywebview for the TCG+ sign-in.
+**Built with** [Rust](https://www.rust-lang.org/) and [gpui](https://www.gpui.rs/) for the window, [rusqlite](https://github.com/rusqlite/rusqlite) on SQLite, [ureq](https://github.com/algesten/ureq) with rustls for HTTP, [scraper](https://github.com/rust-scraper/scraper) for the official site, [lettre](https://lettre.rs/) for email, and [wry](https://github.com/tauri-apps/wry) on WebView2 for the TCG+ sign-in. Bounty Board 0.x was a Python app; its code is kept on the `python` branch.
 
 ## License
 

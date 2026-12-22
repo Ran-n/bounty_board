@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.956019
-+ Revised: 	2026/12/15 20:49:52.956019
++ Revised: 	2026/12/22 15:48:38.423016
 */
 
 //! Stand-ins for the registry and the process starter, as the Python tests' fake `winreg` and `Popen`.
@@ -30,6 +30,7 @@ pub(super) struct MemoryRegistry {
     /// Each key's path as written, by its path in lowercase (keys are matched whatever their case).
     keys: Mutex<BTreeMap<(Hive, String), String>>,
     values: Mutex<BTreeMap<(Hive, String, String), String>>,
+    numbers: Mutex<BTreeMap<(Hive, String, String), u32>>,
     pub broken: Mutex<Vec<Hive>>,
     pub refuse_writes: Mutex<bool>,
     /// Every key a value was read or written under, in order.
@@ -76,6 +77,13 @@ impl MemoryRegistry {
             .cloned()
     }
 
+    /// The number value `name` of `key`, when one was written.
+    pub fn number(&self, key: RegKey<'_>, name: &str) -> Option<u32> {
+        locked(&self.numbers)
+            .get(&(key.hive, key.path.to_lowercase(), name.to_lowercase()))
+            .copied()
+    }
+
     fn check(&self, key: RegKey<'_>) -> io::Result<()> {
         locked(&self.touched).push((key.hive, key.path.to_owned()));
         if locked(&self.broken).contains(&key.hive) {
@@ -98,6 +106,16 @@ impl Registry for MemoryRegistry {
             return Err(denied());
         }
         self.set(key, name, value);
+        Ok(())
+    }
+
+    fn write_number(&self, key: RegKey<'_>, name: &str, value: u32) -> io::Result<()> {
+        self.check(key)?;
+        if *locked(&self.refuse_writes) {
+            return Err(denied());
+        }
+        let place = (key.hive, key.path.to_lowercase(), name.to_lowercase());
+        locked(&self.numbers).insert(place, value);
         Ok(())
     }
 

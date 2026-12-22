@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 01:44:01.532785
-+ Revised: 	2026/12/21 01:44:01.532785
++ Revised: 	2026/12/22 15:35:58.268521
 */
 
 //! Where the Map tab looks: a centre and a zoom, as the Python app's Flet map kept them. The tab moves its camera
 //! itself (a drag, the wheel, the zoom buttons, a focus, "Show every pin"), so this is where a point on the screen
 //! and a place on the earth meet.
 
-use crate::projection::{Size, project, unproject};
+use crate::projection::{LATITUDE_LIMIT, Size, project, unproject};
 use crate::stacks::{Fit, centre, fit_zoom};
 use crate::{Spot, TILE_MAX_ZOOM};
 use bounty_board_core::geo::Coordinates;
@@ -38,8 +38,6 @@ pub const EUROPE: Coordinates = Coordinates {
 };
 /// How much a zoom button zooms.
 pub const ZOOM_STEP: f64 = 1.0;
-/// The farthest north or south the centre goes: the edge of the square world tile.
-const LATITUDE_LIMIT: f64 = 85.0511;
 
 /// A centre and a zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]

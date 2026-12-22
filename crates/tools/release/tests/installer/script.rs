@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.092311
-+ Revised: 	2026/12/21 15:07:46.026412
++ Revised: 	2026/12/22 15:53:29.488704
 */
 
 //! The script itself: the app's names, its languages, a per-user install named as `bounty-board-asset-name` says.
 
-use super::support::script;
+use super::support::{PUBLISHER, script};
 use bounty_board_core::APP_USER_MODEL_ID;
 use bounty_board_release::package::inno::Installer;
 use bounty_board_update::names::{TARGET, installer_name};
@@ -150,5 +150,32 @@ fn test_it_installs_for_the_current_user_so_the_app_can_update_itself() {
         installer.setup_name(),
         installer_name("1.2.3-rc.1", TARGET),
         "the name bounty-board-asset-name gives"
+    );
+}
+
+#[test]
+fn regression_installed_apps_names_breren_as_the_publisher_as_the_programs_properties_do() {
+    // The setup said `AppPublisher=Ran#` while the program's version resource says `CompanyName=Breren`.
+    let text = text();
+    let setting = |name: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+            .unwrap_or_else(|| panic!("{name} is set"))
+            .to_owned()
+    };
+    assert_eq!(setting("AppPublisher"), PUBLISHER);
+    assert_eq!(setting("AppPublisherURL"), "https://breren.com");
+    assert_eq!(
+        setting("AppCopyright"),
+        "Copyright (C) 2026 Ran#",
+        "the person stays the author"
+    );
+    let resource = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/bounty-board/build.rs"),
+    )
+    .expect("the app's build script");
+    assert!(
+        resource.contains(&format!("resource.set(\"CompanyName\", \"{PUBLISHER}\");")),
+        "the program's properties name the same company"
     );
 }

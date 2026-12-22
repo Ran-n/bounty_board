@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:00.685282
-+ Revised: 	2026/12/22 14:28:51.144593
++ Revised: 	2026/12/22 16:23:10.713198
 */
 
 //! The tab as it is drawn, and as it answers posted clicks and keys (`test_views.py`, `test_updates_view.py`,
@@ -114,5 +114,25 @@ fn rendered_settings_lists_updates_right_after_system() {
     let app = Found::New.open();
     let order = drawn_order(&app.state());
     assert_eq!(order[7..], [SYSTEM.0, UPDATES.0, ABOUT.0]);
+    app.close();
+}
+
+/// Opened from the licence screen, Settings has what a locked copy needs: its licence, its looks, the app on this PC,
+/// its updates and About; the notice of a new version still brings Updates to the top.
+#[test]
+fn rendered_settings_on_the_licence_screen_keep_to_what_a_locked_copy_needs() {
+    let app = Found::OnLicenceScreen.open();
+    let state = app.state();
+    assert_eq!(state.page()["on_licence_screen"], true);
+    let expected = [LICENCE.0, APPEARANCE.0, SYSTEM.0, UPDATES.0, ABOUT.0];
+    assert_eq!(drawn_order(&state), expected);
+    app.resize(NARROW, 520.0);
+    app.shortcut("ctrl-u");
+    let state = app.wait_for("the updates", |state| {
+        state
+            .whole(UPDATES.0)
+            .is_some_and(|place| (place.top - TOP).abs() < 1.0)
+    });
+    assert!(state.visible("updates-primary").is_some());
     app.close();
 }

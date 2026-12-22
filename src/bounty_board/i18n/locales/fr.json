@@ -194,7 +194,7 @@
       "unreachable": "Impossible de joindre le serveur de messagerie : vérifiez l'hôte et le port SMTP dans Paramètres → E-mail, et la connexion.",
       "refused": "Le serveur de messagerie a refusé le message. Les détails sont dans le journal.",
       "bad_message": "Le message n'a pas pu être construit : une adresse e-mail ou l'objet contient des caractères qu'un e-mail ne peut pas porter. Vérifiez les adresses dans Paramètres → E-mail.",
-      "no_account": "aucun compte email configuré (Paramètres → Email : De et serveur SMTP)"
+      "no_account": "aucun compte email configuré (Paramètres → E-mail : De et serveur SMTP)"
     },
     "photo": {
       "unavailable": "L'image n'a pas pu être téléchargée. Les détails sont dans le journal.",
@@ -299,7 +299,8 @@
   },
   "startup": {
     "database_newer": "Vos données ont été ouvertes en dernier par une version plus récente de Bounty Board, que cette version ne sait pas lire. Installez la dernière version depuis la page des versions de Bounty Board pour les rouvrir.",
-    "database_older": "Vos données ont été ouvertes en dernier par une version plus ancienne de Bounty Board. Mettez cette ancienne version à jour vers sa version la plus récente, ouvrez-la une fois, puis relancez celle-ci.",
+    "database_newer_update": "Bounty Board {version} est sorti et sait ouvrir vos données. L'installer maintenant ? Il se télécharge en arrière-plan et s'ouvre de lui-même une fois prêt.",
+    "database_older": "Vos données ont été ouvertes en dernier par une version plus ancienne de Bounty Board. Installez Bounty Board 0.19.0 depuis https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 et ouvrez-le une fois : il met vos données à jour, puis se met lui-même à jour vers cette version.",
     "failed": "Bounty Board n'a pas pu démarrer. La raison est dans le journal, dans {log}.",
     "no_data_folder": "Bounty Board ne peut pas démarrer : son dossier de données est inutilisable ({reason}).",
     "update_no_data_folder": "Bounty Board n'a pas pu terminer sa mise à jour : son dossier de données est inutilisable ({reason}).",
@@ -539,7 +540,7 @@
       "birth_date": "AAAA-MM-JJ",
       "bandai_id": "chiffres uniquement",
       "phone": "06 00 00 00 00",
-      "alert_email": "où les envoyer (aucun Email enregistré)",
+      "alert_email": "où les envoyer (aucun E-mail enregistré)",
       "telegram_chat_id": "écrivez au bot de l'app, puis cherchez"
     },
     "phone_country": "Pays du téléphone",
@@ -741,6 +742,7 @@
     },
     "updates": {
       "title": "Mises à jour",
+      "from_source": "Cette copie a été compilée depuis les sources. Mettez-la à jour avec git pull et une nouvelle compilation.",
       "check": "Rechercher les nouvelles versions",
       "check_now": "Rechercher maintenant",
       "version": "Version {version}",
@@ -749,12 +751,12 @@
       "up_to_date": "Bounty Board {version} est à jour (vérifié {ago})",
       "out": "La version {version} est sortie",
       "out_skipped": "La version {version} est sortie (ignorée)",
-      "no_build": "La version {version} est sortie, mais n'a pas encore de version pour ce système",
+      "no_build": "La version {version} est sortie, mais n'a pas encore de téléchargement pour ce système",
       "skip": "Ignorer cette version",
       "unskip": "Ne plus ignorer",
       "notes": "Notes de version",
       "failed": "Impossible de rechercher les mises à jour : {error}",
-      "note": "Bounty Board cherche une nouvelle version sur GitHub au démarrage et une fois par jour. Une version ignorée n'est plus proposée avant la sortie d'une plus récente.",
+      "note": "Bounty Board cherche une nouvelle version sur GitHub et GitLab au démarrage et une fois par jour. Une version ignorée n'est plus proposée avant la sortie d'une plus récente.",
       "install": "Installer {version}",
       "preparing": "Préparation de {version}…",
       "downloading": "Téléchargement de {version}… {percent} %",
@@ -917,6 +919,8 @@
     "key": "Clé de licence",
     "activate": "Activer",
     "check_now": "Vérifier maintenant",
+    "get_key": "Comment obtenir une clé",
+    "back": "Retour à la licence",
     "support": "Besoin d'une clé, ou d'aide avec la vôtre ? Écrivez à {email}.",
     "save_failed": "La licence n'a pas pu être enregistrée sur cet ordinateur. Réessayez ; si le problème persiste, écrivez à {email}.",
     "check_failed": "La licence n'a pas pu être confirmée : le serveur de licences est injoignable. Vérifiez votre connexion internet et réessayez.",

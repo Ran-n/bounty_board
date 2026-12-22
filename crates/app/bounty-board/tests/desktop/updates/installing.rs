@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.835837
-+ Revised: 	2026/12/21 10:44:38.277542
++ Revised: 	2026/12/22 18:56:16.700502
 */
 
-//! Installing the new version from the header: the download with its progress, the restart that installs it, and a
-//! download that fails or is stopped by quitting.
+//! Installing the new version from the header: the download with its progress and Cancel beside it, the restart that
+//! installs it, and a download that fails or is stopped by quitting.
 
 use super::{INSTALLABLE, OUT, again_on, downloads, offered, on, section};
 use crate::assert_every_look;
@@ -128,6 +128,30 @@ fn test_restart_to_update_starts_the_helper_and_quits_cleanly() {
     restart(on(INSTALLABLE));
 }
 
+/// Cancel beside the notice (a real click): the held download stops, nothing it saved is kept, and Install is offered
+/// again with nothing said as a failure.
+#[test]
+fn test_cancel_beside_the_notice_stops_the_download_and_offers_install_again() {
+    let app = on(INSTALLABLE);
+    downloading(&app);
+    assert!(app.state().visible("update-cancel").is_some());
+    app.click("update-cancel");
+    // Cancel goes with the download, in the frame drawn after it.
+    let state = app.wait_for("Install again, Cancel gone", |state| {
+        offered(state) == "Install 99.0.0" && !busy(state) && state.whole("update-cancel").is_none()
+    });
+    app.wait_for_log("preparing version 99.0.0 was cancelled");
+    assert!(
+        !app.home()
+            .join("updates")
+            .join("99.0.0")
+            .join(EXECUTABLE)
+            .exists()
+    );
+    assert!(state.messages().is_empty(), "{:?}", state.messages());
+    app.close();
+}
+
 #[test]
 fn test_the_next_start_offers_restart_without_downloading_again() {
     let app = on(INSTALLABLE);
@@ -142,7 +166,7 @@ fn test_the_next_start_offers_restart_without_downloading_again() {
 }
 
 /// The damaged download refused, and the notice back to what it says of the version.
-fn failed() -> App {
+pub(super) fn failed() -> App {
     let app = on(DAMAGED);
     std::fs::write(app.home().join(FINISH_DOWNLOAD), "").expect("nothing to hold for");
     app.click("update-notice");

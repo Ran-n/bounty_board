@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.875360
-+ Revised: 	2026/12/15 20:49:53.875360
++ Revised: 	2026/12/22 15:48:38.216265
 */
 
 //! The update's system calls on real folders, with the steps a test changes, as the Python tests monkeypatched
@@ -30,6 +30,7 @@ pub(super) struct TestWorld {
     pub waited: Mutex<bool>,
     pub pauses: Mutex<Vec<Duration>>,
     pub recorded: Mutex<Vec<(PathBuf, String)>>,
+    pub refreshed: Mutex<Vec<(PathBuf, String)>>,
     /// Gets the real rename to call, or not.
     pub rename: Option<Rename>,
     pub copy_tree: Option<CopyTree>,
@@ -44,6 +45,7 @@ impl TestWorld {
             waited: Mutex::new(true),
             pauses: Mutex::new(Vec::new()),
             recorded: Mutex::new(Vec::new()),
+            refreshed: Mutex::new(Vec::new()),
             rename: None,
             copy_tree: None,
             pid: 4242,
@@ -72,6 +74,10 @@ impl UpdateWorld for TestWorld {
 
     fn record(&self, folder: &Path, version: &str) {
         locked(&self.recorded).push((folder.to_path_buf(), version.to_owned()));
+    }
+
+    fn refresh(&self, folder: &Path, version: &str) {
+        locked(&self.refreshed).push((folder.to_path_buf(), version.to_owned()));
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {

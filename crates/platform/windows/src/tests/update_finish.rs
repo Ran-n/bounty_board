@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.535435
-+ Revised: 	2026/12/15 20:49:53.535435
++ Revised: 	2026/12/22 15:49:30.779814
 */
 
 //! The 0.x update helper's swap on real folders (`tests/adapters/windows/test_update_install.py`, the `finish`
@@ -339,6 +339,10 @@ fn unit_a_new_version_windows_wont_start_puts_the_old_one_back() {
     assert_eq!(finish(&folders.job, &world), 1);
     assert_eq!(tree(&folders.job.target), old);
     assert_eq!(folders.result()["problem"], "busy");
+    assert!(
+        locked(&world.recorded).is_empty(),
+        "the record keeps the old version"
+    );
 }
 
 #[test]

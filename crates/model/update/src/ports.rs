@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/15 20:49:48.645804
++ Revised: 	2026/12/22 15:52:38.839110
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
@@ -145,6 +145,17 @@ pub trait UpdateDownloader: Send + Sync {
         target_dir: &Path,
         watch: Watch<'_>,
     ) -> Result<PathBuf, UpdateError>;
+
+    /// Checks a prepared `program` of `version` again, against the signed proof kept beside it, just before it is
+    /// offered or put in place: anything in the updates folder may have changed since. A downloader that keeps no
+    /// proof refuses every prepared program.
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        let detail = format!(
+            "{}: this downloader keeps no proof to check it against ({version})",
+            program.display()
+        );
+        Err(UpdateError::new(UpdateProblem::Unsigned, detail))
+    }
 }
 
 /// Port: replacing the running program with a prepared one.
@@ -157,6 +168,12 @@ pub trait UpdateInstaller: Send + Sync {
 
     /// What earlier updates moved aside and didn't get to delete (the old program, a 0.x app folder).
     fn leftovers(&self) -> Vec<PathBuf>;
+
+    /// At start, before the clean-up: brings what the system says about this copy up to date with the running
+    /// `version` (Windows' list of installed apps). Nothing to do by default.
+    fn settle(&self, version: &str) {
+        let _ = version;
+    }
 
     /// Puts the `prepared` program in place of the one in the app folder `target` and starts it, to take over
     /// once this process has quit; [`UpdateError`] (the old version left in place) when it can't.

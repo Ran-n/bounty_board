@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.373515
-+ Revised: 	2026/12/20 13:58:34.311171
++ Revised: 	2026/12/22 18:31:10.385791
 */
 
 //! The window's frame served on a real, cloaked window: one page, and the states it can be in, each by its name.
@@ -39,15 +39,18 @@ pub enum Found {
     Tray,
     /// Not licensed; [`Found::Quiet`] otherwise.
     Locked,
+    /// Not licensed, a new version offered over the licence screen, and Settings beside it.
+    LockedOut,
 }
 
 impl Found {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Quiet,
         Self::Busy,
         Self::Trouble,
         Self::Tray,
         Self::Locked,
+        Self::LockedOut,
     ];
 
     fn asked_for() -> Self {
@@ -77,13 +80,17 @@ impl Found {
             Self::Quiet | Self::Tray => {}
             Self::Busy => {
                 data.with(|model| model.activity.reading = Reading::Everything);
-                *offer.borrow_mut() = Some(version_out(Progress::UnderWay));
+                *offer.borrow_mut() = Some(version_out(Progress::Downloading));
             }
             Self::Trouble => {
                 data.with(|model| model.log = Ok(checked(failed())));
                 *offer.borrow_mut() = Some(version_out(Progress::Waiting));
             }
             Self::Locked => data.with(|model| model.licensed = false),
+            Self::LockedOut => {
+                data.with(|model| model.licensed = false);
+                *offer.borrow_mut() = Some(version_out(Progress::Waiting));
+            }
         }
         world
     }
@@ -102,11 +109,17 @@ fn failed() -> RunOutcome {
 #[ignore = "the window the tests of `rendered` start"]
 fn the_page() {
     serve("workspace::tests::pages::the_page", |window, cx| {
-        shell(&Found::asked_for().world(), window, cx)
+        let found = Found::asked_for();
+        shell(&found.world(), found, window, cx)
     });
 }
 
-fn shell(world: &World, window: &mut Window, cx: &mut Context<Workspace>) -> Workspace {
+fn shell(
+    world: &World,
+    found: Found,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Workspace {
     let repository = &world.settings.0;
     bounty_board_i18n::choose(&repository.current().language);
     // The app follows the setting before the window hears of it, and so does this.
@@ -132,7 +145,11 @@ fn shell(world: &World, window: &mut Window, cx: &mut Context<Workspace>) -> Wor
         license_with_the_theme(world);
     }
     let placement = repository.current().view.window.clone();
-    Workspace::new(setup(world, Tray::Shown), placement, window, cx)
+    let mut setup = setup(world, Tray::Shown);
+    if found == Found::LockedOut {
+        setup.make_lock = world.make_lock();
+    }
+    Workspace::new(setup, placement, window, cx)
 }
 
 /// The licence is found good as soon as the theme is another one: the only thing a test can do to a locked window.

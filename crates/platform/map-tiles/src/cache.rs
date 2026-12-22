@@ -1,19 +1,22 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:33.260716
-+ Revised: 	2026/12/15 20:05:35.238246
++ Revised: 	2026/12/22 15:40:15.299427
 */
 
 //! The disk cache of tiles: the bytes the server sent, one file per tile, and how old each is.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use bounty_board_map::{Tile, TileKey};
 
 use crate::TARGET;
 use crate::esri::service;
+use crate::tidy::{Bounds, TIDY_EVERY, tidy};
 
 /// A kept tile, by how old it is.
 pub(crate) enum Kept {
@@ -25,14 +28,44 @@ pub(crate) enum Kept {
     Missing,
 }
 
-/// The tiles kept in one folder.
+/// The tiles kept in one folder, held to its bounds (`tidy`); clones share the count of tiles kept.
 #[derive(Clone, Debug)]
 pub(crate) struct TileCache {
     pub(crate) dir: PathBuf,
     pub(crate) max_age: Duration,
+    pub(crate) bounds: Bounds,
+    /// Tiles kept in this run: the first and every [`TIDY_EVERY`]th tidy the folder.
+    saved: Arc<AtomicU64>,
+    /// Held while a tidy runs: a second one at the same time is skipped.
+    tidying: Arc<Mutex<()>>,
 }
 
 impl TileCache {
+    pub(crate) fn new(dir: PathBuf, max_age: Duration) -> Self {
+        Self {
+            dir,
+            max_age,
+            bounds: Bounds::default(),
+            saved: Arc::default(),
+            tidying: Arc::default(),
+        }
+    }
+
+    /// Tidies the folder when this is the first tile kept in the run or another [`TIDY_EVERY`] were kept since,
+    /// unless a tidy is running already.
+    fn tidy_when_due(&self) {
+        if !self
+            .saved
+            .fetch_add(1, Ordering::AcqRel)
+            .is_multiple_of(TIDY_EVERY)
+        {
+            return;
+        }
+        if let Ok(_one) = self.tidying.try_lock() {
+            tidy(&self.dir, &self.bounds, SystemTime::now());
+        }
+    }
+
     /// Where `key` is kept (whether it is there or not): `<dir>/<service>/<z>/<x>/<y>.tile`.
     pub(crate) fn path_for(&self, key: TileKey) -> PathBuf {
         self.dir
@@ -94,9 +127,10 @@ impl TileCache {
         age < self.max_age
     }
 
-    /// Keeps `bytes` as `key`'s tile through a temp file of its own beside it (two threads fetching one tile
+    /// Keeps `bytes` as `key`'s tile (tidying the folder first when that is due) through a temp file of its own beside it (two threads fetching one tile
     /// must not share one), renamed over the name; the temp file is gone afterwards, whatever happened.
     pub(crate) fn save(&self, key: TileKey, bytes: &[u8]) -> std::io::Result<()> {
+        self.tidy_when_due();
         let path = self.path_for(key);
         let dir = path.parent().unwrap_or(&self.dir);
         std::fs::create_dir_all(dir)?;

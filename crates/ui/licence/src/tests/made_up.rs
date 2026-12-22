@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:12.841103
-+ Revised: 	2026/12/20 16:16:03.968158
++ Revised: 	2026/12/22 16:02:36.943740
 */
 
 //! The licence under test: the real one, on the model's in-memory Clavren, held back or broken as a test needs.
@@ -98,5 +98,9 @@ impl LicenceData for MadeUp {
 
     fn on_change(&self, told: Told) {
         locked(&self.told).push(told);
+    }
+
+    fn apply_page(&self) -> Option<String> {
+        Some(crate::apply_page(&self.licence))
     }
 }

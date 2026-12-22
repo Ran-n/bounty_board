@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:14.958417
-+ Revised: 	2026/12/20 17:09:13.405073
++ Revised: 	2026/12/22 16:02:37.020995
 */
 
 //! The screen as it is drawn, and as it answers posted clicks and keys.
@@ -124,5 +124,19 @@ fn rendered_the_whole_card_fits_the_least_window() {
     for name in ["licence-message", "activate", "licence-support"] {
         assert_eq!(state.visible(name), state.whole(name), "{name}");
     }
+    app.close();
+}
+
+/// The link opens the licence server's page for this app: the app itself says nothing of how keys are got.
+#[test]
+fn rendered_how_to_get_a_key_opens_the_licence_servers_page() {
+    let app = Found::New.open();
+    let state = app.wait_for("the field in use", |state| state.page()["focused"] == true);
+    let page = "https://clavren.breren.com/apply?product=bounty-board";
+    assert_eq!(state.page()["apply_page"], page);
+    assert!(state.visible("licence-get-key").is_some());
+    app.click("licence-get-key");
+    let state = app.wait_for("the page", |state| !state.links().is_empty());
+    assert_eq!(state.links(), [page]);
     app.close();
 }

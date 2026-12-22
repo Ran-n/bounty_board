@@ -1,19 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/22 02:54:12.384796
++ Revised: 	2026/12/22 16:04:29.816148
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
 
 mod hold;
+pub mod newer;
 pub mod pc;
 
 use super::{Handed, Wires, World};
 #[cfg(feature = "test-driver")]
 use crate::demo;
 use crate::{
-    composition::{self, BuildError, Reach, RealError, Services},
+    composition::{self, BuildError, Reach, RealError, Services, Updater},
     console, crash_hooks,
     failure::{self, Failure},
     instance::{self, Instance},
@@ -24,6 +25,7 @@ use crate::{
 };
 use bounty_board_ui_workspace::{Hooks, LaunchOptions, Opening, Runner, Tray};
 use bounty_board_windows::packaged::WAIT_PID_ENV;
+use newer::Question;
 use std::{fmt::Display, io, sync::Arc};
 
 const TARGET: &str = "bounty_board::startup";
@@ -52,6 +54,12 @@ pub struct Real {
     /// Whether anything reads the error output, and the box shown when nothing does.
     reading: failure::Reading,
     error_box: Box<dyn failure::ErrorBox>,
+    /// Where a new version is offered when the data is a newer version's ([`newer`]).
+    question: Box<dyn Question>,
+    /// What finds and installs a new version for that offer: `None` is the one on the reach, others only in the tests.
+    updater: Option<Updater>,
+    /// The quit path, once the start listens on it: an update offered before the window ends the run through it.
+    quit: Option<async_channel::Sender<&'static str>>,
 }
 
 impl Real {
@@ -71,6 +79,9 @@ impl Real {
             configured: false,
             reading: failure::error_output_is_read(),
             error_box: Box::new(failure::WindowsBox),
+            question: Box::new(newer::WindowsQuestion),
+            updater: None,
+            quit: None,
         }
     }
 
@@ -87,6 +98,23 @@ impl Real {
     pub fn on(self, data: DataFolder) -> Self {
         Self {
             data: Some(data),
+            ..self
+        }
+    }
+
+    /// The same, offering a new version for data a newer version wrote with `updater`, asking in `question`, and
+    /// quitting through `quit` as if it listened (tests).
+    #[cfg(test)]
+    pub fn updating(
+        self,
+        updater: Updater,
+        question: Box<dyn Question>,
+        quit: async_channel::Sender<&'static str>,
+    ) -> Self {
+        Self {
+            updater: Some(updater),
+            question,
+            quit: Some(quit),
             ..self
         }
     }
@@ -130,17 +158,21 @@ impl Real {
             .ok_or_else(|| Failure::start("Bounty Board has no data folder"))
     }
 
-    /// The app's use cases: on the demo world for the UI tests, and on the real one for a person.
-    fn services(&self, data: &DataFolder) -> Result<Services, Failure> {
+    /// The app's use cases: on the demo world for the UI tests, and on the real one for a person; `None` when the run
+    /// ends for an update before them.
+    fn services(&self, data: &DataFolder) -> Result<Option<Services>, Failure> {
         match self.options.runner {
-            Runner::Person => self.open_persons(data).map_err(|error| match error {
-                RealError::Build(error) => build_failed(&error, &pc::system_tag()),
-                other => cannot_start(&other),
-            }),
+            Runner::Person => match self.open_persons(data) {
+                Ok(services) => Ok(Some(services)),
+                Err(RealError::Build(error)) => self.unbuilt(data, &error),
+                Err(other) => Err(cannot_start(&other)),
+            },
             #[cfg(feature = "test-driver")]
             Runner::TestDriver => {
                 let twists = demo::Twist::asked_for().map_err(Failure::start)?;
-                demo::open(data, &twists).map_err(|error| cannot_start(&error))
+                demo::open(data, &twists)
+                    .map(Some)
+                    .map_err(|error| cannot_start(&error))
             }
             #[cfg(not(feature = "test-driver"))]
             Runner::TestDriver => Err(Failure::start(format!(
@@ -264,6 +296,7 @@ impl World for Real {
     }
 
     fn listen(&mut self, wires: &Wires) {
+        self.quit = Some(wires.quit_sender.clone());
         console::watch(wires.quit_sender.clone(), wires.shutdown.clone());
         if let Some(instance) = &mut self.instance {
             hold::listen(instance, wires.show_sender.clone());
@@ -271,9 +304,8 @@ impl World for Real {
     }
 
     fn build(&mut self) -> Result<(), Failure> {
-        let services = self.services(self.data()?)?;
-        self.services = Some(services);
-        self.configured = true;
+        self.services = self.services(self.data()?)?;
+        self.configured = self.services.is_some();
         Ok(())
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.012059
-+ Revised: 	2026/12/22 02:54:17.425316
++ Revised: 	2026/12/22 15:53:29.402705
 */
 
 //! Installing, refusing to while the app runs, installing again and uninstalling.
@@ -10,7 +10,7 @@ use super::app_id::{
     TestAppIdKey, app_id_key, app_id_key_listing, scratch_app_id_key, scratch_app_id_key_exists,
 };
 use super::support::{
-    TEST_APP_USER_MODEL_ID, TEST_MUTEX, TEST_NAME, VERSION, desktop_entry, files, fresh,
+    PUBLISHER, TEST_APP_USER_MODEL_ID, TEST_MUTEX, TEST_NAME, VERSION, desktop_entry, files, fresh,
     fresh_install, install, shortcut, start_menu_entry, tree, uninstall, uninstall_values,
 };
 use bounty_board_core::APP_USER_MODEL_ID;
@@ -38,6 +38,7 @@ fn test_an_install_puts_the_app_below_its_uninstaller_and_registers_it() {
         ("DisplayName", TEST_NAME),
         ("DisplayVersion", VERSION),
         ("InstallLocation", location.as_str()),
+        ("Publisher", PUBLISHER),
     ];
     let expected: BTreeMap<String, String> = expected
         .iter()

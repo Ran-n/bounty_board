@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.969945
-+ Revised: 	2026/12/16 00:48:14.094675
++ Revised: 	2026/12/22 15:53:24.995698
 */
 
 //! A release's files over HTTP (`adapters/update_download.py`'s requests): redirects followed (GitHub sends its
@@ -99,5 +99,9 @@ impl UpdateDownloader for HttpDownloader {
         watch: Watch<'_>,
     ) -> Result<PathBuf, UpdateError> {
         self.0.download(release, target_dir, watch)
+    }
+
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        self.0.recheck(version, program)
     }
 }

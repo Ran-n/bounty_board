@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 11:39:27.805509
-+ Revised: 	2026/12/22 11:39:27.805509
++ Revised: 	2026/12/22 15:42:23.546720
 */
 
 //! `HttpPictureFiles::remove_others`: the copies of pictures nothing shows any more are deleted, every other file in
 //! the folder stays (`docs/design-decisions.md`, "Product pictures nothing shows are deleted").
 
-use super::files::{folder, listed};
+use super::files::{URL, files, folder, host, listed, png};
 use crate::files::HttpPictureFiles;
 use crate::names::file_name;
 use bounty_board_core::log_capture::logs_at;
@@ -76,9 +76,10 @@ fn test_files_that_are_no_copy_and_copies_saved_since_the_listing_stay() {
     let dir = folder();
     let files = pictures(dir.path());
     let part = format!("{}.x1y2.part", file_name(OLD));
-    for name in [part.as_str(), "notes.txt", "desktop.ini"] {
+    for name in ["notes.txt", "desktop.ini"] {
         written(dir.path(), name);
     }
+    std::fs::write(dir.path().join(&part), b"p").expect("a download being written");
     let since = SystemTime::now() - Duration::from_secs(60);
     written(dir.path(), &file_name(OLD)); // an hour old: goes
     std::fs::write(
@@ -104,6 +105,66 @@ fn test_files_that_are_no_copy_and_copies_saved_since_the_listing_stay() {
     expected.push(file_name("https://img.test/fresh.webp"));
     expected.sort();
     assert_eq!(sorted(dir.path()), expected);
+}
+
+#[test]
+fn regression_a_temp_file_a_crashed_run_left_is_deleted_and_one_being_written_stays() {
+    let dir = folder();
+    let files = pictures(dir.path());
+    let left = format!("{}.Ab12Cd.part", file_name(OLD));
+    let writing = format!("{}.Zz9Yy8.part", file_name(NEW));
+    written(dir.path(), &left); // an hour old
+    std::fs::write(dir.path().join(&writing), b"p").expect("a download being written");
+    let stop = StopSignal::new();
+    let kept = [OLD.to_owned(), NEW.to_owned()];
+    let removed = clear(&files, &kept, &stop);
+    assert_eq!(
+        removed,
+        Removed {
+            removed: 1,
+            failed: 0
+        }
+    );
+    assert_eq!(sorted(dir.path()), [writing]);
+}
+
+#[test]
+fn regression_the_first_picture_a_run_saves_sweeps_the_temp_files_earlier_runs_left() {
+    let (dir, server) = (folder(), host(|| Reply::ok(png())));
+    let files = files(&server, dir.path());
+    let pictures = dir.path().join("pictures");
+    std::fs::create_dir_all(&pictures).expect("the folder");
+    let left = format!("{}.Ab12Cd.part", file_name(OLD));
+    let writing = format!("{}.Zz9Yy8.part", file_name(NEW));
+    written(&pictures, &left);
+    std::fs::write(pictures.join(&writing), b"p").expect("a download being written");
+    written(&pictures, "notes.txt");
+    files.download(URL).expect("saved");
+    let mut expected = vec![writing, "notes.txt".to_owned(), file_name(URL)];
+    expected.sort();
+    assert_eq!(sorted(&pictures), expected);
+}
+
+#[test]
+fn unit_sweeping_a_folder_not_made_yet_deletes_nothing() {
+    let dir = folder();
+    let files = pictures(&dir.path().join("prize_pictures"));
+    assert_eq!(files.sweep_partials(SystemTime::now()), Removed::default());
+}
+
+#[test]
+fn unit_only_a_copys_own_temp_file_is_a_partial() {
+    use crate::names::is_partial_name;
+    let copy = file_name(OLD);
+    assert!(is_partial_name(&format!("{copy}.Ab12Cd.part")));
+    for name in [
+        format!("{copy}.part"),
+        format!("{copy}..part"),
+        "notes.part".to_owned(),
+        format!("{copy}.a-b.part"),
+    ] {
+        assert!(!is_partial_name(&name), "{name}");
+    }
 }
 
 #[test]

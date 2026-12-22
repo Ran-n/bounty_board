@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:54:12.231668
-+ Revised: 	2026/12/22 10:53:43.660300
++ Revised: 	2026/12/22 15:35:58.296276
 */
 
 //! A scratch PC for one person's run under test: the places a run writes to under the user's account are its own. A
@@ -11,14 +11,12 @@
 //! what the run left under `HKCU\Software\BountyBoardTests\<run>` and every credential of its service, and fails the
 //! test if that could not be done.
 
+use crate::autostart::RUN_KEY;
 use bounty_board_core::{SCRATCH_REGISTRY_ROOT, SCRATCH_SERVICE_PREFIX};
 use std::{
     sync::atomic::{AtomicU32, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
-
-/// The Run key a scratch PC makes, so the app's logon entry has a key to be written in.
-const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// One person's scratch PC, its names unique to the run and everything under them deleted when dropped.
 pub struct ScratchPc {

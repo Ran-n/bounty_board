@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.243275
-+ Revised: 	2026/12/20 01:11:57.171180
++ Revised: 	2026/12/22 15:53:24.965685
 */
 
 //! `HttpDownloader`: a release's checksum and signature first, then the build, streamed, checked against both
@@ -29,6 +29,13 @@ use std::{
 };
 use tracing::Level;
 
+/// What a proven download leaves: the program, with its release's checksum line and signature beside it.
+const KEPT: [&str; 3] = [
+    EXECUTABLE,
+    "bounty-board.exe.b3",
+    "bounty-board.exe.minisig",
+];
+
 #[test]
 fn test_the_happy_path_unpacks_the_app_and_deletes_the_zip() {
     let world = World::new();
@@ -36,7 +43,7 @@ fn test_the_happy_path_unpacks_the_app_and_deletes_the_zip() {
     let kept = world.fetch().unwrap();
     assert_eq!(kept, world.target().join(EXECUTABLE));
     assert_eq!(fs::read(&kept).unwrap(), program());
-    assert!(nothing_but(&world.target(), &[EXECUTABLE]));
+    assert!(nothing_but(&world.target(), &KEPT));
 }
 
 #[test]
@@ -201,7 +208,7 @@ fn test_a_folder_left_from_an_earlier_try_is_replaced() {
     world.serve(&program());
     let kept = world.fetch().unwrap();
     assert_eq!(fs::read(kept).unwrap(), program());
-    assert!(nothing_but(&world.target(), &[EXECUTABLE]));
+    assert!(nothing_but(&world.target(), &KEPT));
 }
 
 /// Denies this user the right to create files in `folder` until dropped.

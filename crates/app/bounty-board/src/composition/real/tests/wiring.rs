@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.659537
-+ Revised: 	2026/12/22 02:00:43.686301
++ Revised: 	2026/12/22 17:14:18.264828
 */
 
 //! The real composition's wiring: what each adapter is given and where it keeps its files.
@@ -106,7 +106,11 @@ fn test_the_update_check_reads_github_and_is_run_by_the_scheduler() {
     let (_scratch, folder) = scratch();
     let built = built_on(&folder, &local);
     assert_eq!(built.services.updates.current_version(), app_version());
+    // The tests run from source, where the scheduler asks no forge (docs/design-decisions.md, "A build from source
+    // offers nothing about new versions"); the check it runs in a release build is wired all the same.
     built.services.scheduler.run_once().expect("an iteration");
+    assert_eq!(feed.count("/latest.json"), 0, "{:?}", feed.requests());
+    built.services.updates.check();
     assert_eq!(feed.count("/latest.json"), 1, "{:?}", feed.requests());
 }
 
@@ -123,7 +127,7 @@ fn test_the_releases_address_can_be_replaced_for_tests() {
     };
     let (_scratch, folder) = scratch();
     let built = built_on(&folder, &local);
-    built.services.scheduler.run_once().expect("an iteration");
+    built.services.updates.check();
     // both forges are asked at once, each at the address its variable names
     assert_eq!(
         feeds.count("/replaced/latest.json"),

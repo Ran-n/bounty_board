@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:18.441407
-+ Revised: 	2026/12/20 17:50:19.699634
++ Revised: 	2026/12/22 15:38:04.243107
 */
 
 //! The small parts the details of a store event are made of.
 
 use crate::{
+    Role,
     controls::{Meter, SelectableText, spinner},
     style::{TEXT, column, note, row},
     theme,
@@ -21,14 +22,15 @@ const ENTRANTS_WIDTH: f32 = 240.0;
 pub const LABEL_WIDTH: f32 = 140.0;
 const RING: f32 = 14.0;
 
+/// The colour of the players-in count and its bar: grey once the event is full.
+pub(super) fn count_role(shown: &Entrants) -> Role {
+    if shown.full { Role::Removed } else { Role::New }
+}
+
 /// The players-in count, big, out of the places when the store shows them, over a bar that fills up.
 pub(super) fn entrants(shown: &Entrants, cx: &App) -> Div {
     let palette = theme::active(cx);
-    let color = if shown.full {
-        palette.gray
-    } else {
-        palette.green
-    };
+    let color = palette.role(count_role(shown));
     let big = div()
         .text_size(px(30.0))
         .line_height(px(34.0))

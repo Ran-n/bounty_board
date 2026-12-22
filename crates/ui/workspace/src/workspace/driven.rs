@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.731751
-+ Revised: 	2026/12/21 12:37:02.194442
++ Revised: 	2026/12/22 18:30:59.433553
 */
 
 //! The window under the UI tests: it answers their driver with what it shows, and shows what they ask for through its
@@ -27,7 +27,7 @@ impl Inspect for Workspace {
         let offer = self.offer(cx);
         let busy = offer
             .as_ref()
-            .map(|offer| offer.progress == Progress::UnderWay);
+            .map(|offer| offer.progress != Progress::Waiting);
         let offer = offer.map(|offer| offer.label);
         let dark = self.brightness(window) == Brightness::Dark;
         let tabs = self.parts.iter().flat_map(|parts| &parts.tabs);
@@ -40,6 +40,8 @@ impl Inspect for Workspace {
             // what is on screen: the tabs kept out of sight behind the licence screen say nothing
             "shown": self.tab().filter(|_| self.licensed).map(|tab| tab.told(window, cx)),
             "lock": (!self.licensed).then(|| self.lock.told(window, cx)),
+            "locked_page": (!self.licensed).then(|| format!("{:?}", self.locked_page)),
+            "locked_settings": self.locked_settings().filter(|_| !self.licensed).map(|settings| settings.told(window, cx)),
             "header": {
                 "status": status,
                 "tone": format!("{tone:?}"),

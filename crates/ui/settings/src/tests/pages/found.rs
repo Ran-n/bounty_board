@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 16:16:02.238373
-+ Revised: 	2026/12/20 17:09:11.748412
++ Revised: 	2026/12/22 16:23:29.103232
 */
 
 //! The states the tab is found in.
@@ -57,10 +57,14 @@ pub enum Found {
     Ready,
     /// The same, its download damaged.
     Failed,
+    /// A build from source, which a new version is never installed in.
+    FromSource,
+    /// Opened from the licence screen, a new version out.
+    OnLicenceScreen,
 }
 
 impl Found {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 17] = [
         Self::New,
         Self::Used,
         Self::Followed,
@@ -76,6 +80,8 @@ impl Found {
         Self::Downloading,
         Self::Ready,
         Self::Failed,
+        Self::FromSource,
+        Self::OnLicenceScreen,
     ];
 
     pub(super) fn asked_for() -> Self {
@@ -118,6 +124,10 @@ impl Found {
                 world.refuse_saves();
             }
             Self::Wrong => break_it(&mut world),
+            Self::FromSource => {
+                world = world.built_from_source();
+                world.updates.check();
+            }
             Self::Held => world.model.answer(Answers::Held),
             Self::Offline => go_offline(&world),
             Self::Checking => never_answered(&world.feed.result),
@@ -127,12 +137,12 @@ impl Found {
                 world.updates.check();
             }
             Self::Out
+            | Self::OnLicenceScreen
             | Self::Skipped
             | Self::Preparing
             | Self::Downloading
             | Self::Ready
             | Self::Failed => {
-                world = world.packaged();
                 world.updates.check();
                 self.update(&world);
             }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.983752
-+ Revised: 	2026/12/22 12:15:02.301631
++ Revised: 	2026/12/22 18:30:56.020316
 */
 
 //! The window's state: which tab is open, what the header says, whether the tabs may be used, and where the window
@@ -10,6 +10,7 @@
 mod draw;
 #[cfg(feature = "test-driver")]
 pub(crate) mod driven;
+mod locked;
 mod news;
 mod saving;
 #[cfg(test)]
@@ -67,6 +68,8 @@ pub struct Workspace {
     parts: Option<Parts>,
     /// Shown instead of the tabs while the app isn't licensed.
     lock: Box<dyn AnyLock>,
+    /// The licence screen, or the Settings opened from it.
+    locked_page: locked::LockedPage,
     licensed: bool,
     tray: Tray,
     runner: Runner,
@@ -89,6 +92,8 @@ pub struct Workspace {
     /// Opened out of sight and not shown since.
     never_shown: bool,
     heard: Vec<Subscription>,
+    /// Says that the licence is to be looked at again, as the daily check does.
+    licence_news: Option<crate::services::Told>,
 }
 
 /// What Windows is asked of the window and told; gpui's own test windows have nothing to ask about.
@@ -142,6 +147,7 @@ impl Workspace {
         on_open(window, cx);
         let mut workspace = Self {
             lock: make_lock(window, cx),
+            locked_page: locked::LockedPage::Licence,
             make_parts,
             parts: None,
             licensed: services.data.licensed(),
@@ -159,15 +165,22 @@ impl Workspace {
             leaving: false,
             never_shown: false,
             heard: Vec::new(),
+            licence_news: None,
             services,
         };
-        workspace.listen(window, cx);
-        workspace.watch_window(window, cx);
-        workspace.apply_theme(window, cx);
-        if workspace.licensed {
-            workspace.open_tabs(window, cx);
-        }
+        workspace.start(window, cx);
         workspace
+    }
+
+    /// Hear of what changes, follow the window, put the theme on, and open the tabs when the app may be used.
+    fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.listen(window, cx);
+        self.hear_locked_settings(window, cx);
+        self.watch_window(window, cx);
+        self.apply_theme(window, cx);
+        if self.licensed {
+            self.open_tabs(window, cx);
+        }
     }
 
     /// The tabs come on screen: made the first time, and the open one read.
@@ -254,6 +267,10 @@ impl Workspace {
 
     /// Do what a tab asks of the window.
     pub(crate) fn act_on(&mut self, asked: &Request, cx: &mut Context<Self>) {
+        if !self.licensed && !locked::may_ask(asked) {
+            tracing::info!(target: TARGET, ?asked, "not done: the app isn't licensed");
+            return;
+        }
         match asked {
             Request::ShowOnMap(target) => self.show_on_map(target, cx),
             Request::PickHomeOnMap => {
@@ -265,6 +282,17 @@ impl Workspace {
             Request::OpenUpdates => self.open_updates(cx),
             Request::RefreshHeader => self.refresh_status(cx),
             Request::CheckNow => self.check_now(cx),
+            Request::FollowLicence => self.follow_licence(),
+        }
+    }
+
+    /// The licence was checked outside the daily check: look at it as after that one, on the window's own loop.
+    fn follow_licence(&self) {
+        match &self.licence_news {
+            Some(tell) => tell(),
+            None => {
+                tracing::error!(target: TARGET, "the licence was checked before the window listens: not followed")
+            }
         }
     }
 
@@ -289,8 +317,12 @@ impl Workspace {
         self.go_to(TabId::Map, cx);
     }
 
-    /// The Settings tab at its Updates section.
+    /// The Settings tab at its Updates section; the Settings of the licence screen while locked.
     fn open_updates(&mut self, cx: &mut Context<Self>) {
+        if !self.licensed {
+            self.reveal_locked_updates(cx);
+            return;
+        }
         if let Some(parts) = &self.parts {
             parts.updates.reveal(cx);
         }
@@ -301,9 +333,18 @@ impl Workspace {
     /// notes, and why an install failed).
     fn click_update(&mut self, cx: &mut Context<Self>) {
         tracing::info!(target: TARGET, "new-version notice clicked");
-        let acted = self.parts.as_ref().map(|parts| parts.updates.act(cx));
+        let acted = self.update_notice().map(|notice| notice.act(cx));
         if acted == Some(Acted::No) {
             self.open_updates(cx);
+        }
+        cx.notify();
+    }
+
+    /// Cancel beside the notice: the download under way stops, and the notice offers Install again.
+    fn cancel_update(&mut self, cx: &mut Context<Self>) {
+        tracing::info!(target: TARGET, "cancel beside the new-version notice clicked");
+        if let Some(notice) = self.update_notice() {
+            notice.cancel(cx);
         }
         cx.notify();
     }
@@ -311,6 +352,7 @@ impl Workspace {
     /// A key nothing in the window took goes to the tab shown, and to no other.
     fn hear_key(&mut self, key: &Keystroke, cx: &mut Context<Self>) {
         if !self.licensed {
+            self.hear_locked_key(key, cx);
             return;
         }
         let taken = self.tab().map(|tab| tab.on_key(key, cx));
@@ -323,18 +365,21 @@ impl Workspace {
     /// The licence was looked at again: follow what it says now.
     fn apply_licence(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let licensed = self.services.data.licensed();
+        cx.notify(); // what Settings says of it, even when it holds as it did
         if licensed == self.licensed {
             return; // the background check and an activation can both report the same
         }
         if licensed {
             tracing::info!(target: TARGET, "licensed: opening the tabs");
             self.licensed = true;
+            self.locked_page = locked::LockedPage::Licence; // the next lock starts at the licence screen again
             self.open_tabs(window, cx);
             self.services.data.resume();
         } else {
             tracing::warn!(target: TARGET, "the licence no longer holds: showing the licence screen");
             self.persist(cx); // what is typed, the tabs' filters and the open tab, as they are now
             self.licensed = false;
+            self.lock.focus(window, cx); // the key can be typed at once
             self.uncover(window); // alerts stopped: say why, even from the tray
         }
         cx.notify();

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.463188
-+ Revised: 	2026/12/22 10:53:43.626970
++ Revised: 	2026/12/22 15:48:38.296007
 */
 
 //! Windows itself (`adapters/windows/*`, `adapters/system_locale.py`, `adapters/app_version.py`): the tray icon
@@ -37,7 +37,7 @@ pub use browsers::RegistryBrowsers;
 pub use folders::ExplorerFolders;
 #[cfg(windows)]
 pub use installed::RunningMark;
-pub use installed::record_version;
+pub use installed::{record_version, refresh_record};
 pub use os_version::windows_version;
 pub use packaged::{Packaged, app_version, started_minimized, updated_from, waits_for};
 pub use registry::{Hive, RegKey, Registry};

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/21 14:16:46.027625
++ Revised: 	2026/12/22 16:53:59.188010
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -68,7 +68,7 @@ pub enum Twist {
     SlowVault,
     /// The real tray icon in the notification area, which the tests post their clicks to, instead of none.
     Tray,
-    /// With [`Twist::NewVersion`]: run from source, so the new version can't be installed from the app.
+    /// Run from source (no app folder): nothing tells of new versions, and Settings says to update with git.
     FromSource,
     /// With [`Twist::NewVersion`]: the new version's release has no signature yet.
     Unsigned,

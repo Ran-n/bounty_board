@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.268872
-+ Revised: 	2026/12/16 00:37:09.236968
++ Revised: 	2026/12/22 15:35:58.216912
 */
 
 //! `UpdateChecker`: when the automatic check is due, what it offers (following Skip live), and its failures kept
 //! in the status, logged, never raised (`tests/application/test_updates.py`, first half).
 
 use crate::{
-    checker::{UPDATE_CHECK_EVERY, UpdateChecker},
+    checker::{UPDATE_CHECK_EVERY, UPDATE_RETRY_AFTER, UpdateChecker},
     testing::{FakeReleaseFeed, Files, release, release_with},
     version::Version,
 };
@@ -210,13 +210,59 @@ fn unit_a_feed_error_of_every_kind_is_kept_as_it_is() {
 }
 
 #[test]
-fn test_a_failed_check_waits_a_day_too_so_the_rate_limit_isnt_hammered() {
+fn regression_a_failed_check_comes_due_again_after_an_hour_not_a_day() {
     let w = world();
     w.feed
         .set(Err(SourceError::Unreachable("offline".to_owned())));
     w.checker.check();
-    w.clock.advance(1.hour());
+    w.clock.advance(59.minutes());
     assert!(!w.checker.due(now(&w.clock)));
+    w.clock.advance(1.minute());
+    assert!(
+        w.checker.due(now(&w.clock)),
+        "a failed check is retried after an hour"
+    );
+    assert_eq!(UPDATE_RETRY_AFTER, SignedDuration::from_hours(1));
+}
+
+#[test]
+fn test_a_failure_after_a_check_that_worked_retries_within_the_hour_and_a_retry_that_works_waits_a_day()
+ {
+    let w = world();
+    w.checker.check();
+    w.clock.advance(2.hours());
+    w.feed
+        .set(Err(SourceError::Unreachable("offline".to_owned())));
+    w.checker.check();
+    w.clock.advance(1.hour());
+    assert!(w.checker.due(now(&w.clock)));
+    w.feed.set(Ok(release("0.17.0")));
+    w.checker.check();
+    w.clock.advance(23.hours().minutes(59));
+    assert!(
+        !w.checker.due(now(&w.clock)),
+        "the check that worked starts a new day"
+    );
+    w.clock.advance(1.minute());
+    assert!(w.checker.due(now(&w.clock)));
+}
+
+#[test]
+fn regression_a_failure_long_after_the_last_check_that_worked_still_waits_an_hour() {
+    let w = world();
+    w.checker.check();
+    w.clock.advance(25.hours());
+    w.feed
+        .set(Err(SourceError::Unreachable("offline".to_owned())));
+    w.checker.check();
+    assert!(
+        !w.checker.due(now(&w.clock)),
+        "not asked again at every tick while offline"
+    );
+    w.clock.advance(59.minutes());
+    assert!(!w.checker.due(now(&w.clock)));
+    w.clock.advance(1.minute());
+    assert!(w.checker.due(now(&w.clock)));
 }
 
 #[test]

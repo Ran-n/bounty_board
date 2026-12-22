@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.186104
-+ Revised: 	2026/12/15 20:49:54.186104
++ Revised: 	2026/12/22 15:48:38.500496
 */
 
 //! The 0.x update helper's work, which the bridge zip's program does: replace the app folder with the new
@@ -112,7 +112,6 @@ fn swap(
         );
         UpdateError::new(UpdateProblem::Copy, detail)
     })?;
-    world.record(&job.target, &job.version());
     let launch = Launch {
         cwd: Some(job.target.clone()),
         env: Some(new_version_env(&job.old_version, None)),
@@ -120,7 +119,10 @@ fn swap(
     };
     world
         .spawn(&launch)
-        .map_err(|error| busy(format!("starting {}: {error}", launch.program.display())))
+        .map_err(|error| busy(format!("starting {}: {error}", launch.program.display())))?;
+    // Only once the new version runs: a start that failed puts the old folder back, and the record keeps its version.
+    world.record(&job.target, &job.version());
+    Ok(())
 }
 
 /// Moves `target` to `previous`, trying again while Windows still holds it.

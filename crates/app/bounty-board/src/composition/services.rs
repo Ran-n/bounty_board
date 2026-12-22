@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.932537
-+ Revised: 	2026/12/21 16:30:50.067350
++ Revised: 	2026/12/22 15:53:29.165575
 */
 
 //! The use cases the window is built on, one field each.
@@ -98,10 +98,10 @@ impl Made {
             adapters.channels.chat_finder,
         );
         let system = adapters.system;
-        let installs = UpdateInstall::new(
+        let installs = super::updater::installs(
+            folder,
             system.downloader,
             system.installer,
-            &folder.updates(),
             &adapters.version,
         );
         Services {

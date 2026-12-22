@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/22 14:28:52.108692
++ Revised: 	2026/12/22 17:50:47.265359
 -->
 
 # User guide
@@ -32,7 +32,7 @@ Bounty Board needs a licence key, which looks like `BRN-XXXX-XXXX-XXXX-XXXX`. Th
 
 - **One key, one computer.** The key works on the first computer it's activated on. On a new computer (or after reinstalling Windows) ask for it to be freed, then enter the same key there.
 - **Offline for up to 30 days.** It confirms the licence online once a day, in the background, and keeps working on the saved licence without internet for up to 30 days. **Settings → Licence** shows until when, and turns red five days before. After that, or when the computer's clock was set back by more than an hour, it asks you to connect and press **Check now**.
-- **When it stops.** If the licence is cancelled, ends, or this computer is freed from it, the licence screen comes back (shown even from the tray, since alerts stop) and says why; enter a new key there. An ended licence that's extended unlocks by itself at the next daily check.
+- **When it stops.** If the licence is cancelled, ends, or this computer is freed from it, the licence screen comes back (shown even from the tray, since alerts stop) and says why; enter a new key there: the key field is ready to type in, as it is when you come back from **Settings**. An ended licence that's extended unlocks by itself at the next daily check.
 - **Help:** write to ran.hash@proton.me.
 
 ## Tabs
@@ -108,10 +108,10 @@ Players sharing an address (say, one family chat) get the alerts about any of th
 
 ## Updating
 
-When a new version is out, the top of the window shows **Install X.Y.Z** (from the source code: **Version X.Y.Z is out**, which opens **Settings → Updates** with its release notes). A version published without its signed build is never offered: **Settings → Updates** says **Version X.Y.Z is out, but has no build for this system yet**, with its release notes, and the top of the window shows nothing.
+When a new version is out, the top of the window shows **Install X.Y.Z**, also above the licence screen of a copy that isn't licensed. A copy built from the source code offers no new version: **Settings → Updates** says to update it with `git pull` and a new build. Bounty Board looks at every start and once a day; when it couldn't look (offline, GitHub and GitLab both down), it tries again an hour later. A version published without its signed build is never offered: **Settings → Updates** says **Version X.Y.Z is out, but has no build for this system yet**, with its release notes, and the top of the window shows nothing.
 
 1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the portable program was put under `C:\Program Files`), it says so and downloads nothing: move the program somewhere you can write to, such as your Documents, or update by hand.
-2. It checks the release against Bounty Board's signature before it downloads anything. A release that isn't signed by Bounty Board, or whose signature can't be read, is refused with **This update isn't signed by Bounty Board, so it wasn't installed.** and nothing is downloaded. Otherwise it downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. Closing the app stops the download. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again.
+2. It checks the release against Bounty Board's signature before it downloads anything. A release that isn't signed by Bounty Board, or whose signature can't be read, is refused with **This update isn't signed by Bounty Board, so it wasn't installed.** and nothing is downloaded. Otherwise it downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. **Cancel** beside the progress (the ✕ at the top of the window, the button in **Settings → Updates**) stops the download and deletes what it saved; **Install** is offered again. Closing the app stops the download too. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again. A download kept from an earlier run is checked against its signature and checksum again before it is offered and before it is put in place; one that changed is deleted, nothing is started, and **Install** is offered again.
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
 4. **Restart to update** closes Bounty Board the usual way, puts the new version in its folder and starts it, which says **Updated to X.Y.Z** once. The old version is kept aside until then, and deleted afterwards.
 

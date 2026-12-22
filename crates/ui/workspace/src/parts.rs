@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:03:38.864742
-+ Revised: 	2026/12/21 10:12:10.558466
++ Revised: 	2026/12/22 18:30:44.797862
 */
 
 //! What is plugged into the window: the tabs, and what the window asks of two of them. The shell knows them only by
@@ -13,8 +13,8 @@ use bounty_board_settings::ViewState;
 use bounty_board_ui_shared::driver::Inspect;
 use bounty_board_ui_shared::tab::{MapTarget, Tab, TabId, Taken};
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, Keystroke, Render, SharedString, Subscription,
-    Window,
+    AnyView, App, AppContext, Context, Entity, Focusable, Keystroke, Render, SharedString,
+    Subscription, Window,
 };
 use std::rc::Rc;
 
@@ -43,6 +43,9 @@ pub trait UpdateNotice {
     /// The notice was clicked: install, or restart to update, when the app can.
     fn act(&self, cx: &mut App) -> Acted;
 
+    /// Cancel beside the notice was clicked: the download under way stops.
+    fn cancel(&self, cx: &mut App);
+
     /// The Settings tab is about to open at its Updates section.
     fn reveal(&self, cx: &mut App);
 }
@@ -58,7 +61,9 @@ pub struct Offer {
 pub enum Progress {
     /// A click does something.
     Waiting,
-    /// It is being downloaded: the notice only tells how far.
+    /// It is being downloaded: the notice only tells how far, and Cancel beside it stops it.
+    Downloading,
+    /// The new version is being put in place: nothing to click.
     UnderWay,
 }
 
@@ -148,34 +153,71 @@ pub type MakeLock = Rc<dyn Fn(&mut Window, &mut App) -> Box<dyn AnyLock>>;
 /// Runs once as the window opens, licensed or not, before anything in it is made.
 pub type OnOpen = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The licence screen, whatever its type.
+/// The licence screen, whatever its type, and what stays reachable above it.
 pub trait AnyLock {
     fn view(&self) -> AnyView;
+    /// What is offered of a new version above the licence screen: the app must be able to update while locked.
+    fn notice(&self) -> Option<Rc<dyn UpdateNotice>> {
+        None
+    }
+    /// Settings, opened from the licence screen and left again for it.
+    fn settings(&self) -> Option<&dyn AnyTab> {
+        None
+    }
+    /// The keyboard goes to the screen's own field (the licence key): it is shown again.
+    fn focus(&self, window: &mut Window, cx: &mut App);
     /// What the screen says of itself, for the UI tests.
     #[cfg(feature = "test-driver")]
     fn told(&self, window: &Window, cx: &App) -> serde_json::Value;
 }
 
-/// What the window needs of the licence screen: in the tests' build it also says what it shows.
+/// What the window needs of the licence screen, the field the keyboard goes to included: in the tests' build it also
+/// says what it shows.
 #[cfg(feature = "test-driver")]
-pub trait LockScreen: Render + Inspect {}
+pub trait LockScreen: Render + Focusable + Inspect {}
 #[cfg(feature = "test-driver")]
-impl<T: Render + Inspect> LockScreen for T {}
+impl<T: Render + Focusable + Inspect> LockScreen for T {}
 #[cfg(not(feature = "test-driver"))]
-pub trait LockScreen: Render {}
+pub trait LockScreen: Render + Focusable {}
 #[cfg(not(feature = "test-driver"))]
-impl<T: Render> LockScreen for T {}
+impl<T: Render + Focusable> LockScreen for T {}
 
-/// `view` as the window's licence screen.
+/// `view` as the window's licence screen, with nothing above it.
 pub fn lock<T: LockScreen>(view: Entity<T>) -> Box<dyn AnyLock> {
-    Box::new(Locked(view))
+    Box::new(Locked(view, None))
 }
 
-struct Locked<T>(Entity<T>);
+/// What stays reachable from the licence screen.
+pub struct LockDoors {
+    /// The header's notice of a new version, the one the tabs' header shows once licensed.
+    pub notice: Rc<dyn UpdateNotice>,
+    /// The Settings tab, or the part of it that may be used while locked; the notice reveals its Updates section.
+    pub settings: Box<dyn AnyTab>,
+}
+
+/// `view` as the window's licence screen, the notice of a new version and a Settings button above it.
+pub fn lock_with<T: LockScreen>(view: Entity<T>, doors: LockDoors) -> Box<dyn AnyLock> {
+    Box::new(Locked(view, Some(doors)))
+}
+
+struct Locked<T>(Entity<T>, Option<LockDoors>);
 
 impl<T: LockScreen> AnyLock for Locked<T> {
     fn view(&self) -> AnyView {
         self.0.clone().into()
+    }
+
+    fn notice(&self) -> Option<Rc<dyn UpdateNotice>> {
+        self.1.as_ref().map(|doors| Rc::clone(&doors.notice))
+    }
+
+    fn settings(&self) -> Option<&dyn AnyTab> {
+        self.1.as_ref().map(|doors| doors.settings.as_ref())
+    }
+
+    fn focus(&self, window: &mut Window, cx: &mut App) {
+        let field = self.0.read(cx).focus_handle(cx);
+        window.focus(&field);
     }
 
     #[cfg(feature = "test-driver")]
@@ -195,10 +237,25 @@ pub mod empty {
     #[cfg(feature = "test-driver")]
     use bounty_board_ui_shared::driver::Inspect;
     use bounty_board_ui_shared::{Icon, Located, icon, style::column, tab::Request, theme};
-    use gpui::{Context, EventEmitter, IntoElement, ParentElement, Render, Styled, Window};
+    use gpui::{
+        Context, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement, Render, Styled,
+        Window,
+    };
 
     /// A place nothing is built in yet.
-    pub struct Empty(Icon);
+    pub struct Empty(Icon, FocusHandle);
+
+    impl Empty {
+        fn new(icon: Icon, cx: &mut App) -> Self {
+            Self(icon, cx.focus_handle())
+        }
+    }
+
+    impl Focusable for Empty {
+        fn focus_handle(&self, _: &App) -> FocusHandle {
+            self.1.clone()
+        }
+    }
 
     impl Render for Empty {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -247,12 +304,14 @@ pub mod empty {
             Acted::No
         }
 
+        fn cancel(&self, _: &mut App) {}
+
         fn reveal(&self, _: &mut App) {}
     }
 
     /// An empty tab.
     pub fn tab_of(id: TabId, cx: &mut App) -> Box<dyn AnyTab> {
-        tab(id, cx.new(|_| Empty(icon_of(id))))
+        tab(id, cx.new(|cx| Empty::new(icon_of(id), cx)))
     }
 
     /// Every tab, empty.
@@ -276,6 +335,6 @@ pub mod empty {
 
     /// A lock without a way to open it.
     pub fn make_lock() -> MakeLock {
-        Rc::new(|_, cx| lock(cx.new(|_| Empty(Icon::Key))))
+        Rc::new(|_, cx| lock(cx.new(|cx| Empty::new(Icon::Key, cx))))
     }
 }

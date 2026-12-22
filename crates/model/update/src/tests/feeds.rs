@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.579089
-+ Revised: 	2026/12/15 20:49:49.579089
++ Revised: 	2026/12/22 15:36:11.483152
 */
 
 //! Every forge asked at once: the newest wins, a tie goes to the first, one forge down is ignored, both down
@@ -92,15 +92,16 @@ fn test_both_unreadable_is_a_layout_failure() {
     );
 }
 
-/// A forge that waits at a gate, and records the thread it was asked on.
+/// A forge that records the thread it was asked on, then waits at a gate.
 struct Slow {
+    name: &'static str,
     gate: Gate,
     threads: Arc<Mutex<Vec<String>>>,
 }
 
 impl ReleaseFeed for Slow {
     fn name(&self) -> &'static str {
-        "GitHub"
+        self.name
     }
 
     fn latest(&self) -> Result<Release, SourceError> {
@@ -113,40 +114,51 @@ impl ReleaseFeed for Slow {
     }
 }
 
+/// Waits until `count` forges are inside `latest()` at once, or `limit` passes; whether they were.
+fn all_inside(threads: &Mutex<Vec<String>>, count: usize, limit: Duration) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < limit {
+        if threads.lock().unwrap().len() == count {
+            return true;
+        }
+        thread::yield_now();
+    }
+    false
+}
+
 #[test]
 fn test_both_forges_are_asked_at_the_same_time_on_threads_of_their_own() {
-    let (first, second) = (Gate::default(), Gate::default());
+    let gate = Gate::default();
     let threads = Arc::new(Mutex::new(Vec::new()));
-    let feeds: Vec<Box<dyn ReleaseFeed>> = vec![
-        Box::new(Slow {
-            gate: first.clone(),
-            threads: threads.clone(),
-        }),
-        Box::new(Slow {
-            gate: second.clone(),
-            threads: threads.clone(),
-        }),
-    ];
-    let opener = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(100));
-        first.open();
-        second.open();
-    });
-    let started = Instant::now();
+    let feeds: Vec<Box<dyn ReleaseFeed>> = ["GitHub", "GitLab"]
+        .into_iter()
+        .map(|name| -> Box<dyn ReleaseFeed> {
+            Box::new(Slow {
+                name,
+                gate: gate.clone(),
+                threads: threads.clone(),
+            })
+        })
+        .collect();
+    // The gate opens only once both forges are being asked: asked one after the other, the first would wait at
+    // the closed gate with the second never entered.
+    let opener = {
+        let (gate, threads) = (gate.clone(), threads.clone());
+        thread::spawn(move || {
+            let both = all_inside(&threads, 2, Duration::from_secs(4));
+            gate.open();
+            both
+        })
+    };
     assert!(Forges::new(feeds).latest().is_ok());
-    opener.join().unwrap();
     assert!(
-        started.elapsed() < Duration::from_secs(5),
-        "neither waited for the other"
+        opener.join().unwrap(),
+        "both forges were inside latest() at the same time"
     );
-    let threads = threads.lock().unwrap();
-    assert_eq!(threads.len(), 2);
-    assert!(
-        threads
-            .iter()
-            .all(|name| name == &format!("{CHECK_THREAD}github")),
-        "{threads:?}"
-    );
+    let mut threads = threads.lock().unwrap().clone();
+    threads.sort();
+    let named = |forge: &str| format!("{CHECK_THREAD}{forge}");
+    assert_eq!(threads, [named("github"), named("gitlab")]);
 }
 
 /// A forge whose read is a bug.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.207891
-+ Revised: 	2026/12/22 10:25:33.877891
++ Revised: 	2026/12/22 15:53:29.362293
 */
 
 //! What the installer tests share: the script compiled under test-only names, installing and uninstalling it, and
@@ -32,6 +32,8 @@ pub const SCRATCH: &str = r"Software\BountyBoardTests\Installer";
 pub const RUN: &str = "Run";
 pub const SILENT: [&str; 3] = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
 pub const VERSION: &str = "9.8.7";
+/// Who Installed apps names as the publisher: the company, as the program's own properties do (`build.rs`).
+pub const PUBLISHER: &str = "Breren";
 const TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The checkout.
@@ -158,11 +160,16 @@ impl Drop for Installed {
     }
 }
 
-/// The test install's entry under Installed apps: its folder, version and name.
+/// The test install's entry under Installed apps: its folder, version, name and publisher.
 pub fn uninstall_values() -> Option<BTreeMap<String, String>> {
     let registry = WinRegistry::new();
     let mut values = BTreeMap::new();
-    for name in ["InstallLocation", "DisplayVersion", "DisplayName"] {
+    for name in [
+        "InstallLocation",
+        "DisplayVersion",
+        "DisplayName",
+        "Publisher",
+    ] {
         match registry.read(RegKey::user(TEST_KEY), name) {
             Ok(value) => values.insert(name.to_owned(), value),
             Err(error) if is_missing(&error) => return None,

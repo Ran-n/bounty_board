@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.570614
-+ Revised: 	2026/12/15 20:49:52.570614
++ Revised: 	2026/12/22 15:48:38.335598
 */
 
 //! The registry, behind a trait: the per-user and machine-wide hives the app reads (start at logon, the
@@ -69,6 +69,16 @@ pub trait Registry: Send + Sync {
 
     /// Writes the text value `name` of `key`, which must exist.
     fn write(&self, key: RegKey<'_>, name: &str, value: &str) -> io::Result<()>;
+
+    /// Writes the number value (`REG_DWORD`) `name` of `key`, which must exist. A registry that keeps text only
+    /// refuses it.
+    fn write_number(&self, key: RegKey<'_>, name: &str, value: u32) -> io::Result<()> {
+        let _ = (key, name, value);
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this registry keeps text values only",
+        ))
+    }
 
     /// Deletes the value `name` of `key`.
     fn delete(&self, key: RegKey<'_>, name: &str) -> io::Result<()>;

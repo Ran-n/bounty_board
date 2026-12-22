@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:34.686917
-+ Revised: 	2026/12/20 01:11:42.688594
++ Revised: 	2026/12/22 15:40:15.256840
 */
 
 //! The map tiles' tests, against a local tile server on 127.0.0.1: addresses (`addresses`),
@@ -10,6 +10,7 @@
 mod addresses;
 mod cache;
 mod fetch;
+mod tidy;
 
 use crate::EsriTiles;
 use bounty_board_http::testing::{Server, direct};

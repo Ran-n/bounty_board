@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.172627
-+ Revised: 	2026/12/20 02:48:13.172627
++ Revised: 	2026/12/22 16:02:36.297317
 */
 
 //! Opening links: in the browser picked in Settings, else in Windows' own choice.
@@ -47,6 +47,17 @@ pub fn open(browsers: &Arc<Browsers>, url: &str, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// Open `url` in the Windows default browser, where no browser picked in Settings is known (the licence screen before
+/// the app is wired to them); an address that isn't a web one is refused as [`open`] refuses it.
+pub fn open_in_windows_default(url: &str, cx: &mut App) {
+    if !is_web_link(url) {
+        tracing::warn!(target: TARGET, "refused to open a link that is not a web address: {}", link_origin(url));
+        messages::error(t("common.link_refused"), cx);
+        return;
+    }
+    open_in_default(url, cx);
 }
 
 /// Hand `url` to the Windows default browser; a window under the UI tests keeps it instead.

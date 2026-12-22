@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:54:47.030993
-+ Revised: 	2026/12/22 03:11:15.298391
++ Revised: 	2026/12/22 16:06:05.991609
 */
 
 //! A scratch PC's registry is its own: dropping the scratch PC deletes the tree its registry base names, and nothing
@@ -32,4 +32,31 @@ fn test_a_scratch_pc_deletes_its_registry_when_dropped() {
         .subkeys(RegKey::user(&base))
         .expect_err("the scratch PC's registry is deleted");
     assert!(is_missing(&gone), "{gone}");
+}
+
+#[test]
+fn unit_the_real_registry_writes_a_number_as_a_dword_the_installer_reads() {
+    use crate::installed::{UNINSTALL_KEY, record_version};
+    let pc = ScratchPc::new();
+    let made = ScratchKey {
+        base: pc.registry_base(),
+    };
+    made.create(Hive::CurrentUser, UNINSTALL_KEY)
+        .expect("the scratch uninstall key is made");
+    std::mem::forget(made);
+    let registry = WinRegistry::scratch(&pc.registry_base());
+    let entry = RegKey::user(UNINSTALL_KEY);
+    registry
+        .write(entry, "InstallLocation", r"C:\Apps\Bounty Board")
+        .unwrap();
+    let app = std::path::Path::new(r"C:\Apps\Bounty Board\app");
+    assert!(record_version(&registry, UNINSTALL_KEY, app, "1.12.0"));
+    assert_eq!(registry.read(entry, "DisplayVersion").unwrap(), "1.12.0");
+    let number = registry
+        .read(entry, "MinorVersion")
+        .expect_err("a number is no text value");
+    assert!(
+        !is_missing(&number),
+        "MinorVersion is there, as a DWORD: {number}"
+    );
 }

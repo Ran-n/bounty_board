@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:05.023451
-+ Revised: 	2026/12/20 01:12:21.404532
++ Revised: 	2026/12/22 15:35:58.324287
 */
 
 //! Python's `int()` and `float()` of a string, where Rust's parsers differ: whitespace (Python's set) around the
@@ -9,6 +9,10 @@
 //! dates and prices of pages and the services' answers are read with them, as the Python app read them.
 
 use crate::text::{decimal_value, strip};
+
+/// The most digits Python's `int()` turns into a whole number (`sys.get_int_max_str_digits()`, 4300 by default); a
+/// longer one is refused.
+pub const MAX_INT_DIGITS: usize = 4300;
 
 /// A whole number Python reads, as an `i64` holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

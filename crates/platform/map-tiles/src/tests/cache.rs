@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:34.980782
-+ Revised: 	2026/12/20 01:11:43.137146
++ Revised: 	2026/12/22 15:40:15.432660
 */
 
 //! The disk cache: a fresh kept tile asks nothing, an old one is fetched again (and still used offline), and a
@@ -131,10 +131,10 @@ fn unit_an_unreadable_kept_tile_that_cant_be_deleted_is_logged() {
 
 /// The cache under test's age rule: a day.
 fn day_cache() -> crate::cache::TileCache {
-    crate::cache::TileCache {
-        dir: std::path::PathBuf::from("tiles"),
-        max_age: Duration::from_secs(86_400),
-    }
+    crate::cache::TileCache::new(
+        std::path::PathBuf::from("tiles"),
+        Duration::from_secs(86_400),
+    )
 }
 
 #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.907192
-+ Revised: 	2026/12/21 22:55:13.516738
++ Revised: 	2026/12/22 18:28:17.131857
 */
 
 //! The data folder the last 0.x left as a run of the app's executable gets it ([`left_by_0x`]), and what that run
@@ -13,13 +13,16 @@ use rusqlite::Connection;
 use serde_json::json;
 use std::{fs, path::Path};
 
-/// Writes into `data` the folder 0.x `version` left ([`check::left_by_0x`]), its arms for automatic entries dropped,
+/// Writes into `data` the folder 0.x `version` left ([`check::left_by_0x`]), its arms for automatic entries (0.19's) dropped,
 /// as a run of the 0.x copy would have dropped them by now: each is for an event of October or November 2026, long
 /// started. Left in, the app's executable would drop them at its start and alert each player through their channels,
 /// and a person's run would read the user's own credential store to send them. The in-process hand-over test keeps
 /// them and compares their take-over row by row.
 pub fn left_by_0x(data: &Path, version: &str) {
     check::left_by_0x(data, version);
+    if check::revision_left_by(version) != "0015" {
+        return; // 0.15 to 0.18 had no automatic entries (0014 brought them)
+    }
     let connection = Connection::open(data.join(check::DATABASE)).expect("the 0.x database opens");
     let dropped = connection
         .execute(&format!("DELETE FROM {}", check::ARMS), [])

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.789887
-+ Revised: 	2026/12/21 19:29:07.510659
++ Revised: 	2026/12/22 16:01:05.040074
 */
 
 //! The bridge's `pythonw.exe` on a world that records every step (`tests/test_main.py`'s cases of
@@ -183,8 +183,8 @@ fn data() -> (tempfile::TempDir, DataFolder) {
     (folder, data)
 }
 
-/// The 0.x helper's steps after the setup, in order: wait for the app, move it aside, copy the new version in,
-/// record it.
+/// The 0.x helper's steps after the setup, in order: wait for the app, move it aside, copy the new version in, start
+/// it, and only then record it (a start that failed puts the old folder back, whose record keeps its version).
 fn assert_swapped(steps: &[String], source: &str, target: &Path) {
     assert_eq!(steps[0], "wait 4242");
     let previous = target.with_file_name("bb.previous");
@@ -193,7 +193,12 @@ fn assert_swapped(steps: &[String], source: &str, target: &Path) {
         format!("rename {} {}", target.display(), previous.display())
     );
     assert_eq!(steps[2], format!("copy {source} {}", target.display()));
-    assert_eq!(steps[3], format!("record {} 0.17.0", target.display()));
+    let program = target.join("bounty-board.exe");
+    assert!(
+        steps[3].starts_with(&format!("start {}", program.display())),
+        "{steps:?}"
+    );
+    assert_eq!(steps[4], format!("record {} 0.17.0", target.display()));
 }
 
 #[test]
