@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/15 10:22:54.302601
-Revised: 2026/12/15 10:34:30.135985
+Revised: 2026/12/22 10:51:40.497215
 
 The differential goldens of the Rust rewrite (docs/rust-rewrite.md, "Tests"): what the Python app computes,
 written as JSON beside the Rust crate that must compute the same, as ``crates/<group>/<crate>/goldens/<name>.json``.
@@ -107,4 +107,7 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    # Its own level: batch modules quiet the app's `bounty_board` loggers while they run its parsers (a3.py), and this
+    # logger, below them, would say nothing of a golden out of date.
+    logger.setLevel(logging.INFO)
     sys.exit(main(sys.argv[1:]))

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.030054
-+ Revised: 	2026/12/21 00:28:46.104883
++ Revised: 	2026/12/22 11:23:11.135708
 */
 
 //! The Products tab in the whole window, on the demo world: the list, a product's own page read from the site, the
@@ -140,11 +140,12 @@ fn rendered_the_products_filters_are_saved_and_check_products_reads_the_list_aga
     let before = reads(app.home(), "the product list");
     let checks = reads_of_the_site(app.home());
     app.click("products-check");
+    // The site is read before the tab says so: what it says once done is waited for, not only the read.
     app.wait_for("the list read again", |state| {
-        reads(app.home(), "the product list") > before && tab(state)["under_way"] == false
+        reads(app.home(), "the product list") > before
+            && tab(state)["under_way"] == false
+            && tab(state)["status"] == "Product list read just now"
     });
-    let state = app.state();
-    assert_eq!(tab(&state)["status"], "Product list read just now");
     assert_eq!(reads_of_the_site(app.home()), checks, "no other check");
     app.close();
 }

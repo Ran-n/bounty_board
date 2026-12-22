@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/22 02:07:34.563545
++ Revised: 	2026/12/22 13:23:30.190855
 -->
 
 # Development
@@ -130,8 +130,14 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   tests build on. A second hold on the same thread is the same hold, so the two can nest.
 - **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
   since the app logs its data folder; the helper refuses a path that names the user.
-- **CI**: `.github/workflows/rust.yml` (Windows: format, lint, every test in the two cargo runs above, the coverage
-  gate, the goldens) and the `rust` job in `.gitlab-ci.yml` (Linux: format, and the crates that need no window);
+- **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh rust` (Windows:
+  format, lint, every test, the coverage gate, the goldens) before a push, or `bash scripts/ci.sh` for every job this PC
+  can run. Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the
+  interface crates in the shards of its `UI_SHARDS`), `app`, `goldens`, and `rust` for all of them; `python`,
+  `python-lint` and `rust-lint` (Linux: format, and the crates that need no window). `.github/workflows/rust.yml` runs
+  `lint`, `domain`, the four `ui-*`, `app` and `goldens` side by side, each in a job of its own with its build cache,
+  and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, uv, `.github/scripts/desktop.ps1`'s desktop of
+  1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint`;
   `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`, started by hand, for the
   `desktop_real` group on a runner nobody sits at. No Codeberg CI.
 
@@ -280,7 +286,7 @@ Pyright checks the folders listed under `[tool.pyright]` in `pyproject.toml` and
 
 ## Continuous integration
 
-`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the type check and the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh lint`: everything up to the tests.
+`scripts/ci.sh` runs the checks every CI runs: a locked install (`uv sync --locked`), format, lint, then the type check and the test suite with the coverage gate. Run `bash scripts/ci.sh` before pushing to see what CI will say. GitHub (`.github/workflows/ci.yml`) runs all of it on Windows; GitLab (`.gitlab-ci.yml`) and Codeberg (`.forgejo/workflows/ci.yml`, once Actions is enabled in the repository settings) only have Linux runners, where the Windows-only app can't be imported, so they run `scripts/ci.sh python-lint`: the Python format and lint.
 
 ## Translations
 

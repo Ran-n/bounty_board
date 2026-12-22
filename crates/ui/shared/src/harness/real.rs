@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:30.959444
-+ Revised: 	2026/12/21 12:30:09.058437
++ Revised: 	2026/12/22 10:25:33.935761
 */
 
 //! The user's real mouse and keyboard, for the few things posted messages can't show: dragging the window by its title
@@ -130,12 +130,12 @@ impl RealInput<'_> {
         }
     }
 
-    /// The middle of the element called `name`, in pixels of the whole desktop.
+    /// The middle of the element called `name`, in pixels of the whole desktop, once it is in sight: as
+    /// [`App::click`], it waits until the window has drawn it, rather than failing on a frame from before.
     fn on_screen(&self, name: &str) -> (i32, i32) {
-        let state = self.app.state();
-        let place = state
-            .visible(name)
-            .unwrap_or_else(|| panic!("{name} is not in sight"));
+        let here = |state: &super::State| state.visible(name).is_some();
+        let state = self.app.wait_for(&format!("{name:?} in sight"), here);
+        let place = state.visible(name).expect("just seen");
         let (x, y) = place.centre();
         client_to_screen(self.app.window(), (x.round() as i32, y.round() as i32))
     }

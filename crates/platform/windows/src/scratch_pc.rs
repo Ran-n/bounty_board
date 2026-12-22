@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:54:12.231668
-+ Revised: 	2026/12/22 03:11:15.215063
++ Revised: 	2026/12/22 10:53:43.660300
 */
 
 //! A scratch PC for one person's run under test: the places a run writes to under the user's account are its own. A
@@ -150,6 +150,8 @@ mod win {
     /// Deletes every generic credential whose target is `service` or ends in `@service` (python-keyring's compound
     /// name); nothing else in the user's store is touched.
     pub fn erase_credentials(service: &str) -> Result<(), String> {
+        // The listing and its deletes in one turn, so no other thread's call to the Credential Manager is lost.
+        let _turn = crate::credential_calls::one_at_a_time();
         let (mut count, mut list) = (0_u32, ptr::null_mut());
         // SAFETY: no filter; `count` and `list` are valid places for the answer, freed below.
         if unsafe { CredEnumerateW(ptr::null(), 0, &raw mut count, &raw mut list) } == 0 {

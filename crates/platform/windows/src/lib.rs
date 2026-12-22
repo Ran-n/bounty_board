@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.463188
-+ Revised: 	2026/12/22 02:54:12.261068
++ Revised: 	2026/12/22 10:53:43.626970
 */
 
 //! Windows itself (`adapters/windows/*`, `adapters/system_locale.py`, `adapters/app_version.py`): the tray icon
@@ -15,6 +15,7 @@
 
 pub mod autostart;
 pub mod browsers;
+pub mod credential_calls;
 pub mod folders;
 pub mod icon;
 pub mod installed;

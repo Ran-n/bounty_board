@@ -7,7 +7,7 @@ check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
   script:
-    - bash scripts/ci.sh lint
+    - bash scripts/ci.sh python-lint
 
 # The Rust rewrite: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint
 # and test the crates without a window; GitHub's Windows job runs everything.
@@ -17,9 +17,7 @@ rust:
     - if: $CI_COMMIT_BRANCH == "rust"
   script:
     - rustup show active-toolchain
-    - cargo fmt --all -- --check
-    - cargo clippy --locked -p bounty-board-i18n --all-targets -- -D warnings
-    - cargo test --locked -p bounty-board-i18n
+    - bash scripts/ci.sh rust-lint
 
 # A pushed v* tag: an upcoming release (GitLab has no drafts: a release dated in the future is shown as upcoming, and
 # the app's GitLab feed refuses one GitLab marks upcoming_release, crates/platform/releases/src/forge.rs) named and

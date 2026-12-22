@@ -122,6 +122,14 @@ fn moved() -> (App, [i32; 4]) {
     (app, first)
 }
 
+/// Wait until the window, restored, is back at `place`: Windows says it no longer fills the screen a moment before it
+/// has moved it there.
+fn back_at(app: &App, first: [i32; 4]) {
+    app.wait_for("the window back at its normal place", |_| {
+        place(app.window()) == first
+    });
+}
+
 /// gpui opens the window at its normal place and has Windows maximize it right after.
 fn assert_opens_maximized(app: &App) {
     let window = app.window();
@@ -153,7 +161,7 @@ fn test_moves_and_resizes_are_saved_on_close() {
     assert_eq!(saved_place(app.home()), maximized);
     assert_opens_maximized(&app);
     app.restore();
-    assert_eq!(place(app.window()), first);
+    back_at(&app, first);
     app.close();
 }
 
@@ -198,7 +206,7 @@ fn regression_a_maximized_window_that_is_minimized_opens_maximized_again() {
     assert_eq!(saved_place(app.home()), kept);
     assert_opens_maximized(&app);
     app.restore();
-    assert_eq!(place(app.window()), first, "where it was before all that");
+    back_at(&app, first); // where it was before all that
     app.minimize();
     let app = again(app);
     assert_eq!(saved_place(app.home())["maximized"], false);

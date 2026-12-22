@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:10.109784
-+ Revised: 	2026/12/21 04:09:13.277650
++ Revised: 	2026/12/22 12:00:24.921270
 */
 
 //! A card's buttons and the panels they open, clicked: the ported cases of `tests/ui/test_regional_card.py`,
@@ -47,6 +47,10 @@ fn drawn_picked(app: &App, name: &str) -> bool {
 
 /// The hint of the control called `name`, found under the pointer, which is then moved off it.
 pub(super) fn hint_of(app: &App, name: &str) -> String {
+    // Away first: a hint asked for by the pointer's last rest (such as on the button just clicked) shows a moment
+    // later, and would be read as this one's.
+    app.hover_at((6.0, 6.0));
+    app.wait_for("no hint", |state| state.hints().is_empty());
     app.hover(name);
     let state = app.wait_for(&format!("{name}'s hint"), |state| !state.hints().is_empty());
     app.hover_at((6.0, 6.0));

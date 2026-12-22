@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:53:20.099986
-+ Revised: 	2026/12/21 22:02:18.043074
++ Revised: 	2026/12/22 11:01:40.713777
 */
 
 //! Desktop tests: the real executable on the demo world (`src/demo.rs`) in a scratch data folder, driven through
@@ -73,9 +73,13 @@ mod updates;
 #[path = "desktop/window/mod.rs"]
 mod window;
 
-/// The app as a driven window.
+/// The app as a driven window, drawn as the system's dark look asks, whatever look the PC is in: the baselines and the
+/// theme tests were made in it, and a runner's Windows is light. A test of the other look asks for it again
+/// (`--appearance light`; the last one given counts).
 fn app() -> Launch {
     Launch::app(env!("CARGO_BIN_EXE_bounty-board"))
+        .argument("--appearance")
+        .argument("dark")
 }
 
 /// The app's window on the demo world, the tab `key` opened with a click.

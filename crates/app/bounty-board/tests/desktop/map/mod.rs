@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:49.934037
-+ Revised: 	2026/12/21 05:03:47.699489
++ Revised: 	2026/12/22 11:24:07.453670
 */
 
 //! The Map tab in the whole window, on the demo world: the tournaments where they are, a pin's panel, the store events
 //! beside them and picking home from Settings, as a person uses them; what was picked is there again after a restart.
 
-use super::{again, assert_every_look, into_sight, on_tab, saved};
+use super::{again, assert_every_look_at, into_sight, on_tab, saved};
 use bounty_board_ui_shared::harness::{App, State};
 use serde_json::{Value, json};
 
@@ -36,19 +36,26 @@ fn open_ground(state: &State) -> (f64, f64) {
     (x.round(), (y + 40.0).round())
 }
 
+/// The map once every tile in view is drawn: a new width or look shows others, read a moment later.
+fn every_tile(app: &App) -> State {
+    app.wait_for("every tile", |state| {
+        let tiles = &tab(state)["tiles"];
+        tiles["pending"] == 0 && tiles["drawn"] == tiles["in_view"]
+    })
+}
+
 #[test]
 fn rendered_the_map_tab_shows_the_tournaments_where_they_are() {
     let app = pinned();
-    let state = app.wait_for("every tile", |state| {
-        let tiles = &tab(state)["tiles"];
-        tiles["pending"] == 0 && tiles["drawn"] == tiles["in_view"]
-    });
+    let state = every_tile(&app);
     assert_eq!(pins(&state), ["pin-event-4", "pin-event-2", "pin-event-1"]);
     let status =
         "3 upcoming tournaments on the map · 1 not located yet (looked up in the background)";
     assert_eq!(tab(&state)["status"], status, "Sydney can't be found");
     assert_eq!(tab(&state)["home"]["tooltip"], "Home: Vigo, Spain");
-    assert_every_look(&app, "map/pins");
+    assert_every_look_at(&app, "map/pins", |app| {
+        every_tile(app);
+    });
     assert_eq!(app.errors(), "");
     app.close();
 }
@@ -66,7 +73,9 @@ fn rendered_a_pin_opens_its_panel_and_the_stores_chip_is_there_after_a_restart()
         "{}",
         tab(&state)["panel"]
     );
-    assert_every_look(&app, "map/panel");
+    assert_every_look_at(&app, "map/panel", |app| {
+        every_tile(app);
+    });
     app.click("map-stores");
     let state = app.wait_for("the stores", |state| {
         tab(state)["stores"] == true && pins(state).iter().any(|pin| pin.starts_with("pin-store"))

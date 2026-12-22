@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/22 12:13:51.140921
++ Revised: 	2026/12/22 13:23:30.228244
 -->
 
 # Changelog
@@ -28,6 +28,8 @@ All notable changes to this project are documented here.
 - Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
 - Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
 - Changed the TCG+ sign-in window and the hidden page reader to go through the proxy that `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` names (minding `NO_PROXY`), as the rest of the app does, instead of always taking Windows' own proxy settings
+- Changed the Rust checks on GitHub to run side by side in cached jobs on Windows Server 2022, on a desktop of 1920 x 1080 at 100 %, so a run takes 12 to 13 minutes with a warm cache instead of over an hour
+- Changed the checks CI runs into one script, `scripts/ci.sh` (jobs `python`, `python-lint`, `lint`, `domain`, `ui-1` to `ui-4`, `app`, `goldens`, `rust`, `rust-lint`), which the workflows call: `bash scripts/ci.sh` before a push runs the same checks as CI on this PC
 
 ### Fixed
 
@@ -37,6 +39,7 @@ All notable changes to this project are documented here.
 - Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
 - Fixed the log's first lines (and `about.txt` in Save diagnostics…) not naming the Windows version the app runs on, as 0.x did
 - Fixed the saved product pictures growing by one copy of every picture at each check (thousands of files over time): a copy no product shows any more is now deleted after the check, so `product_pictures\` shrinks to what the Products tab shows
+- Fixed Settings, About writing a warning to the error log on a light theme, from Breren's logo, each time the app was started
 
 ## [0.19.0] - 2026-11-30
 

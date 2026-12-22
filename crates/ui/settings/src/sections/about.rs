@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:18.799754
-+ Revised: 	2026/12/20 22:50:23.705957
++ Revised: 	2026/12/22 11:00:21.629307
 */
 
 //! What this app is: its version and build, who makes it, its licence, and where to find its source and its changes.
@@ -46,11 +46,12 @@ pub(crate) const LINKS: [(&str, &str, &str); 4] = [
 
 static ICON: BuiltIn = BuiltIn::new(ImageFormat::Png, include_bytes!("../../assets/icon-96.png"));
 
-/// Breren's logo in the colours for a light page, and in those for a dark one: gpui reads no media query.
+/// Breren's logo in the colours for a light page, and in those for a dark one: gpui reads no media query, and the
+/// original's (`breren-logo.svg`) is a warning in the log each time it is read.
 static LOGOS: [BuiltIn; 2] = [
     BuiltIn::new(
         ImageFormat::Svg,
-        include_bytes!("../../assets/breren-logo.svg"),
+        include_bytes!("../../assets/breren-logo-light.svg"),
     ),
     BuiltIn::new(
         ImageFormat::Svg,

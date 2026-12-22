@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:30.343535
-+ Revised: 	2026/12/21 10:12:11.174729
++ Revised: 	2026/12/22 11:01:40.749107
 */
 
 //! The frame of the whole window on the demo world: its icon, the rail that opens and saves every tab, the header's
@@ -142,11 +142,14 @@ fn test_check_now_finds_a_new_tournament_lists_it_and_alerts() {
                     .is_some_and(|body| body.contains("Lisbon"))
         })
     });
+    // Listed once the list has read the check's tournaments: the count may change before that, while the demo's own
+    // checks of the start still land.
     let state = app.wait_for("the tournament listed", |state| {
-        state.page()["shown"]["count"] != count
+        state.page()["shown"]["months"]
+            .to_string()
+            .contains("Lisbon, Portugal")
     });
-    let listed = state.page()["shown"]["months"].to_string();
-    assert!(listed.contains("Lisbon, Portugal"), "{listed}");
+    assert_ne!(state.page()["shown"]["count"], count, "counted too");
     assert_eq!(tournaments_of(app.home(), NEW_ORGANIZER), 1, "stored once");
     app.close();
 }

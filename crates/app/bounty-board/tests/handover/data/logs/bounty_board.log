@@ -1,0 +1,5 @@
+2026-12-21 20:54:51.243 [INFO    ] MainThread bounty_board: ==== Bounty Board 0.19.0 ====
+2026-12-21 20:54:51.246 [INFO    ] MainThread bounty_board.startup: Bounty Board started
+2026-12-21 20:54:51.246 [INFO    ] MainThread bounty_board.ui.app: window ready (hidden=False, licensed=True)
+2026-12-21 20:54:51.246 [WARNING ] MainThread bounty_board.scheduler: the check of the official site failed: demo
+2026-12-21 20:54:51.247 [INFO    ] MainThread bounty_board.startup: Bounty Board stopped after 12.3 s

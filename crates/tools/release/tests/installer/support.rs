@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.207891
-+ Revised: 	2026/12/21 16:35:26.525567
++ Revised: 	2026/12/22 10:25:33.877891
 */
 
 //! What the installer tests share: the script compiled under test-only names, installing and uninstalling it, and
@@ -122,7 +122,7 @@ impl Installed {
             .create(Hive::CurrentUser, RUN)
             .expect("the test's Run key");
         Self {
-            folder: scratch.path().join("Bounty Board"),
+            folder: long_form(scratch.path()).join("Bounty Board"),
             run_key,
             _scratch: scratch,
         }
@@ -206,6 +206,21 @@ pub fn start_menu_entry() -> PathBuf {
 pub fn desktop_entry() -> PathBuf {
     let desktop = shell(&["[Environment]::GetFolderPath('Desktop')"]);
     Path::new(desktop.trim()).join(format!("{TEST_NAME}.lnk"))
+}
+
+/// `folder` with each of its names in full, as Windows' shell writes a shortcut's program: the temporary folder can be
+/// named in its short 8.3 form (`C:\Users\RUNNER~1\...` on a GitHub runner, whose user name is longer than eight
+/// letters), and a path compared with what the shell read must be the long one. Without the `\\?\` that
+/// [`fs::canonicalize`] puts before it, which neither Inno Setup nor the shell write.
+pub fn long_form(folder: &Path) -> PathBuf {
+    let full = fs::canonicalize(folder).expect("the folder exists");
+    let full = full.display().to_string();
+    let local = full.strip_prefix(r"\\?\").unwrap_or(&full);
+    assert!(
+        !local.starts_with("UNC\\"),
+        "a scratch folder on a share: {full}"
+    );
+    PathBuf::from(local)
 }
 
 /// A shortcut's program and AppUserModelID, as Windows' shell reads them.

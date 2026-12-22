@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:43.548631
-+ Revised: 	2026/12/20 01:59:01.678061
++ Revised: 	2026/12/22 10:53:43.559841
 */
 
 //! Generic credentials by target name ([`Credentials`]), and the Windows Credential Manager's
@@ -38,10 +38,7 @@ mod windows {
     use super::{Credential, Credentials};
     use crate::backend::BackendError;
     use bounty_board_core::python::repr::quoted;
-    use std::{
-        io, ptr,
-        sync::{Mutex, MutexGuard, PoisonError},
-    };
+    use std::{io, ptr, sync::MutexGuard};
     use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
     use windows_sys::Win32::Security::Credentials::{
         CRED_PERSIST, CRED_PERSIST_ENTERPRISE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW,
@@ -57,12 +54,9 @@ mod windows {
     #[derive(Debug, Clone, Copy, Default)]
     pub struct CredentialManager;
 
-    /// One call at a time. Called at once from several threads of one process, writes and deletes were seen
-    /// lost (2026-12-15, the tests run 40 times: 4 failed and 33 credentials were left behind; one at a time,
-    /// none in 30 runs). Why Windows loses them is not established.
+    /// One call at a time, the process's whole: the lock every caller of the Credential Manager takes.
     fn one_at_a_time() -> MutexGuard<'static, ()> {
-        static CALLS: Mutex<()> = Mutex::new(());
-        CALLS.lock().unwrap_or_else(PoisonError::into_inner)
+        bounty_board_windows::credential_calls::one_at_a_time()
     }
 
     fn wide(text: &str) -> Vec<u16> {

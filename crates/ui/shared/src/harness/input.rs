@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.229394
-+ Revised: 	2026/12/20 13:05:19.117734
++ Revised: 	2026/12/22 12:17:32.153596
 */
 
 //! Input posted to the window: the messages Windows sends for a mouse or keyboard, without touching either.
@@ -62,21 +62,39 @@ impl App {
     /// [`App::click`]'s).
     pub fn click_at(&self, point: (f64, f64)) {
         self.mouse(WM_MOUSEMOVE, 0, point);
+        self.handled();
         self.mouse(WM_LBUTTONDOWN, LEFT_DOWN, point);
+        self.handled();
         self.mouse(WM_LBUTTONUP, 0, point);
     }
 
-    /// Click a point twice, as fast as a double click.
+    /// Wait until the window has handled everything posted so far and drawn the frame it made, as a person's move,
+    /// press and release are apart in time. gpui takes its input handler for the length of one event and drops an input
+    /// message a nested message loop hands it meanwhile, so a release posted right behind its press could be lost; clicks
+    /// were lost now and then on GitHub's slower runners (2026-12-22: a map pin, the questionnaire's Next).
+    fn handled(&self) {
+        self.ask(&serde_json::json!({"command": "presented"}));
+    }
+
+    /// Click a point twice, as fast as a double click: the pointer rests there first, and the two clicks follow back
+    /// to back, well within the system's double-click time (waiting for a frame between them could pass it on a slow
+    /// runner).
     pub fn double_click(&self, point: (f64, f64)) {
-        self.click_at(point);
-        self.click_at(point);
+        self.mouse(WM_MOUSEMOVE, 0, point);
+        self.handled();
+        for _ in 0..2 {
+            self.mouse(WM_LBUTTONDOWN, LEFT_DOWN, point);
+            self.mouse(WM_LBUTTONUP, 0, point);
+        }
     }
 
     /// Click the element called `name` with the right button.
     pub fn right_click(&self, name: &str) {
         let point = self.centre_of(name);
         self.mouse(WM_MOUSEMOVE, 0, point);
+        self.handled();
         self.mouse(WM_RBUTTONDOWN, RIGHT_DOWN, point);
+        self.handled();
         self.mouse(WM_RBUTTONUP, 0, point);
     }
 

@@ -17,4 +17,4 @@ jobs:
         with:
           version: "0.10.9"  # pinned: an unpinned uv asks the GitHub API, rate-limited on shared runners
           python-version: "3.12"
-      - run: bash scripts/ci.sh lint
+      - run: bash scripts/ci.sh python-lint

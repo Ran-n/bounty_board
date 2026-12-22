@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.742350
-+ Revised: 	2026/12/21 20:48:06.189216
++ Revised: 	2026/12/22 11:08:51.435911
 */
 
 //! `desktop_real`: what only the real mouse and keyboard show. Windows moves a window dragged by its title, not the
@@ -18,9 +18,15 @@
 mod sign_in;
 mod toast;
 
-use super::{app, saved, shell::place, tray::keep_in_tray};
+use super::{
+    app, saved,
+    shell::place,
+    tray::{assert_quit_cleanly, keep_in_tray},
+};
 use bounty_board::demo::TWISTS_ENV;
-use bounty_board_ui_shared::harness::{App, CONTROL, JAPANESE_IME, Key, Launch, Seen, State};
+use bounty_board_ui_shared::harness::{
+    App, CONTROL, JAPANESE_IME, Key, Launch, Seen, State, TrayEntry,
+};
 
 /// The window shown, as these need: a cloaked one takes no real input.
 const SHOW: (&str, &str) = ("BOUNTY_BOARD_SHOW_TEST_WINDOW", "1");
@@ -47,7 +53,7 @@ fn on(tab: &str, app: &App) {
 #[test]
 #[ignore = "desktop_real: takes over the mouse; run alone, with nobody at the computer"]
 fn test_clicking_the_tray_icon_shows_the_window_again() {
-    let app = shown(app().environment(TWISTS_ENV, "tray"));
+    let mut app = shown(app().environment(TWISTS_ENV, "tray"));
     keep_in_tray(&app);
     app.click("hide-to-tray");
     app.wait_until(Seen::Hidden);
@@ -55,7 +61,10 @@ fn test_clicking_the_tray_icon_shows_the_window_again() {
     let icon = icon.expect("the icon's place: pin it to the taskbar, out of the overflow area");
     app.real_input().click_on_screen(icon);
     app.wait_until(Seen::Shown);
-    app.close();
+    app.state(); // it answers again
+    // Kept in the tray, the window's cross would only hide it again: the tray's Quit ends the app.
+    app.tray().choose(TrayEntry::Quit);
+    assert_quit_cleanly(&mut app);
 }
 
 #[test]
@@ -121,21 +130,65 @@ fn test_the_wheel_scrolls_settings_to_its_last_section() {
 #[test]
 #[ignore = "desktop_real: takes over the mouse; run alone, with nobody at the computer"]
 fn test_the_window_comes_back_where_it_was_dragged() {
+    let shown_again = || super::app().environment(SHOW.0, SHOW.1);
     let app = shown(app());
+    let first = drag(&app);
+    let home = app.close_and_keep();
+    let kept = saved_place(home.path());
+    let app = App::start_in(home, shown_again());
+    app.wait_for("the window", |state| state.frame() > 0);
+    assert_eq!(place(app.window())[..2], first, "where it was dragged");
+    // gpui saves the place of the window's inside, not of its frame: a second drag moves the saved place as much.
+    app.real_input().to_front();
+    let second = drag(&app);
+    let home = app.close_and_keep();
+    assert_eq!(
+        saved_place(home.path()),
+        [kept[0] + MOVED_BY.0, kept[1] + MOVED_BY.1]
+    );
+    let app = App::start_in(home, shown_again());
+    app.wait_for("the window", |state| state.frame() > 0);
+    assert_eq!(
+        place(app.window())[..2],
+        second,
+        "where it was dragged again"
+    );
+    app.close();
+}
+
+/// Drag the window by its title by [`MOVED_BY`] and wait until it is there: where its frame went.
+fn drag(app: &App) -> [i32; 2] {
     let before = place(app.window());
     app.real_input().drag_by_the_title_bar(MOVED_BY);
     let moved_to = [before[0] + MOVED_BY.0, before[1] + MOVED_BY.1];
     app.wait_for("the window to follow the drag", |_| {
         place(app.window())[..2] == moved_to
     });
-    let home = app.close_and_keep();
-    let kept = &saved(home.path())["view"]["window"];
-    let kept = [&kept["left"], &kept["top"]].map(|at| at.as_f64().map(|at| at as i32));
-    assert_eq!(kept, moved_to.map(Some));
-    let app = App::start_in(home, super::app().environment(SHOW.0, SHOW.1));
-    app.wait_for("the window", |state| state.frame() > 0);
-    assert_eq!(place(app.window())[..2], moved_to);
-    app.close();
+    moved_to
+}
+
+/// Where the saved place of the window says its inside is, in pixels.
+fn saved_place(home: &std::path::Path) -> [i32; 2] {
+    let kept = &saved(home)["view"]["window"];
+    [&kept["left"], &kept["top"]].map(|at| {
+        let at = at
+            .as_f64()
+            .unwrap_or_else(|| panic!("no saved place: {kept}"));
+        at as i32
+    })
+}
+
+/// The first player's country list opened by a real click, `jap` typed in its search and Japan listed.
+fn countries_searched_for_jap(app: &App) {
+    on("players", app);
+    app.real_input().click("player-1-country");
+    app.wait_for("the list", |state| {
+        state.visible("player-1-country-list").is_some()
+    });
+    app.type_text("jap");
+    app.wait_for("Japan", |state| {
+        state.visible("player-1-country-JP").is_some()
+    });
 }
 
 /// With a Japanese input method, the Enter that ends a composition in the country list's search went to the list too:
@@ -148,16 +201,8 @@ fn test_the_window_comes_back_where_it_was_dragged() {
 fn regression_the_enter_that_ends_a_composition_picks_no_country() {
     const SEARCH: &str = "player-1-country-search";
     let app = shown(app());
-    on("players", &app);
     let hand = app.real_input();
-    hand.click("player-1-country");
-    app.wait_for("the list", |state| {
-        state.visible("player-1-country-list").is_some()
-    });
-    app.type_text("jap");
-    app.wait_for("Japan", |state| {
-        state.visible("player-1-country-JP").is_some()
-    });
+    countries_searched_for_jap(&app);
     let japanese = app.input_language(&JAPANESE_IME);
     let ime = app.input_method_on();
     hand.to_front();
@@ -182,7 +227,11 @@ fn regression_the_enter_that_ends_a_composition_picks_no_country() {
             && state.visible("player-1-country-JP").is_some()
     });
     app.press(Key::Escape);
+    app.wait_for("the list closed by Escape", |state| {
+        state.visible("player-1-country-list").is_none()
+    });
     drop(ime);
     japanese.restore();
+    app.state(); // it answers with its own input language back
     app.close();
 }
