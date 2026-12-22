@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.229394
-+ Revised: 	2026/12/22 14:28:51.454092
++ Revised: 	2026/12/22 17:37:47.543739
 */
 
 //! Input posted to the window: the messages Windows sends for a mouse or keyboard, without touching either.
@@ -155,9 +155,12 @@ impl App {
         }
     }
 
-    /// Let the left button go.
+    /// Let the left button go, and wait until the window has handled the whole drag. The tests' commands are
+    /// gpui tasks, and gpui runs every task waiting whenever it runs one: a command sent next (a Ctrl+C) can run
+    /// before the drag's posted messages, and copy before anything was selected.
     pub fn release(&self, at: (f64, f64)) {
         self.mouse(WM_LBUTTONUP, 0, at);
+        self.handled();
     }
 
     /// Type into the focused field. The field takes characters once a frame was drawn with it focused: wait for
