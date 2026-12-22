@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/11/30 12:36:03.488688
++ Revised: 	2026/12/22 16:12:30.921946
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Fixed
+
+- The README's version badge says 0.19.0 again; it was left at 0.18.0 by the bump, which turned CI red on main (2026-12-22)
 
 ## [0.19.0] - 2026-11-30
 
