@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.474208
-+ Revised: 	2026/12/21 14:48:05.837700
++ Revised: 	2026/12/22 02:54:17.095937
 */
 
 //! The app's AppUserModelID (`com.breren.BountyBoard`), which its toasts are sent as. Windows drops, without a word,
@@ -10,7 +10,6 @@
 //! aren't packaged. The portable program has no Start menu shortcut to carry it, so each start of the app writes it.
 //! The key is made when it is missing, which the registry port (`Registry`: values of keys that exist) doesn't do.
 
-use bounty_board_core::APP_USER_MODEL_ID;
 use std::io;
 
 /// Where Windows looks the ids of the user's apps up, under `HKEY_CURRENT_USER`.
@@ -18,22 +17,22 @@ pub const APP_ID_KEY: &str = r"Software\Classes\AppUserModelId";
 /// The name the toasts are shown under.
 pub const DISPLAY_NAME: &str = "Bounty Board";
 
-/// Name this process [`APP_USER_MODEL_ID`] and register it under the user's key `under` ([`APP_ID_KEY`], but in
+/// Name this process `id` and register it under the user's key `under` ([`APP_ID_KEY`], or a scratch PC's in
 /// tests); `Err` says what was refused.
-pub fn register_app_id(under: &str) -> io::Result<()> {
-    name_this_process()?;
-    write_display_name(&format!(r"{under}\{APP_USER_MODEL_ID}"))
+pub fn register_app_id(id: &str, under: &str) -> io::Result<()> {
+    name_this_process(id)?;
+    write_display_name(&format!(r"{under}\{id}"))
 }
 
 #[cfg(windows)]
-fn name_this_process() -> io::Result<()> {
+fn name_this_process(id: &str) -> io::Result<()> {
     use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
-    let id = wide(APP_USER_MODEL_ID);
+    let wide_id = wide(id);
     // SAFETY: a NUL-terminated UTF-16 string that outlives the call.
-    let answer = unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
+    let answer = unsafe { SetCurrentProcessExplicitAppUserModelID(wide_id.as_ptr()) };
     if answer < 0 {
         return Err(io::Error::other(format!(
-            "Windows refused the id {APP_USER_MODEL_ID} (HRESULT {answer:#010x})"
+            "Windows refused the id {id} (HRESULT {answer:#010x})"
         )));
     }
     Ok(())
@@ -89,7 +88,7 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 #[cfg(not(windows))]
-fn name_this_process() -> io::Result<()> {
+fn name_this_process(id: &str) -> io::Result<()> {
     Ok(())
 }
 

@@ -1,10 +1,10 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/21 18:28:47.626717
++ Revised: 	2026/12/22 00:08:19.221469
 -->
 
-# Rust port map (phases 2 and 3)
+# Rust port map (phases 2 to 4)
 
 Where every piece of the Python app's model, adapters and window goes in the Rust rewrite, and in which build batch
 ([`rust-rewrite.md`](rust-rewrite.md), "Port order"). The tables below are the one source of
@@ -65,7 +65,7 @@ The batches are the ones planned, with three changes the Python imports force (e
 | 9 | U5, U6, U7 | Stores; Map; Tournaments and Alerts | U1, U2 |
 | 10 | U8 | the whole window: the tabs in the shell, tray, updates, restarts | U0–U7 |
 | 11 | P4 | phase 4, built as three batches side by side: P4A the real composition (`composition/real*`), P4B a person's start on this PC (`start/`), P4C packaging and the release (`tools/release`'s `package`, the installer, the bridge helper); the remaining entry point tests | U8 |
-| 12 | H | phase 4's last round: the data hand-over end to end (a database and settings the Python app wrote, opened by a person's run and compared row by row) and the bridge from a real 0.19 copy through a local feed; no Python test is left to it | P4 |
+| 12 | H | phase 4's last round: the data hand-over end to end (a database and settings the Python app wrote, opened by a person's run and compared row by row) and the bridge from a real 0.19 copy through a local feed; no Python test is left to it. Beside it, two batches that home no Python file and so are not in this map's tables: R, the `desktop_real` group's last tests (the TCG+ window and a real toast) and the workflow that runs the group on a GitHub runner, and the parity sign-off (named S in its own notes, not wave 1's S), `docs/parity.md` and `tests/parity.rs` | P4 |
 
 ### What each batch builds
 

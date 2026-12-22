@@ -903,6 +903,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+ "windows 0.62.2",
  "windows-sys 0.61.2",
  "winresource",
 ]
@@ -1217,6 +1218,8 @@ dependencies = [
  "ed25519-dalek",
  "minisign-verify",
  "rpassword",
+ "rusqlite",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
@@ -1577,6 +1580,7 @@ version = "1.0.0-dev.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-settings",
+ "bounty-board-windows",
  "tracing",
  "windows-sys 0.61.2",
 ]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:41:58.953091
-+ Revised: 	2026/12/21 18:28:47.560236
++ Revised: 	2026/12/22 03:11:15.532774
 */
 
 //! The release build itself, installed under the test-only names: over a 0.19 install, started from its install
@@ -15,7 +15,9 @@ use super::{
     person::runs_and_quits_cleanly,
     support::{fresh, install, start_menu_entry, uninstall, uninstall_values},
 };
+use bounty_board_core::SCRATCH_PC_ENV;
 use bounty_board_update::names::current_version;
+use bounty_board_windows::ScratchPc;
 use bounty_board_windows::packaged::EXECUTABLE;
 use std::{
     path::{Path, PathBuf},
@@ -24,7 +26,9 @@ use std::{
 
 /// The installed program in `app` answers the version its uninstall entry shows, which is this build's.
 fn answers_its_version(app: &Path) {
+    let pc = ScratchPc::new();
     let answer = Command::new(app.join(EXECUTABLE))
+        .env(SCRATCH_PC_ENV, pc.run())
         .arg("--version")
         .output()
         .expect("it runs");

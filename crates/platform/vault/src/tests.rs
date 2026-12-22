@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:44.027144
-+ Revised: 	2026/12/15 15:10:44.027144
++ Revised: 	2026/12/22 02:55:49.140233
 */
 
 //! The ported Python tests of the vault (`tests/adapters/test_keyring_vault.py`,
@@ -13,6 +13,8 @@ mod layout;
 #[cfg(windows)]
 mod manager;
 mod memory;
+#[cfg(windows)]
+mod scratch_pc;
 mod vault;
 
 use std::sync::atomic::{AtomicU32, Ordering};

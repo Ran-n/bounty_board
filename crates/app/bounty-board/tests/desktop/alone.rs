@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:49.771965
-+ Revised: 	2026/12/21 14:48:10.043680
++ Revised: 	2026/12/22 02:54:16.668830
 */
 
 //! A driven run keeps to its scratch folder: it never writes to the user's data, never reaches the network, never
@@ -9,7 +9,9 @@
 
 use super::app;
 use bounty_board::demo::outside;
+use bounty_board_core::SCRATCH_PC_ENV;
 use bounty_board_ui_shared::harness::{App, Launch, Show, scratch};
+use bounty_board_windows::ScratchPc;
 use std::{
     collections::BTreeSet,
     ffi::OsStr,
@@ -200,11 +202,13 @@ fn regression_a_run_that_could_touch_the_users_data_is_refused_before_it_does() 
     let local = user.path();
     let users = local.join("bounty_board");
     let person = || {
+        let pc = ScratchPc::new();
         let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_bounty-board"));
         command
             .arg("--nonsense")
             .env("LOCALAPPDATA", local)
             .env_remove("BOUNTY_BOARD_HOME")
+            .env(SCRATCH_PC_ENV, pc.run())
             .stderr(std::process::Stdio::piped());
         // Were it to start after all, it would find no network.
         for proxy in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {

@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.012059
-+ Revised: 	2026/12/21 16:35:24.918338
++ Revised: 	2026/12/22 02:54:17.425316
 */
 
 //! Installing, refusing to while the app runs, installing again and uninstalling.
 
-use super::app_id::{TestAppIdKey, app_id_key, app_id_key_exists, app_id_key_listing};
+use super::app_id::{
+    TestAppIdKey, app_id_key, app_id_key_listing, scratch_app_id_key, scratch_app_id_key_exists,
+};
 use super::support::{
     TEST_APP_USER_MODEL_ID, TEST_MUTEX, TEST_NAME, VERSION, desktop_entry, files, fresh,
     fresh_install, install, shortcut, start_menu_entry, tree, uninstall, uninstall_values,
@@ -66,8 +68,8 @@ fn unit_a_test_install_has_an_app_user_model_id_of_its_own() {
 #[test]
 fn unit_the_app_user_model_id_keys_are_where_windows_reads_them() {
     assert_eq!(
-        app_id_key(TEST_APP_USER_MODEL_ID),
-        r"Software\Classes\AppUserModelId\com.breren.BountyBoard.test"
+        scratch_app_id_key(TEST_APP_USER_MODEL_ID),
+        r"Software\BountyBoardTests\Installer\HKCU\Software\Classes\AppUserModelId\com.breren.BountyBoard.test"
     );
     assert_eq!(
         app_id_key(APP_USER_MODEL_ID),
@@ -81,12 +83,12 @@ fn test_uninstalling_deletes_its_app_user_model_id_key_and_never_the_real_apps()
     // Only read: whatever the real app registered must be there, unchanged, afterwards.
     let real = app_id_key_listing(APP_USER_MODEL_ID);
     let _key = TestAppIdKey::make();
-    assert!(app_id_key_exists(TEST_APP_USER_MODEL_ID));
+    assert!(scratch_app_id_key_exists(TEST_APP_USER_MODEL_ID));
     uninstall(&fresh.installed.folder);
     assert!(
-        !app_id_key_exists(TEST_APP_USER_MODEL_ID),
+        !scratch_app_id_key_exists(TEST_APP_USER_MODEL_ID),
         "the uninstaller left {}",
-        app_id_key(TEST_APP_USER_MODEL_ID)
+        scratch_app_id_key(TEST_APP_USER_MODEL_ID)
     );
     assert_eq!(
         app_id_key_listing(APP_USER_MODEL_ID),

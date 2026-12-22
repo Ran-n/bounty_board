@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.742350
-+ Revised: 	2026/12/21 12:37:02.345165
++ Revised: 	2026/12/21 20:48:06.189216
 */
 
 //! `desktop_real`: what only the real mouse and keyboard show. Windows moves a window dragged by its title, not the
@@ -10,6 +10,13 @@
 //! keyboard, and show the window, so they are ignored unless asked for, and run alone, with nobody at the computer:
 //!
 //! `cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 real::`
+//!
+//! Two more need a window in sight rather than real input: the TCG+ window of `bounty-board.exe sign-in` on the local
+//! fake site ([`sign_in`]) and a toast under the app's own id ([`toast`]). Nobody at the PC: the `desktop-real` workflow
+//! (`.github/workflows/desktop-real.yml`) runs the whole group on a GitHub-hosted runner.
+
+mod sign_in;
+mod toast;
 
 use super::{app, saved, shell::place, tray::keep_in_tray};
 use bounty_board::demo::TWISTS_ENV;

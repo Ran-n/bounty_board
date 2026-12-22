@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:19.431217
-+ Revised: 	2026/12/20 15:58:19.431217
++ Revised: 	2026/12/21 21:08:27.318736
 */
 
 //! What alerts: the tournament and store event types, a switch for each kind of news, and the timings.
@@ -88,6 +88,12 @@ impl Alerts {
             unit,
         });
         Self { services, timings }
+    }
+
+    /// The fields of the reminders, the registration lead and the check interval, in the order they are drawn.
+    #[cfg(test)]
+    pub fn timing_fields(&self) -> [&Kept; 4] {
+        self.timings.each_ref().map(|timing| &timing.field)
     }
 
     pub fn show_saved(&mut self, cx: &mut Context<Self>) {

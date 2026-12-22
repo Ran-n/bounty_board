@@ -1,31 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:41:58.921129
-+ Revised: 	2026/12/21 18:28:47.533316
++ Revised: 	2026/12/22 03:11:15.385253
 */
 
 //! A person's run of an installed program on folders of its own: a scratch data folder and profile, every proxy
 //! variable pointing at 127.0.0.1:9 where nothing listens, so no request leaves this PC. Its window is found by the
-//! process's id and closed with a posted message; the AppUserModelID's key a person's start writes is deleted
-//! afterwards when it wasn't there before.
+//! process's id and closed with a posted message. The run is on a scratch PC ([`ScratchPc`]): the AppUserModelID and
+//! the registry its start writes are the scratch PC's, deleted afterwards, never the user's.
 
+use bounty_board_core::{SCRATCH_PC_ENV, SCRATCH_SERVICE_PREFIX};
+use bounty_board_windows::ScratchPc;
 use std::{
     path::Path,
     process::{Child, Command, ExitStatus},
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
-    Foundation::{ERROR_SUCCESS, HWND, LPARAM},
-    System::Registry::{
-        HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegDeleteTreeW, RegOpenKeyExW,
-    },
+    Foundation::{HWND, LPARAM},
     UI::WindowsAndMessaging::{
         EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
     },
 };
 
-/// The key a person's start writes (`start/app_id.rs`), under `HKEY_CURRENT_USER`.
-const APP_ID_KEY: &str = r"Software\Classes\AppUserModelId\com.breren.BountyBoard";
 /// The line the window writes once it is open, unlicensed and in sight.
 const LICENCE_SCREEN: &str = "window ready hidden=false licensed=false";
 const WAIT: Duration = Duration::from_secs(120);
@@ -38,7 +35,7 @@ struct Person {
 }
 
 impl Person {
-    fn start(program: &Path) -> Self {
+    fn start(program: &Path, pc: &ScratchPc) -> Self {
         let home = tempfile::tempdir().expect("a scratch home");
         let profile = home.path().join("profile");
         std::fs::create_dir_all(&profile).expect("a profile");
@@ -48,7 +45,8 @@ impl Person {
             .env("LOCALAPPDATA", &profile)
             .env("APPDATA", &profile)
             .env_remove("NO_PROXY")
-            .env_remove("LOG_LEVEL");
+            .env_remove("LOG_LEVEL")
+            .env(SCRATCH_PC_ENV, pc.run());
         for proxy in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
             command.env(proxy, "http://127.0.0.1:9");
         }
@@ -108,7 +106,7 @@ struct Search {
 }
 
 /// A top-level window of `process` in sight.
-fn shown_window_of(process: u32) -> Option<HWND> {
+pub fn shown_window_of(process: u32) -> Option<HWND> {
     let mut search = Search {
         process,
         found: None,
@@ -132,61 +130,20 @@ unsafe extern "system" fn visit(window: HWND, lparam: LPARAM) -> i32 {
     1
 }
 
-/// The AppUserModelID's key as it was before the test: deleted when the test ends if it wasn't there.
-struct AppIdKey {
-    was_there: bool,
-}
-
-impl AppIdKey {
-    fn now() -> Self {
-        Self {
-            was_there: key_exists(APP_ID_KEY),
-        }
-    }
-}
-
-impl Drop for AppIdKey {
-    fn drop(&mut self) {
-        if !self.was_there && key_exists(APP_ID_KEY) {
-            let path = wide(APP_ID_KEY);
-            // SAFETY: a NUL-ended path under the user's own hive.
-            let deleted = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, path.as_ptr()) };
-            assert_eq!(
-                deleted, ERROR_SUCCESS,
-                "the AppUserModelID's key could not be deleted"
-            );
-        }
-    }
-}
-
-fn key_exists(path: &str) -> bool {
-    let path = wide(path);
-    let mut key: HKEY = std::ptr::null_mut();
-    // SAFETY: a NUL-ended path; `key` is a valid place for the handle, closed below.
-    let opened =
-        unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &raw mut key) };
-    if opened != ERROR_SUCCESS {
-        return false;
-    }
-    // SAFETY: the handle opened above, closed once.
-    unsafe { RegCloseKey(key) };
-    true
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(Some(0)).collect()
-}
-
-/// A person's run of `program`: the licence screen in sight, then its cross, and a clean end.
 pub fn runs_and_quits_cleanly(program: &Path) {
-    let _key = AppIdKey::now();
-    let mut person = Person::start(program);
+    let pc = ScratchPc::new();
+    let mut person = Person::start(program, &pc);
     person.wait_for_log(LICENCE_SCREEN);
     // SAFETY: a window of the process this test started.
     let posted = unsafe { PostMessageW(person.window(), WM_CLOSE, 0, 0) };
     assert_ne!(posted, 0, "the close was posted");
     let status = person.exit();
     let log = person.file("bounty_board.log");
+    assert!(
+        log.contains(&format!("credential service {SCRATCH_SERVICE_PREFIX}"))
+            && !log.contains("credential service bounty_board,"),
+        "the run named places other than its scratch PC's: {log}"
+    );
     assert!(status.success(), "{status}; {log}");
     assert!(
         log.contains("resources released") && log.contains("Bounty Board stopped after "),

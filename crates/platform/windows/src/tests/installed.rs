@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/16 00:37:09.579991
++ Revised: 	2026/12/22 02:54:17.304031
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -167,10 +167,11 @@ fn unit_an_entry_that_cant_be_read_is_logged_not_raised() {
 }
 
 #[test]
-fn test_the_real_registry_is_used_when_none_is_given() {
-    // Under a key no installer writes: the real registry answers that nothing is installed.
+fn test_nothing_is_recorded_for_a_key_no_installer_wrote() {
+    // Under a key no installer writes, on a scratch registry: the user's own registry is never read by a test.
     let key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{00000000-0000-0000-0000-0B0A7DB0A7D0}_is1";
-    let registry = crate::registry::WinRegistry::new();
+    let scratch = crate::registry::ScratchKey::new("installed");
+    let registry = scratch.registry();
     assert!(!record_version(
         &registry,
         key,

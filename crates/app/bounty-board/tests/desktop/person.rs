@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.765982
-+ Revised: 	2026/12/21 14:48:09.965892
++ Revised: 	2026/12/22 03:11:15.474801
 */
 
 //! A person's run (no `--test-driver`), only as far as it ends before a window or the use cases: handing over to the
@@ -10,7 +10,12 @@
 //! even if it went further; another copy is played by the test itself, with the 0.x protocol (`instance.lock` held,
 //! `instance.port` naming where it listens).
 
+#[path = "person/regression.rs"]
+mod regression;
+
+use bounty_board_core::SCRATCH_PC_ENV;
 use bounty_board_ui_shared::harness::scratch;
+use bounty_board_windows::ScratchPc;
 use std::{
     fs::File,
     io::Read,
@@ -26,7 +31,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const WAIT: Duration = Duration::from_secs(30);
 
 /// The app as a person starts it, with `home` for its data folder and a profile of its own under it.
-fn person(home: &Path) -> Command {
+fn person(home: &Path, pc: &ScratchPc) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounty-board"));
     let profile = home.join("profile");
     std::fs::create_dir_all(&profile).expect("a profile");
@@ -35,6 +40,7 @@ fn person(home: &Path) -> Command {
         .env("LOCALAPPDATA", &profile)
         .env("APPDATA", &profile)
         .env_remove("BOUNTY_BOARD_TEST_WORLD")
+        .env(SCRATCH_PC_ENV, pc.run())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -91,8 +97,9 @@ fn ended(child: Child) -> Output {
 #[test]
 fn entry_point_a_second_person_run_hands_over_to_the_copy_that_runs() {
     let home = scratch();
+    let pc = ScratchPc::new();
     let running = Running::in_folder(&home.path().join("data"));
-    let output = ended(person(home.path()).spawn().expect("it starts"));
+    let output = ended(person(home.path(), &pc).spawn().expect("it starts"));
     assert!(output.status.success(), "{output:?}");
     let shown = running
         .heard
@@ -143,9 +150,10 @@ fn wait_for_log(home: &Path, text: &str) {
 #[test]
 fn entry_point_after_an_update_the_new_version_waits_for_the_old_one_before_the_lock() {
     let home = scratch();
+    let pc = ScratchPc::new();
     let running = Running::in_folder(&home.path().join("data"));
     let mut old = old_copy_started();
-    let mut new = person(home.path());
+    let mut new = person(home.path(), &pc);
     new.env("BOUNTY_BOARD_WAIT_PID", old.id().to_string())
         .env("BOUNTY_BOARD_UPDATED_FROM", "0.19.0");
     let new = new.spawn().expect("the new version starts");
@@ -178,9 +186,10 @@ fn entry_point_after_an_update_the_new_version_waits_for_the_old_one_before_the_
 #[test]
 fn entry_point_a_person_run_on_a_folder_it_cannot_use_says_so_and_nothing_starts() {
     let home = scratch();
+    let pc = ScratchPc::new();
     std::fs::write(home.path().join("data"), "a file where the folder would go")
         .expect("in the way");
-    let output = ended(person(home.path()).spawn().expect("it starts"));
+    let output = ended(person(home.path(), &pc).spawn().expect("it starts"));
     assert_eq!(output.status.code(), Some(1));
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -209,7 +218,13 @@ fn entry_point_a_person_run_on_a_folder_it_cannot_use_says_so_and_nothing_starts
 fn entry_point_the_sign_in_argument_runs_only_the_web_windows_process() {
     for mode in ["sign-in", "read-page"] {
         let home = scratch();
-        let output = ended(person(home.path()).arg(mode).spawn().expect("it starts"));
+        let pc = ScratchPc::new();
+        let output = ended(
+            person(home.path(), &pc)
+                .arg(mode)
+                .spawn()
+                .expect("it starts"),
+        );
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         let said = String::from_utf8_lossy(&output.stderr);
         assert!(

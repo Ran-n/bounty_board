@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.958933
-+ Revised: 	2026/12/21 19:29:07.591221
++ Revised: 	2026/12/22 02:54:12.450936
 */
 
 //! The bridge zip's `pythonw.exe` as a 0.x copy starts it: a real process, on a scratch data folder, whose update
@@ -12,6 +12,8 @@
 
 #![cfg(windows)]
 
+use bounty_board_core::SCRATCH_PC_ENV;
+use bounty_board_windows::ScratchPc;
 use std::{fs, path::Path, process::Command};
 
 const HELPER: &str = env!("CARGO_BIN_EXE_pythonw");
@@ -27,11 +29,12 @@ fn ended_pid() -> u32 {
     pid
 }
 
-fn helper(home: &Path) -> Command {
+fn helper(home: &Path, pc: &ScratchPc) -> Command {
     let mut command = Command::new(HELPER);
     command
         .env("BOUNTY_BOARD_HOME", home)
-        .env_remove("LOG_LEVEL");
+        .env_remove("LOG_LEVEL")
+        .env(SCRATCH_PC_ENV, pc.run());
     command
 }
 
@@ -48,7 +51,8 @@ fn entry_point_an_update_that_cant_be_finished_puts_the_old_version_back_and_say
     fs::write(target.join("bounty-board.exe"), "old").unwrap();
     let source = home.join("updates").join("9.9.0").join("app");
     let pid = ended_pid().to_string();
-    let done = helper(&home)
+    let pc = ScratchPc::new();
+    let done = helper(&home, &pc)
         .args(["-m", "bounty_board", "--finish-update", "--source"])
         .arg(&source)
         .arg("--target")
@@ -81,15 +85,16 @@ fn entry_point_an_update_that_cant_be_finished_puts_the_old_version_back_and_say
 fn entry_point_asked_for_nothing_it_does_nothing_and_says_so() {
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let home = scratch.path().join("data");
-    let done = helper(&home).output().expect("the helper starts");
+    let pc = ScratchPc::new();
+    let done = helper(&home, &pc).output().expect("the helper starts");
     assert_eq!(done.status.code(), Some(2));
     assert!(log(&home).contains("only finishes an update from a 0.x copy"));
 }
 
 /// The helper asked to finish an update into `target` from a version unpacked under `home`, by an app that has quit.
-fn finishing(home: &Path, target: &Path) -> Command {
+fn finishing(home: &Path, target: &Path, pc: &ScratchPc) -> Command {
     let pid = ended_pid().to_string();
-    let mut command = helper(home);
+    let mut command = helper(home, pc);
     command
         .args(["-m", "bounty_board", "--finish-update", "--source"])
         .arg(home.join("updates").join("9.9.0").join("app"))
@@ -107,7 +112,8 @@ fn regression_entry_point_a_data_folder_it_cant_use_is_said_and_the_app_is_left_
     fs::create_dir_all(&target).unwrap();
     fs::write(target.join("bounty-board.exe"), "old").unwrap();
     // Its error output is read here, so no box waits for a click; a 0.x copy gives it none, and the box says it.
-    let done = finishing(&home, &target)
+    let pc = ScratchPc::new();
+    let done = finishing(&home, &target, &pc)
         .output()
         .expect("the helper starts");
     assert_eq!(done.status.code(), Some(1), "{done:?}");
@@ -132,7 +138,8 @@ fn regression_entry_point_a_log_it_cant_open_is_said_and_the_work_still_runs() {
     fs::write(home.join("logs"), "not a folder").unwrap();
     fs::create_dir_all(&target).unwrap();
     fs::write(target.join("bounty-board.exe"), "old").unwrap();
-    let done = finishing(&home, &target)
+    let pc = ScratchPc::new();
+    let done = finishing(&home, &target, &pc)
         .output()
         .expect("the helper starts");
     assert_eq!(done.status.code(), Some(1), "{done:?}");

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:53:20.099986
-+ Revised: 	2026/12/21 17:39:08.645577
++ Revised: 	2026/12/21 22:02:18.043074
 */
 
 //! Desktop tests: the real executable on the demo world (`src/demo.rs`) in a scratch data folder, driven through
@@ -22,14 +22,27 @@ use std::path::Path;
 mod alone;
 #[path = "desktop/data.rs"]
 mod data;
+#[path = "desktop/handover.rs"]
+mod handover;
 #[path = "desktop/lifecycle.rs"]
 mod lifecycle;
 #[path = "desktop/person.rs"]
 mod person;
 #[path = "desktop/release.rs"]
 mod release;
+#[path = "desktop/screenshots.rs"]
+mod screenshots;
 #[path = "desktop/shell.rs"]
 mod shell;
+#[path = "desktop/shutdown_steps.rs"]
+mod shutdown_steps;
+
+/// The data folder the last 0.x left, and what a run of this app must make of it (shared with `tests/handover.rs`
+/// and `tools/release`'s 0.19 tests).
+#[path = "handover/check.rs"]
+mod check;
+#[path = "handover/logged.rs"]
+mod logged;
 
 #[path = "desktop/alerts/mod.rs"]
 mod alerts;

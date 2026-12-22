@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.821259
-#+ Revised: 	2026/12/21 15:42:51.674798
+#+ Revised: 	2026/12/21 20:48:06.851087
 # ------------------------------------------------------------------------------
 
 [package]
@@ -110,12 +110,16 @@ test-driver = [
 bounty-board = { workspace = true, features = ["test-driver"] }
 bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
 bounty-board-http = { workspace = true, features = ["test-support"] }
+# The local fake TCG+ site the desktop_real run of `bounty-board.exe sign-in` signs in on.
+bounty-board-sign-in = { workspace = true, features = ["test-support"] }
 rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { workspace = true, features = ["Win32_NetworkManagement_IpHelper"] }
+# The notification history the desktop_real toast is looked for in.
+windows = { workspace = true, features = ["Foundation_Collections"] }
 
 [lints]
 workspace = true

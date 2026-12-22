@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:27:22.336446
-+ Revised: 	2026/12/21 10:44:38.049408
++ Revised: 	2026/12/22 02:00:43.718477
 */
 
 //! The made-up world: everything outside the folder is answered by a stand-in that writes down what it was asked,
@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     composition::{Adapters, Services},
+    one_language::Scratch,
     paths::DataFolder,
 };
 use bounty_board_alerts::Message;
@@ -31,17 +32,17 @@ use std::{
     },
     time::Duration,
 };
-use tempfile::TempDir;
 
 mod twists;
 
-fn folder() -> (TempDir, DataFolder) {
-    let scratch = tempfile::tempdir().expect("a scratch folder");
+/// A scratch folder for the demo, the language held while it lasts: the demo follows its settings' language.
+fn folder() -> (Scratch, DataFolder) {
+    let scratch = Scratch::make();
     let folder = DataFolder::at(scratch.path().join("home")).expect("created");
     (scratch, folder)
 }
 
-fn opened(twists: &[Twist]) -> (TempDir, DataFolder, Services) {
+fn opened(twists: &[Twist]) -> (Scratch, DataFolder, Services) {
     let (scratch, folder) = folder();
     let services = open(&folder, twists).expect("the demo opens");
     (scratch, folder, services)

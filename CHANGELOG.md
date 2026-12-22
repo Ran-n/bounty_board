@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/21 17:37:50.496130
++ Revised: 	2026/12/22 01:24:13.890633
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+
+- Added a GitHub workflow (`desktop-real`, started by hand) that runs the tests needing the real mouse, keyboard, tray, a TCG+ window in sight and a real notification on a runner nobody uses, so they no longer wait for the maintainer to leave the PC
 
 ### Changed
 
@@ -30,6 +34,7 @@ All notable changes to this project are documented here.
 - Fixed the README's version badge, which still showed 0.18.0 after 0.19.0 shipped
 - Fixed a start on a data folder that can't be used (or whose log can't be opened) ending without a word when started from a shortcut: a box now says so, in your system's language, with the reason
 - Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
+- Fixed the log's first lines (and `about.txt` in Save diagnostics…) not naming the Windows version the app runs on, as 0.x did
 
 ## [0.19.0] - 2026-11-30
 

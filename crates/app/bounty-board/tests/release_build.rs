@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.865634
-+ Revised: 	2026/12/21 14:32:24.865634
++ Revised: 	2026/12/22 02:54:16.859595
 */
 
 //! The programs a release ships, as Windows sees them: each carries the app's icon (resource 1, which gpui's window
@@ -10,6 +10,8 @@
 
 #![cfg(windows)]
 
+use bounty_board_core::SCRATCH_PC_ENV;
+use bounty_board_windows::ScratchPc;
 use bounty_board_windows::packaged::file_version;
 use std::{path::Path, process::Command};
 use windows_sys::Win32::{
@@ -86,7 +88,9 @@ fn entry_point_the_program_runs_alone_from_an_empty_folder() {
     let folder = tempfile::tempdir().expect("a scratch folder");
     let portable = folder.path().join("bounty-board-portable.exe");
     std::fs::copy(PROGRAMS[0], &portable).expect("the program is copied");
+    let pc = ScratchPc::new();
     let answer = Command::new(&portable)
+        .env(SCRATCH_PC_ENV, pc.run())
         .arg("--version")
         .current_dir(folder.path())
         .output()

@@ -1,21 +1,22 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 16:32:55.104510
-+ Revised: 	2026/12/21 18:28:47.477125
++ Revised: 	2026/12/22 02:00:43.593592
 */
 
 //! A person's start on the real adapters, which reach this computer only here ([`crate::composition::nowhere`]): the
 //! use cases are built, and a build or a data folder that fails is told the person in words they can read.
 
-use super::told::{LANGUAGE, spoken_after, telling_as, unopened};
+use super::told::{spoken_after, telling_as, unopened};
 use crate::{
     composition::{self, Reach, nowhere, scratch},
     failure::{Failure, tests::Recorded},
+    one_language::language_alone,
     paths::{DataFolder, Places},
     start::{Real, World, start_failed},
 };
 use bounty_board_ui_workspace::Runner;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 /// The language and the system's language before a test changes them, put back when it ends.
 struct Spoken {
@@ -58,7 +59,7 @@ fn not_the_systems() -> &'static str {
 #[test]
 fn entry_point_a_persons_run_builds_the_real_adapters() {
     // The start refused a person's run ("not built yet"): the app could only run behind --test-driver.
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let other = not_the_systems();
     let (_scratch, folder) = scratch();
@@ -83,7 +84,7 @@ fn entry_point_a_persons_run_builds_the_real_adapters() {
 
 #[test]
 fn regression_a_persons_database_from_a_newer_version_is_told_as_such() {
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let other = not_the_systems();
     let system = bounty_board_i18n::language();
@@ -114,7 +115,7 @@ fn regression_a_persons_database_from_a_newer_version_is_told_as_such() {
 
 #[test]
 fn test_a_persons_adapters_that_cannot_be_made_name_the_log() {
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let (_scratch, folder) = scratch();
     let reach = Reach {
@@ -138,7 +139,7 @@ fn test_a_persons_adapters_that_cannot_be_made_name_the_log() {
 /// language: the reason meant for the log was all the box had.
 #[test]
 fn regression_a_data_folder_that_cannot_be_used_is_told_in_the_systems_language() {
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let other = not_the_systems();
     let system = bounty_board_i18n::language();
@@ -209,7 +210,7 @@ fn places_naming(scratch: &tempfile::TempDir, named: &std::path::Path) -> Places
 #[test]
 fn regression_a_data_folder_the_start_cannot_make_is_told_in_the_systems_language() {
     // The start's own mapping: told nothing, the box showed the English reason meant for the log.
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let (scratch, _folder) = scratch();
     let taken = scratch.path().join("a file");
@@ -225,7 +226,7 @@ fn regression_a_data_folder_the_start_cannot_make_is_told_in_the_systems_languag
 
 #[test]
 fn regression_a_log_the_start_cannot_open_is_told_in_the_systems_language() {
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let _spoken = Spoken::now();
     let (scratch, folder) = scratch();
     std::fs::write(folder.logs(), "not a folder").expect("a file where the logs go");
@@ -235,4 +236,49 @@ fn regression_a_log_the_start_cannot_open_is_told_in_the_systems_language() {
         reason.starts_with("Bounty Board couldn't open its log: "),
         "{reason}"
     );
+}
+
+/// The database a 0.x copy left at an Alembic revision before its last one (here 0014): the start refuses it before
+/// anything changes, and the box asks the person, in the system's language, to update that 0.x copy and open it
+/// first (docs/rust-rewrite.md, "Data hand-over").
+#[test]
+fn regression_a_persons_0x_database_at_an_older_revision_is_told_to_update_0x_first() {
+    let _alone = language_alone();
+    let _spoken = Spoken::now();
+    let other = not_the_systems();
+    let system = bounty_board_i18n::language();
+    let (_scratch, folder) = scratch();
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../platform/database/fixtures/python_0015.db"
+    );
+    std::fs::copy(fixture, folder.database()).expect("the 0.x database");
+    rusqlite::Connection::open(folder.database())
+        .and_then(|raw| raw.execute_batch("UPDATE alembic_version SET version_num = '0014'"))
+        .expect("left by an older 0.x");
+    let left = std::fs::read(folder.database()).expect("the 0.x file");
+    let error_box = Arc::new(Recorded::default());
+    let mut real = persons(&folder, nowhere(), &error_box);
+    bounty_board_i18n::choose(other);
+    let failure = real.build().expect_err("refused");
+    assert_eq!(
+        bounty_board_i18n::language(),
+        system,
+        "the settings weren't read"
+    );
+    let told = bounty_board_i18n::t("startup.database_older");
+    assert_eq!(failure.told.as_deref(), Some(told.as_str()));
+    assert!(
+        failure.reason.contains("Alembic revision(s) 0014;"),
+        "{failure:?}"
+    );
+    real.tell(&failure);
+    assert_eq!(error_box.shown(), [told]);
+    assert_eq!(
+        std::fs::read(folder.database()).expect("still there"),
+        left,
+        "left as it was"
+    );
+    assert!(!folder.root().join("bounty_board.db.0x-backup").exists());
+    assert!(real.built().is_none());
 }

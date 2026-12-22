@@ -54,7 +54,10 @@
 #ifndef AppUserModelId
   #define AppUserModelId "com.breren.BountyBoard"
 #endif
-#define AppUserModelIdKey "Software\Classes\AppUserModelId\" + AppUserModelId
+#ifndef AppUserModelIdRoot
+  #define AppUserModelIdRoot "Software\Classes\AppUserModelId"
+#endif
+#define AppUserModelIdKey AppUserModelIdRoot + "\" + AppUserModelId
 #define AppUrl "https://github.com/Ran-n/bounty_board"
 #ifndef RunKey
   #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"

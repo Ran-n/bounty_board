@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.839076
-+ Revised: 	2026/12/20 13:05:18.038665
++ Revised: 	2026/12/22 02:54:17.334208
 */
 
 //! The shared base every model crate builds on: dates and periods, places and distances, the tournament types and
@@ -53,7 +53,10 @@ pub use events::{EventPage, FieldChange, Regional, TrackedFields};
 pub use failures::{Refusal, SecretVaultError, Source, SourceError, failure_text, os_failure_text};
 pub use fan_out::{Failure, Outcome, Plan, fan_out, fan_out_all};
 pub use geo::{Coordinates, Place, distance_km};
-pub use identity::APP_USER_MODEL_ID;
+pub use identity::{
+    APP_USER_MODEL_ID, SCRATCH_PC_ENV, SCRATCH_REGISTRY_ROOT, SCRATCH_SERVICE_PREFIX,
+    TEST_APP_USER_MODEL_ID,
+};
 pub use money::{Money, TicketPrice};
 pub use period::{Period, parse_period};
 pub use pictures::{

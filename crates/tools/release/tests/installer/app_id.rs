@@ -1,19 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 16:34:47.971210
-+ Revised: 	2026/12/21 16:34:47.971210
++ Revised: 	2026/12/22 02:54:17.394938
 */
 
-//! The AppUserModelID keys the uninstaller deletes: the test id's, made by the tests, and the real app's, only ever
+//! The AppUserModelID keys the uninstaller deletes: the test id's, made by the tests on the scratch PC (`SCRATCH`, where the
+//! test install's uninstaller is told to look), and the real app's, only ever
 //! read.
 
-use super::support::{TEST_APP_USER_MODEL_ID, TEST_NAME};
+use super::support::{SCRATCH, TEST_APP_USER_MODEL_ID, TEST_NAME};
 use bounty_board_windows::registry::{RegKey, Registry, WinRegistry, is_missing};
 use std::process::Command;
 
 /// Where Windows keeps each AppUserModelID's name for its toasts, one key per id (the app's `start/app_id.rs`).
 /// Written out here, never taken from the script, so a broken path there fails the tests.
-const APP_ID_KEYS: &str = r"Software\Classes\AppUserModelId";
+pub const APP_ID_KEYS: &str = r"Software\Classes\AppUserModelId";
 
 /// `id`'s key under [`APP_ID_KEYS`].
 pub fn app_id_key(id: &str) -> String {
@@ -26,6 +27,21 @@ pub fn app_id_key_exists(id: &str) -> bool {
         Ok(_) => true,
         Err(error) if is_missing(&error) => false,
         Err(error) => panic!("the AppUserModelID key of {id} can't be read: {error}"),
+    }
+}
+
+/// The test id's key on the scratch PC, as a path under `HKCU` (what `reg.exe` is given): where the test install's
+/// uninstaller is told to look ([`SCRATCH`]'s `HKCU` part), never the user's own.
+pub fn scratch_app_id_key(id: &str) -> String {
+    format!(r"{SCRATCH}\HKCU\{APP_ID_KEYS}\{id}")
+}
+
+/// Whether `id`'s key is there on the scratch PC.
+pub fn scratch_app_id_key_exists(id: &str) -> bool {
+    match WinRegistry::scratch(SCRATCH).subkeys(RegKey::user(&format!(r"{APP_ID_KEYS}\{id}"))) {
+        Ok(_) => true,
+        Err(error) if is_missing(&error) => false,
+        Err(error) => panic!("the scratch AppUserModelID key of {id} can't be read: {error}"),
     }
 }
 
@@ -45,7 +61,7 @@ pub struct TestAppIdKey;
 
 impl TestAppIdKey {
     pub fn make() -> Self {
-        let path = format!(r"HKCU\{}", app_id_key(TEST_APP_USER_MODEL_ID));
+        let path = format!(r"HKCU\{}", scratch_app_id_key(TEST_APP_USER_MODEL_ID));
         let below = format!(r"{path}\Below");
         for (key, name, data) in [
             (&path, "DisplayName", TEST_NAME),
@@ -60,10 +76,10 @@ impl TestAppIdKey {
 
 impl Drop for TestAppIdKey {
     fn drop(&mut self) {
-        if !app_id_key_exists(TEST_APP_USER_MODEL_ID) {
+        if !scratch_app_id_key_exists(TEST_APP_USER_MODEL_ID) {
             return;
         }
-        let path = format!(r"HKCU\{}", app_id_key(TEST_APP_USER_MODEL_ID));
+        let path = format!(r"HKCU\{}", scratch_app_id_key(TEST_APP_USER_MODEL_ID));
         if let Err(why) = reg(&["delete", &path, "/f"]) {
             eprintln!("the test AppUserModelID's key {path} is left: {why}");
         }

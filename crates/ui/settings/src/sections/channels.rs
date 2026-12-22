@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:20.443613
-+ Revised: 	2026/12/20 22:50:27.683048
++ Revised: 	2026/12/21 21:08:27.346265
 */
 
 //! How alerts reach the user: Windows notifications, email and Telegram. Passwords and tokens go to the system's
@@ -239,6 +239,12 @@ impl Channels {
 impl Channels {
     pub fn secrets(&self) -> &Entity<Secrets> {
         &self.secrets
+    }
+
+    /// The mail account's fields: from, to, the server and its port, in the order they are drawn.
+    #[cfg(test)]
+    pub fn mail_fields(&self) -> [&Kept; 4] {
+        [&self.sender, &self.recipient, &self.host, &self.port]
     }
 
     pub fn chat(&self) -> &Kept {

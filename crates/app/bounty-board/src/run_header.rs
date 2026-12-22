@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.489399
-+ Revised: 	2026/12/21 16:30:49.304077
++ Revised: 	2026/12/21 21:13:59.019990
 */
 
 //! The block each run's log starts with, as the Python app writes it (`bootstrap/run_header.py`): which build
@@ -53,6 +53,11 @@ pub fn header_lines(data_dir: &Path, asked: &Asked, level: &str) -> Vec<String> 
             "rust rewrite, {build}, {} {}",
             std::env::consts::OS,
             std::env::consts::ARCH
+        ),
+        // Python's `windows {platform.version()}`
+        format!(
+            "windows {}",
+            bounty_board_windows::windows_version().unwrap_or_else(|| "unknown".to_owned())
         ),
         format!(
             "data folder {}",
@@ -166,6 +171,15 @@ mod tests {
         );
         assert!(lines.iter().any(|line| line == r"data folder D:\data"));
         assert!(lines.iter().any(|line| line == "log level INFO"));
+    }
+
+    /// Python's header names the Windows it ran on (`windows 10.0.19045`), and so do the diagnostics, which copy it.
+    #[test]
+    fn regression_the_header_names_the_windows_version() {
+        let lines = header_lines(Path::new(r"D:\data"), &Asked::Nothing, "info");
+        let version = bounty_board_windows::windows_version().expect("a version");
+        assert!(lines.contains(&format!("windows {version}")), "{lines:?}");
+        assert!(version.split('.').count() == 3, "{version}");
     }
 
     #[test]

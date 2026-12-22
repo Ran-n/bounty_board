@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/21 18:28:47.687811
++ Revised: 	2026/12/22 02:07:34.563545
 -->
 
 # Development
@@ -35,17 +35,28 @@ cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 real::  
                                             # keyboard (title drag, wheel, Ctrl+A, tray click, Japanese IME); run alone;
                                             # the IME check needs Japanese with the Microsoft IME in Settings, Language,
                                             # and turns the IME on and back itself; the tray click needs the icon
-                                            # pinned to the taskbar, out of the overflow area
+                                            # pinned to the taskbar, out of the overflow area; also the TCG+ window of
+                                            # `bounty-board.exe sign-in` on a local fake site and a real toast. Nobody at
+                                            # the PC: Actions, desktop-real, Run workflow (.github/workflows/desktop-real.yml)
+                                            # runs the group, the IME check and platform/windows' Explorer test on a
+                                            # GitHub runner set up for them, and uploads the output and any .actual.png
+cargo test -p bounty-board-windows --lib -- --ignored --test-threads=1 desktop_real   # desktop_real of platform/windows:
+                                            # a folder shown in a real Explorer window, which takes the keyboard
 $env:BOUNTY_BOARD_RELEASE_TEST_BINARY = "<dist>\bounty-board-<version>-windows-x86_64-portable.exe"
 cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 release::   # the release build as a person's
                                             # run (scratch folders, every request to 127.0.0.1:9): licence screen, every
                                             # way out, no error logged; its window shows, so run it alone
+cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 handover::   # the same build on the data
+                                            # folder the last 0.x left: taken over row for row for each 0.x since 0.15,
+                                            # an older revision refused in a box (see "Data hand-over" in rust-rewrite.md)
 cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
 uv run python scripts/rust_goldens.py       # rewrite the goldens after changing Python code a golden reads
 uv run python scripts/rust_port.py tests    # Python tests with no Rust counterpart yet
 uv run python scripts/rust_port.py tests --path tests/adapters/tcg_plus   # only those under a folder or glob
 uv run python scripts/rust_port_map_check.py  # docs/rust-port-map.md still places every Python file (--write: totals)
-uv run python scripts/rust_port.py checklist  # refresh docs/parity-checklist.md from the user guide
+uv run python scripts/rust_port.py checklist  # refresh the user guide's checklist in docs/parity.md (ticks kept)
+$env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; cargo test -p bounty-board --test desktop -- --ignored screenshots::   # retake docs/screenshots from the demo at 100 %
+                                            # (all but the Map's); look at every picture before keeping it
 uv run python scripts/rust_credits.py       # after a change of dependencies: the Credits page's list (needs cargo-about);
                                             # then rewrite and look at the settings_credits_* baselines
 ```
@@ -96,7 +107,9 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   Whole-app tests of a person's run (`tests/desktop/person.rs`) only take paths that end before the window: handing
   over to the copy that runs, the wait after an update, a data folder that can't be used. The release build's window, on
   the licence screen, is `tests/desktop/release.rs`'s, opt-in since it shows (below); it deletes the AppUserModelID's
-  key afterwards when it wasn't there before, and only reads the start-at-logon entry.
+  key afterwards when it wasn't there before, and only reads the start-at-logon entry. Whether it was there is read
+  strictly: any error but "not there" fails the test, since read as missing, a key the installed app wrote would be
+  deleted.
 - **The start** (`src/start.rs`, Python's `__main__.py`) is a sequence of steps of a `World`: the app's (`start::Real`)
   or the recording one its tests use. `main` first takes what an update handed it out of the environment
   (`BOUNTY_BOARD_WAIT_PID`, `BOUNTY_BOARD_UPDATED_FROM`, `BOUNTY_BOARD_MINIMIZED`) before any thread or child exists;
@@ -111,10 +124,16 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
 - **Logs** are the Python app's: the same folder, file names, rotation and line format, and `LOG_LEVEL`.
 - **A development build is a console program** (the log shows in the terminal, Ctrl+C quits through the
   shutdown steps); a release build has no console. The desktop tests start it with `CREATE_NO_WINDOW`.
+- **The language is the process's**: a unit test of the app crate that chooses it, compares with what it says, or
+  builds the app (its use cases follow the settings' language, at once and on every save) holds it with
+  `one_language::language_alone()`, or through `one_language::Scratch`, the scratch folder the composition and demo
+  tests build on. A second hold on the same thread is the same hold, so the two can nest.
 - **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
   since the app logs its data folder; the helper refuses a path that names the user.
-- **CI**: `.github/workflows/rust.yml` (Windows: format, lint, every test, the coverage gate, the goldens) and
-  the `rust` job in `.gitlab-ci.yml` (Linux: format, and the crates that need no window). No Codeberg CI.
+- **CI**: `.github/workflows/rust.yml` (Windows: format, lint, every test in the two cargo runs above, the coverage
+  gate, the goldens) and the `rust` job in `.gitlab-ci.yml` (Linux: format, and the crates that need no window);
+  `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`, started by hand, for the
+  `desktop_real` group on a runner nobody sits at. No Codeberg CI.
 
 ### A rendered test
 
@@ -326,12 +345,37 @@ name and a Run key under `HKCU\Software\BountyBoardTests`), installs it into a s
 the refusal while the app runs, both kinds of update, installing again, the upgrade of a 0.19 install
 (`installer\bounty-board-0.x.iss`) and uninstalling, which must delete the test AppUserModelID's key
 (`com.breren.BountyBoard.test`, which a test AppId gets) and leave the real app's as it was; with `BOUNTY_BOARD_INSTALLER_TEST_BINARY` naming a release
-build and `--include-ignored` it also installs that build and checks it answers the version its entry shows, and
+build and `--include-ignored --skip zero_nineteen:: --skip bridge::` (the release workflow's form) it also installs that build and checks it answers the version its entry shows, and
 installs it over a 0.19 install, starts it as a person's run (scratch folders, every request to 127.0.0.1:9) on the
 licence screen, closes it with no error logged, installs it again over itself and uninstalls it
-(`tests/installer/release.rs`; its window shows). After
+(`tests/installer/release.rs`; its window shows). With a real 0.19 build (below) named in `BOUNTY_BOARD_0X_TEST_BUILD`
+and the bridge zip of the release build in `BOUNTY_BOARD_BRIDGE_TEST_ZIP`, two more ignored tests install that 0.19 with
+its own installer under the test names: the 1.0 installer upgrades it and the release build takes its data over
+(`zero_nineteen.rs`), and the 0.19 copy updates itself through the bridge from a feed on 127.0.0.1 to the release build,
+which starts on the same data (`bridge.rs`); without those two variables both tests fail, so skip them as above. After
 packaging, also run the real setup once: install, start from the Start menu, check **Sign in** opens its window, run the
 setup again while the app is in the tray (it must ask to quit it), then uninstall from Installed apps.
+
+**The 0.19 build for the bridge tests.** It is the last Python release with one change, made only in a scratch
+worktree and never committed: the release key it trusts is the test key's public half, so the tests can sign its update
+without the real key. In PowerShell, with `$w` a scratch folder (Flet fetches its Flutter SDK into `~\flutter` on the
+first build):
+
+```powershell
+git worktree add --detach $w fd6a6c2        # the python branch's 0.19.0
+# in $w\src\bounty_board\adapters\release_signing.py:
+#   TRUSTED_RELEASE_KEYS = {"t1": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"}   # signature::test_keys' public half
+$test = [Convert]::ToBase64String([byte[]](,7 * 32)).TrimEnd('=')   # signature::test_keys' secret: 32 bytes of 7
+$env:BOUNTY_BOARD_HOME = "<scratch folder>"; $env:BOUNTY_BOARD_SIGNING_KEY = $test   # this session only
+cd $w; uv sync; uv run python scripts/build_windows.py; Remove-Item dist\*-setup.exe*   # that setup has the real names
+$env:BOUNTY_BOARD_0X_TEST_BUILD = $w
+$env:BOUNTY_BOARD_INSTALLER_TEST_BINARY = "<dist>\bounty-board-<version>-windows-x86_64-portable.exe"
+$env:BOUNTY_BOARD_BRIDGE_TEST_ZIP = "<dist>\bounty-board-<version>-windows.zip"
+cargo test -p bounty-board-release --test installer -- --ignored --test-threads=1 zero_nineteen:: bridge::
+git worktree remove --force $w              # then delete ~\flutter's new SDK if nothing else uses it
+```
+
+That key is public in the code (its base64 has no `+` or `/` to swap for base64url): it signs nothing anyone trusts.
 
 ### Releases
 
@@ -341,8 +385,9 @@ setup again while the app is in the tray (it must ask to quit it), then uninstal
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: the tag must be the workspace version and `CHANGELOG.md`
 must have its section; then every check of `rust.yml`; then the build above with the lockfile, the portable program run
-alone from an empty folder, `b3sum --check` (pinned 1.8.7) on every `.b3`, `check`, the installer test with the release
-build, an attestation of where each file came from, and a **draft** release `Bounty Board X.Y.Z` with the CHANGELOG
+alone from an empty folder, `b3sum --check` (pinned 1.8.7) on every `.b3`, `check`, the release build as a person's run
+(`release::`) and on the data folder the last 0.x left (`handover::`), the installer test with the release build (all
+but the two tests of a real 0.19, which the maintainer runs: "Packaging"), an attestation of where each file came from, and a **draft** release `Bounty Board X.Y.Z` with the CHANGELOG
 section as notes. Permissions are read-only but for the attestations and the release; no step holds a key. On GitLab the
 `release` job of `.gitlab-ci.yml` makes an upcoming release (GitLab has no drafts: it is dated 2099) with the same
 name and notes. GitLab's `/releases/permalink/latest` picks by that date, so while it is upcoming it answers with this
@@ -375,11 +420,14 @@ None of these change the app; they only steer its test harness.
 |---|---|---|
 | `BOUNTY_BOARD_LICENCE_TEST_KEY` | `tests/adapters/test_live_clavren.py` | a test licence's key for the two live licence tests (skipped without it) |
 | `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py`, `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
+| `BOUNTY_BOARD_WRITE_SCREENSHOTS` | `tests/desktop/screenshots.rs` | `1` lets `docs_screenshots_of_the_demo` write over `docs/screenshots`; without it the test writes nothing |
 | `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
 | `BOUNTY_BOARD_TEST_UNLICENSED`, `BOUNTY_BOARD_TEST_LANGUAGE`, `BOUNTY_BOARD_TEST_QUESTIONNAIRE`, `BOUNTY_BOARD_TEST_CLASH`, `BOUNTY_BOARD_TEST_UPDATE`, `BOUNTY_BOARD_TEST_INSTALL` | `tests/desktop/world.py` | set by the desktop tests themselves to start their offline world in a given state |
 | `BOUNTY_BOARD_SHOW_TEST_WINDOW` | the Rust UI tests (`ui/shared`, `driver/cloak.rs`) | `1` shows the windows under test, which are cloaked |
-| `BOUNTY_BOARD_RELEASE_TEST_BINARY` | `crates/app/bounty-board/tests/desktop/release.rs` | the release build the opt-in `release::` tests start as a person's run |
+| `BOUNTY_BOARD_RELEASE_TEST_BINARY` | `crates/app/bounty-board/tests/desktop/release.rs`, `handover.rs` | the release build the opt-in `release::` and `handover::` tests start as a person's run |
 | `BOUNTY_BOARD_INSTALLER_TEST_BINARY` | `crates/tools/release/tests/installer` | the release build the ignored installer tests install under the test names (the release workflow sets it) |
+| `BOUNTY_BOARD_0X_TEST_BUILD` | `crates/tools/release/tests/installer/zero_nineteen.rs` | the checkout of a 0.19 built to trust the test key ("Packaging"), which the ignored 0.19 tests install |
+| `BOUNTY_BOARD_BRIDGE_TEST_ZIP` | `crates/tools/release/tests/installer/bridge.rs` | the bridge zip of the release build, which the ignored bridge test serves to that 0.19 copy |
 | `BOUNTY_BOARD_TEST_WORLD` | `crates/app/bounty-board/src/demo.rs` | set by the Rust desktop tests themselves: the demo world's twists, joined by commas (see "A rendered test") |
 
 ## Database migrations

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.670517
-+ Revised: 	2026/12/21 16:53:05.265150
++ Revised: 	2026/12/22 02:54:17.033155
 */
 
 //! Ported from `tests/bootstrap/test_container.py`: the real composition wires a working app on a fresh data folder
@@ -12,11 +12,13 @@
 
 mod closing;
 mod licensing;
+mod scratch;
 mod wiring;
 
-use super::{Ground, Reach, Variables};
+use super::{Ground, Names, Reach, Variables};
 use crate::{
     composition::{self, Adapters, Services},
+    one_language::Scratch,
     paths::DataFolder,
     shutdown::Shutdown,
 };
@@ -78,6 +80,7 @@ pub(crate) fn nowhere() -> Reach {
         ]),
         packaged: Packaged::new(None, std::env::current_exe().ok()),
         licence_server: DEAD.to_owned(),
+        names: Names::scratch("nowhere"),
     }
 }
 
@@ -106,8 +109,9 @@ pub(super) fn built_on(folder: &DataFolder, reach: &Reach) -> Built {
     }
 }
 
-pub(crate) fn scratch() -> (tempfile::TempDir, DataFolder) {
-    let scratch = tempfile::tempdir().expect("a scratch folder");
+/// A scratch data folder, the language held while it lasts ([`Scratch`]): the app built on it follows the settings'.
+pub(crate) fn scratch() -> (Scratch, DataFolder) {
+    let scratch = Scratch::make();
     let folder = DataFolder::at(scratch.path().join("data")).expect("the data folder");
     (scratch, folder)
 }

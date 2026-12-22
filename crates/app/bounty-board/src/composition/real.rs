@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.517305
-+ Revised: 	2026/12/21 16:53:04.727657
++ Revised: 	2026/12/22 02:54:12.290578
 */
 
 //! The adapters of a person's run, as the Python app's `bootstrap/container.py` wires them: one HTTP client for every
@@ -12,57 +12,31 @@
 mod naming;
 mod pc;
 mod people;
+mod reach;
+mod scratch;
 #[cfg(test)]
 pub(crate) mod tests;
 mod web;
 
 pub use naming::{LICENCE_FILE, LICENCE_PRODUCT, device_name, platform_name};
+pub use people::sign_in_look;
+pub use reach::Reach;
+pub use scratch::Names;
 
 use super::{Adapters, BuildError, Halt, Services, build};
 use crate::paths::DataFolder;
 use bounty_board_check::scheduler::TICK;
 use bounty_board_clavren::{NeedsWindows, NotHttps, keys::KeyError};
 use bounty_board_core::clock::{Clock, SystemClock};
-use bounty_board_http::{Client, Route};
+use bounty_board_http::Client;
 use bounty_board_official_site::HttpTicketPages;
 use bounty_board_sign_in::PageWindow;
-use bounty_board_vault::KeyringBackend;
-use bounty_board_windows::{Packaged, Registry, app_version};
+
+use bounty_board_windows::app_version;
 use std::{ffi::OsString, sync::Arc};
 
 /// Reads an environment variable of the run.
 pub type Variables = Arc<dyn Fn(&str) -> Option<OsString> + Send + Sync>;
-
-/// How a run reaches what is outside the app.
-#[derive(Clone)]
-pub struct Reach {
-    /// How the client goes out: through the proxy the variables name, in a person's run.
-    pub route: Route,
-    /// Start at logon, the browsers, the installer's entry.
-    pub registry: Arc<dyn Registry>,
-    /// The credential store (`NoKeyring` is none at all: every secret fails to save, saying so).
-    pub keyring: Arc<dyn KeyringBackend>,
-    pub variables: Variables,
-    /// How this copy was built and started.
-    pub packaged: Packaged,
-    /// Clavren's address.
-    pub licence_server: String,
-}
-
-impl Reach {
-    /// The real ones: the proxy variables, Windows' registry and Credential Manager, this process's environment.
-    #[cfg(windows)]
-    pub fn system() -> Self {
-        Self {
-            route: Route::Environment,
-            registry: Arc::new(bounty_board_windows::registry::WinRegistry::new()),
-            keyring: bounty_board_vault::keyring_choice(),
-            variables: Arc::new(|name: &str| std::env::var_os(name)),
-            packaged: Packaged::detect(),
-            licence_server: bounty_board_clavren::LICENCE_SERVER.to_owned(),
-        }
-    }
-}
 
 /// Why the real adapters could not be made.
 #[derive(Debug, thiserror::Error)]

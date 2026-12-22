@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.875923
-+ Revised: 	2026/12/16 01:03:14.113535
++ Revised: 	2026/12/22 02:54:17.273187
 */
 
 //! The installed browsers from the registry, and opening a link in one (`tests/adapters/windows/test_windows.py`,
@@ -334,15 +334,10 @@ fn lifecycle_the_real_registry_lists_browsers_from_a_scratch_key() {
 
 #[cfg(windows)]
 #[test]
-fn unit_the_real_registry_is_read_for_both_hives_and_never_written() {
-    // Read only: the user's browsers are listed, nothing is changed.
-    let catalog = RegistryBrowsers::new(
-        Arc::new(crate::registry::WinRegistry::new()),
-        RecordingSpawner::new(),
-    );
-    let found = catalog.installed();
-    assert!(
-        found.iter().all(|browser| browser.executable.is_file()),
-        "{found:?}"
-    );
+fn unit_the_scratch_registry_of_both_hives_lists_nothing_and_is_never_written() {
+    // The user's own registry is never read by a test: an empty scratch registry lists nothing.
+    use crate::registry::ScratchKey;
+    let scratch = ScratchKey::new("browsers-empty");
+    let catalog = RegistryBrowsers::new(Arc::new(scratch.registry()), RecordingSpawner::new());
+    assert_eq!(catalog.installed(), []);
 }

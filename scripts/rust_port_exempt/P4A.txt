@@ -1,9 +1,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 14:16:45.854233
-#+ Revised: 	2026/12/21 14:16:45.854233
+#+ Revised: 	2026/12/22 03:38:29.905770
 # ------------------------------------------------------------------------------
 
 
 # Batch P4A: the real composition (crates/app/bounty-board/src/composition/real*).
 test_a_start_on_an_up_to_date_database_loads_no_unused_library  # Python's imports: a compiled program loads no module at start, and links no Alembic, click, rich or pygments
+test_registry_autostart_uses_the_real_registry_unless_given_one  # the Rust autostart has no default registry: it is always built on the run's reach, which is the real registry for a person and a scratch one under BOUNTY_BOARD_SCRATCH_PC (composition::real::tests::scratch)
+test_the_real_registry_is_used_when_none_is_given  # no default registry in Rust: the caller always gives one, and no test reads the user's own; the scratch form is platform/windows test_nothing_is_recorded_for_a_key_no_installer_wrote

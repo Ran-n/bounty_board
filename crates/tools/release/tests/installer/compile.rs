@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:23.923093
-+ Revised: 	2026/12/21 16:33:50.106713
++ Revised: 	2026/12/22 02:54:17.365732
 */
 
 //! The installer compiled for the tests: this script around a stand-in program, and the 0.19 one around a stand-in
 //! 0.x build, both under the test-only names.
 
+use super::app_id::APP_ID_KEYS;
 use super::support::{
     RUN, SCRATCH, TEST_ID, TEST_MUTEX, TEST_NAME, TEST_RUN_VALUE, VERSION, root, script,
 };
@@ -37,11 +38,12 @@ fn test_names() -> Vec<String> {
         format!("/DAppMutex={TEST_MUTEX}"),
         format!("/DRunValue={TEST_RUN_VALUE}"),
         format!(r"/DRunKey={SCRATCH}\HKCU\{RUN}"),
+        format!(r"/DAppUserModelIdRoot={SCRATCH}\HKCU\{APP_ID_KEYS}"),
     ]
 }
 
 /// Runs `iscc` with `args` (the script last), the test names put before the script.
-fn compile_with(iscc: &Path, mut args: Vec<String>) {
+pub fn compile_with(iscc: &Path, mut args: Vec<String>) {
     let script = args.pop().expect("the script");
     args.extend(test_names());
     args.push(script);

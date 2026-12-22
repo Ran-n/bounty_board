@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.659537
-+ Revised: 	2026/12/21 15:51:50.688290
++ Revised: 	2026/12/22 02:00:43.686301
 */
 
 //! The real composition's wiring: what each adapter is given and where it keeps its files.
 
 use super::{built_on, nowhere, scratch, variables};
 use crate::composition::{self, Adapters, Reach, real::web};
-use crate::paths::DataFolder;
+use crate::{one_language::Scratch, paths::DataFolder};
 use bounty_board_http::{Route, testing::Reply, testing::Server};
 use bounty_board_official_site::Browser;
 use bounty_board_products::TicketPages;
@@ -154,7 +154,7 @@ fn test_updates_go_in_the_data_folder_and_install_only_from_a_built_app() {
 /// Both were opened before anything could fail and handed to nobody: a failed start left them open.
 #[test]
 fn regression_a_build_that_fails_lets_go_of_the_database_and_the_connections() {
-    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let scratch = Scratch::make();
     let root = scratch.path().join("data");
     let folder = DataFolder::at(root.clone()).expect("the data folder");
     std::fs::write(folder.database(), b"not a database").expect("written");

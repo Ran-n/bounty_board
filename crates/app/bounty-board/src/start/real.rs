@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/21 17:37:50.619122
++ Revised: 	2026/12/22 02:54:12.384796
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
@@ -165,6 +165,18 @@ impl Real {
         }
     }
 
+    /// The reach the start's steps use: the one the tests gave, else the system's (off Windows, none).
+    #[cfg(windows)]
+    fn reach(&self) -> Option<Reach> {
+        Some(self.reach.clone().unwrap_or_else(Reach::system))
+    }
+
+    /// The reach the start's steps use: the one the tests gave (off Windows there is no system's).
+    #[cfg(not(windows))]
+    fn reach(&self) -> Option<Reach> {
+        self.reach.clone()
+    }
+
     /// A person's use cases on `data`, on the system's reach unless the tests gave another.
     fn open_persons(&self, data: &DataFolder) -> Result<Services, RealError> {
         match &self.reach {
@@ -266,8 +278,11 @@ impl World for Real {
     }
 
     fn settle(&mut self) {
-        if self.options.runner == Runner::Person {
-            pc::settle();
+        if self.options.runner != Runner::Person {
+            return;
+        }
+        if let Some(reach) = self.reach() {
+            pc::settle(&reach);
         }
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.827956
-+ Revised: 	2026/12/21 19:29:07.564691
++ Revised: 	2026/12/22 02:54:17.182443
 */
 
 //! The bridge zip's `pythonw.exe`: see [`bounty_board::bridge_helper`]. It opens the app's log in the data folder and
@@ -16,11 +16,12 @@
 
 use bounty_board::{
     bridge_helper::{self, Helper, RealProcess},
+    composition::Reach,
     paths::DataFolder,
     start::pc,
 };
 use bounty_board_ui_workspace::Runner;
-use bounty_board_windows::{process::SystemSpawner, registry::WinRegistry, update::SystemWorld};
+use bounty_board_windows::{process::SystemSpawner, update::SystemWorld};
 use std::{process::ExitCode, sync::Arc};
 
 fn main() -> ExitCode {
@@ -34,7 +35,7 @@ fn main() -> ExitCode {
             return exit(bridge_helper::data_unusable(&error, &mut process));
         }
     };
-    let world = SystemWorld::new(Arc::new(SystemSpawner), Arc::new(WinRegistry::new()));
+    let world = SystemWorld::new(Arc::new(SystemSpawner), Reach::system().registry);
     let helper = Helper {
         data: &data,
         world: &world,

@@ -1,21 +1,23 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.614666
-+ Revised: 	2026/12/21 14:48:07.984325
++ Revised: 	2026/12/22 02:54:17.125213
 */
 
 //! What a start asks of Windows itself: the installer's mark, the wait for the version an update replaced, the web
 //! windows' processes, the logon entry, the AppUserModelID and the system's language.
 
 use crate::{
+    composition::Reach,
     crash_hooks,
     failure::{self, Reading},
     logging,
-    start::{APP_ID_KEY, carry_over_logon, register_app_id},
+    start::{carry_over_logon, register_app_id},
 };
 use bounty_board_ui_workspace::Runner;
 use bounty_board_windows::{
     RegistryAutostart, RunningMark,
+    autostart::launch_command,
     installed::RUNNING_MUTEX,
     system_locale::{self, system_locale_tag},
     update::{self, Kernel, SystemKernel, wait_for_exit},
@@ -88,18 +90,30 @@ fn run_window(mode: &'static str) -> i32 {
     2
 }
 
-/// What a person's start tells Windows once: the 0.x logon entry carried over to this program, and the app's
-/// AppUserModelID, without which its toasts may be dropped. Each refusal is logged, and the app still starts.
-pub fn settle() {
-    match (RegistryAutostart::system(), program_folder()) {
+/// What a person's start tells Windows once, on the places `reach` names: the 0.x logon entry carried over to this
+/// program, and the app's AppUserModelID, without which its toasts may be dropped. Each refusal is logged, and the app
+/// still starts. A scratch PC's run ([`composition::Names`]) tells its own registry and id, never the user's.
+pub fn settle(reach: &Reach) {
+    let names = &reach.names;
+    tracing::info!(target: TARGET, "this run's places: credential service {}, app id {}, registered under {}", names.service, names.app_id, names.app_id_root);
+    match (autostart(reach), program_folder()) {
         (Ok(autostart), Ok(folder)) => carry_over_logon(&autostart, &folder),
         (Err(error), _) | (_, Err(error)) => {
             tracing::error!(target: TARGET, "the start-at-logon entry could not be brought in line with the setting: {error}");
         }
     }
-    if let Err(error) = register_app_id(APP_ID_KEY) {
+    if let Err(error) = register_app_id(&names.app_id, &names.app_id_root) {
         tracing::warn!(target: TARGET, "the app's id could not be registered: Windows may not show its notifications ({error})");
     }
+}
+
+/// The start-at-logon entry on `reach`'s registry, for this program.
+fn autostart(reach: &Reach) -> io::Result<RegistryAutostart> {
+    let executable = std::env::current_exe()?;
+    Ok(RegistryAutostart::new(
+        reach.registry.clone(),
+        launch_command(&executable),
+    ))
 }
 
 /// The folder this program is in, which a 0.x logon entry names.

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/21 17:37:50.560978
++ Revised: 	2026/12/21 21:31:45.639721
 -->
 
 # Design decisions
@@ -1009,3 +1009,60 @@ newest SDK's `fxc.exe` before cargo runs and passes it as `GPUI_FXC_PATH`, or st
 
 The 0.x installer allowed any Windows 10. The 1.0 one asks for 10.0.17763 (1809), the oldest Windows the build-matrix
 rule ships for.
+
+## The parity checklist lives in `parity.md`, and a test holds it (2026-12-21)
+
+The plan's checklist was a file of its own (`docs/parity-checklist.md`), generated from the user guide. The sign-off needs
+more than the guide (alerts on every channel, refusals in every language, settings, threads, measurements), so all of it
+is one document, [`parity.md`](parity.md): `scripts/rust_port.py checklist` now rewrites only its generated part, keeping
+ticks as before. `crates/app/bounty-board/tests/parity.rs` fails when a test it names is gone, a guide line is unticked,
+or an alert kind, a TCG+ refusal code or a setting has no row, so the evidence can't go stale silently.
+
+## 0.19 measured from its source, not its package (2026-12-21)
+
+The start-up time and memory were measured against 0.19.0 run from this checkout with Flet's desktop client, not the
+packaged `bounty-board-0.19.0-windows.zip`: Flet's packaged app unpacks itself into, and logs to,
+`%APPDATA%\Ran#\Bounty Board` and `%LOCALAPPDATA%\Ran#\Bounty Board`, which the user's installed 0.19 uses, and a measuring
+run must not touch the installed app's files. The source run starts the same code on the same Python and Flet; if
+anything it is slower than the package, which does not change the verdict (the Rust app takes about a third of the time).
+
+## The header names the Windows version, read with `RtlGetVersion` (2026-12-21)
+
+Python's run header (and so `about.txt` in the diagnostics) named the Windows it ran on (`windows 10.0.19045`, from
+`platform.version()`); the Rust header said only `windows x86_64`. `platform/windows`' `windows_version` reads it with
+`RtlGetVersion`, which no compatibility shim alters, where `GetVersionExW` would report Windows 8 to a program whose
+manifest names no later Windows.
+
+## The Map's screenshot stays the 0.x one (2026-12-21)
+
+`docs/screenshots` is retaken from the demo world (`docs_screenshots_of_the_demo`), but the demo's map tiles are made up
+(a test never reaches Esri), so a Map picture of the demo shows a checkerboard. `map.png` stays the one taken with real
+tiles until a picture can be taken on a run allowed to fetch them.
+
+
+## A scratch PC keeps a person's run under test off the user's own places (2026-12-22)
+
+A test that starts the app as a person used to reach the user's real Credential Manager service `bounty_board`, the real
+HKCU registry (the start-at-logon entry and the AppUserModelID) and real toasts under the app's id: one run read the
+user's real Telegram token and showed real toasts. The switch `BOUNTY_BOARD_SCRATCH_PC=<run>` (`SCRATCH_PC_ENV` in
+`bounty-board-core`) now takes such a run off those places. A run's `Launch::person(executable, run)` always sets it, the
+run name coming from the test's `ScratchPc` (`bounty-board-windows`), which the test owns, so its drop comes after the
+child has ended. When the switch is set, the app's `Reach` names a registry under `HKCU\Software\BountyBoardTests\<run>`,
+the credential service `bounty_board-test-<run>` and the AppUserModelID `com.breren.BountyBoard.test`, and every start
+step that writes the registry (the logon entry, the app id) goes through that registry. The run name is sanitised into
+letters, digits, `-` and `_` (a set but odd value still isolates; it is never read as "not set"), so it can't climb out of
+the scratch root or name another service.
+
+The switch only narrows what a run reaches; it can never widen it. So honouring it in a release build is safe: a user who
+sets it by accident gets an isolated copy of the app and nothing of their own is touched. The `ScratchPc` drop deletes its
+registry tree and its credentials, and fails the test if that can't be done.
+
+Known places the switch does not reach, all test-only and cleaned by their tests:
+
+- Inno Setup writes the test install's own uninstall entry (the test GUID) into the real HKCU, and the script has no define
+  that moves it; the installer's update test reads it there.
+- The real-toast test registers the test id `com.breren.BountyBoard.test` in the real HKCU for the length of the test,
+  because Windows resolves an AppUserModelID only there.
+- The 0.19 Python app (run by the installer tests) does not honour the switch: it gets `PYTHON_KEYRING_BACKEND` set to
+  python-keyring's null backend, so it reads no secret; its other writes (the logon entry, if its settings were toggled) were
+  not checked.

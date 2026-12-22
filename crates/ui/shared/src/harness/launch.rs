@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.263194
-+ Revised: 	2026/12/21 17:39:08.677520
++ Revised: 	2026/12/22 02:54:17.241999
 */
 
 //! What to start: the app itself, or one page of a crate in its own window.
 
 use crate::driver::PAGE_ENV;
+use bounty_board_core::SCRATCH_PC_ENV;
 use std::{
     ffi::OsStr,
     fs::File,
@@ -38,12 +39,15 @@ impl Launch {
 
     /// The app's `executable` as a person starts it: no test driver, so its window is in sight and nothing in it
     /// answers [`App::state`]. Every proxy variable points at 127.0.0.1:9, where nothing listens, and the client
-    /// follows them: nothing it asks of the network leaves this PC.
-    pub fn person(executable: impl AsRef<OsStr>) -> Self {
+    /// follows them: nothing it asks of the network leaves this PC. The run is on the scratch PC `run` names (a
+    /// `bounty_board_windows::ScratchPc`'s): the switch carries the name, so the registry, the credential service and the
+    /// toasts' identity are that scratch PC's, never the user's.
+    pub fn person(executable: impl AsRef<OsStr>, run: &str) -> Self {
         let mut command = quiet(executable);
         command
             .env_remove("BOUNTY_BOARD_TEST_WORLD")
-            .env_remove("NO_PROXY");
+            .env_remove("NO_PROXY")
+            .env(SCRATCH_PC_ENV, run);
         for proxy in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
             command.env(proxy, NOWHERE);
         }

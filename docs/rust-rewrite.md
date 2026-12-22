@@ -1,14 +1,17 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/21 19:56:30.949817
++ Revised: 	2026/12/22 01:24:13.932375
 -->
 
 # Rust + gpui rewrite: plan
 
 Status: **approved** (2026-11-23). Phase 1 (scaffold) built on 2026-12-15 except the shared controls, which
 start phase 3 instead. Phase 2 (everything under the window: the rules, the database,
-the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Phase 3 (the
+window and every tab) was built by 2026-12-21, and phase 4 (a person's run on the real services, packaging, the
+release, the data hand-over and the bridge) by 2026-12-22. Phase 5, the parity sign-off, waits only for what the
+release gate does (["Parity checklist"](#parity-checklist)). Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 Decisions already taken (2026-11-23):
 
@@ -168,9 +171,21 @@ Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisio
 4. **Pictures, logs, caches.** Same folders under the data folder; caches the Rust app can't read are deleted and
    refetched, never migrated.
 
-*Status (2026-12-21):* each piece is built and tested on its own (`platform/database`'s take-over of the committed
-fixture, `model/settings`' goldens of every 0.x format); the whole hand-over in a person's run is wave 12's ("Phase 4 as
-built").
+*Status (2026-12-21):* built and tested end to end (wave 12, H). The data folder the last 0.x leaves is put together from
+fixtures (`crates/app/bounty-board/tests/handover/check.rs`): C1's database, and the settings file of every 0.x since
+0.15 (0.15.0, 0.16.0, 0.16.1, 0.17.0, 0.18.0, 0.19.0), its pictures and a log, each written by that release's own code
+(`scripts/goldens/h_fixture.py`, the settings by each tag's own `JsonSettingsRepository`), with what the Python app
+reads from each settings file in `crates/app/bounty-board/goldens/handover_settings.json` (`scripts/goldens/h.py`).
+The real composition opened on it takes the database over with every row as Python reads it, the arms for automatic
+entries included, and reads the settings as Python does (`tests/handover.rs`; it never starts the auto-entry timer);
+a person's run of the release build on it does the same, keeps a whole copy of
+the 0.x file, the pictures and the log (which goes on after the 0.x lines), saves the settings back unchanged but for
+where the window was, and opens the folder as its own the next time (`tests/desktop/handover.rs`, opt-in); an older
+revision is refused before anything changes, said in the error output and, when nothing reads it, in a box asking in
+the system's language to update the 0.x copy first (the same file, the box with the release build). For the runs of
+the executable (here and the 0.19 tests) the folder's arms for automatic entries are dropped first
+(`tests/handover/logged.rs`): all are for events of autumn 2026, long started, and a run would drop them at its start
+and alert each player, which a person's run does through the user's own credential store.
 
 ## Bridge from the Python updater
 
@@ -188,9 +203,18 @@ BLAKE3 hex (`adapters/release_signing.py`), swapping the whole folder and starti
 - A desktop test installs 0.19 into a scratch folder, points its feed at a local fake serving 1.0's bridge files,
   updates, and checks that the Rust app starts on the same data.
 
-*Status (2026-12-21):* the bridge zip, its `pythonw.exe` helper, the 1.0 installer's upgrade of a 0.19 install (with the
-release build too) and the 0.x update through the bridge on a real install are built and tested (P4C). The desktop test
-above is wave 12's: a 0.19 build only accepts a `.sig` made with the real 0.x key, so it needs one that trusts a test key.
+*Status (2026-12-21):* built and tested end to end (P4C, then wave 12's H). The desktop test above runs a real 0.19:
+built from the `python` branch at `fd6a6c2` by its own `scripts/build_windows.py` in a scratch worktree, the release key
+in its `adapters/release_signing.py` swapped for the public half of `signature::test_keys` (never the real key), and
+installed by its own installer compiled under the test-only names (`crates/tools/release/tests/installer/bridge.rs`,
+opt-in, development.md "Packaging"). Its feed points at a fake on 127.0.0.1 serving the bridge zip of the release build
+with its `.b3` and a `.sig` made with the test key; its own code checks, downloads, checks the signature (before the zip
+is asked for), unpacks and starts the helper, as Install and Restart to update do (`driver_0x.py`: only the window is
+left out, since an unlicensed 0.19 shows the licence screen, which offers no update); the helper swaps the app folder
+and the Rust app starts on the same data folder, takes it over, deletes the 0.19 folder kept aside and quits by its
+cross. The 1.0 installer upgrading an install of that real 0.19 is `zero_nineteen.rs`, the Rust app then taking its
+data over. Both passed again on 2026-12-22 after their last edits, on a 0.19 rebuilt at `fd6a6c2` with the test key and
+this branch's release build (`bounty-board-package build`).
 
 ## Port order
 
@@ -217,11 +241,12 @@ next one starts; steps inside a phase run in parallel.
 3. **UI** (**built 2026-12-21**), in the batches of [`rust-port-map.md`](rust-port-map.md) ("Phase 3: the window"): U0 the shared controls, the
    window's frame and the app on the UI tests' demo world; then the tabs in parallel (U1 to U7), each tested on pages of
    its own and seen in the whole window; then U8, which plugs the finished tabs into the window and tests them together.
-4. **Integration** (**wave 11 built 2026-12-21**, wave 12 to come): the real adapters under `app/bounty-board`'s
+4. **Integration** (**built 2026-12-22**: wave 11 on 2026-12-21, wave 12 on 2026-12-22): the real adapters under `app/bounty-board`'s
    composition, so that a person can run it (until then only the tests can), data hand-over end to end, packaging
    (portable one-file exe, per-user installer, its build and test scripts), tag-driven draft release on all forges, the
    bridge. Wave 11 is three batches side by side (P4A the composition, P4B a person's start, P4C packaging and the
-   release), then their plug-in; wave 12 is the data hand-over end to end and the bridge from a real 0.19 copy
+   release), then their plug-in; wave 12 is the data hand-over end to end and the bridge from a real 0.19 copy (H),
+   the last `desktop_real` tests and the workflow that runs them (R), and the parity evidence (S), then their plug-in
    ("Phase 4 as built").
 5. **Parity sign-off**: the checklist below ticked with evidence, live tests through Tor, a build tried on a copy
    of the user's data, then `rust` merges to `main` as 1.0.0 (the user's go was given on 2026-12-20).
@@ -240,7 +265,7 @@ next one starts; steps inside a phase run in parallel.
   shutdown that every quit path runs once, start failures shown in a message box.
 - Test harness: desktop tests on the real executable (every quit path, second launch, `LOG_LEVEL`), rendered
   baselines of the empty window dark and light, `scripts/rust_goldens.py`, `scripts/rust_port.py` (ported-test
-  report, `docs/parity-checklist.md`), the coverage gate (`cargo coverage`, 99 % of lines).
+  report, the user guide's checklist, now in `docs/parity.md`), the coverage gate (`cargo coverage`, 99 % of lines).
 
 ### Phase 2 as built (2026-12-20)
 
@@ -336,7 +361,7 @@ next one starts; steps inside a phase run in parallel.
   every gate ran three times in a row without a failure. `rust_port.py tests` lists only phase 4's files (P4):
   `test_main.py`, `bootstrap/`, `adapters/windows/` start-up and single instance, the installer and the build.
 
-### Phase 4 as built (2026-12-21, wave 11)
+### Phase 4 as built (2026-12-22, waves 11 and 12)
 
 - P4A, the composition: `composition::Adapters::real` builds every adapter of `platform/` on one HTTP client that follows
   the proxy variables (`composition/real*`), as `bootstrap/container.py` does; the shutdown stops the page window and the
@@ -365,16 +390,43 @@ next one starts; steps inside a phase run in parallel.
 - Left for wave 12 (batch H of the port map, no Python test left to it):
   - **The data hand-over end to end:** a data folder the last 0.x wrote (its database, `settings.json` and pictures),
     opened by a person's run of the release build and compared row by row with what the Python app reads from it.
-    The pieces are tested on their own (C1's take-over of the database fixture, A0's settings goldens).
+    The pieces are tested on their own (C1's take-over of the database fixture, A0's settings goldens). *Done (wave
+    12, H):* "Data hand-over", its status.
   - **The bridge from a real 0.19 copy:** a 0.19 install updating through a local fake feed to 1.0's bridge zip, then
     starting the Rust app on the same data. A 0.19 build checks the `.sig` with the real 0.x key, which is never used
     here: it needs a 0.19 build that trusts a test key. Until then the swap is proven by the installer test's 0.x
-    update through the bridge (`finish` on a real install) and the `pythonw.exe` entry-point tests.
+    update through the bridge (`finish` on a real install) and the `pythonw.exe` entry-point tests. *Done (wave 12,
+    H):* "Bridge from the Python updater", its status; also the 1.0 installer over an install of that real 0.19.
   - One run of the real `bounty-board.exe sign-in` against the local test site (WebView2 in the child after
     `SetDefaultDllDirectories`), and whether a real toast shows under `com.breren.BountyBoard`: both need a window in
-    sight, so they join the opt-in `desktop_real` group.
+    sight, so they join the opt-in `desktop_real` group. *Done (wave 12, R):* `real::sign_in` (the app's own program on
+    `bounty_board_sign_in::test_site`, `userToken` read back, the banner turned down, no token or error in its log;
+    passed here cloaked) and `real::toast` (the id registered by `start::register_app_id`, a toast sent by
+    `ToastNotifier::windows`, found in Windows' notification history for the id with its link, then cleared, and the
+    id's own key, `AppUserModelId\com.breren.BountyBoard`, deleted when it wasn't there before: never its parent, which
+    holds every app's id; passed here once). The TCG+ window wears the app's own look (`composition::sign_in_look`). The
+    whole `desktop_real` group runs where nobody is at the PC: `.github/workflows/desktop-real.yml`, by hand
+    (`workflow_dispatch`), on `windows-2022`, which first makes the desktop 1920 x 1080 and checks it is at 96 dpi
+    (asked from a DPI-aware thread: Windows tells PowerShell, which isn't, 96 at any scale), puts every tray icon in
+    sight and adds the Microsoft IME for Japanese, then runs the app's group, the IME check and `platform/windows`'
+    Explorer test in steps of their own, and uploads their output and any `.actual.png`. A step fails when a
+    `desktop_real` test is outside the groups it runs. Not dispatched yet: the maintainer runs it after the wave and
+    fixes what the runner shows.
   - Release gate, on a forge: actionlint on the workflows, a first tag run (Inno Setup and `fxc.exe` on
     `windows-latest`), and the release key's two secret halves saved in KeePass.
+- Wave 12 put together (2026-12-22): H's hand-over and bridge tests, R's `desktop_real` workflow and S's parity
+  evidence name the same tests and the same release-gate steps (the list under ["Parity checklist"](#parity-checklist)).
+  The release workflow now runs the hand-over's opt-in runs (`handover::`) beside `release::` on every tag, and skips
+  the two tests of a real 0.19, which need a 0.19 built to trust the test key and would otherwise fail there for want of
+  it; the installer tests' person's run builds the AppUserModelID's key from the app's own id, as the uninstaller tests
+  do. Every opt-in test that needs a build was run again here on fresh ones after its builders' last edits: the
+  release build's 5 person's runs and 3 hand-over runs, the 17 installer tests with that build, and both tests of a real
+  0.19 (rebuilt at `fd6a6c2` with the test key, never the real one).
+- Proof (2026-12-22): 4,390 tests pass in the two cargo runs (59 ignored: the windows the rendered tests' harness
+  starts and the screenshot writer, the live sites and `desktop_real`, which wait for the release gate, and the 12 runs
+  that need a build named in a variable, all 12 green here on fresh builds), 99.45 % of lines covered over model,
+  platform and tools, every golden equal to Python's, fmt and clippy clean on the whole workspace. Of 2,747 Python test
+  functions 2,622 are ported and 125 exempt with a reason. Left: phase 5's release gate.
 
 ## Tests (parity proof)
 
@@ -394,18 +446,52 @@ next one starts; steps inside a phase run in parallel.
 
 ## Parity checklist
 
-Ticked only with evidence (a test name or a screenshot):
+Ticked only with evidence (a test name or a screenshot), which [`parity.md`](parity.md) gives line by line (batch S of
+phase 4, 2026-12-21; `tests/parity.rs` fails when a test it names is gone, or a guide line, alert kind, refusal code or
+setting has no evidence):
 
-- [ ] Every section of `docs/user-guide.md`, paragraph by paragraph (the checklist is generated from its headings
-      and bold terms when the scaffold lands).
-- [ ] Every alert kind in `domain/alerts.py` delivered on every channel (Windows, Telegram, e-mail).
-- [ ] Every TCG+ refusal code in `adapters/tcg_plus/refusals.py` worded in all 7 languages.
-- [ ] Every setting in `domain/preferences.py` read, shown, saved and remembered.
-- [ ] Every thread and shutdown step in `docs/architecture.md` has its Rust counterpart and stops on every quit
-      path, including Windows sign-out and shutdown (item 27).
-- [ ] Data hand-over and bridge tests green.
-- [ ] Live tests green through Tor or a proxy (release gate only).
-- [ ] Start-up time and memory measured against 0.19 on the same data, and not worse.
+- [x] Every section of `docs/user-guide.md`, paragraph by paragraph (the checklist is generated from its headings
+      and bold terms: `scripts/rust_port.py checklist` writes it into `parity.md`, section 1).
+- [x] Every alert kind in `domain/alerts.py` delivered on every channel (Windows, Telegram, e-mail) (section 2).
+- [x] Every TCG+ refusal code in `adapters/tcg_plus/refusals.py` worded in all 7 languages (section 3).
+- [x] Every setting in `domain/preferences.py` read, shown, saved and remembered (section 4).
+- [x] Every thread and shutdown step in `docs/architecture.md` has its Rust counterpart and stops on every quit
+      path, including Windows sign-out and shutdown (item 27) (section 5).
+- [x] Data hand-over and bridge tests green (batch H of phase 4, 2026-12-21; the evidence is in [`parity.md`](parity.md),
+      above section 1). On every run: `golden_the_settings_file_of_every_0x_since_0_15_loads_as_the_python_app_reads_it`,
+      `golden_a_0x_data_folder_is_wired_as_the_python_app_left_it`,
+      `entry_point_a_person_run_refuses_a_0x_database_at_an_older_revision_and_changes_nothing`. Opt-in, green on
+      2026-12-22 on this branch's release build, and run again on the build that ships (the release workflow runs the
+      first three on every tag; the two of a real 0.19 wait for the release gate, below):
+      `release_a_persons_run_takes_over_the_data_folder_of_every_0x_since_0_15`,
+      `release_the_next_run_on_a_folder_taken_over_opens_it_as_its_own`,
+      `release_a_persons_run_on_an_older_0x_revision_asks_in_a_box_to_update_0x_first`, and, on a real 0.19 built at
+      `fd6a6c2` with the test key trusted,
+      `entry_point_a_0_19_install_updates_itself_through_the_bridge_and_this_app_takes_its_data_over` and
+      `entry_point_the_release_setup_upgrades_a_real_0_19_install_and_takes_its_data_over`.
+- [x] Start-up time and memory measured against 0.19 on the same data, and not worse (section 6: about a third of
+      0.19's time and memory).
+
+Phase 5 waits for the release gate, which runs where the work so far could not (no live service, no real input, no
+release key here). Each is ticked with its evidence when it is done:
+
+- [ ] Live tests green through Tor or a proxy the user starts: every `live_*` test of the workspace, the two live
+      licence tests with `BOUNTY_BOARD_LICENCE_TEST_KEY` set.
+- [ ] The `desktop_real` group green on the runner: push, then Actions, desktop-real, Run workflow
+      (`.github/workflows/desktop-real.yml`); fix what it shows (most likely the display, IME or tray steps, or the
+      toast history check), and tick this with the run's link. Never run whole here: the tray click, Ctrl+A, the wheel,
+      the title-bar drag, the Japanese IME and the Explorer test take the real mouse, keyboard or focus.
+- [ ] The two tests of a real 0.19 copy rerun on the build that ships
+      (`entry_point_a_0_19_install_updates_itself_through_the_bridge_and_this_app_takes_its_data_over`,
+      `entry_point_the_release_setup_upgrades_a_real_0_19_install_and_takes_its_data_over`; development.md,
+      "Packaging"). The release workflow runs the other opt-in ones (`release::`, `handover::`, the installer's) on
+      every tag.
+- [ ] Actionlint on the workflows and a first tag run on a forge (Inno Setup and `fxc.exe` on `windows-latest`).
+- [ ] The release first look: each file of the draft installed and started, its icon everywhere, a cold start looked
+      at frame by frame, and `docs/screenshots/map.png` retaken from the Rust app with real tiles (the demo's tiles
+      are made up; the picture is still the Python app's).
+- [ ] A build tried on a copy of the user's data (never the real data folder).
+- [ ] The release key's two secret halves saved in KeePass, then the plain files shredded.
 
 ## Folded TODO items
 

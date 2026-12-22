@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 15:29:41.252482
-+ Revised: 	2026/12/21 15:51:50.649916
++ Revised: 	2026/12/22 02:00:43.656387
 */
 
 //! The real composition's licence: Clavren's, for this computer, kept in the data folder, checked by the scheduler's
@@ -9,6 +9,7 @@
 
 use super::{Built, DEAD, built_on, nowhere, scratch, variables};
 use crate::composition::{LICENCE_FILE, LICENCE_PRODUCT, Reach, device_name, platform_name};
+use crate::one_language::Scratch;
 use bounty_board_clavren::TRUSTED_KEYS;
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_http::{Route, testing::Reply, testing::Server};
@@ -30,7 +31,7 @@ fn signed_by(kid: &str) -> String {
 }
 
 /// The app wired on `nowhere` with `pairs` as its environment, and Clavren at `licence_server`.
-fn built_with(pairs: &[(&str, &str)], licence_server: &str) -> (tempfile::TempDir, Built) {
+fn built_with(pairs: &[(&str, &str)], licence_server: &str) -> (Scratch, Built) {
     let mut set = vec![
         (RELEASES_ENV, "http://127.0.0.1:9/latest.json"),
         (GITLAB_RELEASES_ENV, "http://127.0.0.1:9/gitlab.json"),

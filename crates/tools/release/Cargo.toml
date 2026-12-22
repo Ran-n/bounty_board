@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:52.501403
-#+ Revised: 	2026/12/21 18:28:47.450148
+#+ Revised: 	2026/12/21 22:02:18.229788
 # ------------------------------------------------------------------------------
 
 [package]
@@ -43,6 +43,9 @@ zip.workspace = true
 blake3.workspace = true
 bounty-board-update = { workspace = true, features = ["test-support"] }
 minisign-verify.workspace = true
+# The 0.19 tests compare the data folder a run of the app took over with what the Python app read (tests/installer.rs).
+rusqlite.workspace = true
+serde_json.workspace = true
 
 # The installer tests install, update and uninstall for real, under test-only names (tests/installer.rs).
 [target.'cfg(windows)'.dev-dependencies]

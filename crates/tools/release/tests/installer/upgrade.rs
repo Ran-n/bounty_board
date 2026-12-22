@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.390359
-+ Revised: 	2026/12/21 16:35:25.581848
++ Revised: 	2026/12/22 02:54:16.976074
 */
 
 //! The 1.0 installer over a 0.19 install (the same AppId), and the installed release build itself.
@@ -12,7 +12,9 @@ use super::{
         VERSION, files, fresh, install, start_menu_entry, tree, uninstall, uninstall_values,
     },
 };
+use bounty_board_core::SCRATCH_PC_ENV;
 use bounty_board_update::names::current_version;
+use bounty_board_windows::ScratchPc;
 use bounty_board_windows::packaged::EXECUTABLE;
 use std::{path::Path, process::Command};
 
@@ -94,7 +96,9 @@ fn entry_point_the_installed_release_answers_the_version_its_entry_shows() {
             install(&setup, &installed.folder, &["/TASKS=desktopicon"]),
             0
         );
+        let pc = ScratchPc::new();
         let answer = Command::new(installed.app().join(EXECUTABLE))
+            .env(SCRATCH_PC_ENV, pc.run())
             .arg("--version")
             .output()
             .unwrap();

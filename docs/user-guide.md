@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/21 15:35:12.092488
++ Revised: 	2026/12/21 21:51:53.629053
 -->
 
 # User guide
@@ -15,11 +15,11 @@ Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](http
 - **To uninstall**, use **Settings → Apps → Installed apps** in Windows. It removes the app, its shortcuts, its start at logon and the name Windows shows its notifications under. Everything you saved stays, since it lives in the data folder (see [Your data](#your-data)); delete that folder too if you want nothing left.
 - **Without the installer:** put `bounty-board-X.Y.Z-windows-x86_64-portable.exe` anywhere you can write to and run it. It's the same app in one file, and it updates itself the same way. (`bounty-board-X.Y.Z-windows.zip` is only for Bounty Board 0.x, which updates itself from it.) To remove it, turn **Start at logon** off in Settings, quit the app and delete the file; nothing uninstalls it, so the name Windows shows its notifications under stays in the registry (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\com.breren.BountyBoard`), which you can delete in Registry Editor if you want nothing left.
 
-From the source (see [Run from source](../README.md#run-from-source)):
+From the source (see [The Rust rewrite](development.md#the-rust-rewrite-rust-branch) for what it needs):
 
 ```powershell
-uv run bounty-board              # open the window
-uv run bounty-board --minimized  # start hidden in the tray
+cargo run --release -p bounty-board                  # open the window
+cargo run --release -p bounty-board -- --minimized   # start hidden in the tray
 ```
 
 - **Closing the window** quits Bounty Board. To keep it running in the tray instead (so alerts keep coming), turn on **Settings → System → Keep running in the tray when I close the window**. Or press the ↘ button at the top right to hide the window to the tray right away, whatever this setting says. Right-click the tray icon for **Open**, **Check now** and **Quit**.
@@ -77,7 +77,8 @@ Bounty Board needs a licence key, which looks like `BRN-XXXX-XXXX-XXXX-XXXX`. Th
 | Appearance | **Language**: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with its flag (Galego with Galicia's); **System** (default) follows the Windows display language. The window switches at once; alerts are written in the language in use when they're sent, so older ones keep theirs. Colour theme: Gruvbox (default) and other themes with both palettes follow Windows light/dark mode. |
 | Licence | Whether the licence is active (or a test licence), whether it's permanent or until when, and until when it works without internet. |
 | System | Keep running in the tray when the window closes; start with Windows; which browser opens links (the Windows default unless you pick one; notification clicks always use the default); open the data folder; **Detailed log (for troubleshooting)** adds more detail to the log at once and stays on until you turn it off (greyed out when the `LOG_LEVEL` environment variable sets the level); **Open logs folder**; **Save diagnostics…** (see [Reporting a problem](#reporting-a-problem)). |
-| Updates | The version you run; **Check for new versions** (on by default: at every start and once a day, on GitHub); **Check now** (works with the switch off); what the last check found (up to date, a new version out, or why it couldn't check); **Release notes** of a newer version; **Skip this version** hides it until a newer one comes out (**Don't skip** brings it back). In the app from the zip, **Install** and **Restart to update** (see [Updating](#updating)). |
+| Updates | The version you run; **Check for new versions** (on by default: at every start and once a day, on GitHub and GitLab); **Check now** (works with the switch off); what the last check found (up to date, a new version out, or why it couldn't check); **Release notes** of a newer version; **Skip this version** hides it until a newer one comes out (**Don't skip** brings it back). In the installed app and the portable one, **Install** and **Restart to update** (see [Updating](#updating)). |
+| About | What Bounty Board is, its version and build, who makes it, its licence, and links to the **Source code**, **Releases**, **Changes** and **Report a problem**. **Credits** opens a page of the work of others the app is built with (icons, flags, places, maps and libraries), each with its licence to read in place. |
 
 ### Email (Gmail)
 
@@ -109,12 +110,12 @@ Players sharing an address (say, one family chat) get the alerts about any of th
 
 When a new version is out, the top of the window shows **Install X.Y.Z** (from the source code: **Version X.Y.Z is out**, which opens **Settings → Updates** with its release notes). A version published without its signed build is never offered: **Settings → Updates** says **Version X.Y.Z is out, but has no build for this system yet**, with its release notes, and the top of the window shows nothing.
 
-1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the zip was unzipped under `C:\Program Files`), it says so and downloads nothing: move the folder somewhere you can write to, such as your Documents, or update by hand.
+1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the portable program was put under `C:\Program Files`), it says so and downloads nothing: move the program somewhere you can write to, such as your Documents, or update by hand.
 2. It checks the release against Bounty Board's signature before it downloads anything. A release that isn't signed by Bounty Board, or whose signature can't be read, is refused with **This update isn't signed by Bounty Board, so it wasn't installed.** and nothing is downloaded. Otherwise it downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. Closing the app stops the download. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again.
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
 4. **Restart to update** closes Bounty Board the usual way, puts the new version in its folder and starts it, which says **Updated to X.Y.Z** once. The old version is kept aside until then, and deleted afterwards.
 
-If the swap fails (most often an Explorer window open inside the app's folder), the old version is put back and started, and says why; **Restart to update** is offered again. **Start at logon** keeps working: it starts the same `bounty-board.exe`.
+If the swap fails (most often an antivirus holding the new program, or a folder that can no longer be written), the old version is put back and started, and says why; **Restart to update** is offered again. **Start at logon** keeps working: it starts the same `bounty-board.exe`.
 
 ## Prizes and entry prices
 
@@ -200,21 +201,21 @@ Everything lives in `%LOCALAPPDATA%\bounty_board\`. Set the `BOUNTY_BOARD_HOME` 
 | `page_window\` | the hidden page window's browser profile: cached files and the cookies ticket shops' bot walls hand out |
 | `licence.dat` | the licence on this computer (activation, the server's last answer, the device key), encrypted for your Windows account: a copy is useless on another account or computer |
 | `settings.json` | your settings, plus the open tab, filters and window placement. If it becomes unreadable, it's moved to `settings.json.bad` (a dated name when one is already there) and the app tells you. If another program keeps it locked while the app starts, the app runs on the defaults, says so in Settings and saves nothing over it until you restart. |
-| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the TCG+ window's and the hidden page window's own messages (each moved to `.log.1` once it passes 1 MB). Each run starts with a header naming the version, Python, Flet and Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
+| `logs\` | `bounty_board.log` (everything) and `bounty_board-errors.log` (problems only); `sign-in-window.log` and `page-window.log` hold the TCG+ window's and the hidden page window's own messages (each moved to `.log.1` once it passes 1 MB). Each run starts with a header naming the version, the build and the Windows it ran on; crashes anywhere in the app are written there with their details. **Detailed log** in Settings → System adds more detail; `LOG_LEVEL` overrides it. |
 
 ## Reporting a problem
 
 Settings → System → **Save diagnostics…** saves one zip (`bounty_board-diagnostics-<date>_<time>.zip`) wherever you pick; attach it to your report. It holds:
 
 - `logs/`: every log file, as it is;
-- `about.txt`: the version, Python, Flet and Windows, the theme, language and Detailed log setting, and how many tournaments, store events, products, players and unread alerts the app holds (counts only);
+- `about.txt`: the version, the build and Windows, the theme, language and Detailed log setting, and how many tournaments, store events, products, players and unread alerts the app holds (counts only);
 - `settings.json`: your settings, with your email addresses, Telegram chat and home location shown only as `<set>` or `<empty>`.
 
 It leaves out the database (it holds your players' names, emails, phones and dates of birth) and your passwords and tokens (they are in Windows Credential Manager, never in a file). Turning on **Detailed log** first and repeating what went wrong makes the logs more useful.
 
 If the app can't start at all, a message box says so and names the log folder; the reason is in `bounty_board-errors.log` there. Data saved by a newer version can't be opened by an older one (the newer version upgrades the database): the message then says to install the newest version, and nothing is changed until you do.
 
-Messages about something that went wrong say what kind of problem it was and what to do, in your language: for a site, no connection, the site changed, the page is gone or the sign-in expired; for email, a wrong address or password, a mail server out of reach or refusing the message; for Telegram, a wrong bot token, a chat it can't find, a bot that's blocked, or too many messages; for a file or folder, no permission, not there any more, or a full disk; or Windows Credential Manager failing, or a problem inside the app. The technical details (addresses, error codes, Python errors) are only in the log, which is what the diagnostics zip is for.
+Messages about something that went wrong say what kind of problem it was and what to do, in your language: for a site, no connection, the site changed, the page is gone or the sign-in expired; for email, a wrong address or password, a mail server out of reach or refusing the message; for Telegram, a wrong bot token, a chat it can't find, a bot that's blocked, or too many messages; for a file or folder, no permission, not there any more, or a full disk; or Windows Credential Manager failing, or a problem inside the app. The technical details (addresses, error codes, the program's own errors) are only in the log, which is what the diagnostics zip is for.
 
 ## Where the data comes from
 
@@ -237,6 +238,5 @@ Messages about something that went wrong say what kind of problem it was and wha
 - The official product list shifts while it's being read, so any one check can miss a few products. They turn up on a later check, which is also why a product is never reported as removed.
 - A venue that still can't be placed on the map opens in Google Maps from the card's **Map** button instead. **Directions**, in the Map tab's panel, always opens Google Maps: the app's own map shows places, not routes.
 - Entry prices are a best guess from the ticket page. Check the page before buying.
-- Windows notifications appear under "Windows PowerShell", which is the identity used to send them.
 - The TCG+ window needs Microsoft Edge WebView2, which comes with Windows 10 and 11. Without it, use **Use a token** to sign in, and cancellations open in your browser.
 - The TCG+ website downloads about 8 MB the first time the sign-in window opens, which can take 15 seconds.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.799957
-+ Revised: 	2026/12/21 01:08:48.797829
++ Revised: 	2026/12/22 03:11:15.270118
 */
 
 //! Start at logon on the Run key (`tests/adapters/windows/test_windows.py`, the autostart cases): enabled only
@@ -145,17 +145,6 @@ fn test_the_start_at_logon_command_keeps_its_saved_shape_for_ordinary_paths() {
         RegistryAutostart::new(registry, launch_command(program))
             .is_enabled()
             .unwrap()
-    );
-}
-
-#[cfg(windows)]
-#[test]
-fn test_registry_autostart_uses_the_real_registry_unless_given_one() {
-    // Only wired: the user's Run key is never read here.
-    let auto = RegistryAutostart::system().unwrap();
-    assert_eq!(
-        auto.command(),
-        launch_command(&std::env::current_exe().unwrap())
     );
 }
 

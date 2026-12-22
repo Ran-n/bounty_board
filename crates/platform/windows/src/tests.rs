@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.957987
-+ Revised: 	2026/12/21 14:16:46.858433
++ Revised: 	2026/12/22 02:55:49.167630
 */
 
 //! The tests of the Windows side, on fakes, scratch folders and a scratch registry key.
@@ -16,6 +16,8 @@ mod open_commands;
 mod packaged;
 mod process;
 mod properties;
+#[cfg(windows)]
+mod scratch_pc;
 mod system_locale;
 mod tray;
 mod update_finish;

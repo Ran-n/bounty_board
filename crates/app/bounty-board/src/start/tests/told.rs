@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.706579
-+ Revised: 	2026/12/21 17:37:50.677407
++ Revised: 	2026/12/22 02:54:12.419299
 */
 
 //! What a start tells the PC and the person: the logon entry, the AppUserModelID, and the box of a failed start.
@@ -9,6 +9,7 @@
 use crate::{
     composition::BuildError,
     failure::{ErrorBox, Failure, tests::Recorded},
+    one_language::language_alone,
     options::Options,
     paths::DataFolder,
     start::{
@@ -16,7 +17,7 @@ use crate::{
         start_failed,
     },
 };
-use bounty_board_core::log_capture::logs_at;
+use bounty_board_core::{APP_USER_MODEL_ID, log_capture::logs_at};
 use bounty_board_database::OpenError;
 use bounty_board_ui_workspace::Runner;
 use bounty_board_windows::{RegKey, Registry, RegistryAutostart, registry::ScratchKey};
@@ -117,17 +118,24 @@ fn entry_point_the_apps_id_is_registered_for_its_notifications() {
     assert_eq!(APP_ID_KEY, r"Software\Classes\AppUserModelId");
     // On a scratch key of the user's, deleted after: the key under it doesn't exist yet, and is made.
     let scratch = ScratchKey::new("app-id");
-    register_app_id(&format!(r"{}\HKCU\{APP_ID_KEY}", scratch.base)).expect("registered");
+    register_app_id(
+        APP_USER_MODEL_ID,
+        &format!(r"{}\HKCU\{APP_ID_KEY}", scratch.base),
+    )
+    .expect("registered");
     let registry = scratch.registry();
-    let key = format!(r"{APP_ID_KEY}\com.breren.BountyBoard");
+    let key = format!(r"{APP_ID_KEY}\{APP_USER_MODEL_ID}");
     assert_eq!(
         registry
             .read(RegKey::user(&key), "DisplayName")
             .expect("written"),
         "Bounty Board"
     );
-    register_app_id(&format!(r"{}\HKCU\{APP_ID_KEY}", scratch.base))
-        .expect("and again at the next start");
+    register_app_id(
+        APP_USER_MODEL_ID,
+        &format!(r"{}\HKCU\{APP_ID_KEY}", scratch.base),
+    )
+    .expect("and again at the next start");
 }
 
 #[test]
@@ -136,9 +144,11 @@ fn unit_the_uninstaller_deletes_the_apps_id() {
     let script = include_str!("../../../../../../installer/bounty-board.iss");
     let id = bounty_board_core::APP_USER_MODEL_ID;
     assert!(script.contains(&format!("#define AppUserModelId \"{id}\"")));
-    assert!(script.contains(&format!(
-        "#define AppUserModelIdKey \"{APP_ID_KEY}\\\" + AppUserModelId"
-    )));
+    // The root is a define of its own, so the installer's tests can name a scratch PC's root instead.
+    assert!(script.contains(&format!("#define AppUserModelIdRoot \"{APP_ID_KEY}\"")));
+    assert!(
+        script.contains("#define AppUserModelIdKey AppUserModelIdRoot + \"\\\" + AppUserModelId")
+    );
     assert!(script.contains("RegDeleteKeyIncludingSubkeys(HKCU, '{#AppUserModelIdKey}')"));
     // The installer's tests name their own AppId and no AppUserModelId: their uninstall must not delete the real key.
     let guard = "#ifdef AppId\n  #ifndef AppUserModelId\n    #define AppUserModelId \"com.breren.BountyBoard.test\"";
@@ -180,13 +190,10 @@ pub(super) fn unopened(runner: Runner, error_box: &Arc<Recorded>) -> Real {
     real.telling(Box::new(Shared(error_box.clone())))
 }
 
-/// The language is the process's: one test at a time chooses it.
-pub(super) static LANGUAGE: Mutex<()> = Mutex::new(());
-
 #[test]
 fn regression_a_database_from_a_newer_version_is_said_in_a_box() {
     // Going back to an older version after a newer one upgraded the database ended the app without a word.
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let before = (
         bounty_board_i18n::system_language(),
         bounty_board_i18n::language(),
@@ -215,7 +222,7 @@ fn regression_a_database_from_a_newer_version_is_said_in_a_box() {
 
 #[test]
 fn test_any_other_start_up_failure_names_the_log_folder() {
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let error_box = Arc::new(Recorded::default());
     telling(scratch.path(), &error_box).tell(&Failure::start("database is locked"));
@@ -242,7 +249,7 @@ pub(super) fn spoken_after(
 fn regression_a_window_that_cannot_open_is_told_in_the_language_the_settings_chose() {
     // The window failed to open once the use cases had taken the settings' language: the box switched to the
     // system's and said it in that one, and the app went on speaking it.
-    let _alone = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = language_alone();
     let before = (
         bounty_board_i18n::system_language(),
         bounty_board_i18n::language(),

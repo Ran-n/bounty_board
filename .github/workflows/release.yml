@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 14:32:22.282927
-#+ Revised: 	2026/12/21 18:28:47.726083
+#+ Revised: 	2026/12/22 00:07:08.275860
 # ------------------------------------------------------------------------------
 
 name: release
@@ -99,18 +99,24 @@ jobs:
       - name: The folder holds exactly the release's files
         run: cargo run --locked -p bounty-board-release --bin bounty-board-package -- check --dist dist
       # The release build as a person's run, on scratch folders with every request sent to 127.0.0.1:9: the licence
-      # screen, a second launch, and every way out through the shutdown steps with no error logged.
+      # screen, a second launch, and every way out through the shutdown steps with no error logged; then on the data
+      # folder the last 0.x left (`handover::`): taken over row for row for each 0.x since 0.15, opened as its own the
+      # next time, and an older revision refused in a box.
       - name: Run the release build as a person
         env:
           BOUNTY_BOARD_RELEASE_TEST_BINARY: ${{ github.workspace }}\target\release\bounty-board.exe
-        run: cargo test --locked -p bounty-board --test desktop -- --ignored --test-threads=1 "release::"
+        run: cargo test --locked -p bounty-board --test desktop -- --ignored --test-threads=1 "release::" "handover::"
       # Installs, updates, upgrades a 0.19 install and uninstalls under test-only names (never a real install), then
       # installs this release build itself: over a 0.19 install, checks it answers the version its Installed apps entry
-      # shows, starts it as a person on the licence screen and closes it, installs it again and uninstalls it.
+      # shows, starts it as a person on the licence screen and closes it, installs it again and uninstalls it. The two
+      # tests of a real 0.19 copy (`zero_nineteen::`, `bridge::`) need a 0.19 built to trust the test key, which the
+      # maintainer makes on their own machine (docs/development.md, "Packaging"): they are skipped here.
       - name: Test the installer
         env:
           BOUNTY_BOARD_INSTALLER_TEST_BINARY: ${{ github.workspace }}\target\release\bounty-board.exe
-        run: cargo test --locked -p bounty-board-release --test installer -- --include-ignored --test-threads=1
+        run: >-
+          cargo test --locked -p bounty-board-release --test installer -- --include-ignored --test-threads=1
+          --skip zero_nineteen:: --skip bridge::
       # Records which workflow run, at which commit, produced each file. The maintainer checks it
       # (gh attestation verify) before signing, so a file swapped into the draft afterwards is never signed.
       - name: Attest build provenance

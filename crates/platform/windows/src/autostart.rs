@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.877446
-+ Revised: 	2026/12/15 20:49:51.877446
++ Revised: 	2026/12/22 03:11:15.242283
 */
 
 //! Start at logon through the per-user Run key (no admin rights needed), under the 0.x app's value name, so an
@@ -63,16 +63,6 @@ impl RegistryAutostart {
             registry,
             command: command.into(),
         }
-    }
-
-    /// The entry on the real registry that starts the running program minimized.
-    #[cfg(windows)]
-    pub fn system() -> io::Result<Self> {
-        let executable = std::env::current_exe()?;
-        Ok(Self::new(
-            Arc::new(crate::registry::WinRegistry::new()),
-            launch_command(&executable),
-        ))
     }
 
     pub fn command(&self) -> &str {

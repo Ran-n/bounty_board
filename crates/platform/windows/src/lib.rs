@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.463188
-+ Revised: 	2026/12/21 14:16:46.827237
++ Revised: 	2026/12/22 02:54:12.261068
 */
 
 //! Windows itself (`adapters/windows/*`, `adapters/system_locale.py`, `adapters/app_version.py`): the tray icon
@@ -18,9 +18,11 @@ pub mod browsers;
 pub mod folders;
 pub mod icon;
 pub mod installed;
+pub mod os_version;
 pub mod packaged;
 pub mod process;
 pub mod registry;
+pub mod scratch_pc;
 pub mod self_launch;
 pub mod system_locale;
 pub mod tray;
@@ -35,7 +37,9 @@ pub use folders::ExplorerFolders;
 #[cfg(windows)]
 pub use installed::RunningMark;
 pub use installed::record_version;
+pub use os_version::windows_version;
 pub use packaged::{Packaged, app_version, started_minimized, updated_from, waits_for};
 pub use registry::{Hive, RegKey, Registry};
+pub use scratch_pc::ScratchPc;
 pub use tray::{TrayIcon, TrayMenu};
 pub use update::WindowsUpdateInstaller;

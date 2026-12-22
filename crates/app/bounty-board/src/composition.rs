@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.759064
-+ Revised: 	2026/12/21 16:53:03.991528
++ Revised: 	2026/12/22 02:54:17.062755
 */
 
 //! The use cases, wired: what they share (the database, the settings file, the clock) and the adapters behind their
@@ -18,8 +18,8 @@ pub use adapters::{Accounts, Adapters, Channels, Halt, Pictures, Sources, System
 #[cfg(test)]
 pub(crate) use real::tests::{nowhere, scratch};
 pub use real::{
-    Ground, LICENCE_FILE, LICENCE_PRODUCT, Reach, RealError, Variables, device_name, open, open_on,
-    platform_name,
+    Ground, LICENCE_FILE, LICENCE_PRODUCT, Names, Reach, RealError, Variables, device_name, open,
+    open_on, platform_name, sign_in_look,
 };
 pub use running::{Starting, close, follow_language, hold, start};
 pub use services::{Services, Uow};

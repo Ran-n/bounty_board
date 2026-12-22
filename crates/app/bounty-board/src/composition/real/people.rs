@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.611483
-+ Revised: 	2026/12/21 14:39:27.976451
++ Revised: 	2026/12/22 02:54:17.154323
 */
 
 //! Who the user and the players are elsewhere, and how they are told: the TCG+ accounts and window, the credential
@@ -11,7 +11,7 @@ use super::{Ground, RealError, naming::LICENCE_FILE, naming::LICENCE_PRODUCT, we
 use crate::composition::{Accounts, Channels, Pictures};
 use bounty_board_alerts::{Notifier, PersonalNotifier};
 use bounty_board_clavren::{Ed25519Crypto, FileLicenceStore, HttpLicenceServer};
-use bounty_board_core::{APP_USER_MODEL_ID, clock::Clock};
+use bounty_board_core::clock::Clock;
 use bounty_board_licence::LicencePorts;
 use bounty_board_notify::{
     EmailNotifier, SavedPhotos, TelegramNotifier, ToastNotifier, toast::WinRtToasts,
@@ -21,7 +21,7 @@ use bounty_board_sign_in::{AppSignInWindow, child::SIGN_IN, child::look::Look};
 use bounty_board_tcg_plus::TcgPlusAccounts;
 use bounty_board_ui_players::sign_in_window_look;
 use bounty_board_ui_shared::theme;
-use bounty_board_vault::{KeyringVault, SERVICE};
+use bounty_board_vault::KeyringVault;
 use std::sync::Arc;
 
 /// Where the TCG+ window keeps its browser's data (the sessions), in the data folder.
@@ -55,7 +55,7 @@ pub fn sign_in_look() -> Look {
 /// The secrets, in the credential store `ground` reaches.
 pub fn vault(ground: &Ground<'_>) -> Arc<dyn SecretVault> {
     Arc::new(KeyringVault::new(
-        SERVICE,
+        &ground.reach.names.service,
         Some(ground.reach.keyring.clone()),
     ))
 }
@@ -107,7 +107,7 @@ pub fn channels(
     let email = Arc::new(EmailNotifier::smtp(vault.clone()));
     let telegram =
         Arc::new(TelegramNotifier::new(vault.clone(), client.clone()).with_photos(photos));
-    let toast = ToastNotifier::new(Arc::new(WinRtToasts::new(APP_USER_MODEL_ID)));
+    let toast = ToastNotifier::new(Arc::new(WinRtToasts::new(&ground.reach.names.app_id)));
     let notifiers: Vec<Arc<dyn Notifier>> = vec![Arc::new(toast), email.clone(), telegram.clone()];
     let personal: Vec<Arc<dyn PersonalNotifier>> = vec![email, telegram.clone()];
     Channels {

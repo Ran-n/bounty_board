@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/11/30 12:15:11.265542
++ Revised: 	2026/12/21 21:31:16.606679
 -->
 
 # Architecture
@@ -150,51 +150,98 @@ SQLite, schema owned by Alembic (`adapters/sqlite/migrations`, applied at start-
 
 ## Threads and shutdown
 
-Independent work runs side by side through `application.fan_out` (a bounded `ThreadPoolExecutor`): outcomes come back in the items' own order, so alerts and problems keep the site's order; each failure stays with its item, the expected ones logged and skipped, any other raised again once the rest are done; a stop skips the items not started. Each caller sets its own cap beside the reason for it: official-site pages 6 (`check_site.PAGES_AT_ONCE`), pictures 8 (`saved_pictures.DOWNLOADS_AT_ONCE`), ticket pages 4 (`ticket_prices.PAGES_AT_ONCE`: sellers' bot walls), players' addresses 4 (`player_alerts.RECIPIENTS_AT_ONCE`: one mail account and Telegram bot). Two things stay one at a time on purpose: Nominatim (one request a second) and the TCG+ entries per player (its firewall locks everyone out after a burst). Each worker opens its own unit of work; SQLite serialises the writes (WAL, 30 s busy timeout).
+This is the Rust app's (the `rust` branch); the Python app's threads and steps, and which Rust thread or step stands for
+each, are in [`parity.md`](parity.md), "Threads and shutdown". Every thread keeps the Python name, so a log reads the same.
+
+Independent work runs side by side through `model/core`'s `fan_out` (bounded worker threads): outcomes come back in the
+items' own order, so alerts and problems keep the site's order; each failure stays with its item, the expected ones logged
+and skipped, a panic kept as a bug and raised once the rest are done; a stop skips the items not started. Each caller sets
+its own cap beside the reason for it: official-site pages 6 (`check_site::PAGES_AT_ONCE`), pictures 8
+(`pictures::DOWNLOADS_AT_ONCE`), ticket pages 4 (`ticket_prices::PAGES_AT_ONCE`: sellers' bot walls), players' addresses 4
+(`player_alerts::RECIPIENTS_AT_ONCE`: one mail account and Telegram bot). Two things stay one at a time on purpose:
+Nominatim (one request a second) and the TCG+ entries per player (its firewall locks everyone out after a burst). Each
+worker opens its own transaction; SQLite serialises the writes (WAL, 30 s busy timeout).
 
 | Thread | Owner |
 |---|---|
-| Flet event loop | `ui.app.DesktopApp`. Worker threads reach it only through `page.run_task`. |
-| `bounty-board-scheduler` | `application.scheduler.Scheduler`; also reads the product list on its own when the Products tab asks (`trigger_products_check`), and searches the store events on their own when the Stores tab's radius is widened past the area searched (`trigger_stores_check`); after an iteration, the automatic new-version check when it is due (`UpdateChecker`) |
-| `bounty-board-auto-entry` | `application.auto_entries.AutoEntries`: the players' automatic entry rules when due (`AutoEntryRules.apply`), then the passes over the armed players (`application.auto_entry_timer`): warm-up 90 s before an opening, the entries at the opening second by TCG+'s clock, one player after another, "too early" tried again a second later (at most 5 calls per player), the `AUTO_ENTRY` alert; looks at the wall clock at least every 30 s; nothing while the licence is locked; joined at shutdown |
-| `bounty-board-licence` | `application.licence.LicenceChecks`: the daily licence check; tells the window (through `page.run_task`) when the licence locks or unlocks |
-| `bounty-board-licence-activation`, `bounty-board-licence-check` | `ui.background.run_off_ui` from the licence screen (**Activate**, **Check now**) |
-| `bounty-board-lookups` | started by the scheduler at start-up and after each check; runs the user's TCG+ entries, geocoding, ticket prices, prize pictures and product pictures side by side (`bounty-board-lookup_*`); asked for again while a round runs (a check that ended meanwhile stored new tournaments), it runs one more round after it, on the same thread, so there is never a second one; told to stop, each ends after the item in hand |
-| `site-check_*`, `tournament-page_*`, `page-location_*`, `ticket-page_*`, `<kind>-picture_*`, `alert-channel_*`, `player-alert_*` | short-lived `application.fan_out` pools inside a check, a lookup or a dispatch; joined before it returns |
-| `bounty-board-alerts-test`, `bounty-board-player-test`, `bounty-board-telegram-detect`, `bounty-board-geocode-home`, `bounty-board-sign-in-token` | `ui.background.run_off_ui`: a Send test, Detect, Locate or a pasted TCG+ token, so the window keeps responding (the button greyed out meanwhile); hands the outcome back with `page.run_task` |
-| `bounty-board-update-check` | `ui.background.run_off_ui` from **Settings → Updates → Check now** |
-| `bounty-board-update-download` | `application.updates.UpdateInstall` while it downloads, checks and unpacks a new version; tells the window of its progress through `page.run_task`; on quit, `UpdateInstall.stop` ends it and the partial file is deleted |
-| `bounty-board-update-cleanup` | `UpdateInstall.clean_up`, at every start: deletes the old version's folder an update moved aside and prepared versions no newer than the running one |
-| `bounty-board-sign-in-window` | `ui.views.player_account` while a TCG+ sign-in window is open; hands the result back with `page.run_task` |
-| `bounty-board-sign-in-close` | `ui.views.player_account` while **Cancel** closes the TCG+ sign-in window (ending its process can take seconds; Cancel is dimmed meanwhile); hands the outcome back with `page.run_task` |
-| `bounty-board-calendar-write` | `ui.calendar_export` while **Export .ics** writes the chosen file (the calendar is built there too); hands the outcome back with `page.run_task` |
-| `bounty-board-entry` | `ui.views.store_entry` while TCG+ registers or withdraws a player (a chip click), so the window keeps responding; hands the outcome back with `page.run_task`, an unexpected error included (logged, shown as a message) |
-| `bounty-board-cancel-window` | `ui.views.store_entry` while the TCG+ window shows an event to cancel on; hands the outcome back with `page.run_task` |
-| `bounty-board-store-event` | `ui.views.store_details` while reading a store event's TCG+ page (Details opened, or a card's players-in count), at most `MAX_READING` (4) at once so details left open and every card shown don't all hit TCG+ together; hands the result back with `page.run_task`, an unexpected error included (logged, shown in the panel) |
-| `bounty-board-product-page` | `ui.views.products` while reading an opened product's page; hands the result back with `page.run_task` |
-| `bounty-board-product-pictures` | `ui.views.products` while fetching the pictures of the products shown that aren't saved yet; hands the result back with `page.run_task` |
-| `bounty-board-diagnostics` | `ui.background.run_off_ui` from **Settings → System → Save diagnostics**, while the zip is written |
-| `bounty-board-load` | `ui.loader.ViewLoader`: one read at a time per view (the database, the credential store), run through `run_off_ui`; asked again while it runs, one more read follows; its snapshot is shown on the loop |
-| `bounty-board-settings-writer` | `adapters.settings_json.SettingsWriter`: writes `settings.json` in the order changes were made; a burst of changes is one write of the newest state; a failed write is reported to the window through `page.run_task`; joined at shutdown (`Container.close`) |
-| `bounty-board-rule-save` | `ui.views.auto_entry_rules` (a rule added, edited or deleted on a player's card, the line dimmed meanwhile) and `ui.views.entry_habits` ("Enter *name* here every *day*"): run through `run_off_ui`; the Players tab reads again when they finish |
-| `bounty-board-going`, `bounty-board-player-save`, `bounty-board-player-switch`, `bounty-board-player-add`, `bounty-board-player-delete`, `bounty-board-sign-out` | `ui.views.tournament_panels` (going), `ui.views.players` (fields, alert switches, add, delete) and `ui.views.player_account` (sign-out): database and credential-store writes from a click or a field, run through `run_off_ui`; the control is dimmed meanwhile and the view reads again when they finish |
-| `bounty-board-alerts-read`, `bounty-board-start-at-logon` | `ui.views.alerts` (mark all read) and `ui.views.settings.place_system` (start at logon, the registry): writes run through `run_off_ui` |
-| `bounty-board-tray` | `adapters.windows.tray.TrayIcon` |
-| `bounty-board-ipc` | `adapters.windows.single_instance.SingleInstance` (second launch → show window) |
+| the window (gpui's main thread) | `ui/workspace`'s `Workspace` and the tabs. Nothing on it waits on I/O: work goes to a thread through `ui/shared`'s `background::run`, whose outcome comes back to the view on the window's executor. |
+| `bounty-board-scheduler` | `model/check`'s `Scheduler`: the checks; also reads the product list on its own when the Products tab asks, and searches the store events when the Stores tab's radius is widened past the area searched; after an iteration, the automatic new-version check when it is due |
+| `bounty-board-auto-entry` | `model/entries`' `AutoEntries`: the players' rules when due, then the passes over the armed players (warm-up 90 s before an opening, the entries at the opening second by TCG+'s clock, one player after another, "too early" tried again a second later, at most 5 calls per player, the `AUTO_ENTRY` alert); looks at the wall clock at least every 30 s; nothing while the licence is locked; stopped at shutdown |
+| `bounty-board-licence` | `model/licence`'s `LicenceChecks`: the daily licence check; tells the window when the licence locks or unlocks |
+| `bounty-board-licence-activation`, `bounty-board-licence-check` | `ui/licence`'s screen (**Activate**, **Check now**); a panic in either is caught and said as a bug |
+| `bounty-board-lookups` | `model/check`'s lookups, started by the scheduler at start-up and after each check: the TCG+ entries, geocoding, ticket prices, prize and product pictures side by side (`bounty-board-lookup_*`); asked again while a round runs, one more round follows on the same thread; told to stop, each ends after the item in hand |
+| `<name>_<n>` | short-lived `fan_out` workers inside a check, a lookup or a dispatch (`site-check`, `tournament-page`, `alert-channel`, `player-alert`, …); joined before it returns |
+| `bounty-board-alerts-test`, `bounty-board-player-test`, `bounty-board-telegram-detect`, `bounty-board-geocode-home`, `bounty-board-sign-in-token`, `bounty-board-save-secret` | `background::run` from a Send test, Detect, Locate, a pasted TCG+ token or a password typed in Settings, the button dimmed meanwhile |
+| `bounty-board-update-check`, `bounty-board-update-<forge>` | **Check now** in Settings; each forge (GitHub, GitLab) read on a thread of its own |
+| `bounty-board-update-download` | `model/update`'s install while it downloads and checks a new version; tells the window how far it got; stopped at shutdown, the partial file deleted |
+| `bounty-board-update-cleanup` | at every start: deletes the program an update moved aside and prepared versions no newer than the running one |
+| `bounty-board-update-restart`, `bounty-board-update-result` | **Restart to update** (the swap, below), and reading how the last update went at start |
+| `bounty-board-sign-in-window`, `bounty-board-sign-in-close` | `ui/players` while a TCG+ sign-in window is open, and while **Cancel** closes it (ending its process can take seconds) |
+| `bounty-board-window-work`, `bounty-board-window-reader` | `platform/sign-in`: the web window (WebView2) runs in a child process of the app (`bounty-board.exe sign-in` or `read-page`); these drive it and read its pipe |
+| `bounty-board-calendar-write` | **Export .ics** writing the chosen file |
+| `bounty-board-entry`, `bounty-board-cancel-window` | `ui/shared`'s store event requests: a chip click registering or withdrawing a player, and the TCG+ window shown to cancel on |
+| `bounty-board-store-event` | `ui/shared`'s details: a store event's TCG+ page (Details opened, or a card's players-in count), at most 4 at once |
+| `bounty-board-product-page`, `bounty-board-product-pictures`, `bounty-board-picture` | an opened product's page, the pictures of the products shown that aren't saved yet, any other picture not saved yet |
+| `bounty-board-tiles` | `ui/map`: the map's tiles, from the disk cache or Esri |
+| `bounty-board-diagnostics`, `bounty-board-open-folder` | **Save diagnostics…** writing the zip; opening a folder in Explorer |
+| `bounty-board-load` | `ui/shared`'s `loader`: one read at a time per view (the database, the credential store); asked again while it runs, one more read follows with the newest arguments and the older result is dropped |
+| `bounty-board-settings-writer` | `model/settings`' `SettingsWriter`: writes `settings.json` in the order changes were made, a burst as one write of the newest state; a failed write is told to the window; joined at shutdown |
+| `bounty-board-rule-save`, `bounty-board-going`, `bounty-board-player-save`, `bounty-board-player-switch`, `bounty-board-player-add`, `bounty-board-player-delete`, `bounty-board-sign-out`, `bounty-board-alerts-read`, `bounty-board-start-at-logon` | database, credential-store and registry writes from a click or a field, the control dimmed meanwhile; the view reads again when they finish, and a failure puts the screen back as stored and says why |
+| `bounty-board-tray` | `platform/windows`' `TrayIcon` |
+| `bounty-board-ipc` | `app/bounty-board`'s `instance`: a second launch asks this copy to show its window |
 
-Every quit path (window closed, tray Quit, Ctrl+C, fatal error, and SIGTERM or SIGBREAK, which Windows sends on Ctrl+Break and when the console is closed: `quit_on_signals` turns them into a tray Quit) goes through the same `finally` in `__main__.run()`. The signal handlers are set before the services are built, so a stop during a database upgrade is cleaned up too; Quit from the tray before the window has opened closes it as soon as it has. Each step below runs even when one before it fails (logged). Window close and tray Quit first save the window placement, the open tab and every tab's filters as one settings change (applied in memory at once; the file is written by `bounty-board-settings-writer`).
+Views and settings (the UI never waits on I/O): a view reads its data through `ui/shared`'s `Loader`. Its `load` is a
+function of arguments the view captured on the window's thread (for example the set of open cards); it reads the
+database on `bounty-board-load` and returns a snapshot it owns, and `show` puts the snapshot on the page. Until the first
+snapshot arrives the view draws `controls::loading_state` (a spinner and **Loading…**); a later refresh keeps the content
+on screen until the new snapshot arrives. A request made while a read runs does not start a second one: one more read
+follows with the newest arguments, and the older result is dropped. A failed read is logged in full by
+`background::run` (every cause, at error level) and shown as a message in words, the content on screen left as it was.
+Filter clicks and other in-memory changes re-render from the snapshot without reading again. Every settings change
+(`ui/shared`'s `settings::save` and `settings::update`) changes the settings in memory at once, so the next read sees it,
+and queues the file write on `bounty-board-settings-writer`; a write that fails later reaches the window through
+`subscribe_write_failed` (`ui/workspace`'s `news.rs`) and is shown with `settings.save_error`. Other writes from a
+handler (marking alerts read, a player's fields, going, adding or deleting a player, signing out, the logon entry) run
+through `background::run` with their control dimmed, then the view reads again; a failure puts the screen back as stored
+and shows the reason. A field's validation (`model/players`' `field_error`) still runs on the window's thread, since it
+reads nothing, so the field can say why at once. Unlike the Python app, the installed-browser list (registry reads) is
+read off the window too, through a `Loader`, and the system section names no browser as missing until it has been read.
+The tests: `ui/shared`'s `tests/loading.rs` (`unit_a_result_shows_on_the_view_and_a_later_request_keeps_it_meanwhile`,
+`test_asks_made_during_a_read_coalesce_into_one_more_read`, `regression_a_failed_read_is_logged_and_told_in_words`),
+`tests/settings.rs` and `ui/players`' `tests/fields.rs`.
 
-Views and settings (the UI never waits on I/O): a view reads its data through `ui.loader.ViewLoader`. Its `load` is a function of arguments the view captured on the loop (for example the set of open cards), it reads the database on a worker and returns an immutable snapshot, and `show` puts the snapshot on the page. The first paint shows `toolkit.loading_state()`; a later refresh keeps the content on screen until the snapshot arrives. A request made while a read runs does not start a second one: one more read follows with the newest arguments, and the older result is dropped. A failed read is logged in full by `run_off_ui` and shown as a message in words. Filter clicks and other in-memory changes re-render from the snapshot without reading again. Every settings change (`toolkit.save_settings`, `settings.update`) changes the settings in memory at once, so the next read sees it, and queues the file write; a failed write reaches the window through `subscribe_write_failed` and is shown with `settings.save_error`. Other writes from a handler (marking alerts read, a player's fields, going, adding or deleting a player, signing out, the logon entry) run through `run_off_ui` with their control dimmed, then the view reads again; a failure puts the screen back as stored and shows the reason. A field's validation (`domain.players.field_error`) still runs on the loop, since it reads nothing, so the field can say why at once. Picture file checks and the installed-browser list (registry reads) stay on the loop: they are not database or settings work.
+Every quit path goes through one `Shutdown` (`app/bounty-board/src/shutdown.rs`), which runs its steps once: the window's
+cross (the window quits through the app), the tray's Quit, **Restart to update**, the end of the session (sign-out or
+Windows shutting down: `WM_QUERYENDSESSION` and `WM_ENDSESSION` are answered only once the steps are done, since Windows
+ends the process right after), and, in a development build, Ctrl+C, Ctrl+Break and the console closed (`console.rs`). A
+second path that arrives meanwhile waits for the first to finish. A quit asked before the window opened is kept and
+honoured as soon as it opens; a failed start lets go of what it held. Each step runs even when one before it failed or
+panicked (logged in the words of the Python step it ports), and each says it is done at debug level. Window close and the
+tray's Quit first save the window placement, the open tab and every tab's filters as one settings change, and a field still
+being typed in is saved.
 
-1. stop the tray;
-2. close the TCG+ window (sign-in or cancelling) if one is open (`StoreEntries.close_sign_in_window`, ending its process), and the page window (`PageWindow.close`, ending its process and refusing further reads);
-3. stop the waits between read retries (`http_retry.stop_retries`), then the scheduler and the lookup thread (joined with a timeout, logged if one hangs), the automatic entries' timer (`AutoEntries.stop`: an entry call in flight ends with the HTTP client's own timeout; arms not fired stay for the next start), the licence checks and an update download;
-4. write out the settings still queued (`SettingsRepository.close`: the writer thread writes what is pending and is joined, a hang logged), then close the HTTP client and the database engine;
-5. release the instance lock, then the mark the installer looks for (`RunningMark`).
+1. `tray`: stop the tray icon;
+2. `services` (`composition::running::close`), which lets go of, in order: the `saves under way` (a save to the vault or
+   the database a click began, waited for up to `scheduler::STOP_TIMEOUT`); the TCG+ `sign-in window` (ending its process);
+   the `page window` (ending its process and refusing further reads); the `read retries` (the waits between tries of a
+   read, through `platform/http`'s `Stopper`); the `scheduler` and its lookups (joined with a timeout, logged if one hangs);
+   the `auto entries` (an entry call in flight ends with the HTTP client's own timeout; arms not fired stay for the next
+   start); the `licence checks`; an `update download`; then the `settings` still queued (the writer writes what is
+   pending and is joined, a hang logged). The HTTP client and the database close when the services are dropped;
+3. `instance lock`: release it, stopping the second-launch listener (waited for at most 3 s);
+4. `running mark`: let go of the mark the installer looks for (`RunningMark`), last.
 
-**Restart to update** starts a helper process before quitting through the same path. The shutdown steps run just before the window closes (`DesktopApp`'s `before_close`), and again as a no-op after `ft.run`: in the built app, closing the window ends the process, so nothing after `ft.run` runs there. The helper is the new version's own `pythonw.exe -m bounty_board --finish-update` in `<data>/updates/<version>/app`, with `PYTHONHOME` and `PYTHONPATH` pointing there (the running app's would load its standard library and code from the folder about to be moved) and that folder as its working directory. It takes no instance lock, logs under `bounty_board.update`, waits up to 60 s for the app's process to end, moves the app folder to `<folder>.previous` (trying again for 30 s while Windows, or a page window the app left, still holds files), copies the new version in and starts its `bounty-board.exe` with `BOUNTY_BOARD_UPDATED_FROM` set (the executable takes no arguments). Any failure puts the old folder back, writes `updates/result.json` and starts the old version.
+**Restart to update** quits through the same path, then swaps the program (`platform/windows`' `WindowsUpdateInstaller`):
+it moves the running `bounty-board.exe` aside to `bounty-board.exe.previous` (Windows lets a running program be renamed,
+not overwritten), copies the new version in, records it under Installed apps when the installer put the app there, and
+starts it with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. The new version takes both out of its
+environment first thing, waits for the old process to end before it takes the instance lock, says **Updated to X.Y.Z**,
+and deletes what was moved aside. Any failure puts the old program back where it was, and the app says why. A 0.x copy
+updates through the bridge zip instead, whose `pythonw.exe` (a Rust program of the app crate) does the 0.x helper's folder
+swap.
 
-Closing the window quits, unless the "close to tray" setting is on; then it only hides the window. The header's Hide to tray button (`DesktopApp.hide`) takes the same path (`_hide`: save the state, then hide) whatever that setting says.
+Closing the window quits, unless the "close to tray" setting is on; then it only hides the window. The header's Hide to
+tray button takes the same path (save the state, then hide) whatever that setting says.
 
 ## Logging
 

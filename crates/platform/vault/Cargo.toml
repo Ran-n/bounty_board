@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:52.341342
-#+ Revised: 	2026/12/15 15:10:45.326617
+#+ Revised: 	2026/12/22 02:55:49.196006
 # ------------------------------------------------------------------------------
 
 [package]
@@ -29,3 +29,6 @@ bounty-board-core = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+bounty-board-windows.workspace = true
