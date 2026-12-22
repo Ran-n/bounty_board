@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.124699
-+ Revised: 	2026/12/22 12:14:00.890205
++ Revised: 	2026/12/23 00:43:43.593991
 */
 
 //! The window around the tabs, on the demo world: as drawn, its language and theme, where it was left.
@@ -45,6 +45,8 @@ fn rendered_the_whole_window_looks_right() {
             language: Some(language),
             ..Show::default()
         });
+        // A new size can put the real pointer over a button again.
+        app.rest_pointer();
         app.assert_looks(env!("CARGO_MANIFEST_DIR"), &format!("shell/{look}"));
     }
     app.close();

@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 01:49:52.201253
-Revised: 2026/12/20 01:49:52.201253
+Revised: 2026/12/23 00:01:07.073218
 
 The icon font of the Rust app: the Material Icons the Python app draws with (Google, Apache 2.0), cut down to the
 glyphs ``crates/ui/shared/src/icons.rs`` names and renamed, so an installed copy is never drawn instead. Run it from
 the repo root after adding an icon there:
 
-    uv run --with fonttools python scripts/rust_icon_font.py [MaterialIcons-Regular.otf]
+    uv run python scripts/rust_icon_font.py [MaterialIcons-Regular.otf]
 
 Without an argument it takes the copy in the Flet client the Python app runs on (``~/.flet``). To look an icon's
 character up, ``--find star`` lists every glyph with that word in its name.
@@ -47,18 +47,27 @@ def wanted() -> set[int]:
 def rename(font: TTFont) -> None:
     """Give the font its own name, as its licence asks of a changed copy."""
     names = {1: FAMILY, 3: FAMILY, 4: FAMILY, 6: FAMILY.replace(" ", ""), 16: FAMILY}
-    for record in list(font["name"].names):
+    table = font["name"]
+    for record in list(table.names):
         if record.nameID in names:
-            record.string = names[record.nameID]
+            table.setName(names[record.nameID], record.nameID, record.platformID, record.platEncID, record.langID)
     cff = font["CFF "].cff
     cff.fontNames[0] = names[6]
     cff.topDictIndex[0].FullName = cff.topDictIndex[0].FamilyName = FAMILY
 
 
+def unicode_map(font: TTFont, source: Path) -> dict[int, str]:
+    """The font's characters and their glyph names; a font without a Unicode map cannot be cut by character."""
+    cmap = font.getBestCmap()
+    if cmap is None:
+        raise SystemExit(f"{source.name} has no Unicode character map")
+    return cmap
+
+
 def cut(source: Path) -> None:
     font = TTFont(source)
     codes = wanted()
-    missing = codes - set(font.getBestCmap())
+    missing = codes - set(unicode_map(font, source))
     if missing:
         raise SystemExit(f"not in {source.name}: {', '.join(hex(code) for code in sorted(missing))}")
     options = subset.Options(name_IDs=["*"], notdef_outline=True, recalc_timestamp=False)
@@ -71,7 +80,7 @@ def cut(source: Path) -> None:
 
 
 def find(source: Path, word: str) -> None:
-    for code, name in sorted(TTFont(source).getBestCmap().items()):
+    for code, name in sorted(unicode_map(TTFont(source), source).items()):
         if word in name:
             logger.info("%s => '\\u{%x}'", name, code)
 

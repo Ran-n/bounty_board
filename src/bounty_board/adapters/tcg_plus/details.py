@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/19 12:41:14.517620
-Revised: 2026/11/15 00:17:38.391052
+Revised: 2026/12/22 23:57:28.789909
 
 ``StoreEventDetailSource`` for Bandai TCG+: the event page its own app and
 site show, read without an account.
@@ -26,7 +26,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from bounty_board.adapters.official_site.client import SiteClient
+from bounty_board.adapters.official_site.client import PageFetcher
 from bounty_board.adapters.tcg_plus.account import API_BASE_URL
 from bounty_board.adapters.tcg_plus.parser import clean_text, key_words, moment, whole_number
 from bounty_board.application.ports.site import SiteLayoutError, SourceError
@@ -61,7 +61,7 @@ MASTER_RETRY_S = 300.0
 
 
 class TcgPlusEventDetails:
-    def __init__(self, client: SiteClient) -> None:
+    def __init__(self, client: PageFetcher) -> None:
         self._client = client
         self._formats: dict[int, str] = {}
         self._unnamed: set[int] = set()

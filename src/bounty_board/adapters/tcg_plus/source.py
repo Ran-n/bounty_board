@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/06 11:06:26.107673
-Revised: 2026/11/02 08:40:59.559131
+Revised: 2026/12/22 23:57:29.118358
 
 ``StoreEventSource`` for Bandai TCG+: its public event search, the one the
 TCG+ website itself uses. No account is needed.
@@ -19,7 +19,7 @@ import json
 import logging
 from urllib.parse import urlencode
 
-from bounty_board.adapters.official_site.client import SiteClient
+from bounty_board.adapters.official_site.client import PageFetcher
 from bounty_board.adapters.tcg_plus.parser import ResponseError, parse_event_list
 from bounty_board.application.ports.site import SiteLayoutError
 from bounty_board.domain.geo import Coordinates
@@ -35,7 +35,7 @@ MAX_PAGES = 10
 
 
 class TcgPlusEvents:
-    def __init__(self, client: SiteClient) -> None:
+    def __init__(self, client: PageFetcher) -> None:
         self._client = client
 
     def search(self, centre: Coordinates, radius_km: int, first_day: dt.date, last_day: dt.date) -> StoreListing:

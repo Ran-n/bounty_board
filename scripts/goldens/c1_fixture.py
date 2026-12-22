@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/16 04:20:53.439882
-Revised: 2026/12/16 04:20:53.439882
+Revised: 2026/12/22 23:57:26.991492
 
 The database the hand-over test of batch C1 (``platform/database``) opens: a database the Python app made, its Alembic
 migrations run to the last revision, then filled through its own repositories with demo data only (fictional players,
@@ -116,9 +116,9 @@ def _players(uow: SqlUnitOfWorkFactory, ids: dict[str, int]) -> dict[str, int]:
         telegram_alerts=True,
     )
     with uow() as u:
-        a = u.players.save(alba).id
-        b = u.players.save(Player(first_name="Bo", last_name="Demo")).id
-        c = u.players.save(Player(first_name="Gone")).id
+        a = u.players.save(alba).stored_id
+        b = u.players.save(Player(first_name="Bo", last_name="Demo")).stored_id
+        c = u.players.save(Player(first_name="Gone")).stored_id
         u.attendance.set(ids["elx"], a, True)
         u.attendance.set(ids["elx"], b, True)
         u.attendance.set(ids["osaka"], b, True)

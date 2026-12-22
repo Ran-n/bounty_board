@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.229394
-+ Revised: 	2026/12/22 17:37:47.543739
++ Revised: 	2026/12/23 00:43:39.933362
 */
 
 //! Input posted to the window: the messages Windows sends for a mouse or keyboard, without touching either.
@@ -135,6 +135,14 @@ impl App {
     /// Move the pointer gpui sees to a point, such as an empty one before a capture.
     pub fn hover_at(&self, point: (f64, f64)) {
         self.mouse(WM_MOUSEMOVE, 0, point);
+    }
+
+    /// Rest the pointer gpui sees where nothing answers it, so no hover or hint is drawn into a picture. Windows tells a
+    /// window that appears or changes size under the real pointer where that pointer is, even a cloaked one: left at
+    /// the centre of the screen, it drew a centred window's button as hovered.
+    pub fn rest_pointer(&self) {
+        let [width, _] = self.state().size();
+        self.hover_at((width - 6.0, 6.0));
     }
 
     /// Press at one point, move in steps with the left button held, and release at the other.

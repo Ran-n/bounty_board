@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.296071
-+ Revised: 	2026/12/22 14:28:51.515939
++ Revised: 	2026/12/23 00:43:41.328640
 */
 
 //! The process under test: started, found, asked, and always ended.
@@ -66,6 +66,7 @@ impl App {
     pub fn drawn(launch: Launch) -> Self {
         let app = Self::start(launch);
         app.wait_for("the first frame", |state| state.frame() > 0);
+        app.rest_pointer();
         app
     }
 

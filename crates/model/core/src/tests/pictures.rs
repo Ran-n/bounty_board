@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.307170
-+ Revised: 	2026/12/22 12:14:01.415531
++ Revised: 	2026/12/23 00:03:29.398306
 */
 
 //! `SavedPictures` (`application/saved_pictures.py`), which the Python suite tested through the prize and product
@@ -188,5 +188,22 @@ fn unit_a_folder_of_no_files_of_its_own_deletes_nothing() {
     assert_eq!(
         files.remove_others(&clearing(&kept, &stop)),
         Removed::default()
+    );
+}
+
+#[test]
+fn unit_the_fake_picture_reader_answers_only_what_it_holds_and_keeps_what_was_asked() {
+    use crate::pictures::PictureReader;
+    use crate::testing::FakePictureReader;
+    let reader = FakePictureReader::with([("https://x.test/a.png".to_owned(), b"png".to_vec())]);
+    assert_eq!(reader.read("https://x.test/a.png"), Ok(b"png".to_vec()));
+    assert_eq!(
+        reader.read("https://x.test/b.png"),
+        Err(PictureError("https://x.test/b.png: HTTP 404".to_owned()))
+    );
+    assert_eq!(
+        reader.asked(),
+        ["https://x.test/a.png", "https://x.test/b.png"],
+        "every read is kept, in order"
     );
 }

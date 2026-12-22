@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:40:15.163760
-+ Revised: 	2026/12/22 15:40:15.163760
++ Revised: 	2026/12/23 00:03:29.449373
 */
 
 //! The tile cache held in bounds: unfinished writes of an earlier run, tiles not written for months and, past the
@@ -116,4 +116,27 @@ fn regression_the_first_tile_kept_in_a_run_tidies_the_cache() {
         source.path_for(light(4, 3, 3)).is_file(),
         "the new tile is kept"
     );
+}
+
+/// A file that Windows won't delete while it is held open without delete sharing: a sharing refusal no privilege
+/// lifts.
+#[cfg(windows)]
+#[test]
+fn regression_a_tile_that_cant_be_deleted_is_logged_counted_and_left() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    let dir = tempfile::tempdir().unwrap();
+    let unshown = file(dir.path(), "World_Dark_Gray_Base/10/5/5.tile", 10, 91 * DAY);
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&unshown)
+        .unwrap();
+    let (done, logs) = bounty_board_core::log_capture::logs_at(tracing::Level::WARN, || {
+        tidy(dir.path(), &Bounds::default(), SystemTime::now())
+    });
+    drop(held);
+    assert_eq!((done.removed, done.failed), (0, 1));
+    assert!(unshown.exists(), "left for the next tidy");
+    assert!(logs.contains("can't be deleted"), "{logs}");
 }

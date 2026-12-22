@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.159667
-Revised: 2026/11/02 08:40:58.255033
+Revised: 2026/12/22 23:57:28.544134
 
 HTTP access to the official site.
 """
 
 import logging
+from typing import Protocol
 
 import httpx
 
@@ -25,6 +26,14 @@ class FetchError(SourceError):
 
 class PageMissingError(FetchError, MissingError):
     """The page is gone (HTTP 404)."""
+
+
+class PageFetcher(Protocol):
+    """What the sources read pages through: ``SiteClient``, or a stand-in that answers with set texts."""
+
+    def fetch(self, url: str) -> str:
+        """The page's text; ``FetchError`` when it cannot be downloaded."""
+        ...
 
 
 class SiteClient:

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:54:47.030993
-+ Revised: 	2026/12/22 16:06:05.991609
++ Revised: 	2026/12/23 00:03:29.526834
 */
 
 //! A scratch PC's registry is its own: dropping the scratch PC deletes the tree its registry base names, and nothing
@@ -59,4 +59,19 @@ fn unit_the_real_registry_writes_a_number_as_a_dword_the_installer_reads() {
         !is_missing(&number),
         "MinorVersion is there, as a DWORD: {number}"
     );
+}
+
+#[test]
+fn unit_every_scratch_pc_has_a_name_of_its_own_under_which_its_places_are_named() {
+    let (first, second) = (ScratchPc::new(), ScratchPc::default());
+    assert_ne!(first.run(), second.run(), "no two runs share a name");
+    for pc in [&first, &second] {
+        assert!(
+            pc.registry_base().ends_with(&format!(r"\{}", pc.run())),
+            "{}",
+            pc.registry_base()
+        );
+        assert!(pc.service().ends_with(pc.run()), "{}", pc.service());
+        assert_ne!(pc.service(), "bounty_board", "never the app's own service");
+    }
 }

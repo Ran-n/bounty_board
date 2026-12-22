@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:21.366142
-+ Revised: 	2026/12/22 18:20:26.308978
++ Revised: 	2026/12/23 00:43:42.484155
 */
 
 //! The tab as it is drawn and clicked: the ported cases of `tests/desktop/test_map.py`, the cases of
@@ -66,13 +66,6 @@ fn below_details(state: &State) -> Place {
         height: panel.top + panel.height - top,
         ..panel
     }
-}
-
-/// Rest the pointer where nothing answers it, so no hint is drawn into a picture: left on the Details button, its
-/// hint came down over the place the details had folded from once a slow runner let the hint's delay pass.
-fn rest_pointer(app: &App) {
-    let [width, _] = app.state().size();
-    app.hover_at((width - 6.0, 6.0));
 }
 
 pub fn zoom(state: &State) -> f64 {
@@ -203,7 +196,8 @@ fn rendered_store_event_details_unfold_in_the_store_panel_and_are_saved() {
     app.click("pin-store-7-dot");
     let state = app.wait_for("its panel", |state| state.visible("details-1").is_some());
     assert_eq!(state.page()["panel"]["title"], "Dragon Cards");
-    rest_pointer(&app);
+    // Left on the Details button, its hint came down over where the details folded from on a slow runner.
+    app.rest_pointer();
     let (closed, below) = (app.picture(), below_details(&state));
     app.click("details-1");
     saved(&app, "open_details", &json!([1]));
@@ -221,7 +215,8 @@ fn rendered_store_event_details_unfold_in_the_store_panel_and_are_saved() {
     app.wait_for("the details folded", |state| {
         state.page()["panel"]["events"][0]["details"]["open"] == false
     });
-    rest_pointer(&app);
+    // Left on the Details button, its hint came down over where the details folded from on a slow runner.
+    app.rest_pointer();
     let folded = changed_in(&closed, &app.picture(), below);
     assert!(folded < 1.0, "the details stayed open: {folded:.2} %");
     assert!(!app.errors().contains("ERROR"), "{}", app.errors());
