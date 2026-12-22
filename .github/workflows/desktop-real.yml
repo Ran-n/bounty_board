@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 21:00:33.527699
-#+ Revised: 	2026/12/21 21:36:53.983911
+#+ Revised: 	2026/12/22 03:40:29.890660
 # ------------------------------------------------------------------------------
 
 name: desktop-real
@@ -13,12 +13,15 @@ name: desktop-real
 # among the user's input languages. Each group runs in a step of its own, so one failing still lets the others run;
 # every test's output, and the `.actual.png` of a picture that differed, are uploaded.
 #
-# Started by hand only (Actions, desktop-real, Run workflow). Nothing here reaches a live service: the app runs on its
+# Started by hand (Actions, desktop-real, Run workflow) once it is on the default branch; until then, and on demand, by
+# pushing to the throwaway branch ci/desktop-real. Nothing here reaches a live service: the app runs on its
 # demo world (`--test-driver`), the TCG+ window on a fake site on 127.0.0.1, and every proxy variable points at
 # 127.0.0.1:9 while the tests run.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/desktop-real]
 
 permissions:
   contents: read

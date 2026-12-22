@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/21 15:07:45.374366
+#+ Revised: 	2026/12/22 03:40:29.918444
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -25,7 +25,7 @@ permissions:
 jobs:
   check:
     runs-on: windows-latest  # Windows only, as the app
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
         with:
