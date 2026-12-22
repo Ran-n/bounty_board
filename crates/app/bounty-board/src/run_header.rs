@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.489399
-+ Revised: 	2026/12/21 21:13:59.019990
++ Revised: 	2026/12/22 19:51:44.181648
 */
 
 //! The block each run's log starts with, as the Python app writes it (`bootstrap/run_header.py`): which build
@@ -124,9 +124,9 @@ mod tests {
     }
 
     /// The README's version badge is written by hand: a release that misses it shows an old version on the forges.
-    /// Until 1.0 ships, the README is the Python app's: its badge is `pyproject.toml`'s version.
+    /// From 1.0 on it is the workspace version; a prerelease still shows the Python app's, `pyproject.toml`'s.
     #[test]
-    fn test_the_readme_version_badge_is_pyprojects() {
+    fn test_the_readme_version_badge_is_the_released_apps() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let readme = std::fs::read_to_string(root.join("README.md")).expect("the README");
         let version = workspace_version();

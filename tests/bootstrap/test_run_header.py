@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/10 15:35:13.542260
-Revised: 2026/11/15 00:18:18.226394
+Revised: 2026/12/22 19:51:44.536525
 
 The run header each log starts with.
 """
@@ -84,9 +84,15 @@ def test_the_version_the_app_reports_is_pyprojects():
     assert importlib.metadata.version("bounty-board") == pyproject["project"]["version"]
 
 
-def test_the_readme_version_badge_is_pyprojects():
-    """The README's version badge is written by hand: a bump that misses it shows the old version on the forges."""
+def test_the_readme_version_badge_is_the_released_apps():
+    """The README's version badge is written by hand: a bump that misses it shows the old version on the forges.
+
+    From 1.0 on the README is the Rust app's, so its badge is the workspace version; a prerelease of the Rust app
+    (``1.0.0-…``) still shows the Python app's, ``pyproject.toml``'s.
+    """
     root = Path(__file__).parents[2]
-    version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+    if "-" in version:
+        version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     readme = (root / "README.md").read_text(encoding="utf-8")
     assert f"![Version {version}](https://img.shields.io/badge/version-{version}-" in readme
