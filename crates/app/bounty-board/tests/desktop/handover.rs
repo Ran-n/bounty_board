@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:05.111083
-+ Revised: 	2026/12/22 18:28:17.206781
++ Revised: 	2026/12/22 20:18:01.971772
 */
 
 //! A person's run on the data folder the last 0.x left (docs/rust-rewrite.md, "Data hand-over"): its database, the
@@ -59,7 +59,7 @@ fn person(program: impl AsRef<std::ffi::OsStr>, profile: &Path, pc: &ScratchPc) 
         .environment("APPDATA", profile)
 }
 
-/// The 0.x folder in `data` set back to an Alembic revision before the ones taken over, as a copy older than 0.15 leaves it.
+/// The 0.x folder in `data` set back to an Alembic revision before the ones taken over, as a copy older than 0.14 leaves it.
 fn at_an_older_revision(data: &Path) {
     let connection =
         rusqlite::Connection::open(data.join("bounty_board.db")).expect("the 0.x database");

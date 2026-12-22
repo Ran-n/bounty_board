@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.739890
-+ Revised: 	2026/12/21 15:42:45.186247
++ Revised: 	2026/12/22 20:18:02.547937
 */
 
 //! The app's licence from Clavren: activating a key on this computer, running offline on the saved licence for up
@@ -9,7 +9,8 @@
 //! Python app:
 //!
 //! - [`Licence::status`] answers from the saved state without going online or touching the disk, fast enough for
-//!   the window.
+//!   the window: a change is worked out and saved with the state unlocked, then put in place at once
+//!   ([`Licence::write`]), so a frame never waits on a save.
 //! - [`Licence::activate`] binds the key to this computer's device key pair, made and saved before anything is
 //!   sent.
 //! - [`Licence::check`] proves the device key over a one-time challenge and renews the token; a definitive
@@ -69,6 +70,8 @@ pub(crate) struct Held {
     pub(crate) state: LicenceState,
     saved_latest: Option<Timestamp>,
     saved_rewound: i64,
+    /// While a change is being saved: the times [`Licence::status`] saw meanwhile, seen again by the new state.
+    seen_meanwhile: Option<Vec<Timestamp>>,
 }
 
 /// The app's licence.
@@ -77,6 +80,8 @@ pub struct Licence {
     pub(crate) ports: LicencePorts,
     unreadable: Option<String>,
     held: Mutex<Held>,
+    /// One change at a time: held through its save, which `held` is not.
+    writing: Mutex<()>,
 }
 
 impl Licence {
@@ -87,6 +92,7 @@ impl Licence {
         let held = Held {
             saved_latest: state.latest_seen,
             saved_rewound: state.rewound_seconds,
+            seen_meanwhile: None,
             state,
         };
         Self {
@@ -94,6 +100,7 @@ impl Licence {
             ports,
             unreadable,
             held: Mutex::new(held),
+            writing: Mutex::new(()),
         }
     }
 
@@ -127,6 +134,9 @@ impl Licence {
         let now = self.now();
         let outcome = self.offline(&held.state, now);
         held.state.saw(now);
+        if let Some(seen) = &mut held.seen_meanwhile {
+            seen.push(now);
+        }
         outcome
     }
 
@@ -186,17 +196,18 @@ impl Licence {
     /// Saves the latest time seen once it moved [`SEEN_SAVE_STEP`] past the saved one, and any step back, so a
     /// clock set back between runs is noticed too.
     pub fn save_time_seen(&self) -> Result<(), LicenceStoreError> {
-        let mut held = self.lock();
-        let moved = match (held.state.latest_seen, held.saved_latest) {
-            (None, _) => false,
-            (Some(_), None) => true,
-            (Some(latest), Some(saved)) => latest.duration_since(saved) >= SEEN_SAVE_STEP,
-        };
-        if moved || held.state.rewound_seconds != held.saved_rewound {
-            let state = held.state.clone();
-            self.save(&mut held, &state)?;
-        }
-        Ok(())
+        self.write(
+            |held| {
+                let moved = match (held.state.latest_seen, held.saved_latest) {
+                    (None, _) => false,
+                    (Some(_), None) => true,
+                    (Some(latest), Some(saved)) => latest.duration_since(saved) >= SEEN_SAVE_STEP,
+                };
+                let changed = moved || held.state.rewound_seconds != held.saved_rewound;
+                Ok((changed.then(|| held.state.clone()), ()))
+            },
+            |error| error,
+        )
     }
 
     /// How long until the next online check is due (zero when due now).
@@ -232,41 +243,69 @@ impl Licence {
     /// This computer's public key, making and saving the device key first when there is none; an error when it
     /// can't be made (no random bytes) or saved.
     pub(crate) fn device_public_key(&self) -> Result<PublicKey, LicenceStoreError> {
-        let mut held = self.lock();
-        if let Some(public) = self.public_key(&held.state) {
-            return Ok(public);
-        }
-        let crypto = &self.ports.crypto;
-        let seed = crypto.new_device_key().map_err(|error| {
-            tracing::error!(target: TARGET, "the device key can't be made: {error}");
-            LicenceStoreError::Failed(format!("the device key can't be made: {error}"))
-        })?;
-        let keyed = LicenceState {
-            device_key: Some(crate::b64encode(&seed)),
-            ..held.state.clone()
-        };
-        self.save(&mut held, &keyed)?;
-        held.state = keyed;
-        Ok(crypto.public_key(&seed))
+        self.write(
+            |held| {
+                if let Some(public) = self.public_key(&held.state) {
+                    return Ok((None, public));
+                }
+                let crypto = &self.ports.crypto;
+                let seed = crypto.new_device_key().map_err(|error| {
+                    tracing::error!(target: TARGET, "the device key can't be made: {error}");
+                    LicenceStoreError::Failed(format!("the device key can't be made: {error}"))
+                })?;
+                let keyed = LicenceState {
+                    device_key: Some(crate::b64encode(&seed)),
+                    ..held.state.clone()
+                };
+                Ok((Some(keyed), crypto.public_key(&seed)))
+            },
+            |error| error,
+        )
     }
 
     fn public_key(&self, state: &LicenceState) -> Option<PublicKey> {
         seed(state).map(|seed| self.ports.crypto.public_key(&seed))
     }
 
-    /// Saves `state`, unless the saved state couldn't be read at start (it is never overwritten).
-    pub(crate) fn save(
+    /// Changes the state: `change` works out the new one from what is held (`None`: nothing to change) and what to
+    /// answer, with the state locked; the new state is saved with it unlocked, so [`status`](Self::status) never
+    /// waits on the disk, then put in place, having seen the times `status` saw meanwhile. One change runs at a
+    /// time; a save that fails changes nothing (`failed` says why).
+    pub(crate) fn write<T, E>(
         &self,
-        held: &mut Held,
-        state: &LicenceState,
-    ) -> Result<(), LicenceStoreError> {
+        change: impl FnOnce(&Held) -> Result<(Option<LicenceState>, T), E>,
+        failed: impl FnOnce(LicenceStoreError) -> E,
+    ) -> Result<T, E> {
+        let _one = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let (next, answer) = {
+            let mut held = self.lock();
+            let (next, answer) = change(&held)?;
+            let Some(next) = next else {
+                return Ok(answer);
+            };
+            held.seen_meanwhile = Some(Vec::new());
+            (next, answer)
+        };
+        let saved = self.save(&next);
+        let mut held = self.lock();
+        let seen = held.seen_meanwhile.take().unwrap_or_default();
+        saved.map_err(failed)?;
+        held.saved_latest = next.latest_seen;
+        held.saved_rewound = next.rewound_seconds;
+        let mut next = next;
+        for time in seen {
+            next.saw(time);
+        }
+        held.state = next;
+        Ok(answer)
+    }
+
+    /// Saves `state`, unless the saved state couldn't be read at start (it is never overwritten).
+    fn save(&self, state: &LicenceState) -> Result<(), LicenceStoreError> {
         if let Some(unreadable) = &self.unreadable {
             return Err(LicenceStoreError::Unreadable(unreadable.clone()));
         }
-        self.ports.store.save(&state.to_json())?;
-        held.saved_latest = state.latest_seen;
-        held.saved_rewound = state.rewound_seconds;
-        Ok(())
+        self.ports.store.save(&state.to_json())
     }
 
     /// Replaces the state as the tests need it (an activation that changes during a check).

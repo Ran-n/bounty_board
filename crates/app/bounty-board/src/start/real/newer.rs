@@ -1,35 +1,36 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:28.974274
-+ Revised: 	2026/12/22 18:28:16.684262
++ Revised: 	2026/12/22 20:17:59.609708
 */
 
 //! Data a newer version wrote (`OpenError::TooNew`): the use cases can't be built, but the app can still be updated
 //! (the in-app updater standard). The release feeds are asked at once, whatever the automatic switch says and
 //! whichever version was skipped; a newer release with a signed build is offered in a Yes/No box that keeps the
 //! newer-data message in view, then downloaded, checked and put in place as Install and Restart to update do in the
-//! window ([`UpdateInstall`]), and the start quits so the new version can open. When nothing can be offered (the
-//! feeds can't be reached, nothing newer, no build for this system, a build from source), the start ends with the
-//! newer-data box as before.
+//! window ([`UpdateInstall`]), and the start quits so the new version can open. The download runs on the updater's own
+//! thread while Windows' progress dialog shows how far it is, with Cancel; a quit asked meanwhile (Ctrl+C, the console
+//! closed, a sign-out) stops it, and the start ends quietly. When nothing can be offered (the feeds can't be reached,
+//! nothing newer, no build for this system, a build from source), the start ends with the newer-data box as before.
 
+mod offered;
+mod progress;
 mod question;
 
+pub use progress::{Progress, Shown, WindowsProgress};
 pub use question::{Question, WindowsQuestion};
 
-use super::{Real, build_failed, pc};
-use crate::{
-    composition::{self, BuildError, Services, Updater},
-    failure::{self, Failure},
-    paths::DataFolder,
-};
-use bounty_board_database::OpenError;
+use crate::composition::Updater;
 use bounty_board_i18n::Value;
 use bounty_board_update::{
-    InstallPhase, Release, UpdateProblem, UpdateWords, problem_text, update_to_offer,
+    InstallPhase, Installing, Release, UpdateProblem, UpdateWords, problem_text, update_to_offer,
     version_or_none,
 };
+use std::time::Duration;
 
 const TARGET: &str = "bounty_board::startup";
+/// How often the start looks at the download, the dialog's Cancel and the quit path while it waits.
+pub const POLL: Duration = Duration::from_millis(100);
 
 /// How the offer ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,14 +43,29 @@ pub enum Offer {
     Failed(String),
     /// The new version was put in place and started; it waits for this run to end.
     Restarting,
+    /// The person pressed Cancel on the download's progress: as a No, the download deleted.
+    Cancelled,
+    /// A quit was asked while it downloaded (Ctrl+C, the console closed, a sign-out): the download stopped, and the
+    /// quit is still on the quit path for the start to end on.
+    Stopped,
 }
 
-/// What the offer is made with: the updater, the box it asks in, and `newer`, the newer-data message the question
-/// keeps in view.
+/// How a download ended.
+enum Downloaded {
+    Ready,
+    Failed,
+    Cancelled,
+    Stopped,
+}
+
+/// What the offer is made with: the updater, the box it asks in, `newer`, the newer-data message the question keeps in
+/// view, where the download's progress shows, and `quitting`, whether a quit was asked meanwhile.
 pub struct Offering<'a> {
     pub updater: &'a Updater,
     pub question: &'a dyn Question,
     pub newer: &'a str,
+    pub progress: &'a dyn Progress,
+    pub quitting: &'a dyn Fn() -> bool,
 }
 
 impl Offering<'_> {
@@ -100,8 +116,19 @@ impl Offering<'_> {
         let state = installs.state();
         let ready =
             state.phase == InstallPhase::Ready && state.version == release.version.to_string();
-        if !ready {
-            installs.prepare(release);
+        let downloaded = if ready {
+            Downloaded::Ready
+        } else {
+            self.download(release)
+        };
+        match downloaded {
+            Downloaded::Cancelled => return Offer::Cancelled,
+            Downloaded::Stopped => return Offer::Stopped,
+            Downloaded::Ready | Downloaded::Failed => {}
+        }
+        if (self.quitting)() {
+            tracing::info!(target: TARGET, "a quit was asked: version {} is not started (offered again at the next start)", release.version);
+            return Offer::Stopped;
         }
         if installs.restart(quit) {
             return Offer::Restarting;
@@ -116,63 +143,47 @@ impl Offering<'_> {
             });
         Offer::Failed(told)
     }
-}
 
-impl Real {
-    /// A person's use cases that couldn't be built for `error`. Data a newer version wrote first offers that version
-    /// (this module) when a box can ask; `None` when the run then ends for the update, or because the person said no.
-    pub(super) fn unbuilt(
-        &self,
-        data: &DataFolder,
-        error: &BuildError,
-    ) -> Result<Option<Services>, Failure> {
-        let failure = build_failed(error, &pc::system_tag());
-        let newer = matches!(error, BuildError::Database(OpenError::TooNew { .. }));
-        let (true, failure::Reading::Unread, Some(told)) = (newer, self.reading, &failure.told)
-        else {
-            return Err(failure);
-        };
-        let Some(updater) = self.updater(data) else {
-            return Err(failure);
-        };
-        let offering = Offering {
-            updater: &updater,
-            question: &*self.question,
-            newer: told,
-        };
-        let quit = |reason| {
-            self.quit
-                .as_ref()
-                .is_some_and(|quit| quit.try_send(reason).is_ok())
-        };
-        match offering.run(&mut || quit("an update to the version that wrote the data")) {
-            Offer::None => Err(failure),
-            Offer::Declined => {
-                quit("the update to the version that wrote the data, declined");
-                Ok(None)
+    /// Downloads and checks `release` on the updater's thread, its progress shown, until it ends, Cancel is pressed or
+    /// a quit is asked.
+    fn download(&self, release: &Release) -> Downloaded {
+        let installs = &self.updater.installs;
+        let shown = self
+            .progress
+            .show(crate::failure::TITLE)
+            .inspect_err(|error| {
+                tracing::warn!(target: TARGET, "the download's progress can't be shown ({error}): it runs without it");
+            })
+            .ok();
+        installs.install(release);
+        let words = UpdateWords::new(bounty_board_i18n::shared());
+        loop {
+            let state = installs.state();
+            if !state.busy() {
+                installs.join();
+                return match installs.state().phase {
+                    InstallPhase::Ready => Downloaded::Ready,
+                    _ => Downloaded::Failed,
+                };
             }
-            Offer::Failed(told) => Err(Failure {
-                reason: format!(
-                    "{}; the update to a version that can read it failed",
-                    failure.reason
-                ),
-                told: Some(told),
-            }),
-            Offer::Restarting => Ok(None),
+            if (self.quitting)() {
+                tracing::info!(target: TARGET, "a quit was asked while version {} downloaded: stopping it", release.version);
+                installs.stop();
+                return Downloaded::Stopped;
+            }
+            if let Some(shown) = &shown {
+                if shown.cancelled() {
+                    tracing::info!(target: TARGET, "the download of version {} was cancelled from its progress", release.version);
+                    installs.cancel();
+                    installs.join();
+                    return Downloaded::Cancelled;
+                }
+                if let Some(primary) = words.primary(&state, None, Installing::Possible) {
+                    shown.set(&primary.label, state.done, state.total.unwrap_or(0));
+                }
+            }
+            std::thread::sleep(POLL);
         }
-    }
-
-    /// The updater the newer-data offer is made with: the tests', else one on the start's reach (none off Windows).
-    fn updater(&self, data: &DataFolder) -> Option<Updater> {
-        if let Some(updater) = &self.updater {
-            return Some(updater.clone());
-        }
-        let reach = self.reach()?;
-        composition::updater_on(data, &reach)
-            .inspect_err(
-                |error| tracing::error!(target: TARGET, "no update can be offered: {error}"),
-            )
-            .ok()
     }
 }
 

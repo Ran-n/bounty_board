@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:43.424550
-+ Revised: 	2026/12/20 16:16:04.316567
++ Revised: 	2026/12/22 20:18:02.860072
 */
 
 //! The ported Python tests of the licence (`tests/domain/test_licence.py`, `tests/application/test_licence.py`),
@@ -21,4 +21,5 @@ mod python;
 mod saved;
 mod state;
 mod tokens;
+mod unlocked;
 mod words;

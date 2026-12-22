@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:33.642822
-+ Revised: 	2026/12/22 16:23:10.684364
++ Revised: 	2026/12/22 20:18:05.761199
 */
 
 //! The tab: its sections under each other, from where the user is and what they follow, over what alerts and how it
@@ -225,7 +225,8 @@ impl Render for SettingsTab {
 #[cfg(feature = "test-driver")]
 impl Inspect for SettingsTab {
     fn inspect(&self, window: &Window, cx: &gpui::App) -> serde_json::Value {
-        let standing = crate::sections::licence::Stood::now(&self.services).standing();
+        let stood = crate::sections::licence::Stood::now(&self.services);
+        let standing = stood.standing();
         serde_json::json!({
             "warning": self.warning(),
             "home": self.home.read(cx).told(window, cx),
@@ -236,6 +237,7 @@ impl Inspect for SettingsTab {
             "channels": self.channels.read(cx).told(window, cx),
             "licence": [standing.headline, standing.offline.map(|(text, _)| text)],
             "licence_asking": self.asking == Asking::Check,
+            "licence_checkable": stood.checkable(),
             "language": self.appearance.read(cx).language(),
             "system": self.system.read(cx).told(),
             "updates": self.updates.read(cx).told(cx),

@@ -131,7 +131,7 @@ parity reference; the module documentation gives the details).
 | `GeocodeVenues` | `model/stores`, `geocode_venues.rs` | Fill the venue cache (coordinates and country) in the background, and set the home location (`Geocoder`). |
 | `TicketPrices` | `model/products`, `ticket_prices.rs` | Read each upcoming tournament's ticket page in the background, 4 at once (a bot-walled page in the hidden page window, one at a time), and keep the likeliest entry price. |
 | `PrizePictures`, `ProductPictures` | `model/events`, `prize_pictures.rs`; `model/check`, `product_pictures.rs` | Keep a local copy of every prize picture and every product picture shown (`core`'s `SavedPictures`), named by the address's BLAKE3 hash; the window shows the saved copy when there is one. Product copies nothing shows any more are deleted after a check that listed the products. |
-| `Licence`, `LicenceChecks` | `model/licence`, `licence.rs`, `checks.rs` | The Clavren licence: `status` from the saved state alone (the window and the scheduler ask it; until licensed the licence screen shows and nothing is checked or sent), activation on a device key, the daily check with backoff, tokens verified by the server's time so a clock set back gains nothing. Keys and tokens are never logged. |
+| `Licence`, `LicenceChecks` | `model/licence`, `licence.rs`, `checks.rs` | The Clavren licence: `status` from the saved state alone, never waiting on a save (`Licence::write` saves with the state unlocked; the window and the scheduler ask it; until licensed the licence screen shows and nothing is checked or sent), activation on a device key, the daily check with backoff, tokens verified by the server's time so a clock set back gains nothing. Keys and tokens are never logged. |
 | `SavedPlayers` | `model/players`, `saved.rs` | The players copied into registration forms and who's going to which tournament; each field checked as it is saved, the values never logged. |
 | `Board` | `model/check`, `board.rs` | The window's read model: tournaments with price, prizes, country and who's going, store events, filtering, grouping, the `.ics` export; each tab's list (`regional_list`, `store_list`, `event_list`, `product_list`) on top of it. |
 | `NotificationSetup`, `StartAtLogon` | `model/alerts`, `setup.rs`; `model/settings`, `startup.rs` | Settings actions that touch secrets (`SecretVault`) or Windows (`Autostart`). |
@@ -162,8 +162,8 @@ same; it is version 1 of the app's own migrations (`migrate.rs`, `MIGRATIONS`), 
 database is at. A database opens in one of these states:
 
 - **new** (no tables): every migration runs;
-- **the Python app's at its last revision, or at 0013 or 0014** (`TAKEN_OVER_REVISIONS`; 0.15 to 0.18 leave 0013 and
-  update straight to 1.0): copied aside first (`bounty_board.db.0x-backup`), then in one transaction the tables and
+- **the Python app's at its last revision, or at 0013 or 0014** (`TAKEN_OVER_REVISIONS`; 0.17 and 0.18 update
+  themselves straight to 1.0; 0.14 to 0.18 leave revision 0013): copied aside first (`bounty_board.db.0x-backup`), then in one transaction the tables and
   indexes of the Python revisions after it are created (`revision_0014.sql`, `revision_0015.sql`, the end of
   `schema.sql`), `schema_version` records version 1 and `alembic_version` goes, and the later migrations follow;
 - **the Python app's at any other revision**: refused untouched, asking to install and open 0.19 first
@@ -245,6 +245,7 @@ worker opens its own transaction; SQLite serialises the writes (WAL, 30 s busy t
 | `bounty-board-update-check`, `bounty-board-update-<forge>` | **Check now** in Settings; each forge (GitHub, GitLab) read on a thread of its own |
 | `bounty-board-update-download` | `model/update`'s install while it downloads and checks a new version; tells the window how far it got; stopped at shutdown, the partial file deleted |
 | `bounty-board-update-cleanup` | at every start: deletes the program an update moved aside and prepared versions no newer than the running one |
+| `bounty-board-progress` | at a start on data a newer version wrote, while the update downloads: drives Windows' progress dialog (its own COM apartment) and hears its Cancel |
 | `bounty-board-update-restart`, `bounty-board-update-result` | **Restart to update** (the swap, below), and reading how the last update went at start |
 | `bounty-board-sign-in-window`, `bounty-board-sign-in-close` | `ui/players` while a TCG+ sign-in window is open, and while **Cancel** closes it (ending its process can take seconds) |
 | `bounty-board-window-work`, `bounty-board-window-reader` | `platform/sign-in`: the web window (WebView2) runs in a child process of the app (`bounty-board.exe sign-in` or `read-page`); these drive it and read its pipe |

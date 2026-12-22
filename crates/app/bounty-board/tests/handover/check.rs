@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.835482
-+ Revised: 	2026/12/22 18:28:17.015063
++ Revised: 	2026/12/22 20:18:02.391211
 */
 
 //! The data folder the last 0.x left (docs/rust-rewrite.md, "Data hand-over"), and what a run of this app must have
 //! made of it: the database taken over in place with every row as the Python app reads it, a whole copy of the old
-//! file beside it, the pictures and the old log kept. 0.15 to 0.18 left their database at Alembic revision 0013, 0.19
+//! file beside it, the pictures and the old log kept. 0.14 to 0.18 left their database at Alembic revision 0013, 0.19
 //! at 0015: the folder of each is as that version left it. Shared by the app's hand-over tests and `tools/release`'s 0.19
 //! tests (each includes this file; `logged.rs` adds what a run of the app's executable writes in its log).
 //!

@@ -1080,8 +1080,10 @@ session). It runs on the background lookup's thread, one file at a time, and sto
 
 It deletes nothing when the latest read of the product list in this run failed, listed nothing, or hasn't happened
 (lookups also run at start), nor once the lookup was stopped, nor when the list of pictures still shown is empty. Only
-files named as `file_name` names copies are touched (a download being written, `*.part`, and anything else stays), and a
-copy saved after the pictures still shown were listed stays too, so a page opened meanwhile keeps its pictures. Each copy
+files named as `file_name` names copies, and their temp files (`<copy>.<random>.part`), are touched: a temp file older than
+ten minutes before the listing is one a killed or crashed run never finished and goes, a younger one is being written and
+stays, and anything else stays too. A copy saved after the pictures still shown were listed stays as well, so a page
+opened meanwhile keeps its pictures. Each copy
 that can't be deleted is logged and counted, and the count of those deleted is logged.
 
 Pictures of product pages read in an earlier session are deleted with the rest: pages are read again when opened, and
@@ -1180,12 +1182,25 @@ but the updates folder and the real adapters (`composition::Updater`, on default
 the settings file, which may be one this version can't read, is opened)
 asks the feeds at once and takes the release they name when it is newer and has a signed build, the skipped version
 counting for nothing (`update_to_offer` with no skip; `check` never reads the switch). A Yes/No box under the
-newer-data message offers it; Yes runs what Install and Restart to update run in the window (`UpdateInstall::prepare`,
-then `restart`), so the program is swapped as there, and the start quits on its own quit path for
-the new version to open. No ends the start with nothing more to read; a failed install is told in the start's box in
+newer-data message offers it; Yes runs what Install and Restart to update run in the window (`UpdateInstall::install`
+on the download's own thread, then `restart`), so the program is swapped as there, and the start quits on its own quit
+path for the new version to open. No ends the start with nothing more to read; a failed install is told in the start's box in
 the updater's words (`settings.updates.install_failed`). The feeds down, nothing newer, no build for this system or a
-build from source leave the newer-data box as it was. There is no progress window: the question says the download
-runs in the background and the new version opens by itself. With no network the box comes only once the release feeds have been tried with the HTTP client's
+build from source leave the newer-data box as it was.
+
+While it downloads, the start thread looks every 100 ms (`newer::POLL`) at the download, the progress and the quit path.
+The progress is Windows' own progress dialog (the shell's `IProgressDialog`, `platform/windows/src/progress.rs`): a bar,
+the line Settings shows ("Downloading 1.2.0… 40%", `UpdateWords::primary`) and Cancel. It needs no Common Controls 6
+manifest, which the app doesn't carry (a Task Dialog would), and no gpui window, which can't run before the app's own;
+the shell draws it on a thread of its own and a thread of the app's (`bounty-board-progress`) drives it in a COM
+apartment of its own, so the start thread never touches COM. A dialog that can't be shown is logged and the download runs
+on without it. Cancel cancels the download (what it saved is deleted) and ends the start as No does. A quit asked
+meanwhile (Ctrl+C or Ctrl+Break in a console, which only put a quit on the quit path that nobody read then) stops the
+download and leaves the quit on the path, so the start ends quietly on it; a download that was already ready is kept and
+offered as Restart to update at the next start. The console closing, a sign-out or a shutdown also runs the shutdown
+steps before Windows ends the process, and one of them stops the download. A second launch meanwhile finds the instance
+lock taken and asks this run to show its window; the request waits unread on the show path and ends with the run, as
+the new version opens by itself. With no network the box comes only once the release feeds have been tried with the HTTP client's
 retries, about 9 s, as Check now's answer does. A run whose error output is read (a terminal, a script,
 a test) asks nothing, as it shows no box. No process-wide flag exists until something past the start can meet newer
 data (a newer settings file is not detected today).
@@ -1256,13 +1271,20 @@ holds) in the Windows default browser until the screen is given the one picked i
 
 ## The licence is followed wherever it was checked (2026-12-22)
 
-Settings › Licence has **Check now**, which Python's had not. It runs `Licence::check` as a background job, which tells
+Settings › Licence has **Check now**, which Python's had not, while there is an activation to confirm: a copy never
+activated, or one whose activation was revoked (the revocation drops it), gets none, since `Licence::check` would answer
+there without asking (`Stood::checkable`, as the licence screen offers it only when needed). It runs `Licence::check` as a background job, which tells
 no listener, so the tab then asks the window to follow the licence (`Request::FollowLicence`), which looks at it on the
 window's loop as after the daily check: the licence screen comes back when it no longer holds. The section reads the
 licence as it is drawn instead of when the tab was opened, and the window redraws after every look at the licence,
 so the daily check's answer shows while Settings is open. The licence screen, made as the window opens and kept,
 compares the licence with what it last saw each time it is drawn and says the new standing when it changed; what an
 answer said (a key refused without asking) stays while the licence itself is as it was.
+
+Since the window reads `Licence::status` on every frame, a check or an activation never holds the licence's state lock
+while it writes the licence file: `Licence::write` works the new state out under the lock, saves it with the lock let
+go, then puts it in place, the times `status` saw meanwhile seen again by it (so a clock set back during a save still
+counts); a second mutex lets one change run at a time, and a save that fails changes nothing.
 
 ## A build from source offers nothing about new versions (2026-12-22)
 
@@ -1276,12 +1298,14 @@ so it never asks the forges.
 ## A 0.x database at 0013 or 0014 is taken over too (2026-12-22)
 
 The hand-over first took only a database at the Python app's last Alembic revision (0015, 0.19's) and asked for any
-other to be opened by 0.19 first. But every 0.x with an updater before 0.19 (0.15 to 0.18) leaves its database at 0013,
-and a 0.x copy's updater sees only the newest release: such a copy updates straight to 1.0, which then refused its data,
-with no 0.x left to update to from inside it. The two later revisions only create tables and indexes (automatic
-entries, 0014; their rules and skips, 0015), already in `schema.sql`, so the hand-over of a database at 0013 or 0014
+other to be opened by 0.19 first. But 0.14 to 0.18 leave revision 0013, and a 0.x copy's updater (there since 0.17.0)
+sees only the newest release: 0.17 and 0.18 update themselves straight to 1.0, which then refused their data, with no
+0.x left to update to from inside them. The two later revisions only create tables and indexes (automatic entries,
+0014; their rules and skips, 0015), already in `schema.sql`, so the hand-over of a database at 0013 or 0014
 creates them in its transaction, after the backup and before `schema_version` records version 1, from
 `revision_0014.sql` and `revision_0015.sql`, which a test keeps equal to the end of `schema.sql` statement for statement;
 the result is the database a 0015 one becomes. The backup kept from an earlier start must be at the same revision as the
 database, or it is replaced. Anything older than 0013, or unknown, is still refused untouched with the box asking to
-install and open 0.19, which takes any older database on (its wording still holds, so it is unchanged).
+install and open 0.19, which takes any older database on: `startup.database_older` was rewritten in all seven
+languages to name Bounty Board 0.19.0 and the address of its release page
+(`https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0`), so the box says which version to install and where.

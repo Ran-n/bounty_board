@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 16:32:55.104510
-+ Revised: 	2026/12/22 18:28:17.273808
++ Revised: 	2026/12/22 20:18:01.136468
 */
 
 //! A person's start on the real adapters, which reach this computer only here ([`crate::composition::nowhere`]): the
@@ -238,7 +238,7 @@ fn regression_a_log_the_start_cannot_open_is_told_in_the_systems_language() {
     );
 }
 
-/// The database a 0.x copy left at an Alembic revision before the ones taken over (here 0012, before 0.15): the start refuses it before
+/// The database a 0.x copy left at an Alembic revision before the ones taken over (here 0012, before 0.14): the start refuses it before
 /// anything changes, and the box asks the person, in the system's language, to update that 0.x copy and open it
 /// first (docs/rust-rewrite.md, "Data hand-over").
 #[test]
@@ -283,8 +283,8 @@ fn regression_a_persons_0x_database_at_an_older_revision_is_told_to_update_0x_fi
     assert!(real.built().is_none());
 }
 
-/// A copy older than 0.15 leaves its data before the revisions taken over: the box names the last 0.x release, which
-/// takes it on (a 0.15 to 0.18 copy, updated straight to 1.0, is taken over at 0013 and never shown this box).
+/// A copy older than 0.14 leaves its data before the revisions taken over: the box names the last 0.x release, which
+/// takes it on (a 0.14 to 0.18 copy is taken over at 0013 and never shown this box).
 #[test]
 fn regression_the_older_data_box_names_the_last_0x_release_in_every_language() {
     let _alone = language_alone();

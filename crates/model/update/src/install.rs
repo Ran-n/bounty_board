@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/22 15:52:38.568398
++ Revised: 	2026/12/22 20:18:03.050180
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -28,7 +28,10 @@ use crate::{
 use bounty_board_core::StopSignal;
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     thread::JoinHandle,
     time::Duration,
 };
@@ -183,8 +186,11 @@ impl UpdateInstall {
             stop: &stop,
         };
         match self.0.downloader.download(release, &target, watch) {
-            // Cancelled after the last chunk: the program is kept for nothing, so it goes.
-            Ok(program) if stop.is_set() => self.dropped(&version, Some(&program)),
+            // Cancelled after the last chunk: the program is kept for nothing, so it goes. A stop at shutdown alone
+            // keeps a finished, checked build: the next start offers it as Restart to update.
+            Ok(program) if self.0.cancelled.load(Ordering::SeqCst) => {
+                self.dropped(&version, Some(&program))
+            }
             Ok(program) => {
                 let mut ready = InstallState::new(InstallPhase::Ready, &version);
                 ready.path = Some(program);

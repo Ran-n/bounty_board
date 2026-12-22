@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 16:10:54.957184
-+ Revised: 	2026/12/22 16:10:54.957184
++ Revised: 	2026/12/22 20:18:00.276515
 */
 
-//! The fakes the newer-data offer is tried on: a Yes/No box that answers as told, and an updater on fake feeds,
-//! downloads and installers.
+//! The fakes the newer-data offer is tried on: a Yes/No box that answers as told, a progress that writes down what it
+//! showed (and can have Cancel pressed), and an updater on fake feeds, downloads and installers.
 
-use super::super::Question;
+use super::super::{Progress, Question, Shown};
 use crate::composition::Updater;
 use bounty_board_core::{SourceError, testing::FakeClock};
 use bounty_board_settings::SettingsRepository;
@@ -51,6 +51,48 @@ impl Question for Answering {
             .expect("not poisoned")
             .push(text.to_owned());
         self.answer.clone()
+    }
+}
+
+/// A progress that writes down each line it shows, and has Cancel pressed once `cancel_after` lines were shown.
+#[derive(Default, Clone)]
+pub struct Watching {
+    pub lines: Arc<Mutex<Vec<(String, u64, u64)>>>,
+    pub shown: Arc<Mutex<usize>>,
+    pub cancel_after: Option<usize>,
+    pub refuse: bool,
+}
+
+impl Watching {
+    pub fn lines(&self) -> Vec<(String, u64, u64)> {
+        self.lines.lock().expect("not poisoned").clone()
+    }
+
+    /// How many times it was shown.
+    pub fn shown(&self) -> usize {
+        *self.shown.lock().expect("not poisoned")
+    }
+}
+
+impl Progress for Watching {
+    fn show(&self, _title: &str) -> Result<Box<dyn Shown>, String> {
+        if self.refuse {
+            return Err("no shell here".to_owned());
+        }
+        *self.shown.lock().expect("not poisoned") += 1;
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl Shown for Watching {
+    fn set(&self, text: &str, done: u64, total: u64) {
+        let mut lines = self.lines.lock().expect("not poisoned");
+        lines.push((text.to_owned(), done, total));
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel_after
+            .is_some_and(|after| self.lines.lock().expect("not poisoned").len() >= after)
     }
 }
 

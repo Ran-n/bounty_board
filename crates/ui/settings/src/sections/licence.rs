@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:24.194236
-+ Revised: 	2026/12/22 16:02:36.338184
++ Revised: 	2026/12/22 20:18:05.607510
 */
 
 //! The licence as Settings shows it: whether it holds and until when, how long it works without internet, and Check
@@ -10,7 +10,7 @@
 
 use crate::{Services, SettingsTab};
 use bounty_board_i18n::t;
-use bounty_board_licence::{LicenceStatus, Standing, Tone, words::words};
+use bounty_board_licence::{LicenceKind, LicenceStatus, Standing, Tone, words::words};
 use bounty_board_ui_shared::{
     Icon, Located, Role,
     background::{self, Job, JobError},
@@ -45,6 +45,16 @@ impl Stood {
 
     pub fn standing(&self) -> Standing {
         words().standing(&self.status, self.now)
+    }
+
+    /// Whether Check now has something to confirm: a copy never activated, or whose activation was revoked (the
+    /// revocation drops it), has no licence to ask about, and `Licence::check` answers without asking; the licence
+    /// screen offers Check now only when it is needed too.
+    pub fn checkable(&self) -> bool {
+        !matches!(
+            self.status.kind,
+            LicenceKind::NeedsActivation | LicenceKind::Revoked
+        )
     }
 }
 
@@ -85,7 +95,7 @@ impl SettingsTab {
         );
     }
 
-    /// Check now, dimmed while the server is asked.
+    /// Check now, dimmed while the server is asked; none when there is no activation to ask about.
     fn licence_button(&self, cx: &Context<Self>) -> Button {
         Button::new("licence-check", t("licence.check_now"))
             .icon(Icon::Refresh)
@@ -94,9 +104,12 @@ impl SettingsTab {
     }
 
     pub(crate) fn licence_section(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let check = self.licence_button(cx);
-        drawn(&Stood::now(&self.services), cx)
-            .child(div().flex().child(check))
+        let stood = Stood::now(&self.services);
+        let check = stood
+            .checkable()
+            .then(|| div().flex().child(self.licence_button(cx)));
+        drawn(&stood, cx)
+            .children(check)
             .located("settings-licence")
     }
 }

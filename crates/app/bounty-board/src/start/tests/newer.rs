@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:29.050117
-+ Revised: 	2026/12/22 16:14:09.545398
++ Revised: 	2026/12/22 20:51:24.186737
 */
 
 //! A person's start on a database a newer version wrote (`SCHEMA_VERSION + 1`): the update is offered at once, the
@@ -16,7 +16,7 @@ use crate::{
     paths::DataFolder,
     start::{
         Real, World,
-        real::newer::tests::{Answering, Fakes, OUT},
+        real::newer::tests::{Answering, Fakes, OUT, Watching},
     },
 };
 use bounty_board_database::SCHEMA_VERSION;
@@ -62,7 +62,7 @@ fn offering(
     let (quit, quits) = async_channel::unbounded();
     let real = persons(folder, nowhere(), error_box).updating(
         fakes.updater.clone(),
-        Box::new(question),
+        (Box::new(question), Box::new(Watching::default())),
         quit,
     );
     (real, fakes, asked, quits)
@@ -173,4 +173,62 @@ fn test_with_no_update_to_offer_the_newer_data_box_is_shown() {
         .filter(|name| name.to_string_lossy().starts_with("settings"))
         .collect();
     assert_eq!(names.len(), 1, "no copy set aside: {names:?}");
+}
+
+#[test]
+fn regression_a_quit_asked_while_the_update_downloads_ends_the_start_quietly() {
+    // Ctrl+C only put a quit on the quit path, which nobody read while the start downloaded the update.
+    let _alone = language_alone();
+    let _spoken = Spoken::now();
+    let (_scratch, folder) = scratch();
+    newer_data(&folder);
+    let error_box = Arc::new(Recorded::default());
+    let settings = Arc::new(JsonSettingsRepository::open(folder.settings()));
+    let app = folder.root().join("app");
+    let fakes = Fakes::new(Ok(release(OUT)), settings, Some(app), &folder.updates());
+    let (quit, quits) = async_channel::unbounded();
+    quit.try_send("Ctrl+C").expect("asked");
+    let shown = (
+        Box::new(Answering::with(Ok(true))) as Box<dyn crate::start::real::newer::Question>,
+        Box::new(Watching::default()) as Box<dyn crate::start::real::newer::Progress>,
+    );
+    let mut real =
+        persons(&folder, nowhere(), &error_box).updating(fakes.updater.clone(), shown, quit);
+    real.build().expect("the start ends quietly");
+    assert!(real.built().is_none(), "nothing was built");
+    assert!(fakes.installer.started().is_empty(), "nothing started");
+    assert_eq!(
+        quits.try_recv(),
+        Ok("Ctrl+C"),
+        "left for the start to end on"
+    );
+    assert!(quits.try_recv().is_err(), "no other quit");
+    assert!(error_box.shown().is_empty(), "no box");
+}
+
+#[test]
+fn regression_the_console_closing_stops_the_update_download_for_newer_data() {
+    // Only the window's shutdown stopped a download: one the start ran went on while Windows ended the process.
+    let _alone = language_alone();
+    let _spoken = Spoken::now();
+    let (_scratch, folder) = scratch();
+    newer_data(&folder);
+    let error_box = Arc::new(Recorded::default());
+    let (real, fakes, _asked, _quits) = offering(&folder, &error_box, Ok(false));
+    let shutdown = Arc::new(crate::shutdown::Shutdown::new());
+    let mut real = real.shutting_down_with(Arc::clone(&shutdown));
+    real.build().expect("the person said no");
+    shutdown.run("the console was closed", Duration::from_secs(10));
+    let installs = &fakes.updater.installs;
+    assert!(installs.install(&release(OUT)));
+    installs.join();
+    let state = installs.state();
+    assert_eq!(
+        (state.phase, state.problem),
+        (
+            bounty_board_update::InstallPhase::Failed,
+            Some(bounty_board_update::UpdateProblem::Cancelled)
+        ),
+        "a download after the shutdown stops at once"
+    );
 }

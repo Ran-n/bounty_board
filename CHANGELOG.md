@@ -16,15 +16,15 @@ All notable changes to this project are documented here.
 
 - Added **Cancel** beside a new version's download progress (an ✕ at the top of the window, a button in Settings › Updates): it stops the download, deletes what it saved and offers **Install** again
 - Added a GitHub workflow (`desktop-real`, started by hand) that runs the tests needing the real mouse, keyboard, tray, a TCG+ window in sight and a real notification on a runner nobody uses, so they no longer wait for the maintainer to leave the PC
-- Added the notice of a new version (with **Install** and **Restart to update**) and a **Settings** button above the licence screen, and **Back to the licence** in the Settings opened from it, so a copy that isn't licensed can still update itself, change its language and theme and confirm its licence
+- Added the notice of a new version (with **Install** and **Restart to update**) and a **Settings** button above the licence screen, and **Back to the licence** in the Settings opened from it, so a copy that isn't licensed can still update itself, change its language and theme and confirm its licence; the key field is ready to type in when the licence screen comes back
 - Added a **How to get a key** link to the licence screen, which opens the licence server's page for Bounty Board (`https://clavren.breren.com/apply?product=bounty-board`)
-- Added **Check now** to Settings › Licence: it asks the licence server in the background, is dimmed while it asks, says why when the server can't be reached, and the window follows its answer (the licence screen comes back, saying why, when the licence no longer holds)
+- Added **Check now** to Settings › Licence of a copy with an activation to confirm: it asks the licence server in the background, is dimmed while it asks, says why when the server can't be reached, and the window follows its answer (the licence screen comes back, saying why, when the licence no longer holds)
 
 ### Changed
 
 - Changed the app to a Rust rewrite that does everything 0.x does and keeps your data, settings and TCG+ sign-ins
-- Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, and data from a version older than 0.15 is left untouched with a message asking to install and open Bounty Board 0.19.0 first, with the address of its release page
-- Changed a start on data a newer version wrote: the app checks for a new version at once, even with that version skipped or the automatic check off, and offers it in a Yes/No box under the newer-data message; Yes downloads and checks it in the background and opens it, and the message alone, as before, only comes when nothing can be offered
+- Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, whether 0.19 or 0.14 to 0.18 left it (0.17 and 0.18 update themselves straight to 1.0; 0.14 to 0.18 leave revision 0013); data from a version older than 0.14 is left untouched with a message asking to install and open Bounty Board 0.19.0 first, with the address of its release page
+- Changed a start on data a newer version wrote: the app checks for a new version at once, even with that version skipped or the automatic check off, and offers it in a Yes/No box under the newer-data message; Yes downloads it with Windows' progress dialog (whose **Cancel** stops it), checks it and opens it, and the message alone, as before, only comes when nothing can be offered; a build from source never asks the forges and shows the message alone
 - Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
 - Changed the release signature to one anyone can check with minisign, made with a new release key whose public half is in the README; 0.x copies still update with the old one
 - Changed the Windows downloads to a single portable program (`bounty-board-<version>-windows-x86_64-portable.exe`) and a per-user installer (`…-windows-x86_64-setup.exe`) that upgrades a 0.x install in place, keeping its entry under Installed apps and its start at logon; 0.x copies still update from `bounty-board-<version>-windows.zip`
@@ -51,13 +51,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
-- Fixed Bounty Board 0.15 to 0.18 updating themselves straight to 1.0.0 and then being refused their data with a message to update 0.x first, which they no longer could: 1.0.0 now takes over their data too, as it takes over 0.19's
-- Fixed the licence key field not taking the keyboard when the licence screen comes back from Settings' **Back** or after **Check now** finds the licence no longer holds
-- Fixed a build from source asking GitHub and GitLab for a new version when it started on data a newer version wrote, though it can't install one
 - Fixed an update whose new version Windows wouldn't start leaving Installed apps showing the new version while the old one ran on: the version is recorded only once the new one runs, every start brings a record that names another version up to date, and the major and minor numbers are written with it
-- Fixed updating the portable program saved under its download name (`bounty-board-<version>-windows-x86_64-portable.exe`), which failed at once on every try: the running program is replaced under its own name
-- Fixed a start deleting a folder named like the app's folder plus `.previous` (for example `D:\Tools.previous` beside a portable copy in `D:\Tools`): only a folder holding an earlier 0.x copy is deleted
-- Fixed half-written picture and map tile files left by a run that was killed or crashed while saving staying for good: they are deleted at the next run once ten minutes old
+- Fixed half-written picture and map tile files left by a run that was killed or crashed while saving staying for good: they are deleted, once ten minutes old, at the next run that saves a picture or map tile
 - Fixed the Spanish, French and Galician email messages pointing to a Settings section called "Email" that doesn't exist: they name it as Settings shows it ("Correo", "E-mail")
 - Fixed a password, token or player detail typed just before quitting being lost: the app now finishes saving it before it closes, also when Windows signs out or shuts down
 - Fixed the README's version badge, which still showed 0.18.0 after 0.19.0 shipped

@@ -161,13 +161,13 @@ Dependency direction (decided 2026-12-15, [`design-decisions.md`](design-decisio
 1. **Database.** On first start, `platform/database` opens the Python app's `bounty_board.db`. If it carries
    Alembic's `alembic_version` at the last Python revision (`0015`, what 0.19 leaves), the Rust schema baseline is
    that exact schema: the app records `schema_version = 1` in its own table, drops `alembic_version`, and continues
-   with its own migrations. At `0013` (what every 0.x with an updater before 0.19 leaves: 0.15, 0.16.x, 0.17, 0.18)
+   with its own migrations. At `0013` (what 0.14 to 0.18 leave: 0.14, 0.15, 0.16.x, 0.17, 0.18)
    or `0014`, the same transaction first creates what the Python app's later migrations create (only tables and
    indexes: `auto_entry` and its index for 0014; `auto_entry_rule`, `auto_entry_rule_day`, `auto_entry_rule_kind`,
    `auto_entry_skip` and their indexes for 0015), statement for statement as `schema.sql` holds them
    (`platform/database/src/revision_0014.sql`, `revision_0015.sql`), so the result is the database a 0015 one
-   becomes. A 0.x copy's updater sees only the newest release, so those copies update straight to 1.0: refusing
-   them would strand them. Any other revision (older than 0013, or unknown): the app refuses with a message asking
+   becomes. A 0.x copy's updater sees only the newest release, so 0.17 and 0.18 update themselves straight to 1.0:
+   refusing them would strand them. Any other revision (older than 0013, or unknown): the app refuses with a message asking
    to install and open 0.19 first. A test builds a database with the Python migrations at the last revision from
    demo data (fixture committed), opens it with the Rust app and compares every table row by row; the 0013 and 0014
    cases are that fixture with the later revisions' tables dropped, taken over with the same schema and rows (the

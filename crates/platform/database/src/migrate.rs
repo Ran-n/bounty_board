@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:26:01.105488
-+ Revised: 	2026/12/22 18:28:16.098383
++ Revised: 	2026/12/22 20:18:04.049721
 */
 
 //! The schema's version and how a database is brought to it.
@@ -13,8 +13,8 @@
 //!   revision's schema ([`HANDOVER_REVISION`]) is this app's first version, statement for statement (`schema.sql`).
 //!   It is copied aside (`<file>.0x-backup`; a whole copy at the same revision that is there already is kept, any
 //!   other is replaced), then in one transaction the tables and indexes the Python app's later revisions add are
-//!   created (`revision_0014.sql`, `revision_0015.sql`: every 0.x with an updater before 0.19 left 0013, and
-//!   updates straight to this app), `schema_version` records version 1 and `alembic_version` goes; the later
+//!   created (`revision_0014.sql`, `revision_0015.sql`: 0.17 and 0.18 update themselves straight to this app;
+//!   0.14 to 0.18 leave revision 0013), `schema_version` records version 1 and `alembic_version` goes; the later
 //!   migrations follow.
 //! - **The Python app's at any other revision**: refused untouched; that Python app must be updated and opened
 //!   once first (`startup.database_older`).
@@ -49,8 +49,8 @@ pub(super) const TARGET: &str = "bounty_board::database";
 
 /// The last revision of the Python app's Alembic migrations: the schema this app takes over.
 pub const HANDOVER_REVISION: &str = "0015";
-/// The Alembic revisions of the Python app's databases this app takes over, oldest first: 0013, the one every 0.x
-/// with an updater before 0.19 (0.15 to 0.18) left, up to [`HANDOVER_REVISION`], the one 0.19 left.
+/// The Alembic revisions of the Python app's databases this app takes over, oldest first: 0013, the one 0.14 to 0.18
+/// leave (0.17 and 0.18 update themselves straight to this app), up to [`HANDOVER_REVISION`], the one 0.19 left.
 pub const TAKEN_OVER_REVISIONS: [&str; 3] = ["0013", "0014", HANDOVER_REVISION];
 /// The newest schema version this app knows (the last of its migrations).
 pub const SCHEMA_VERSION: i64 = 1;

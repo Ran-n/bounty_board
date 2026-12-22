@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/22 16:04:29.816148
++ Revised: 	2026/12/22 20:51:24.155915
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
@@ -13,6 +13,7 @@ pub mod pc;
 use super::{Handed, Wires, World};
 #[cfg(feature = "test-driver")]
 use crate::demo;
+use crate::shutdown::Shutdown;
 use crate::{
     composition::{self, BuildError, Reach, RealError, Services, Updater},
     console, crash_hooks,
@@ -25,7 +26,7 @@ use crate::{
 };
 use bounty_board_ui_workspace::{Hooks, LaunchOptions, Opening, Runner, Tray};
 use bounty_board_windows::packaged::WAIT_PID_ENV;
-use newer::Question;
+use newer::{Progress, Question};
 use std::{fmt::Display, io, sync::Arc};
 
 const TARGET: &str = "bounty_board::startup";
@@ -56,10 +57,15 @@ pub struct Real {
     error_box: Box<dyn failure::ErrorBox>,
     /// Where a new version is offered when the data is a newer version's ([`newer`]).
     question: Box<dyn Question>,
+    /// Where that version's download shows how far it is.
+    progress: Box<dyn Progress>,
     /// What finds and installs a new version for that offer: `None` is the one on the reach, others only in the tests.
     updater: Option<Updater>,
     /// The quit path, once the start listens on it: an update offered before the window ends the run through it.
     quit: Option<async_channel::Sender<&'static str>>,
+    /// The shutdown, once the start listens: it stops that update's download when the console closes or the user signs
+    /// out.
+    shutdown: Option<Arc<Shutdown>>,
 }
 
 impl Real {
@@ -80,8 +86,10 @@ impl Real {
             reading: failure::error_output_is_read(),
             error_box: Box::new(failure::WindowsBox),
             question: Box::new(newer::WindowsQuestion),
+            progress: Box::new(newer::WindowsProgress),
             updater: None,
             quit: None,
+            shutdown: None,
         }
     }
 
@@ -102,18 +110,19 @@ impl Real {
         }
     }
 
-    /// The same, offering a new version for data a newer version wrote with `updater`, asking in `question`, and
-    /// quitting through `quit` as if it listened (tests).
+    /// The same, offering a new version for data a newer version wrote with `updater`, asking in `question`, showing
+    /// the download in `progress`, and quitting through `quit` as if it listened (tests).
     #[cfg(test)]
     pub fn updating(
         self,
         updater: Updater,
-        question: Box<dyn Question>,
+        (question, progress): (Box<dyn Question>, Box<dyn Progress>),
         quit: async_channel::Sender<&'static str>,
     ) -> Self {
         Self {
             updater: Some(updater),
             question,
+            progress,
             quit: Some(quit),
             ..self
         }
@@ -141,6 +150,15 @@ impl Real {
     #[cfg(test)]
     pub fn built(&self) -> Option<&Services> {
         self.services.as_ref()
+    }
+
+    /// The same, its steps added to `shutdown` as if it listened (tests).
+    #[cfg(test)]
+    pub fn shutting_down_with(self, shutdown: Arc<Shutdown>) -> Self {
+        Self {
+            shutdown: Some(shutdown),
+            ..self
+        }
     }
 
     /// The same, as if its use cases had been built (tests).
@@ -297,6 +315,7 @@ impl World for Real {
 
     fn listen(&mut self, wires: &Wires) {
         self.quit = Some(wires.quit_sender.clone());
+        self.shutdown = Some(wires.shutdown.clone());
         console::watch(wires.quit_sender.clone(), wires.shutdown.clone());
         if let Some(instance) = &mut self.instance {
             hold::listen(instance, wires.show_sender.clone());

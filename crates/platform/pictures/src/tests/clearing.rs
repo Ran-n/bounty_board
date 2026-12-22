@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 11:39:27.805509
-+ Revised: 	2026/12/22 15:42:23.546720
++ Revised: 	2026/12/22 20:18:04.713938
 */
 
 //! `HttpPictureFiles::remove_others`: the copies of pictures nothing shows any more are deleted, every other file in
@@ -157,6 +157,10 @@ fn unit_only_a_copys_own_temp_file_is_a_partial() {
     use crate::names::is_partial_name;
     let copy = file_name(OLD);
     assert!(is_partial_name(&format!("{copy}.Ab12Cd.part")));
+    assert!(
+        is_partial_name(&format!("{copy}.ab_cd1ef.part")),
+        "Python's NamedTemporaryFile puts _ in the random part"
+    );
     for name in [
         format!("{copy}.part"),
         format!("{copy}..part"),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:00.685282
-+ Revised: 	2026/12/22 16:23:10.713198
++ Revised: 	2026/12/22 20:18:06.421931
 */
 
 //! The tab as it is drawn, and as it answers posted clicks and keys (`test_views.py`, `test_updates_view.py`,
@@ -118,7 +118,8 @@ fn rendered_settings_lists_updates_right_after_system() {
 }
 
 /// Opened from the licence screen, Settings has what a locked copy needs: its licence, its looks, the app on this PC,
-/// its updates and About; the notice of a new version still brings Updates to the top.
+/// its updates and About; the notice of a new version still brings Updates to the top. A copy never activated has no
+/// licence to confirm, so its Licence section offers no Check now.
 #[test]
 fn rendered_settings_on_the_licence_screen_keep_to_what_a_locked_copy_needs() {
     let app = Found::OnLicenceScreen.open();
@@ -126,6 +127,8 @@ fn rendered_settings_on_the_licence_screen_keep_to_what_a_locked_copy_needs() {
     assert_eq!(state.page()["on_licence_screen"], true);
     let expected = [LICENCE.0, APPEARANCE.0, SYSTEM.0, UPDATES.0, ABOUT.0];
     assert_eq!(drawn_order(&state), expected);
+    assert_eq!(state.page()["licence_checkable"], false);
+    assert!(state.visible("licence-check").is_none(), "no Check now");
     app.resize(NARROW, 520.0);
     app.shortcut("ctrl-u");
     let state = app.wait_for("the updates", |state| {

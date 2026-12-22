@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:23:19.057243
-+ Revised: 	2026/12/22 18:41:07.823009
++ Revised: 	2026/12/22 20:18:04.376982
 */
 
-//! The hand-over of a database the Python app left before its last revision: at 0013 (every 0.x with an updater
-//! before 0.19) or 0014, made from the fixture by dropping what the later revisions created. It is taken over as the
+//! The hand-over of a database the Python app left before its last revision: at 0013 (0.14 to 0.18 leave it)
+//! or 0014, made from the fixture by dropping what the later revisions created. It is taken over as the
 //! same database a 0015 one is, the later revisions' tables there and empty.
 
 use super::{fixture_copy, table_json};
@@ -133,10 +133,10 @@ fn golden_a_database_at_0013_or_0014_is_taken_over_as_the_same_0015_one_row_for_
 }
 
 #[test]
-fn regression_a_0_15_to_0_18_copy_updated_straight_to_1_0_opens_its_data_instead_of_being_stranded()
+fn regression_a_0_17_or_0_18_copy_updated_straight_to_1_0_opens_its_data_instead_of_being_stranded()
 {
-    // A 0.x copy's updater sees only the newest release: 0.15 to 0.18 left their database at 0013 and update
-    // straight to this app, which refused it ("update 0.x first") although no 0.x could then be updated to.
+    // A 0.x copy's updater sees only the newest release: 0.17 and 0.18 update themselves straight to 1.0; 0.14 to
+    // 0.18 leave revision 0013, which this app refused ("update 0.x first") although no 0.x could then be updated to.
     let (_folder, copy) = left_at("0013");
     taken_over(&copy);
     let (reopened, logged) = logs_at(Level::INFO, || Database::open(&copy));

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:52:38.453432
-+ Revised: 	2026/12/22 15:52:38.453432
++ Revised: 	2026/12/22 20:51:24.127195
 */
 
 //! A prepared program is proven again before it is offered at a later start and before it replaces the app: one
@@ -57,6 +57,51 @@ fn test_a_bad_newest_prepared_version_gives_way_to_an_older_good_one() {
         (state.phase, state.version.as_str()),
         (InstallPhase::Ready, "0.17.0")
     );
+}
+
+#[test]
+fn regression_every_older_prepared_version_is_deleted_once_a_newer_one_proves() {
+    let w = installs();
+    for version in ["0.17.0", "0.18.0", "0.19.0"] {
+        prepared(&w.updates, version);
+    }
+    let (install, logs) = logs_at(Level::INFO, || w.restarted());
+    let state = install.state();
+    assert_eq!(
+        (state.phase, state.version.as_str()),
+        (InstallPhase::Ready, "0.19.0")
+    );
+    assert!(w.updates.join("0.19.0").join(EXECUTABLE).is_file());
+    for older in ["0.17.0", "0.18.0"] {
+        assert!(!w.updates.join(older).exists(), "{older} is swept too");
+        assert!(
+            logs.contains(&format!(
+                "deleted the prepared version {older}: a newer one is ready"
+            )),
+            "{logs}"
+        );
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn test_an_older_prepared_version_that_wont_delete_is_logged_and_left_for_the_next_start() {
+    let w = installs();
+    prepared(&w.updates, "0.17.0");
+    prepared(&w.updates, "0.18.0");
+    let held = super::install_world::refusals::held(&w.updates.join("0.17.0").join(EXECUTABLE));
+    let (install, logs) = logs_at(Level::WARN, || w.restarted());
+    drop(held);
+    assert_eq!(
+        install.state().version,
+        "0.18.0",
+        "the newer one is still offered"
+    );
+    assert!(
+        logs.contains("could not delete") && logs.contains("tried again at the next start"),
+        "{logs}"
+    );
+    assert!(w.updates.join("0.17.0").exists());
 }
 
 #[test]

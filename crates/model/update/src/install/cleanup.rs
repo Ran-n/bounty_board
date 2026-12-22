@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/22 15:52:38.615867
++ Revised: 	2026/12/22 20:51:24.091373
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -124,16 +124,38 @@ impl UpdateInstall {
             })
             .collect();
         prepared.sort();
-        // The newest that still proves to be the build its release signed; any other is deleted.
-        let (version, program) = prepared
-            .into_iter()
-            .rev()
-            .find(|(version, program)| self.proves(&version.to_string(), program).is_ok())?;
-        let version = version.to_string();
+        // The newest that still proves to be the build its release signed; any other is deleted (one that fails
+        // its check by `proves`, an older one by `superseded`).
+        let mut newest = None;
+        for (version, program) in prepared.into_iter().rev() {
+            let version = version.to_string();
+            if newest.is_some() {
+                Self::superseded(&version, &program);
+            } else if self.proves(&version, &program).is_ok() {
+                newest = Some((version, program));
+            }
+        }
+        let (version, program) = newest?;
         tracing::info!(target: TARGET, "version {version} was prepared by an earlier run and checked again: ready to install");
         let mut ready = InstallState::new(InstallPhase::Ready, version);
         ready.path = Some(program);
         Some(ready)
+    }
+
+    /// Deletes the folder of a prepared `program` a newer prepared version replaces: it would never be offered.
+    fn superseded(version: &str, program: &Path) {
+        // Its folder (`<updates>/<version>`): a prepared program always has one.
+        let folder = program.parent().unwrap_or(program);
+        match remove(folder) {
+            Ok(()) => {
+                tracing::info!(target: TARGET, "deleted the prepared version {version}: a newer one is ready")
+            }
+            Err(error) => tracing::warn!(
+                target: TARGET,
+                "could not delete {} (tried again at the next start): {error}",
+                folder.display()
+            ),
+        }
     }
 
     /// Whether the prepared `program` of `version` still proves to be its release's build; one that doesn't is

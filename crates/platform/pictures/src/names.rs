@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.738807
-+ Revised: 	2026/12/22 15:42:23.648043
++ Revised: 	2026/12/22 20:18:04.542787
 */
 
 //! The file a picture is kept in: the BLAKE3 hash of its address plus the address's extension, lowercased, when
@@ -24,14 +24,17 @@ pub fn file_name(url: &str) -> String {
     format!("{hash}{}", if usable { &suffix } else { GENERIC })
 }
 
-/// Whether `name` is a temp file a picture's copy is written through: `<file_name>.<random>.part`.
+/// Whether `name` is a temp file a picture's copy is written through: `<file_name>.<random>.part`, the random
+/// part letters, digits and `_` (Python's `NamedTemporaryFile` draws from `a-z0-9_`).
 pub fn is_partial_name(name: &str) -> bool {
     name.strip_suffix(".part")
         .and_then(|rest| rest.rsplit_once('.'))
         .is_some_and(|(copy, random)| {
             is_file_name(copy)
                 && !random.is_empty()
-                && random.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                && random
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
         })
 }
 

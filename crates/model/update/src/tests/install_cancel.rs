@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:50:39.143925
-+ Revised: 	2026/12/22 15:50:39.143925
++ Revised: 	2026/12/22 20:18:03.530962
 */
 
 //! Cancel: the download under way stops and leaves nothing behind, the install goes back to nothing prepared, and
@@ -13,7 +13,7 @@ use crate::{
     names::EXECUTABLE,
     ports::{UpdateDownloader, UpdateError, UpdateProblem, Watch},
     release::Release,
-    testing::{Gate, Outcome, release},
+    testing::{Gate, Outcome, fake_prepared, release},
 };
 use bounty_board_core::log_capture::logs_at;
 use std::{
@@ -111,5 +111,57 @@ fn test_a_stop_at_shutdown_is_still_a_quiet_failure_not_a_cancel() {
     assert_eq!(
         (state.phase, state.problem),
         (InstallPhase::Failed, Some(UpdateProblem::Cancelled))
+    );
+}
+
+/// Downloads and checks the program, then has the app shut down before it returns (a quit during the last chunk).
+#[derive(Default)]
+struct ShutDownAtTheEnd(Mutex<Option<UpdateInstall>>);
+
+impl UpdateDownloader for ShutDownAtTheEnd {
+    fn download(
+        &self,
+        _release: &Release,
+        target_dir: &Path,
+        watch: Watch<'_>,
+    ) -> Result<PathBuf, UpdateError> {
+        let program = target_dir.join(EXECUTABLE);
+        std::fs::create_dir_all(target_dir).unwrap();
+        fake_prepared(&program, b"MZ new").unwrap();
+        let install = self.0.lock().unwrap().clone().expect("the install");
+        install.stop();
+        assert!(watch.stop.is_set(), "the shutdown stops the download too");
+        Ok(program)
+    }
+
+    fn recheck(&self, version: &str, program: &Path) -> Result<(), UpdateError> {
+        crate::testing::FakeUpdateDownloader::default().recheck(version, program)
+    }
+}
+
+#[test]
+fn regression_a_shutdown_after_the_last_chunk_keeps_the_checked_build_for_the_next_start() {
+    let w = installs();
+    let downloader = Arc::new(ShutDownAtTheEnd::default());
+    let install = UpdateInstall::new(
+        downloader.clone(),
+        w.installer.clone(),
+        &w.updates,
+        "0.16.1",
+    );
+    *downloader.0.lock().unwrap() = Some(install.clone());
+    let state = install.prepare(&release("0.17.0"));
+    assert_eq!(
+        (state.phase, state.problem),
+        (InstallPhase::Ready, None),
+        "not \"the app is closing\""
+    );
+    let program = w.updates.join("0.17.0").join(EXECUTABLE);
+    assert!(program.is_file(), "the finished build is kept");
+    let next = UpdateInstall::new(downloader, w.installer.clone(), &w.updates, "0.16.1").state();
+    assert_eq!(
+        (next.phase, next.path),
+        (InstallPhase::Ready, Some(program)),
+        "the next start offers Restart to update"
     );
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 16:16:02.238373
-+ Revised: 	2026/12/22 16:23:29.103232
++ Revised: 	2026/12/22 20:18:06.207846
 */
 
 //! The states the tab is found in.
@@ -59,7 +59,7 @@ pub enum Found {
     Failed,
     /// A build from source, which a new version is never installed in.
     FromSource,
-    /// Opened from the licence screen, a new version out.
+    /// Opened from the licence screen of a copy never activated, a new version out.
     OnLicenceScreen,
 }
 
@@ -109,7 +109,7 @@ impl Found {
 
     pub(super) fn world(self) -> World {
         let mut world = World::new();
-        if !matches!(self, Self::Wrong | Self::Offline) {
+        if !matches!(self, Self::Wrong | Self::Offline | Self::OnLicenceScreen) {
             world.licence.activate(KEY).expect("activates");
         }
         match self {

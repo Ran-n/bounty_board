@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.805711
-+ Revised: 	2026/12/15 16:30:04.298355
++ Revised: 	2026/12/22 20:18:02.718407
 */
 
 //! What the licence asks the Clavren server: activating a key on this computer, and the signed daily check.
@@ -96,23 +96,25 @@ impl Licence {
 
     /// Keeps an activation the server accepted, with its token when the app can run on it.
     fn keep_activation(&self, activation: &str, token: &str) -> Result<(), LicenceStoreError> {
-        let mut held = self.lock();
-        let now = self.now();
-        let mut activated = LicenceState {
-            activation: Some(activation.to_owned()),
-            refusal: None,
-            refusal_at: None,
-            token: None,
-            ..held.state.clone()
-        };
-        if let Err(error) = self.accept_token(&mut activated, token, now) {
-            // kept as activated: the next check asks again
-            tracing::error!(target: TARGET, "the activation's token can't be used: {error}");
-            activated.last_check = Some(now);
-        }
-        self.save(&mut held, &activated)?;
-        held.state = activated;
-        Ok(())
+        self.write(
+            |held| {
+                let now = self.now();
+                let mut activated = LicenceState {
+                    activation: Some(activation.to_owned()),
+                    refusal: None,
+                    refusal_at: None,
+                    token: None,
+                    ..held.state.clone()
+                };
+                if let Err(error) = self.accept_token(&mut activated, token, now) {
+                    // kept as activated: the next check asks again
+                    tracing::error!(target: TARGET, "the activation's token can't be used: {error}");
+                    activated.last_check = Some(now);
+                }
+                Ok((Some(activated), ()))
+            },
+            |error| error,
+        )
     }
 
     /// Asks the server whether the licence still holds and renews the token. A definitive answer is kept and
@@ -180,22 +182,24 @@ impl Licence {
 
     /// Takes the renewed token, unless the activation changed meanwhile.
     fn renew(&self, activation: &str, token: &str) -> Result<(), LicenceCheckFailed> {
-        let mut held = self.lock();
-        if held.state.activation.as_deref() != Some(activation) {
-            return Err(LicenceCheckFailed::new(ACTIVATION_CHANGED));
-        }
-        let mut renewed = LicenceState {
-            refusal: None,
-            refusal_at: None,
-            ..held.state.clone()
-        };
-        self.accept_token(&mut renewed, token, self.now())
-            .map_err(|error| {
-                LicenceCheckFailed::new(format!("the renewed token can't be used: {error}"))
-            })?;
-        self.save_for_check(&mut held, &renewed)?;
-        held.state = renewed;
-        Ok(())
+        self.write(
+            |held| {
+                if held.state.activation.as_deref() != Some(activation) {
+                    return Err(LicenceCheckFailed::new(ACTIVATION_CHANGED));
+                }
+                let mut renewed = LicenceState {
+                    refusal: None,
+                    refusal_at: None,
+                    ..held.state.clone()
+                };
+                self.accept_token(&mut renewed, token, self.now())
+                    .map_err(|error| {
+                        LicenceCheckFailed::new(format!("the renewed token can't be used: {error}"))
+                    })?;
+                Ok((Some(renewed), ()))
+            },
+            not_saved,
+        )
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<ServerAnswer, LicenceCheckFailed> {
@@ -240,26 +244,28 @@ impl Licence {
         activation: &str,
         refusal: Refusal,
     ) -> Result<Option<Timestamp>, LicenceCheckFailed> {
-        let mut held = self.lock();
-        if held.state.activation.as_deref() != Some(activation) {
-            return Err(LicenceCheckFailed::new(ACTIVATION_CHANGED));
-        }
-        let mut kept = held.state.clone();
-        if refusal == Refusal::Expired {
-            let claims = kept.token.as_deref().and_then(unverified_claims);
-            kept.refusal_at = claims.and_then(|claims| claims.lic_exp).map(from_timestamp);
-        }
-        kept.token = None;
-        kept.refusal = Some(refusal);
-        kept.last_check = Some(self.now());
-        if refusal == Refusal::Revoked {
-            // over for good; a new key (or the same one, after a reset) starts afresh
-            kept.activation = None;
-        }
-        self.save_for_check(&mut held, &kept)?;
-        let refusal_at = kept.refusal_at;
-        held.state = kept;
-        Ok(refusal_at)
+        self.write(
+            |held| {
+                if held.state.activation.as_deref() != Some(activation) {
+                    return Err(LicenceCheckFailed::new(ACTIVATION_CHANGED));
+                }
+                let mut kept = held.state.clone();
+                if refusal == Refusal::Expired {
+                    let claims = kept.token.as_deref().and_then(unverified_claims);
+                    kept.refusal_at = claims.and_then(|claims| claims.lic_exp).map(from_timestamp);
+                }
+                kept.token = None;
+                kept.refusal = Some(refusal);
+                kept.last_check = Some(self.now());
+                if refusal == Refusal::Revoked {
+                    // over for good; a new key (or the same one, after a reset) starts afresh
+                    kept.activation = None;
+                }
+                let refusal_at = kept.refusal_at;
+                Ok((Some(kept), refusal_at))
+            },
+            not_saved,
+        )
     }
 
     /// Takes `token` into `state` with the clock measured anew; leaves `state` as it was when the app can't run on
@@ -279,16 +285,11 @@ impl Licence {
         *state = accepted;
         Ok(())
     }
+}
 
-    fn save_for_check(
-        &self,
-        held: &mut crate::licence::Held,
-        state: &LicenceState,
-    ) -> Result<(), LicenceCheckFailed> {
-        self.save(held, state).map_err(|error| {
-            LicenceCheckFailed::new(format!("the licence couldn't be saved: {error}"))
-        })
-    }
+/// A check whose answer couldn't be saved: it changes nothing, and the checker retries later.
+fn not_saved(error: LicenceStoreError) -> LicenceCheckFailed {
+    LicenceCheckFailed::new(format!("the licence couldn't be saved: {error}"))
 }
 
 /// What an activation the server turned down means.

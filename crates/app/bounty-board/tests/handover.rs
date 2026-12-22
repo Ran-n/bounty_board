@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.990072
-+ Revised: 	2026/12/22 18:28:16.911438
++ Revised: 	2026/12/22 20:18:02.217173
 */
 
 //! The hand-over of a person's data (docs/rust-rewrite.md, "Data hand-over"), in one process: the settings file of
@@ -168,9 +168,9 @@ fn golden_a_0x_data_folder_is_wired_as_the_python_app_left_it() {
 }
 
 #[test]
-fn regression_a_0_15_to_0_18_data_folder_updated_straight_to_this_app_is_taken_over_not_refused() {
-    // A 0.x copy's updater sees only the newest release, so 0.15 to 0.18 update straight to this app with their
-    // database at Alembic revision 0013, which it refused ("update 0.x first") although no 0.x was offered any more.
+fn regression_a_0_17_or_0_18_data_folder_updated_straight_to_this_app_is_taken_over_not_refused() {
+    // A 0.x copy's updater sees only the newest release: 0.17 and 0.18 update themselves straight to 1.0; 0.14 to
+    // 0.18 leave revision 0013, which this app refused ("update 0.x first") although no 0.x was offered any more.
     for version in &check::VERSIONS[..5] {
         assert_eq!(check::revision_left_by(version), "0013", "{version}");
     }

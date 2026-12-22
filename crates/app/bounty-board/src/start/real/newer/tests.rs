@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:29.011174
-+ Revised: 	2026/12/22 18:28:16.774509
++ Revised: 	2026/12/22 20:17:59.985732
 */
 
 //! The newer-data offer: the Yes/No box it asks Windows for, and what it does with each answer, each release the feeds
 //! name and each install that fails, on fake feeds, downloads and installers only.
 
+mod download;
 mod fakes;
 
-pub use fakes::{Answering, Fakes, OUT, RUNNING};
+pub use fakes::{Answering, Fakes, OUT, RUNNING, Watching};
 
 use super::{
     Offer, Offering,
@@ -41,11 +42,23 @@ fn skipping_and_not_checking() -> Arc<FakeSettings> {
 
 /// What the offer did, and how often it asked to quit.
 fn offer(fakes: &Fakes, question: &Answering) -> (Offer, usize) {
+    offer_watched(fakes, question, &Watching::default(), &|| false)
+}
+
+/// The same, its download shown in `progress`, `quitting` saying whether a quit was asked meanwhile.
+fn offer_watched(
+    fakes: &Fakes,
+    question: &Answering,
+    progress: &Watching,
+    quitting: &dyn Fn() -> bool,
+) -> (Offer, usize) {
     let mut quits = 0;
     let offering = Offering {
         updater: &fakes.updater,
         question,
         newer: "NEWER",
+        progress,
+        quitting,
     };
     let offer = offering.run(&mut || {
         quits += 1;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:54.443027
-+ Revised: 	2026/12/22 16:02:36.503273
++ Revised: 	2026/12/22 20:18:05.919488
 */
 
 //! The licence's section (`test_licence_view.py`).
@@ -153,4 +153,34 @@ fn regression_the_section_follows_a_check_that_ends_while_it_is_open(cx: &mut Te
     let told = shown.until("the new standing", revoked);
     let headline = told["licence"][0].as_str().unwrap_or_default();
     assert!(!headline.starts_with("Active"), "{headline}");
+}
+
+/// A copy never activated has no licence to confirm: Licence::check answers "needs activation" without asking, so
+/// Check now would do nothing; it isn't offered, as the licence screen offers it only when it's needed.
+#[gpui::test]
+fn regression_check_now_is_not_offered_on_a_copy_never_activated(cx: &mut TestAppContext) {
+    bounty_board_i18n::choose("en");
+    let mut shown = show(World::new(), cx);
+    assert_eq!(shown.told()["licence_checkable"], false);
+    shown.world.licence.activate(KEY).expect("activates");
+    shown.again();
+    assert_eq!(
+        shown.told()["licence_checkable"],
+        true,
+        "offered once activated"
+    );
+}
+
+/// A computer freed from its licence (revoked) drops its activation: Licence::check answers without asking, so Check
+/// now isn't offered either.
+#[gpui::test]
+fn regression_check_now_is_not_offered_once_the_licence_is_revoked(cx: &mut TestAppContext) {
+    let world = activated();
+    world.licences.server.reset(CANONICAL);
+    assert_eq!(
+        world.licence.check().expect("an answer").kind,
+        LicenceKind::Revoked
+    );
+    let mut shown = show(world, cx);
+    assert_eq!(shown.told()["licence_checkable"], false);
 }
