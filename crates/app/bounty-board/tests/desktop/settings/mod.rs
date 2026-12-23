@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:30:50.030054
-+ Revised: 	2026/12/21 00:28:46.050859
++ Revised: 	2026/12/23 08:43:47.672942
 */
 
 //! The Settings tab in the whole window, on the demo world: the ported cases of `tests/desktop/test_settings.py` (each
@@ -42,7 +42,11 @@ fn asked_of(home: &Path, port: &str) -> Vec<Value> {
 #[test]
 fn rendered_the_settings_tab_shows_where_you_are_and_what_you_follow() {
     let app = on_tab("settings");
-    let state = app.state();
+    // The favourite's name comes with the stores the tab reads after it opens; until then it shows as "Store 7"
+    // (a capture on a busy PC once caught that).
+    let state = app.wait_for("the favourite's name", |state| {
+        state.page()["shown"]["favourites"] == json!(["Dragon Cards"])
+    });
     let settings = &state.page()["shown"];
     assert_eq!(settings["warning"], Value::Null);
     assert_eq!(settings["language"], "en");
