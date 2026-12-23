@@ -1,13 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.130014
-+ Revised: 	2026/12/20 02:48:23.063738
++ Revised: 	2026/12/23 19:11:55.795064
 */
 
 //! Comparing a capture with its reviewed baseline.
 
 use image::{Rgb, RgbImage};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 /// Set to `1` to write the captures as the new baselines (then look at each before keeping it).
 pub const UPDATE_ENV: &str = "BOUNTY_BOARD_UPDATE_BASELINES";
@@ -15,6 +18,9 @@ pub const UPDATE_ENV: &str = "BOUNTY_BOARD_UPDATE_BASELINES";
 const CHANNEL_TOLERANCE: u8 = 8;
 /// How many pixels may be further off than that: a moved icon or a changed letter is more.
 const PIXELS_TOLERATED: usize = 60;
+/// How long a capture that differs is taken again: a busy computer may go on showing the frame before for a while after
+/// the window has handed over the new one, and stand still at it.
+const LATE: Duration = Duration::from_secs(3);
 
 /// `<crate>/tests/baselines/<name>@96dpi.png`; `crate_folder` is the calling test's `env!("CARGO_MANIFEST_DIR")`.
 /// Every baseline is at 100 % scale ([`super::App`] refuses any other), which the name says.
@@ -25,13 +31,14 @@ pub fn path(crate_folder: &str, name: &str) -> PathBuf {
         .join(format!("{name}@96dpi.png"))
 }
 
-/// Compare `image` with the baseline at `path`: a missing one, or any run with [`UPDATE_ENV`] set, writes it
-/// (and fails, unless updating) so it is reviewed before it is kept. One that differs is saved beside it as
-/// `….actual.png`.
-pub fn assert_matches(image: &RgbImage, path: &Path) {
+/// Compare what `picture` takes with the baseline at `path`: a missing one, or any run with [`UPDATE_ENV`] set, writes
+/// it (and fails, unless updating) so it is reviewed before it is kept. One that differs is taken anew for up to
+/// [`LATE`], and the last is then saved beside it as `….actual.png`.
+pub fn assert_matches(picture: impl Fn() -> RgbImage, path: &Path) {
+    let mut image = picture();
     let updating = std::env::var(UPDATE_ENV).is_ok_and(|value| value == "1");
     if updating || !path.exists() {
-        write_new(image, path);
+        write_new(&image, path);
         assert!(
             updating,
             "new baseline written to {}: look at it, then run again",
@@ -40,8 +47,15 @@ pub fn assert_matches(image: &RgbImage, path: &Path) {
         return;
     }
     let baseline = image::open(path).expect("the baseline reads").into_rgb8();
-    let Some(problem) = difference(&baseline, image) else {
-        return;
+    let started = Instant::now();
+    let problem = loop {
+        let Some(problem) = difference(&baseline, &image) else {
+            return;
+        };
+        if started.elapsed() >= LATE {
+            break problem;
+        }
+        image = picture();
     };
     let seen = path.with_extension("actual.png");
     image.save(&seen).expect("the capture is written");

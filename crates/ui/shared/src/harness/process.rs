@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.296071
-+ Revised: 	2026/12/23 00:43:41.328640
++ Revised: 	2026/12/23 19:11:55.911677
 */
 
 //! The process under test: started, found, asked, and always ended.
@@ -215,7 +215,7 @@ impl App {
     /// Compare the window as it is drawn, once it has stopped changing, with the reviewed baseline `name` of the
     /// crate whose `env!("CARGO_MANIFEST_DIR")` is `crate_folder`.
     pub fn assert_looks(&self, crate_folder: &str, name: &str) {
-        baseline::assert_matches(&self.picture(), &baseline::path(crate_folder, name));
+        baseline::assert_matches(|| self.picture(), &baseline::path(crate_folder, name));
     }
 
     pub fn log(&self) -> String {

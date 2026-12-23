@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 17:35:15.651572
++ Revised: 	2026/12/23 19:11:56.017511
 -->
 
 # Development
@@ -228,7 +228,7 @@ fn rendered_a_category_chip_narrows_the_tiles() {
 
 **4. The first run fails** and writes `decks_narrow_spanish` (its name ends in the scale, 96 dpi) to the
 crate's `tests/baselines`. Open it and look as a user would: cut or overlapping words, uneven gaps, colours that can't be read. Fix the view before keeping it. Later a
-capture that differs is saved beside it as `….actual.png` (ignored by git); `BOUNTY_BOARD_UPDATE_BASELINES=1` rewrites
+capture that still differs after 3 seconds is saved beside it as `….actual.png` (ignored by git); `BOUNTY_BOARD_UPDATE_BASELINES=1` rewrites
 them all, each to be looked at again. Take each look dark and light, at 1180 and at 760 wide, and in Spanish at 760. A
 baseline passes with up to 60 pixels changed, which one digit of small text is not over: assert the words on the state.
 
