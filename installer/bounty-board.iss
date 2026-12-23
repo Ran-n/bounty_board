@@ -140,8 +140,9 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
   checked only after InitializeSetup, and a silent setup that finds it stops at once), then stops before changing
   anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
   the install has finished, so the next start can tell a setup that stopped part-way; /REOPEN=1 opens the app again
-  (/REOPEN=tray in the tray) when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also waits, in the same time, for
-  the closing process itself, which lets its mark go a moment before it ends. A setup run by hand has none of them. }
+  (/REOPEN=tray in the tray) when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also
+  waits, in the same time, for the closing process itself, which lets its mark go a moment before it ends. A setup run
+  by hand has none of them. }
 var
   AppStillRunning, Finished: Boolean;
   { Where an update run keeps the old program until the install has finished; empty when it moved none. }

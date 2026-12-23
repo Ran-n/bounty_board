@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:13:18.721939
-+ Revised: 	2026/12/23 17:13:18.721939
++ Revised: 	2026/12/23 17:52:36.915324
 */
 
 //! Updating in a folder only an administrator can write: the helper, run without those rights on scratch files, takes
@@ -394,10 +394,10 @@ fn test_a_new_version_in_place_that_wont_start_says_to_open_it_again() {
 }
 
 #[test]
-fn unit_without_the_rights_windows_leaves_no_deletion_for_its_restart() {
+fn regression_a_path_with_a_nul_is_refused_not_cut_there() {
     let root = tempfile::tempdir().unwrap();
     let world = SystemWorld::new(RecordingSpawner::new(), super::fakes::MemoryRegistry::new());
-    // A path with a NUL can't be one: refused whatever this run's rights are, so nothing is ever left to a restart.
+    // As an administrator, Windows took what comes before the NUL: another file.
     let missing = root.path().join("no such folder").join("x\0y");
     assert!(world.delete_at_restart(&missing).is_err());
 }

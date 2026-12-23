@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:10:45.716635
-+ Revised: 	2026/12/23 17:10:45.716635
++ Revised: 	2026/12/23 17:52:36.989327
 */
 
 //! The two calls only the elevated update makes: running a program with administrator rights, and leaving a deletion
@@ -46,7 +46,7 @@ pub(crate) fn run_and_wait(verb: &str, program: &Path, arguments: &[OsString]) -
         .collect();
     let mut parameters = command_line(&units);
     parameters.push(0);
-    let file: Vec<u16> = program.as_os_str().encode_wide().chain(Some(0)).collect();
+    let file = nul_ended(program)?;
     let verb = wide(verb);
     // SAFETY: every field of this plain struct may be zero.
     let mut asked: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
@@ -75,9 +75,19 @@ pub(crate) fn run_and_wait(verb: &str, program: &Path, arguments: &[OsString]) -
     if read == 0 { Err(failure) } else { Ok(code) }
 }
 
+/// `path` as Windows takes it. One that holds a NUL is no path: Windows would act on what comes before it.
+fn nul_ended(path: &Path) -> io::Result<Vec<u16>> {
+    let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if units.contains(&0) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    units.push(0);
+    Ok(units)
+}
+
 /// Leaves `path` for Windows to delete at its next restart; only an administrator may.
 pub(super) fn delete_at_restart(path: &Path) -> io::Result<()> {
-    let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let path = nul_ended(path)?;
     // SAFETY: a NUL-ended path; no new name means "delete it".
     if unsafe { MoveFileExW(path.as_ptr(), std::ptr::null(), MOVEFILE_DELAY_UNTIL_REBOOT) } == 0 {
         return Err(io::Error::last_os_error());

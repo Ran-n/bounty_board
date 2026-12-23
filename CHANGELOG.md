@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 17:52:35.599527
++ Revised: 	2026/12/23 18:00:31.812579
 -->
 
 # Changelog
@@ -14,7 +14,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- Added updates for copies in folders only an administrator can write (such as `C:\Program Files`), through one Windows prompt
+- Added updates for copies in folders only an administrator can write (such as `C:\Program Files`), through one Windows prompt; the helper it allows refuses any path Windows would cut short
 - Added the keyboard to the map's pins (one stop of Tab, then the arrow keys, Enter and Escape) and to the texts that can be copied
 - Added a **Troubleshooting** table and a **Help** section to the user guide, and a line of links between the documents in `docs/`
 - Added to the user guide's known limitations that screen readers can't read the app
