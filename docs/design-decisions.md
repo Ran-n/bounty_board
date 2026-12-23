@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 19:14:01.320738
++ Revised: 	2026/12/23 21:55:15.328896
 -->
 
 # Design decisions
@@ -1173,6 +1173,23 @@ does unless `NO_PROXY` names them: the windows keep Chromium's rule, which the p
 proxy variable points at 127.0.0.1:9 and the fake TCG+ site is on 127.0.0.1). `wry` passes the switches it would add
 itself (`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`) along, since given switches replace its own; a
 local-only window (the tests) still goes through 127.0.0.1:9 whatever the variables say.
+
+## About's licence opens in the browser, the third-party licences as a text file (2026-12-23)
+
+The user, of the licence unfolding inside About: "opening it there looks amateurish". Of a page of its own, the browser
+and the text file, they chose the browser. The licence's name is now the link, to `LICENSE` on `main`, and the **Read
+the licence** fold is gone. The third-party licences must come with the app, so they aren't left to the web: the last of
+About's small links writes them to `third-party-licences.txt` in the data folder, in the language in use, and has Windows
+open it in the user's own text editor. It is written anew at each click, so it is always this version's. This replaces the
+fold described below; About's order and size stay.
+
+## Breren's logo is converted and drawn at its own size (2026-12-23)
+
+gpui 0.2.2's `Image::to_image_data` converts every format but SVG to what it draws, blue first and not multiplied by the
+opacity, and hands over an SVG as its renderer drew it: the logo's brown huts were blue and its rings bluish, in 1.0.0 and
+1.1.0. Drawn from 512 pixels down to 48, its rings were also broken. `pictures::BuiltIn` converts an SVG itself and
+shrinks it to the pixels it takes on the screen, again when the window moves to one of another scale. The test
+`regression_an_svg_keeps_its_colours_at_the_size_it_is_drawn` fails when a newer gpui converts it too.
 
 ## The third-party licences fold into About's licence, and About fits its window (2026-12-22)
 

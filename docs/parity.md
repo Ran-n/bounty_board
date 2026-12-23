@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:30:42.109599
-+ Revised: 	2026/12/23 04:19:07.392085
++ Revised: 	2026/12/23 21:55:15.503415
 -->
 
 # Parity sign-off
@@ -84,7 +84,7 @@ now: a paragraph added to the user guide later gets its line here by hand, ticke
 - [x] Settings: Licence | Whether the licence is active (or a test licence), whether it's permanent or until when… ⇒ `test_settings_show_a_permanent_licence_and_how_long_it_runs_offline`, `test_settings_show_a_test_licence_until_its_date`, `test_settings_say_when_the_licence_doesnt_hold`
 - [x] Settings: **Detailed log (for troubleshooting)**, **Open logs folder**, **Save diagnostics…** — System | Keep running in the tray when the window closes; start with Windows; which browser opens… ⇒ `test_settings_close_to_tray_switch_saves`, `test_the_start_at_logon_switch_is_saved`, `test_picking_a_browser_saves_it_and_the_default_saves_empty`, `rendered_debug_log_switch_disabled_under_log_level_env`, `rendered_the_folders_open`, `test_zip_holds_logs_about_and_masked_settings_only`
 - [x] Settings: **Check for new versions**, **Check now**, **Release notes**, **Skip this version**, **Don't skip**, **Install**, **Restart to update** — Updates | The version you run; Check for new versions (on by default: at every start and once a d… ⇒ `test_the_switch_saves_the_setting`, `test_check_now_works_with_the_switch_off`, `test_skip_saves_the_version_and_hides_the_offer`, `test_dont_skip_clears_the_setting_and_offers_it_again`, `rendered_a_new_version_that_can_be_installed`
-- [x] Settings: **Source code**, **Releases**, **Changes**, **Report a problem**, **Read the licence**, **Third-party licences** — About | What Bounty Board is, its version and build, who makes it and its licence, then links to… ⇒ `unit_the_version_says_which_build_it_is`, `unit_the_links_open_pages_of_the_repository`, `rendered_what_the_app_is_and_who_makes_it`, `rendered_the_licence_fold_holds_the_third_party_licences_at_its_bottom`, `unit_every_credit_has_its_licence_to_read`, `unit_the_fold_holds_the_whole_licence_file`
+- [x] Settings: **Source code**, **Releases**, **Changes**, **Report a problem**, **Third-party licences** — About | What Bounty Board is, its version and build, who makes it and its licence, then links to… ⇒ `unit_the_version_says_which_build_it_is`, `unit_the_links_open_pages_of_the_repository`, `rendered_what_the_app_is_and_who_makes_it`, `unit_every_credit_has_its_licence_to_read`, `unit_the_file_holds_every_work_and_its_licences`, `test_the_third_party_licences_are_written_in_the_data_folder_and_opened_once`
 - [x] Email (Gmail): Turn on 2-step verification for your Google account. ⇒ an instruction for the user's Google account, nothing of the app's
 - [x] Email (Gmail): Create an [app password](https://myaccount.google.com/apppasswords). ⇒ an instruction for the user's Google account, nothing of the app's
 - [x] Email (Gmail): **From**, **To**, **App password**, **Email** — In Settings → Notifications, fill in From (your Gmail address), To and App password, then switch… ⇒ `test_every_mail_field_shows_what_is_saved_and_saves_what_is_typed`, `test_secret_fields_show_the_saved_secret_masked_and_save_a_new_one`, `test_new_event_alert_reaches_email`

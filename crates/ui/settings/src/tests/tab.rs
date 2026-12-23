@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:20.658607
-+ Revised: 	2026/12/22 14:28:51.269883
++ Revised: 	2026/12/23 21:55:15.071925
 */
 
 //! The tab as a whole: opening it again, what it asks of the window, the Credits page.
@@ -84,13 +84,12 @@ fn press(shown: &mut Shown, key: &str) -> Taken {
     shown.tab.update(shown.cx, |tab, cx| tab.on_key(&key, cx))
 }
 
-/// No page of its own to leave: the tab takes no key, Escape included, and the licence fold is About's.
+/// No page of its own to leave: the tab takes no key, Escape included.
 #[gpui::test]
 fn unit_the_tab_takes_no_key(cx: &mut TestAppContext) {
     let mut shown = show(World::new().at_home(), cx);
     assert_eq!(press(&mut shown, "escape"), Taken::No);
     assert_eq!(press(&mut shown, "a"), Taken::No);
     let told = shown.told();
-    assert_eq!(told["licences"]["shown"], false);
     assert_eq!(told["home"]["place"], VIGO);
 }

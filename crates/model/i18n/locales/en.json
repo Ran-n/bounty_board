@@ -729,7 +729,7 @@
       "independent": "An independent project, not made or endorsed by Bandai."
     },
     "licences": {
-      "read": "Read the licence",
+      "failed": "Could not open the third-party licences: {error}",
       "third_party": "Third-party licences",
       "icons": "Material Icons, by Google · Apache License 2.0",
       "flags": "Country flags: flagcdn.com, public domain",

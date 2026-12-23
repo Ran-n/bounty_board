@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.591353
-+ Revised: 	2026/12/23 18:39:16.475577
++ Revised: 	2026/12/23 21:55:15.223440
 */
 
 //! Pictures: shown small with what they are said, and enlarged in place, never in a dialog ([`stage`]).
@@ -31,7 +31,8 @@ use gpui::{
     ParentElement, RenderImage, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
     Window, div, prelude::FluentBuilder, px,
 };
-use std::sync::{Arc, OnceLock};
+use image::{Frame, Rgba, RgbaImage, imageops::thumbnail};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The mark in the place of a picture that isn't there.
 const MARK: f32 = 28.0;
@@ -161,12 +162,12 @@ impl RenderOnce for Picture {
 }
 
 /// A picture the app carries in itself (its icon, Breren's logo): decoded on the UI thread the first time it is drawn, so
-/// it is there in the first frame and in every capture, with words for what it shows like a [`Picture`]. The bytes, and
-/// the picture once it was decoded (`None`: it can't be, logged).
+/// it is there in the first frame and in every capture, with words for what it shows like a [`Picture`].
 pub struct BuiltIn {
     format: ImageFormat,
     bytes: &'static [u8],
-    decoded: OnceLock<Option<Arc<RenderImage>>>,
+    /// The picture as it was last drawn, for a place this many pixels of the screen wide; none when it can't be read.
+    decoded: Mutex<Option<(u32, Option<Arc<RenderImage>>)>>,
 }
 
 impl BuiltIn {
@@ -174,42 +175,128 @@ impl BuiltIn {
         Self {
             format,
             bytes,
-            decoded: OnceLock::new(),
+            decoded: Mutex::new(None),
         }
     }
 
-    fn decoded(&self, cx: &App) -> Option<Arc<RenderImage>> {
-        let decode = || {
-            let image = Image::from_bytes(self.format, self.bytes.to_vec());
-            let decoded = image.to_image_data(cx.svg_renderer());
-            decoded
-                .inspect_err(|error| {
-                    tracing::error!(target: "bounty_board::window", "a picture built into the app can't be read: {error:#}");
-                })
-                .ok()
-        };
-        self.decoded.get_or_init(decode).clone()
+    /// The picture for a place `side` pixels of the screen wide and high; `None` (logged) when it can't be read.
+    fn decoded(&self, side: u32, cx: &App) -> Option<Arc<RenderImage>> {
+        let mut kept = self.decoded.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, decoded)) = kept.as_ref().filter(|(at, _)| *at == side) {
+            return decoded.clone();
+        }
+        let decoded = self.read(side, cx);
+        *kept = Some((side, decoded.clone()));
+        decoded
+    }
+
+    fn read(&self, side: u32, cx: &App) -> Option<Arc<RenderImage>> {
+        let image = Image::from_bytes(self.format, self.bytes.to_vec());
+        let decoded = image.to_image_data(cx.svg_renderer());
+        let decoded = decoded
+            .inspect_err(|error| {
+                tracing::error!(target: "bounty_board::window", "a picture built into the app can't be read: {error:#}");
+            })
+            .ok()?;
+        match self.format {
+            ImageFormat::Svg => drawn_to_size(&decoded, side),
+            _ => Some(decoded),
+        }
     }
 }
 
-/// `picture` in a square `size` pixels wide, `label` its hint; the mark of a missing picture if it can't be read.
+/// An SVG as gpui 0.2.2 decodes it, made ready to draw at most `side` pixels wide and high. gpui hands over what its
+/// renderer drew as it is, red first and each colour multiplied by its opacity, where it draws blue first and
+/// unmultiplied (it converts every other format): red and blue changed places. And drawn from its full size down to a
+/// small place, thin lines came out broken, as only four pixels are read for each one shown.
+fn drawn_to_size(svg: &RenderImage, side: u32) -> Option<Arc<RenderImage>> {
+    let size = svg.size(0);
+    let (width, height) = (size.width.0.unsigned_abs(), size.height.0.unsigned_abs());
+    let mut pixels = RgbaImage::from_raw(width, height, svg.as_bytes(0)?.to_vec())?;
+    let by = f64::from(side) / f64::from(width.max(height).max(1));
+    if by < 1.0 {
+        let to = |long: u32| ((f64::from(long) * by).round() as u32).max(1);
+        pixels = thumbnail(&pixels, to(width), to(height));
+    }
+    for Rgba([red, green, blue, opacity]) in pixels.pixels_mut() {
+        std::mem::swap(red, blue);
+        for colour in [red, green, blue] {
+            let whole = u32::from(*colour) * 255 / u32::from(*opacity).max(1);
+            *colour = u8::try_from(whole).unwrap_or(u8::MAX);
+        }
+    }
+    Some(Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
+}
+
+/// `picture` in a square `size` points wide, `label` its hint; the mark of a missing picture if it can't be read.
 pub fn built_in(
     id: impl Into<SharedString>,
     (picture, label): (&'static BuiltIn, impl Into<SharedString>),
     size: f32,
-    cx: &App,
 ) -> AnyElement {
-    let id = id.into();
-    let shown = match picture.decoded(cx) {
-        Some(decoded) => paint::painted(decoded, ObjectFit::Contain, 0.0).into_any_element(),
-        None => stand_in(Icon::BrokenImageOutlined, cx)(),
-    };
-    div()
-        .id(crate::controls::part(&id, "place"))
-        .flex_none()
-        .size(px(size))
-        .child(shown)
-        .tooltip(crate::controls::tip(label))
-        .located(id)
-        .into_any_element()
+    BuiltInPlace {
+        id: id.into(),
+        picture,
+        label: label.into(),
+        size,
+    }
+    .into_any_element()
+}
+
+/// Where a [`BuiltIn`] is drawn: how large it is on the screen is known once it is.
+#[derive(IntoElement)]
+struct BuiltInPlace {
+    id: SharedString,
+    picture: &'static BuiltIn,
+    label: SharedString,
+    size: f32,
+}
+
+impl RenderOnce for BuiltInPlace {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let side = (self.size * window.scale_factor()).round().max(1.0) as u32;
+        let shown = match self.picture.decoded(side, cx) {
+            Some(decoded) => paint::painted(decoded, ObjectFit::Contain, 0.0).into_any_element(),
+            None => stand_in(Icon::BrokenImageOutlined, cx)(),
+        };
+        div()
+            .id(crate::controls::part(&self.id, "place"))
+            .flex_none()
+            .size(px(self.size))
+            .child(shown)
+            .tooltip(crate::controls::tip(self.label))
+            .located(self.id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BuiltIn;
+    use gpui::{ImageFormat, TestAppContext};
+
+    static HUT: BuiltIn = BuiltIn::new(
+        ImageFormat::Svg,
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 256" width="512" height="256">
+            <rect width="256" height="256" fill="#c9944f"/>
+            <rect x="256" width="256" height="256" fill="#c9944f" fill-opacity="0.5"/></svg>"##,
+    );
+
+    /// Breren's logo had blue huts for brown ones: gpui draws blue first and was handed red first.
+    #[gpui::test]
+    fn regression_an_svg_keeps_its_colours_at_the_size_it_is_drawn(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let drawn = HUT.decoded(48, cx).expect("it reads");
+            let size = drawn.size(0);
+            assert_eq!((size.width.0, size.height.0), (48, 24));
+            let pixels = drawn.as_bytes(0).expect("its pixels");
+            assert_eq!(pixels[..4], [0x4f, 0x94, 0xc9, 0xff], "blue, green, red");
+            let faint = &pixels[47 * 4..48 * 4];
+            assert!((126..=129).contains(&faint[3]), "half seen: {faint:?}");
+            for (drawn, asked) in faint.iter().zip([0x4f_u8, 0x94, 0xc9]) {
+                assert!(drawn.abs_diff(asked) <= 2, "not darkened: {faint:?}");
+            }
+            let larger = HUT.decoded(96, cx).expect("on a denser screen");
+            assert_eq!(larger.size(0).width.0, 96);
+        });
+    }
 }

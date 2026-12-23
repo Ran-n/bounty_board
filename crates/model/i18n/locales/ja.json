@@ -729,7 +729,7 @@
       "independent": "独立したプロジェクトです。バンダイが制作または承認したものではありません。"
     },
     "licences": {
-      "read": "ライセンスを読む",
+      "failed": "サードパーティのライセンスを開けませんでした: {error}",
       "third_party": "サードパーティのライセンス",
       "icons": "Material Icons（Google） · Apache License 2.0",
       "flags": "国旗: flagcdn.com（パブリックドメイン）",

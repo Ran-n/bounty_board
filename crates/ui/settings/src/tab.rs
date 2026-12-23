@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:33.642822
-+ Revised: 	2026/12/22 20:18:05.761199
++ Revised: 	2026/12/23 21:55:14.714164
 */
 
 //! The tab: its sections under each other, from where the user is and what they follow, over what alerts and how it
@@ -56,7 +56,7 @@ pub struct SettingsTab {
     pub(crate) appearance: Entity<Appearance>,
     pub(crate) system: Entity<System>,
     pub(crate) updates: Entity<Updates>,
-    /// About's "Read the licence" fold.
+    /// About's third-party licences.
     pub(crate) licences: Entity<Licences>,
     pub(crate) scroll: ScrollHandle,
     scope: Scope,

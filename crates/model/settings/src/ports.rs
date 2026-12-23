@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:03.901491
-+ Revised: 	2026/12/20 16:16:04.143740
++ Revised: 	2026/12/23 21:55:14.317232
 */
 
 //! Ports the settings need from the operating system: the credential store for secrets, the installed web
@@ -82,7 +82,7 @@ pub trait BrowserCatalog: Send + Sync {
 
 /// Port: the PC's file manager.
 pub trait FolderOpener: Send + Sync {
-    /// Shows what is in `folder` (one of the app's own: its data, its logs); an error when Windows refuses, or when
-    /// the folder isn't there.
+    /// Shows what is in `folder` (one of the app's own: its data, its logs), or opens a text file the app wrote there;
+    /// an error when Windows refuses, or when it isn't there.
     fn open(&self, folder: &Path) -> io::Result<()>;
 }

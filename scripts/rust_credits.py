@@ -2,9 +2,9 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 15:59:26.533762
-Revised: 2026/12/23 03:49:02.759585
+Revised: 2026/12/23 21:55:15.645112
 
-The Credits page of the Rust app: every library that goes into it, with its licences' texts, as
+The app's third-party licences: every library that goes into it, with its licences' texts, as
 ``crates/ui/settings/assets/credits.json``. Run it from the repo root after a change of the dependencies (a test of
 ``ui/settings`` compares the file with ``cargo tree``); it needs only Python 3.12's standard library:
 

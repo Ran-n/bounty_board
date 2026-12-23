@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 19:11:56.017511
++ Revised: 	2026/12/23 21:55:15.396552
 -->
 
 # Development
@@ -88,8 +88,8 @@ cargo coverage                              # the gate: 99 % of lines in model/,
 $env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; $env:ALL_PROXY = 'socks5h://127.0.0.1:9050'; cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 screenshots::
                                             # retake docs/screenshots from the demo at 100 %, the Map's with Esri's real
                                             # tiles through Tor (start Tor first); look at every picture before keeping it
-python scripts/rust_credits.py              # after a change of dependencies: the third-party licences in About's licence
-                                            # fold (needs cargo-about); then rewrite and look at settings_about_licence_*
+python scripts/rust_credits.py              # after a change of dependencies: the third-party licences About opens
+                                            # as a text file (needs cargo-about)
 ```
 
 - **Crates** live in `crates/<app|model|platform|ui|tools>/<name>`, named `bounty-board`, `bounty-board-<name>`

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 21:16:29.994440
++ Revised: 	2026/12/23 21:55:13.257815
 -->
 
 # Changelog
@@ -14,7 +14,12 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- Changed the licence in **Settings → About**: its name opens the text on GitHub instead of unfolding it there, and **Third-party licences** opens them as a text file
 - Changed the Rust rewrite's checklist to what 1.1.0 settled: the release first look is done
+
+### Fixed
+
+- Fixed Breren's logo in **Settings → About**, drawn with red and blue swapped and its rings broken
 
 ## [1.1.0] — 2026-12-23
 

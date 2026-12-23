@@ -1,15 +1,25 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:45.633552
-+ Revised: 	2026/12/23 04:18:08.769984
++ Revised: 	2026/12/23 21:55:14.776672
 */
 
-//! About's licence fold: the app's own licence, then everything that goes into the app, each with its licence.
+//! The third-party licences: everything that goes into the app, each with its licence, in one text file.
 
-use super::{made_up::World, shown::show};
-use crate::licences::{Licences, Row, paragraphs, works};
-use gpui::{AppContext, TestAppContext};
-use std::{collections::BTreeSet, process::Command};
+use super::{
+    made_up::World,
+    shown::{Shown, show},
+};
+use crate::licences::{FILE, Licences, text, works};
+use bounty_board_core::log_capture::logs_at;
+use gpui::{AppContext, Entity, TestAppContext};
+use std::{
+    collections::BTreeSet,
+    path::Path,
+    process::Command,
+    time::{Duration, Instant},
+};
+use tracing::Level;
 
 /// What `cargo tree` says goes into the crates of the app on Windows, by name and version.
 fn built_with() -> BTreeSet<String> {
@@ -66,61 +76,85 @@ fn unit_the_credits_name_no_folder() {
     }
 }
 
+/// The file holds every work with its licences, in the language in use, its lines ended as Notepad has always read them.
+#[test]
+fn unit_the_file_holds_every_work_and_its_licences() {
+    let whole = text(works());
+    let begins = "Third-party licences\r\n\r\n";
+    assert!(whole.starts_with(begins), "{}", &whole[..60]);
+    for said in [
+        "Material Icons",
+        "https://flagcdn.com",
+        "OpenStreetMap",
+        "Esri",
+    ] {
+        assert!(whole.contains(said), "{said}");
+    }
+    for library in &works().libraries {
+        let named = format!("\r\n{library} · {}\r\n", library.licence_names());
+        assert!(whole.contains(&named), "{library}");
+    }
+    assert!(!whole.replace("\r\n", "").contains(['\r', '\n']));
+}
+
+/// The tab's licences with the data folder at `data`.
+fn opening_in(data: &Path, shown: &mut Shown) -> Entity<Licences> {
+    let mut services = shown.world.services();
+    services.folders.data = data.to_path_buf();
+    shown.cx.update(|_, cx| cx.new(|_| Licences::new(services)))
+}
+
+fn opened(licences: &Entity<Licences>, shown: &mut Shown) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        shown.cx.run_until_parked();
+        let told = shown.cx.update(|_, cx| licences.read(cx).told());
+        if told["opening"] == false {
+            return;
+        }
+        assert!(Instant::now() < deadline, "still opening");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[gpui::test]
-fn unit_the_fold_and_each_licence_in_it_open_and_close_in_place(cx: &mut TestAppContext) {
-    let shown = show(World::new(), cx);
-    let services = shown.world.services();
+fn test_the_third_party_licences_are_written_in_the_data_folder_and_opened_once(
+    cx: &mut TestAppContext,
+) {
+    let mut shown = show(World::new(), cx);
+    let data = tempfile::tempdir().unwrap();
+    let file = data.path().join(FILE);
+    std::fs::write(&file, "an older version's").unwrap();
+    let licences = opening_in(data.path(), &mut shown);
     shown.cx.update(|_, cx| {
-        let licences = cx.new(|_| Licences::new(services));
         licences.update(cx, |licences, cx| {
-            assert_eq!(licences.told()["shown"], false, "closed, it is one line");
-            licences.fold(cx);
-            assert_eq!(licences.told()["shown"], true);
-            licences.toggle(Row::Font, cx);
-            licences.toggle(Row::Library(3), cx);
-            assert_eq!(
-                licences.told()["open"],
-                serde_json::json!(["Font", "Library(3)"])
-            );
-            licences.toggle(Row::Font, cx);
-            assert_eq!(licences.told()["open"], serde_json::json!(["Library(3)"]));
-            licences.fold(cx);
-            assert_eq!(licences.told()["shown"], false);
+            licences.open(cx);
+            licences.open(cx);
         });
     });
-}
-
-/// The app's own licence is read whole, a row for each paragraph, from its first line to its last.
-#[gpui::test]
-fn unit_the_fold_holds_the_whole_licence_file(cx: &mut TestAppContext) {
-    let file = include_str!("../../../../../LICENSE");
-    let paragraphs = file
-        .replace("\r\n", "\n")
-        .split("\n\n")
-        .filter(|part| !part.trim().is_empty())
-        .count();
-    let shown = show(World::new(), cx);
-    let services = shown.world.services();
-    shown.cx.update(|_, cx| {
-        let licences = cx.new(|_| Licences::new(services));
-        assert_eq!(licences.read(cx).told()["paragraphs"], paragraphs);
-    });
-    assert!(file.starts_with("PayBack License (PBL)"));
-}
-
-/// A licence checked out with CRLF line ends is cut into the same paragraphs as one with LF: no paragraph keeps a
-/// blank line of `\r` inside it.
-#[test]
-fn unit_a_licence_with_crlf_line_ends_has_the_paragraphs_of_one_with_lf() {
-    let lf = "PayBack License (PBL)\nVersion 2.0\n\nCopyright\n\n\nPREAMBLE\n";
-    let crlf = lf.replace('\n', "\r\n");
-    assert_eq!(paragraphs(&crlf), paragraphs(lf));
+    opened(&licences, &mut shown);
     assert_eq!(
-        paragraphs(lf),
-        [
-            "PayBack License (PBL)\nVersion 2.0",
-            "Copyright",
-            "PREAMBLE"
-        ]
+        shown.world.opener.opened(),
+        std::slice::from_ref(&file),
+        "once"
     );
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.len() > 100_000 && !written.contains("an older version's"));
+}
+
+#[gpui::test]
+fn test_licences_that_cant_be_written_are_told_and_logged(cx: &mut TestAppContext) {
+    let mut shown = show(World::new(), cx);
+    let data = tempfile::tempdir().unwrap();
+    let licences = opening_in(&data.path().join("gone"), &mut shown);
+    let (said, log) = logs_at(Level::ERROR, || {
+        shown.cx.update(|_, cx| licences.update(cx, Licences::open));
+        shown.failure()
+    });
+    assert!(
+        said.starts_with("Could not open the third-party licences: "),
+        "{said}"
+    );
+    assert!(log.contains(FILE), "{log}");
+    assert!(shown.world.opener.opened().is_empty());
 }
