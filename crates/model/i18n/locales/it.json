@@ -183,7 +183,6 @@
   "notify": {
     "more": "+{count} altri",
     "toast": {
-      "no_powershell": "Impossibile mostrare le notifiche di Windows: PowerShell non si è avviato. I dettagli sono nel registro.",
       "failed": "Windows non ha mostrato la notifica. I dettagli sono nel registro."
     },
     "email": {

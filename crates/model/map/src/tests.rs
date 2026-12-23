@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:30.688980
-+ Revised: 	2026/12/21 02:49:21.991681
++ Revised: 	2026/12/23 04:18:08.312397
 */
 
 //! The map layout's tests: `tests/ui/test_map_clusters.py` (`clusters`, `labels`, `crowds`), the pin sizes of
-//! `tests/ui/test_map_dots.py` (`dots`), the pure cases of `tests/ui/test_map_fixes.py` (`fixes`), and the
-//! differential goldens of `scripts/goldens/b3.py` (`goldens`); and what the Map tab decides without drawing: its
+//! `tests/ui/test_map_dots.py` (`dots`), the pure cases of `tests/ui/test_map_fixes.py` (`fixes`), and the differential
+//! goldens of `scripts/goldens/b3.py` at tag `v1.0.0` (`goldens`); and what the Map tab decides without drawing: its
 //! camera (`camera`), its venues and their words (`venues`), the pins of a zoom (`pins`) and its choices (`choices`),
 //! on the made-up tournaments and store events of `made_up`.
 

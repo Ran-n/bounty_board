@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:43.275731
-+ Revised: 	2026/12/15 18:44:25.529246
++ Revised: 	2026/12/23 04:18:08.281893
 */
 
 //! Ported from `tests/domain/test_licence.py`: the times the clock showed, how a clock set back is noticed, and
@@ -208,7 +208,7 @@ static GOLDEN: LazyLock<Value> = LazyLock::new(|| {
         .unwrap_or_else(|error| panic!("the licence state golden isn't JSON: {error}"))
 });
 
-/// The file the Python app checked in (`tests/domain/golden/licence_state.json`).
+/// The file the Python app checked in (`tests/domain/golden/licence_state.json`, on branch `python`).
 fn saved() -> &'static str {
     GOLDEN["saved"]
         .as_str()

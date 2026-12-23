@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.751476
-+ Revised: 	2026/12/16 03:56:15.106089
++ Revised: 	2026/12/23 04:18:08.646727
 */
 
-//! The differential goldens of the write side (`scripts/goldens/b1.py`): what the Python account makes of
-//! questionnaires, answers, tokens, `Date` headers and refusals, and every refusal code in words in every
+//! The differential goldens of the write side (`scripts/goldens/b1.py` at tag `v1.0.0`): what the Python account
+//! makes of questionnaires, answers, tokens, `Date` headers and refusals, and every refusal code in words in every
 //! language, case for case.
 
 use crate::TcgPlusRefusal;

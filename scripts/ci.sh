@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/10/27 12:11:17.661545
-#+ Revised: 	2026/12/22 15:32:16.320404
+#+ Revised: 	2026/12/23 04:18:39.686562
 # ------------------------------------------------------------------------------
 
 # The checks every CI (GitHub, GitLab; Codeberg runs none: docs/design-decisions.md, "CI on GitHub and GitLab
@@ -10,20 +10,20 @@
 # pass the job they run (only runner setup, such as the toolchain, the build cache and the desktop of the window
 # tests, stays in their YAML); no argument runs every job this OS can run.
 #
-#   python       the Python app: locked install, format, lint, the type check and the tests with the coverage gate
-#   python-lint  the Python format and lint only: the Linux runners, whose install lacks the Windows-only packages
-#                that the type check and the tests import (winreg, toasts, the tray)
 #   lint         Rust format and lint at the clean-code limits, and every interface crate in a ui shard
 #   domain       the model, platform and tools tests, once, under the coverage gate (99 % of their lines)
 #   ui-1 … ui-4  the interface crates' tests (their rendered tests open the window), in the shards of UI_SHARDS
 #   app          the app's tests and its desktop tests, on their own: built with the other crates' tests, the app's
 #                executable gets gpui's test support (docs/development.md)
-#   goldens      the differential goldens equal to what the Python app computes, and the ported-tests report
-#   rust         every Rust job above, one after the other
+#   rust         every job above, one after the other
 #   rust-lint    the Rust checks that need no window: format, and clippy and the tests of bounty-board-i18n. The
 #                Linux runners run it
 #
-# No argument: on Windows the python and rust jobs, elsewhere python-lint and rust-lint.
+# No argument: rust on Windows, rust-lint elsewhere.
+#
+# The differential goldens (each crate's goldens/ folder) are fixed reference data the 0.x Python app computed; the
+# crates' tests that check against them run in domain, the ui shards and app. They are regenerated only from tag
+# v1.0.0, the last commit with the Python app and its generators (docs/development.md, "Goldens").
 set -euo pipefail
 
 # The interface crates in four shards that run side by side on CI (rust.yml's ui job runs ui-1 to ui-4).
@@ -46,18 +46,6 @@ needs_windows() {
         echo "the $1 job needs Windows (the app's window, gpui on Windows): run 'bash scripts/ci.sh rust-lint' here" >&2
         exit 1
     fi
-}
-
-python_lint() {
-    uv sync --locked
-    uv run ruff format --check src tests scripts
-    uv run ruff check src tests scripts
-}
-
-python_job() {
-    python_lint
-    uv run pyright
-    uv run pytest --cov
 }
 
 rust_lint() {
@@ -103,43 +91,30 @@ app_job() {
     cargo test --locked -p bounty-board --no-fail-fast
 }
 
-goldens_job() {
-    uv sync --locked
-    uv run python scripts/rust_goldens.py --check
-    # Report only until the parity sign-off: prints the Python tests with no Rust counterpart yet.
-    uv run python scripts/rust_port.py tests
-}
-
 rust_job() {
     lint_job
     domain_job
     local shard
     for shard in 1 2 3 4; do ui_job "$shard"; done
     app_job
-    goldens_job
 }
 
 case "${1:-}" in
     "")
         if is_windows; then
-            python_job
             rust_job
         else
-            python_lint
             rust_lint
         fi
         ;;
-    python) python_job ;;
-    python-lint) python_lint ;;
     lint) lint_job ;;
     domain) domain_job ;;
     ui-1 | ui-2 | ui-3 | ui-4) ui_job "${1#ui-}" ;;
     app) app_job ;;
-    goldens) goldens_job ;;
     rust) rust_job ;;
     rust-lint) rust_lint ;;
     *)
-        echo "usage: bash scripts/ci.sh [python | python-lint | lint | domain | ui-1 … ui-4 | app | goldens | rust | rust-lint]" >&2
+        echo "usage: bash scripts/ci.sh [lint | domain | ui-1 … ui-4 | app | rust | rust-lint]" >&2
         exit 2
         ;;
 esac

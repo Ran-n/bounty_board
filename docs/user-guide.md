@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/22 17:50:47.265359
++ Revised: 	2026/12/23 04:19:07.344178
 -->
 
 # User guide
@@ -15,7 +15,7 @@ Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](http
 - **To uninstall**, use **Settings → Apps → Installed apps** in Windows. It removes the app, its shortcuts, its start at logon and the name Windows shows its notifications under. Everything you saved stays, since it lives in the data folder (see [Your data](#your-data)); delete that folder too if you want nothing left.
 - **Without the installer:** put `bounty-board-X.Y.Z-windows-x86_64-portable.exe` anywhere you can write to and run it. It's the same app in one file, and it updates itself the same way. (`bounty-board-X.Y.Z-windows.zip` is only for Bounty Board 0.x, which updates itself from it.) To remove it, turn **Start at logon** off in Settings, quit the app and delete the file; nothing uninstalls it, so the name Windows shows its notifications under stays in the registry (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\com.breren.BountyBoard`), which you can delete in Registry Editor if you want nothing left.
 
-From the source (see [The Rust rewrite](development.md#the-rust-rewrite-rust-branch) for what it needs):
+From the source (see [Setup](development.md#setup) for what it needs):
 
 ```powershell
 cargo run --release -p bounty-board                  # open the window

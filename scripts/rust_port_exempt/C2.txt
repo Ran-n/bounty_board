@@ -1,7 +1,0 @@
-# ------------------------------------------------------------------------------
-#+ Authors: 	Ran# <ran.hash@proton.me>
-#+ Created: 	2026/12/19 22:51:10.470000
-#+ Revised: 	2026/12/19 22:51:10.470000
-# ------------------------------------------------------------------------------
-
-test_an_unreadable_windows_display_language_falls_back_to_the_environment  # ctypes raising OSError: GetUserDefaultUILanguage is linked in (platform/windows, src/system_locale.rs), takes nothing and has no failure to report; an id Windows doesn't know falls back in unit_an_unknown_windows_language_falls_back_to_the_environment there

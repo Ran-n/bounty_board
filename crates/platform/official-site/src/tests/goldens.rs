@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:18.583449
-+ Revised: 	2026/12/15 15:20:18.583449
++ Revised: 	2026/12/23 04:18:08.612169
 */
 
-//! The differential goldens (`scripts/goldens/a2.py`): every parser over every saved page of the site and over
-//! broken snippets, the text helpers, `urljoin` and the ticket offers, as the Python app computes them.
+//! The differential goldens (`scripts/goldens/a2.py` at tag `v1.0.0`): every parser over every saved page of the
+//! site and over broken snippets, the text helpers, `urljoin` and the ticket offers, as the Python app computes them.
 
 use super::fixtures::site;
 use crate::html_text::{splitlines, text_of, visible_text};

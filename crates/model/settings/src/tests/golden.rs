@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:04.854954
-+ Revised: 	2026/12/20 01:11:21.934505
++ Revised: 	2026/12/23 04:18:08.374893
 */
 
 //! Ported from `tests/adapters/test_settings_golden.py`: `settings.json` outlives app versions. The current
 //! format is pinned by the text the Python app writes for a fixed `Settings`, and files written by 0.12.0 (before
 //! the open panels and the map camera were remembered), 0.13.0 (before the Map's list of venues at one spot was
 //! remembered), 0.16.1 (before the update check's settings) and 0.18.0 (before the store event types known were
-//! saved) still load, their values kept and the newer fields at their defaults. The texts come from the golden
-//! (`scripts/goldens/a0.py`), which copies them from the Python tests' files.
+//! saved) still load, their values kept and the newer fields at their defaults. The texts come from the golden, fixed
+//! reference data copied from the Python tests' files (`scripts/goldens/a0.py` at tag `v1.0.0`).
 
 use super::disk::{ScriptedDisk, open_on};
 use crate::format::{from_bytes, to_file_text, to_text, to_value};
@@ -86,36 +86,12 @@ pub fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// The Python suite's checked-in golden file, while the Python app is in the repository.
-const PYTHON_GOLDEN: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../tests/adapters/golden/settings_current.json"
-);
-
-/// A file's text as Python's `read_text(encoding="utf-8")` reads it: strict UTF-8, universal newlines.
-fn python_read_text(bytes: Vec<u8>) -> String {
-    String::from_utf8(bytes)
-        .unwrap_or_else(|error| panic!("{PYTHON_GOLDEN} isn't UTF-8: {error}"))
-        .replace("\r\n", "\n")
-        .replace('\r', "\n")
-}
-
 #[test]
 fn test_the_saved_format_is_the_golden_one() {
     assert_eq!(
         to_text(&fixed()),
         GOLDEN["written"].as_str().unwrap_or_default()
     );
-    // As the Python test: `json.dumps(to_dict(fixed), indent=2) + "\n"` is the checked-in file, byte for byte.
-    match fs::read(PYTHON_GOLDEN) {
-        Ok(bytes) => assert_eq!(format!("{}\n", to_text(&fixed())), python_read_text(bytes)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!(
-                "{PYTHON_GOLDEN} is gone with the Python app: compared with the regenerated golden only"
-            );
-        }
-        Err(error) => panic!("{PYTHON_GOLDEN}: {error}"),
-    }
 }
 
 #[test]

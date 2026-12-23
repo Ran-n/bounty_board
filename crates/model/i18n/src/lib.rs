@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.088291
-+ Revised: 	2026/12/15 10:34:29.269514
++ Revised: 	2026/12/23 04:18:08.184682
 */
 
 //! Translations shared by every layer: the window, the alerts the model writes and the labels it builds. It
 //! depends on nothing of the app's, so any crate may use it.
 //!
-//! The catalogs are the JSON files in `locales/` (one per language, English the source), the same bytes the
-//! Python app ships. Nested objects become dotted keys; a leaf object with `one` and `other` is a plural. A key
+//! The catalogs are the JSON files in `locales/` (one per language, English the source), the same bytes the 0.x
+//! Python app shipped. Nested objects become dotted keys; a leaf object with `one` and `other` is a plural. A key
 //! missing from a language falls back to English; a key missing from English is logged and shown as the key.
 //!
 //! The language is process-wide, as in the Python app: [`choose`] with [`SYSTEM`] follows the system language

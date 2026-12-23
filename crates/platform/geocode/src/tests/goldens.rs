@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.912692
-+ Revised: 	2026/12/20 01:11:34.510743
++ Revised: 	2026/12/23 04:18:08.511427
 */
 
-//! The differential goldens of the geocoder (`scripts/goldens/a3.py`): the fallback queries
+//! The differential goldens of the geocoder (`scripts/goldens/a3.py` at tag `v1.0.0`): the fallback queries
 //! (`goldens/candidate_queries.json`) and what Nominatim's answers become (`goldens/nominatim_answers.json`).
 
 use crate::candidate_queries;

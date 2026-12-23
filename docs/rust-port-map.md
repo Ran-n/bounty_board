@@ -1,10 +1,13 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/22 00:08:19.221469
++ Revised: 	2026/12/23 04:18:39.563870
 -->
 
 # Rust port map (phases 2 to 4)
+
+*A record now: the rewrite is done (1.0.0). The Python files named here are on branch `python`, and the checker
+(`scripts/rust_port_map_check.py`) at tag `v1.0.0` (design-decisions.md, "The Python app leaves main").*
 
 Where every piece of the Python app's model, adapters and window goes in the Rust rewrite, and in which build batch
 ([`rust-rewrite.md`](rust-rewrite.md), "Port order"). The tables below are the one source of

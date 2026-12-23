@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.135457
-+ Revised: 	2026/12/22 15:32:31.493330
++ Revised: 	2026/12/23 04:18:08.221176
 */
 
 //! Ported from `tests/i18n/test_i18n.py`, case by case: catalogs complete and consistent in every language, plural
@@ -124,24 +124,6 @@ fn test_a_text_missing_from_the_chosen_language_falls_back_to_english() {
     let (text, logged) = capture::logs(|| translator.t("only.english", &[]));
     assert_eq!(text, "English text");
     assert_eq!(logged, "");
-}
-
-#[test]
-fn test_the_bundled_catalogs_are_the_python_apps_byte_for_byte() {
-    // The locale files are kept byte for byte while the Python app lives beside the rewrite (plan: Layout).
-    let python = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../src/bounty_board/i18n/locales");
-    if !python.is_dir() {
-        return; // the Python app is gone after 1.0: nothing left to match
-    }
-    for (code, json) in crate::catalog::BUNDLED {
-        let theirs =
-            std::fs::read(python.join(format!("{code}.json"))).expect("the Python catalog");
-        assert!(
-            theirs == json.as_bytes(),
-            "{code}.json differs from the Python app's"
-        );
-    }
 }
 
 mod edges;

@@ -183,7 +183,6 @@
   "notify": {
     "more": "+{count} weitere",
     "toast": {
-      "no_powershell": "Windows-Benachrichtigungen können nicht angezeigt werden: PowerShell ist nicht gestartet. Details stehen im Protokoll.",
       "failed": "Windows hat die Benachrichtigung nicht angezeigt. Details stehen im Protokoll."
     },
     "email": {

@@ -1,16 +1,16 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/22 18:28:16.013308
++ Revised: 	2026/12/23 03:54:33.576620
 -->
 
 # Architecture
 
 Bounty Board is a single-process desktop app (gpui) with a ports and adapters layout. The rules don't know about gpui,
 SQLite, HTTP or Windows: they ask for what they need through traits, so any of those can be replaced (a test does it
-with fakes, the UI tests' demo world with made-up services). The Python app in `src/bounty_board/` is the 0.x reference
-until 1.0 ships ([`parity.md`](parity.md) maps each part to its Rust counterpart; [`rust-port-map.md`](rust-port-map.md)
-each Python file to its crate).
+with fakes, the UI tests' demo world with made-up services). It is the Rust rewrite of the 0.x Python app, whose code
+is on branch `python` ([`parity.md`](parity.md) maps each of its parts to its Rust counterpart;
+[`rust-port-map.md`](rust-port-map.md) each of its files to its crate).
 
 ---
 
@@ -107,7 +107,8 @@ dependencies, no I/O or framework crate in `model/`, only `ui/workspace` knowing
 | `app/` | everything: it wires each port to its adapter |
 
 Inside each crate, modules are named after the domain (Screaming Architecture): `check_site`, `timed`, `dispatch`,
-`board`, rather than `services` or `utils`. Each module's own documentation (`//!`) says which Python module it ports.
+`board`, rather than `services` or `utils`. Each module's own documentation (`//!`) says which 0.x Python module it
+ports (on branch `python`).
 
 ## Use cases
 
@@ -220,8 +221,8 @@ transaction (`Work`, the `UnitOfWork`) begins with `BEGIN IMMEDIATE`. Times are 
 
 ## Threads and shutdown
 
-This is the Rust app's (the `rust` branch); the Python app's threads and steps, and which Rust thread or step stands for
-each, are in [`parity.md`](parity.md), "Threads and shutdown". Every thread keeps the Python name, so a log reads the same.
+The 0.x Python app's threads and steps, and which Rust thread or step stands for each, are in
+[`parity.md`](parity.md), "Threads and shutdown". Every thread keeps the Python name, so a log reads the same.
 
 Independent work runs side by side through `model/core`'s `fan_out` (bounded worker threads): outcomes come back in the
 items' own order, so alerts and problems keep the site's order; each failure stays with its item, the expected ones logged
@@ -320,34 +321,46 @@ tray button takes the same path (save the state, then hide) whatever that settin
 
 ## Logging
 
-*This section and the ones after it still describe the Python 0.x app (`src/bounty_board/`); the Rust app keeps
-its behaviour (log files, levels and line format: design-decisions.md, "Logs, single instance and data folder as the
-Python app"), and [`parity.md`](parity.md) names the Rust counterpart of each part.*
-
-`bootstrap/logging_setup.py` puts the console and the two rotating files (`bounty_board.log`, and `bounty_board-errors.log` from WARNING up) on the root logger, every line with milliseconds and the thread name, and the user's home folder written as `~` wherever it appears, tracebacks included (`HomeAsTilde`), so a shared log or diagnostics zip doesn't carry the Windows user name. Third parties (Flet, asyncio, `py.warnings` from `logging.captureWarnings`) reach the files at WARNING and up; the `bounty_board` tree logs at INFO, at DEBUG while `Settings.debug_log` (Settings → System → Detailed log) is on, applied at once by a settings listener (`container.follow_debug_log` → `apply_level`), or at whatever `LOG_LEVEL` says, which always wins (a value that names no level is ignored with a warning). A second setup replaces only its own handlers, so pytest's `caplog` survives. `bootstrap/crash_hooks.py` routes exceptions that escape a thread, the main program or a finaliser (`threading.excepthook`, `sys.excepthook`, `sys.unraisablehook`) and failures in the window's event loop (`DesktopApp(on_loop=install_asyncio)`) into `bounty_board.crash`, then calls the original hooks (but not the event loop's own handler, which would only log the same failure a second time on `asyncio`). `bootstrap/run_header.py` writes the block each run starts with (version, Python, Flet, Windows, source or packaged, data folder written from `~` so the user name isn't in it, log level, pid); the diagnostics zip reuses it. The last line gives the uptime.
-
-On Windows the Flet client can reset its socket as the window is destroyed. The standard library's proactor transport then fails in `sock.shutdown()` before detaching from Flet's server, and `ft.run()` would wait for that server forever. `adapters.windows.socket_close.install()` runs just before `ft.run()` and swaps in a copy of that clean-up that logs the reset on one line and finishes.
+`crates/app/bounty-board/src/logging.rs` keeps the 0.x app's log folder as it was (design-decisions.md, "Logs, single
+instance and data folder as the Python app"): the console and two rotating files in `<data>/logs`, `bounty_board.log`
+(everything) and `bounty_board-errors.log` (WARNING and up), every line with milliseconds and the thread name, and the
+user's home folder written as `~` wherever it appears, so a shared log or diagnostics zip doesn't carry the Windows user
+name. The app's own targets (`bounty_board::…`) log at INFO, at DEBUG while Settings → System → Detailed log is on, or
+at whatever `LOG_LEVEL` says, which always wins (a value that names no level is ignored with a warning); every other
+crate reaches the files at WARNING and up. `crash_hooks.rs` logs a panic on any thread on `bounty_board::crash` with its
+thread, place and backtrace, then hands it to the hook before it. `run_header.rs` writes the block each run starts with
+(version, build, Windows, data folder written from `~`, log level, pid); the diagnostics zip reuses it.
 
 ## Languages
 
-`i18n/` holds one JSON catalog per language (`en` is the source and the fallback for any missing key). Nested objects become dotted keys; a leaf with `one`/`other` is a plural, picked by `tn()` with each language's rule (French counts 0 as singular, Japanese has no plural). `format_date()` takes a style (`day_month`, `stamp`, `weekday_long`...) whose pattern each catalog sets, with month and weekday names from the catalog, so dates never depend on the OS locale. Values that are names of things (regions, tracked fields, "Other" store events) go through `label()`, which keeps unknown names as they are. Official names (Regional, Treasure Cup, store event series, country names copied into registration forms) and site data stay as published.
+`crates/model/i18n` holds one JSON catalog per language in `locales/` (`en` is the source and the fallback for any
+missing key); nested objects become dotted keys, and a leaf with `one`/`other` is a plural. The language is
+process-wide: `Settings.language` (empty = follow the Windows display language) is applied at start and on every save,
+and the window words itself again. Alerts are written in the language in use when made, and the notification log keeps
+that text; store event and product change records are stored in a language-neutral form (ISO dates, category keys), so
+switching language is never a change.
 
-The language is process-wide. `bootstrap.container` reads the Windows display language (`adapters/system_locale.py`), applies `Settings.language` (empty = follow the system) and subscribes to settings changes before the window does, so the language has switched by the time `DesktopApp` rebuilds the whole shell. Filters and the open tab are restored from settings, as on start-up. Flet's own texts (date picker) follow through `page.locale_configuration`; the tray menu is rebuilt (`TrayIcon.relabel`) after every settings change, since pystray builds it once on Windows.
-
-Alerts are written in the language in use when made, and the notification log keeps that text. Store event and product change records are stored in a language-neutral form (`STORE_EVENT_FIELDS`, `PRODUCT_FIELDS`: ISO dates, category keys), so switching language is never a change; each module's `shown_value()` turns them into the language in use for the history and alerts. Product categories are the site's keys (`boosters`, `decks`, `others`) shown through `label("product_category", …)`; product titles, prices and shop tags stay as published. TCG+ refusals are codes (`EVEventAppliedUser002`); `adapters/tcg_plus/refusals` turns them into the app's own words (`tcg_plus_refusal.*`) or TCG+'s own text from the catalog its website ships (`adapters/tcg_plus/messages/`, English, French, Japanese: TCG+'s Spanish is half English, so Spanish reads its English). `scripts/tcg_plus_messages.py` refreshes that catalog from the site; the `live` test `test_the_shipped_catalogs_match_the_live_site` fails when it is out of date. `tests/i18n/` checks every catalog has the English keys, uses only the placeholders the code fills, has 7 weekdays and 12 months, and formats every date style.
-
-## Rendering speed
-
-Flet sends the window every control it hasn't seen before, so the UI keeps what it already sent. The shell keeps each tab in the page once it has been opened and only toggles which one is visible, so going back to a tab sends just what changed. Flet diffs the whole page on every `page.update()`, so a hidden tab is marked isolated (`_isolated`), which the diff skips: a click or keystroke costs only the header and the visible tab, and changes made in a hidden tab go out when it is shown again. Containers that hold cached cards (the Products tab's grids) are kept between renders too, since cards under a new parent are sent again in full. List tabs (Tournaments, Stores, Events, Products, Players, map pins) reuse each card through `views/card_cache.CardCache` until something it shows changes. Map pins look the same at every zoom: a dot on the venue with a one-line label beside it (`views/map_dots`). `map_clusters.stack` groups venues whose dots would sit on top of each other into one dot at their Web Mercator `centroid`, and `map_clusters.place_labels` then puts each label right of its dot, or else left, where it covers no dot, no label placed before it (the selected pin first, then the soonest) and stays inside the map on screen; labels with no room are left off, so a venue is never hidden behind a cluster. Both look up their neighbours through a grid over the projected pixels instead of every pair, with the same result as the plain greedy pass (a property test compares them). Venues that stay on one dot at the closest zoom are listed in the side panel instead of zoomed on. The Map tab re-lays the pins on each camera move and only updates the window when pins merge or split, or labels come, go or change sides; neither the map nor its tiles are rebuilt. Country menus (`views/phone_country.CountryPicker`) build their rows, one flag picture per country, only while open. Filtering by player (the Tournaments tab's who's going, the Stores tab's registered on TCG+) shares `views/player_filter.PlayerFilter`: everything, anyone, or one player, falling back to everything when the picked player is gone. The Stores tab's radius is `views/radius_filter.RadiusFilter`: a slider over fixed stops plus the radius in settings, filtering live through `Board.store_events(radius_km)` while it moves and saving `StoreFilters.radius_km` (`None` = the one in settings) when let go. Filters over a changing set of options share `views/option_filter.OptionFilter` ("All" or an explicit set, saved as `None` or a list); `ChipFilter` draws it as a row of chips (regions, tournament types, product categories), `CheckMenu` as one dropdown checklist with a count per option (store event types, whose list grows with each kind of event TCG+ lists), changing its rows in place so a click on an open menu isn't lost.
+TCG+ refusals are codes (`EVEventAppliedUser002`); `crates/platform/tcg-plus/src/refusals.rs` turns them into the app's
+own words (`tcg_plus_refusal.*`) or TCG+'s own text from the catalog its website ships
+(`crates/platform/tcg-plus/messages/`, English, French, Japanese: TCG+'s Spanish is half English, so Spanish reads its
+English).
+`scripts/tcg_plus_messages.py` refreshes that catalog from the site. The i18n crate's tests check every catalog has the
+English keys, uses only the placeholders the code fills, has 7 weekdays and 12 months, and formats every date style.
 
 ## Keyboard
 
-The shell owns the page's one keyboard handler (`page.on_keyboard_event`) and hands each key to the tab shown when that tab takes keys (`ui.shell.TakesKeys`: an `on_key(event) -> bool` method), updating the page when it was taken; a tab setting the page's handler itself would silently replace another's. The Products tab is the only one today: Left and Right go round the open product's pictures, the enlarged one too, and are left alone with Ctrl, Alt, Shift or Meta held. Only taken keys are logged (DEBUG, the key's name), never what is typed.
-
-## Accessibility
-
-Every picture has a translated label saying what it is (`picture.prize_of`, `picture.product_of`, `picture.banner_of`, `picture.flag_of`), given as the image's `semantics_label`. Everything a click opens is a real focusable control, so the keyboard reaches it (Tab, then Enter or Space): tournament, store, product and event cards, store names, picture thumbnails and the store banner are built with `toolkit.plain_button`, an `OutlinedButton` styled as the box around it, and the alert rows have a focusable expand button in their header. Remaining limitations: the map's venue pins are `flet_map` markers, which take no keyboard focus in Flet 0.85 (`map_dots` keeps its `GestureDetector`); each venue is still reached from the keyboard through the Tournaments and Stores **Map** buttons, which select its pin and open its panel. A picture enlarged in place closes by its close button (focusable) as well as by a click on it.
+Tab and Shift+Tab go round the controls in the order drawn, Enter or Space presses the one that has the keyboard, and a
+ring shows which that is once the keyboard is used (`ui/shared`, `controls/keyboard.rs`). In the Products tab Left and
+Right go round the open product's pictures, the enlarged one too, and are left alone with Ctrl, Alt, Shift or the
+Windows key held.
 
 ## Theming
 
-`ui/themes.py` defines palettes and builds the Material `ColorScheme` from them, setting every role (containers, dim/bright surfaces, surface tint) so nothing falls back to colours seeded from `primary`. Surfaces step up from the page (`bg`) to cards (`surface`) to panels inside cards (`surface_high`). `primary` marks selection and the main action, as a soft tint (`primary_soft`) for selected chips, the selected tab and tonal buttons; card text buttons use the text colour with a primary icon. Status colours (NEW, CHANGED, …) are palette *roles* (`toolkit.color("new")`), never literals, and appear as tonal badges (`Palette.tint` background, `Palette.ink` text pushed to WCAG AA contrast). The tournament type is an outlined `toolkit.tag`, so it never shares a colour with a status. Text on a solid fill (map pins, the error message) uses `Palette.on(fill)`, the better-contrasting of `bg` and `fg`. Changing the theme re-applies it and rebuilds the visible tab. SnackBars get literal palette colours because Flet's SnackBar ignores custom ColorScheme roles.
+`ui/shared`'s `theme.rs` holds the colour themes (Gruvbox the default), each with a dark palette, a light one, or both,
+following the system's light or dark setting when it has both. Surfaces step up from `bg` (page) to `surface` (cards,
+chips) to `surface_high` (panels inside cards); `primary` marks what is selected or is the one main action, as a soft
+tint of itself; status colours (NEW, CHANGED, …) are palette roles, only for statuses, shown as tonal badges (`tint`
+with `ink`, pushed to WCAG AA contrast); text on a solid fill is whichever of `bg` and `fg` reads better on it.
+
+The 0.x Python app's own notes on these parts (its Flet rendering speed, accessibility, theming through Material's
+`ColorScheme`) are in this file on branch `python`.

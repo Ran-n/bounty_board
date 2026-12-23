@@ -183,7 +183,6 @@
   "notify": {
     "more": "ほか{count}件",
     "toast": {
-      "no_powershell": "PowerShell を起動できなかったため、Windows の通知を表示できません。詳細はログにあります。",
       "failed": "Windows が通知を表示しませんでした。詳細はログにあります。"
     },
     "email": {

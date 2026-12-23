@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.205329
-+ Revised: 	2026/12/16 01:03:14.083735
++ Revised: 	2026/12/23 04:18:08.740366
 */
 
 //! How this copy was built and started (`tests/adapters/windows/test_packaged.py`, `tests/adapters/
@@ -114,7 +114,7 @@ fn regression_without_metadata_the_built_executable_gives_the_version() {
 }
 
 #[test]
-fn test_the_version_is_the_one_in_pyproject() {
+fn test_the_version_is_the_workspaces() {
     let manifest = include_str!("../../../../../Cargo.toml");
     let declared = manifest
         .lines()

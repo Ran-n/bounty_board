@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/22 18:28:15.969317
++ Revised: 	2026/12/23 04:18:39.378364
 -->
 
 # Design decisions
@@ -18,11 +18,15 @@ the paths.
 
 ## The Python app stays on the branch until 1.0 (2026-12-15)
 
+*Done: it left `main` after 1.0.0, see "The Python app leaves main" (2026-12-23).*
+
 `src/`, `tests/` and `pyproject.toml` stay on `rust` until the parity sign-off. The differential goldens
 (`scripts/rust_goldens.py`), the ported-test report (`scripts/rust_port.py`), the byte-for-byte locale check and
 the bridge test all read the Python app; they are removed with it when `rust` merges as 1.0.0.
 
 ## Locale files copied, checked byte for byte (2026-12-15)
+
+*The byte-for-byte check went with the Python app (2026-12-23); the catalogs are the app's own now.*
 
 `crates/model/i18n/locales/*.json` are copies of `src/bounty_board/i18n/locales/*.json`, embedded with
 `include_str!`. A test fails when a copy differs from the Python file while that exists, and `.gitattributes`
@@ -62,7 +66,7 @@ runs everything; GitLab's Linux runners can't build the window, so they lint and
 
 ## Formatting at rustfmt's defaults (2026-12-15)
 
-As Orin: no `rustfmt.toml`, so lines wrap at 100. The Python code's 120 is ruff's setting and stays there.
+As Orin: no `rustfmt.toml`, so lines wrap at 100. The 0.x Python code's 120 was ruff's setting (branch `python`).
 
 ## Controls arrive with the first tab, not the scaffold (2026-12-15)
 
@@ -391,7 +395,7 @@ SMTP port outside 1 to 65535, as a server that can't be reached.
 Python showed its toasts through a PowerShell script; `platform/notify` calls WinRT, so there is no PowerShell to be
 missing. `notify.toast.no_powershell` is therefore dead in Rust. It stays in the 7 catalogs while the Python app uses
 it, since both copies must be the same bytes, and goes with the Python app when `rust` merges as 1.0.0: delete the key
-from every locale then.
+from every locale then. *Done (2026-12-23): deleted from the 7 catalogs.*
 
 ## The sign-in window answers on its own pipe (2026-12-16)
 
@@ -1309,3 +1313,27 @@ database, or it is replaced. Anything older than 0013, or unknown, is still refu
 install and open 0.19, which takes any older database on: `startup.database_older` was rewritten in all seven
 languages to name Bounty Board 0.19.0 and the address of its release page
 (`https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0`), so the box says which version to install and where.
+
+## The Python app leaves main (2026-12-23)
+
+With 1.0.0 released, `main` holds only the Rust app; the 0.x Python app (`src/`, `tests/`, `pyproject.toml`,
+`uv.lock`, `alembic.ini`, `scripts/build_windows.py`) is kept on branch `python`, never deleted. The rewrite's Python
+tools that went with it (the goldens' generators, the ported-test report and the port map's checker) were never on that
+branch: tag `v1.0.0` is the last commit holding them and the Python app together. Its CI went with it: `.github/workflows/ci.yml`, GitLab's
+`check` job, and the `python`, `python-lint` and `goldens` jobs of `scripts/ci.sh`, whose no-argument run is now `rust`
+on Windows and `rust-lint` elsewhere.
+
+- **The goldens stay, as fixed reference data.** `crates/*/*/goldens/*.json` are what the 0.x app computed; the crates'
+  tests still compare with them, in the jobs they already ran in. Nothing on `main` recomputes them: to regenerate one,
+  run `scripts/rust_goldens.py` at tag `v1.0.0` and copy the file over; a rule changed on purpose has its golden
+  edited by hand. The tests that compared with the Python tree only while it was there (the locale bytes, the Alembic
+  heads, the saved pages of the official site, the settings golden file) went: the goldens already hold the same data.
+- **What the Rust app still reads of 0.x stays:** the 0.19 installer script (`installer/bounty-board-0.x.iss`, which the
+  installer test upgrades), the hand-over fixtures (`python_0015.db`, the 0.x data folder) and `driver_0x.py`, run by a
+  real 0.19 copy's own Python.
+- **Three maintenance scripts stay in Python**, since nothing in the Rust build replaces them and each writes a
+  committed file: `rust_credits.py` (standard library only), `rust_icon_font.py` (fontTools) and
+  `tcg_plus_messages.py` (httpx, now writing `crates/platform/tcg-plus/messages`). Each names its own dependencies
+  in an inline `# /// script` block, so `uv run scripts/<name>.py` needs no project environment.
+- **The "Ported from `tests/…py`" lines** in the crates' module docs stay as they are: history of where each test came
+  from, the paths on branch `python`.

@@ -1,11 +1,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.751889
-#+ Revised: 	2026/12/23 01:04:19.431062
+#+ Revised: 	2026/12/23 03:49:14.345125
 # ------------------------------------------------------------------------------
 
-# The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
-# the differential goldens, the ported-test list and the bridge test read it.
+# Bounty Board, in Rust + gpui (docs/architecture.md). The 0.x Python app it replaced is on branch python
+# (docs/rust-rewrite.md); the crates' goldens are the fixed reference data it computed.
 
 [workspace]
 resolver = "3"

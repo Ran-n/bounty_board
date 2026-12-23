@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/22 18:28:15.211033
++ Revised: 	2026/12/23 04:18:39.434465
 -->
 
 # Rust + gpui rewrite: plan
@@ -12,6 +12,11 @@ the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map
 window and every tab) was built by 2026-12-21, and phase 4 (a person's run on the real services, packaging, the
 release, the data hand-over and the bridge) by 2026-12-22. Phase 5, the parity sign-off, waits only for what the
 release gate does (["Parity checklist"](#parity-checklist)). Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+
+1.0.0, the Rust app, merged into `main` and was released on 2026-12-23; the Python app left `main` the same day and
+is kept on branch `python`. This plan is the record of how the rewrite was done: its paths to `src/` and `tests/` name
+files on that branch, and those to the rewrite's Python scripts (`scripts/rust_goldens.py`, `scripts/goldens/`,
+`scripts/rust_port*.py`) files at tag `v1.0.0`, the last commit with both.
 
 Decisions already taken (2026-11-23):
 
@@ -488,21 +493,29 @@ release key here). Each is ticked with its evidence when it is done:
       (`.github/workflows/desktop-real.yml`); fix what it shows (most likely the display, IME or tray steps, or the
       toast history check), and tick this with the run's link. Never run whole here: the tray click, Ctrl+A, the wheel,
       the title-bar drag, the Japanese IME and the Explorer test take the real mouse, keyboard or focus.
-- [ ] The two tests of a real 0.19 copy rerun on the build that ships
+- [x] The two tests of a real 0.19 copy rerun on the build that ships
       (`entry_point_a_0_19_install_updates_itself_through_the_bridge_and_this_app_takes_its_data_over`,
       `entry_point_the_release_setup_upgrades_a_real_0_19_install_and_takes_its_data_over`; development.md,
       "Packaging"). The release workflow runs the other opt-in ones (`release::`, `handover::`, the installer's) on
       every tag.
-- [ ] Actionlint on the workflows and a first tag run on a forge (Inno Setup and `fxc.exe` on `windows-latest`).
+      *Done (2026-12-23):* both passed (2 passed, 170.9 s) with the shipped v1.0.0 portable executable and bridge zip
+      downloaded from the GitHub release (`.b3` checked) and a 0.19 test build from branch `python` (`ee5aa6f`).
+- [x] Actionlint on the workflows and a first tag run on a forge (Inno Setup and `fxc.exe` on `windows-latest`).
+      *Done:* actionlint 1.x on `.github/workflows/*.yml` reports nothing (at `9c115a1`, and again on 2026-12-23 after
+      `ci.yml` and the `goldens` job went); the release workflow's run on the tag `v1.0.0` succeeded
+      (https://github.com/Ran-n/bounty_board/actions/runs/51222398927).
 - [ ] The release first look: each file of the draft installed and started, its icon everywhere, a cold start looked
       at frame by frame, and `docs/screenshots/map.png` retaken from the Rust app with real tiles (the demo's tiles
       are made up; the picture is still the Python app's).
 - [ ] A build tried on a copy of the user's data (never the real data folder).
 - [ ] The release key's two secret halves saved in KeePass, then the plain files shredded.
-- [ ] At the merge, the Python app's CI goes with `src/`: `.github/workflows/ci.yml`, GitLab's `check` job and the
+- [x] At the merge, the Python app's CI goes with `src/`: `.github/workflows/ci.yml`, GitLab's `check` job and the
       `python`, `python-lint` and `goldens` jobs of `scripts/ci.sh` (with `rust_goldens.py`, `rust_port.py` and their
       call in `rust.yml`), and the no-argument run of `ci.sh` becomes `rust` (Windows) or `rust-lint`. The Rust jobs
       already run on `main`: `rust.yml` on pushes there, GitLab's `rust` job on `main` and on merge requests.
+      *Done (2026-12-23):* the Python app (`src/`, `tests/`, `pyproject.toml`, `uv.lock`, the Python-only scripts) and
+      its CI left `main` after 1.0.0; its code stays on branch `python`. The goldens are fixed reference data now,
+      checked by the crates' tests in the Rust jobs (development.md, "Goldens").
 
 ## Folded TODO items
 

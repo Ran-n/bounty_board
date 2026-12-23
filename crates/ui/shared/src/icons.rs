@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:49:53.016857
-+ Revised: 	2026/12/20 01:49:53.016857
++ Revised: 	2026/12/23 04:18:08.799748
 */
 
-//! The icons: Google's Material Icons (Apache 2.0, `assets/fonts/LICENSE.txt`), as the Python app draws them, cut
-//! down to the ones named here. After adding one, run `scripts/rust_icon_font.py`, which reads this list.
+//! The icons: Google's Material Icons (Apache 2.0, `assets/fonts/LICENSE.txt`), as Flutter ships them (and the 0.x
+//! Python app drew them), cut down to the ones named here. After adding one, run `uv run scripts/rust_icon_font.py`,
+//! which reads this list.
 
 use crate::style;
 use gpui::{App, Div, Hsla, ParentElement, Styled, div, px};

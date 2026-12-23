@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:23.974213
-+ Revised: 	2026/12/15 20:31:38.775989
++ Revised: 	2026/12/23 04:18:08.543823
 */
 
 //! `test_notifiers.py`'s toast cases and `test_toast.py`: the XML and how a toast that isn't shown fails. The
 //! Python app ran PowerShell with the XML in its environment; here WinRT reads it, and the PowerShell cases are
-//! exempt (`scripts/rust_port_exempt/A4.txt`).
+//! exempt (`scripts/rust_port_exempt/A4.txt` at tag `v1.0.0`).
 
 use super::{message, msg};
 use crate::toast::{ToastNotifier, ToastShower, WinRtToasts, toast_xml};

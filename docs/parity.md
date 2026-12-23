@@ -1,17 +1,17 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:30:42.109599
-+ Revised: 	2026/12/22 14:28:52.048177
++ Revised: 	2026/12/23 04:19:07.392085
 -->
 
 # Parity sign-off
 
-The evidence that the Rust build does what the Python app 0.19 does ([`rust-rewrite.md`](rust-rewrite.md), "Parity
-checklist"): every paragraph of the user guide, every alert kind on every channel, every TCG+ refusal in every language,
-every setting, every thread and shutdown step, and the start-up time and memory. Each line names its evidence after
-` ⇒ `: a test (its function name; `crates/app/bounty-board/tests/parity.rs` fails when one named here doesn't exist), a
-reviewed baseline, or why there is nothing of the app's to test. Batch S of phase 4 wrote it (2026-12-21); what it found
-missing is in [Gaps found and fixed](#7-gaps-found-and-fixed).
+The evidence that the Rust build does what the Python app 0.19 does (its code is on branch `python`)
+([`rust-rewrite.md`](rust-rewrite.md), "Parity checklist"): every paragraph of the user guide, every alert kind on every
+channel, every TCG+ refusal in every language, every setting, every thread and shutdown step, and the start-up time and
+memory. Each line names its evidence after ` ⇒ `: a test (its function name; `crates/app/bounty-board/tests/parity.rs`
+fails when one named here doesn't exist), a reviewed baseline, or why there is nothing of the app's to test. Batch S of
+phase 4 wrote it (2026-12-21); what it found missing is in [Gaps found and fixed](#7-gaps-found-and-fixed).
 
 The data hand-over and the bridge from a real 0.19 copy are built and green (batch H, 2026-12-21; rust-rewrite.md, "Data
 hand-over" and "Bridge from the Python updater"). On every run: the settings file of every 0.x since 0.15 read as Python
@@ -19,7 +19,8 @@ reads it, `golden_the_settings_file_of_every_0x_since_0_15_loads_as_the_python_a
 0.x leaves wired row by row as Python left it, `golden_a_0x_data_folder_is_wired_as_the_python_app_left_it`; an older
 revision refused with nothing changed, `entry_point_a_person_run_refuses_a_0x_database_at_an_older_revision_and_changes_nothing`.
 Opt-in, green on 2026-12-22 on this branch's release build, and run again on the build that ships (the release workflow
-runs the first three on every tag, the maintainer the two of a real 0.19):
+runs the first three on every tag, the maintainer the two of a real 0.19, green again on 2026-12-23 on the shipped
+v1.0.0 with a 0.19 test build from branch `python`):
 a person's run taking the folder over, `release_a_persons_run_takes_over_the_data_folder_of_every_0x_since_0_15`, and
 opening it as its own the next time, `release_the_next_run_on_a_folder_taken_over_opens_it_as_its_own`; the box asking
 to update 0.x first, `release_a_persons_run_on_an_older_0x_revision_asks_in_a_box_to_update_0x_first`; a real 0.19
@@ -28,14 +29,15 @@ to update 0.x first, `release_a_persons_run_on_an_older_0x_revision_asks_in_a_bo
 setup upgrading its install, `entry_point_the_release_setup_upgrades_a_real_0_19_install_and_takes_its_data_over`.
 
 Left to the release gate, as the plan says (rust-rewrite.md, "Parity checklist", the list under it): the live tests
-(through Tor or a proxy), the `desktop_real` group on the runner (`.github/workflows/desktop-real.yml`), the two runs of a
-real 0.19 on the build that ships, the release first look (the Map screenshot retaken with real tiles among it), and a
+(through Tor or a proxy), the `desktop_real` group on the runner (`.github/workflows/desktop-real.yml`), the release
+first look (the Map screenshot retaken with real tiles among it), and a
 build tried on a copy of the user's data.
 
 ## 1. The user guide
 
-One line per paragraph, list item and table row of [`user-guide.md`](user-guide.md), with its bold terms, written by
-`uv run python scripts/rust_port.py checklist`, which keeps a tick and its evidence while the paragraph is unchanged.
+One line per paragraph, list item and table row of [`user-guide.md`](user-guide.md), with its bold terms, written at the
+sign-off by `scripts/rust_port.py checklist` (at tag `v1.0.0`, gone from `main` with the Python app). It is a fixed record
+now: a paragraph added to the user guide later gets its line here by hand, ticked with its evidence.
 
 <!-- generated: checklist -->
 - [x] Running it: **Windows protected your PC**, **More info**, **Run anyway**, **Bounty Board** — Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](https://github.com/Ra… ⇒ `test_it_installs_for_the_current_user_so_the_app_can_update_itself`, `test_an_install_puts_the_app_below_its_uninstaller_and_registers_it` (Windows' SmartScreen words are Windows', not the app's)
@@ -43,7 +45,7 @@ One line per paragraph, list item and table row of [`user-guide.md`](user-guide.
 - [x] Running it: **A newer installer** — A newer installer run over an installed app replaces it, a 0.x one included, keeping its place un… ⇒ `unit_installing_over_a_0_19_install_upgrades_it_in_place_and_keeps_its_start_at_logon`, `test_installing_again_replaces_an_updated_app_with_a_clean_folder`, `test_an_update_from_inside_the_app_keeps_the_uninstaller_and_shows_the_new_version`
 - [x] Running it: **To uninstall**, **Settings → Apps → Installed apps** — To uninstall, use Settings → Apps → Installed apps in Windows. It removes the app, its shortcuts,… ⇒ `test_uninstalling_removes_the_updated_app_its_entry_and_its_start_at_logon`, `test_uninstalling_deletes_its_app_user_model_id_key_and_never_the_real_apps`, `test_uninstalling_keeps_the_start_at_logon_of_a_copy_elsewhere`
 - [x] Running it: **Without the installer:**, **Start at logon** — Without the installer: put `bounty-board-X.Y.Z-windows-x86_64-portable.exe` anywhere you can writ… ⇒ `entry_point_the_program_runs_alone_from_an_empty_folder`, `test_start_at_logon_when_packaged_starts_the_executable_minimized_without_arguments`, `unit_an_update_from_a_0x_copy_through_the_bridge_keeps_the_uninstaller_and_shows_the_new_version`
-- [x] Running it: From the source (see [The Rust rewrite](development.md#the-rust-rewrite-rust-branch) for what it… ⇒ a heading for the commands below it; `test_minimized_starts_hidden`
+- [x] Running it: From the source (see [Setup](development.md#setup) for what it… ⇒ a heading for the commands below it; `test_minimized_starts_hidden`
 - [x] Running it: **Closing the window**, **Settings → System → Keep running in the tray when I close the window**, **Open**, **Check now**, **Quit** — Closing the window quits Bounty Board. To keep it running in the tray instead (so alerts keep com… ⇒ `lifecycle_closing_the_window_quits_and_runs_the_shutdown`, `test_closing_the_window_hides_it_and_keeps_the_app_running`, `test_the_hide_button_hides_the_window_with_the_tray_setting_off`, `test_the_tray_menu_offers_open_check_now_and_quit`
 - [x] Running it: **It remembers where you left off:** — It remembers where you left off: the open tab, every tab's filters and search, the panels you lef… ⇒ `rendered_the_tab_the_theme_and_the_language_are_there_after_a_restart`, `rendered_the_tournaments_filters_are_there_after_a_restart`, `rendered_a_cards_panels_open_in_place_and_are_there_after_a_restart`, `rendered_a_pin_opens_its_panel_and_the_stores_chip_is_there_after_a_restart`, `test_view_state_survives_a_restart`
 - [x] Running it: **Starting it again** — Starting it again while it's already running just brings the window back. ⇒ `lifecycle_a_second_launch_shows_the_first_window_and_ends`, `release_a_second_person_run_hands_over_and_the_first_still_quits`

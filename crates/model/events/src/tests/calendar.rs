@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:20.934125
-+ Revised: 	2026/12/15 16:30:22.478547
++ Revised: 	2026/12/23 04:18:07.935309
 */
 
-//! `tests/domain/test_calendar.py`, with the checked-in calendar from the golden (`scripts/goldens/a2.py`).
+//! `tests/domain/test_calendar.py`, with the checked-in calendar from the golden (`scripts/goldens/a2.py` at tag
+//! `v1.0.0`).
 
 use crate::calendar::{CalendarEntry, CalendarError, build_calendar, escape, fold, uri};
 use jiff::Timestamp;

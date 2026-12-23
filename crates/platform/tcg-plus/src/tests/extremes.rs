@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:33:10.221274
-+ Revised: 	2026/12/20 01:12:10.993820
++ Revised: 	2026/12/23 04:18:08.679233
 */
 
-//! The golden of the extremes (`extremes.json` from `scripts/goldens/a3.py`): numbers past a 64-bit integer and
-//! instants past jiff's last one, which Python reads exactly. Each case holds the port to Python's value as the
-//! port reads it: a quantity as the nearest `i64`, an instant as [`LAST_INSTANT`], and an identifier past an
-//! `i64` as an unreadable event or page.
+//! The golden of the extremes (`extremes.json` from `scripts/goldens/a3.py` at tag `v1.0.0`): numbers past a 64-bit
+//! integer and instants past jiff's last one, which Python reads exactly. Each case holds the port to Python's value as
+//! the port reads it: a quantity as the nearest `i64`, an instant as [`LAST_INSTANT`], and an identifier past an `i64`
+//! as an unreadable event or page.
 
 use crate::page::{parse_event_details, parse_format_names};
 use crate::parser::{parse_event, parse_event_list};

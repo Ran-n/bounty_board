@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.588116
-+ Revised: 	2026/12/21 14:16:46.964943
++ Revised: 	2026/12/23 04:18:08.828111
 */
 
 //! Ported from `tests/ui/test_themes.py` (the Flet `material_theme` cases move to the controls that use the
@@ -182,7 +182,7 @@ const ROLE_NAMES: [(Role, &str); 7] = [
     (Role::Accent, "accent"),
 ];
 
-/// The catalogue in the golden's shape (`scripts/rust_goldens.py` writes the Python side).
+/// The catalogue in the golden's shape (`scripts/rust_goldens.py` at tag `v1.0.0` writes the Python side).
 fn themes_as_json() -> serde_json::Value {
     use serde_json::json;
     let palette = |palette: Option<&Palette>| {

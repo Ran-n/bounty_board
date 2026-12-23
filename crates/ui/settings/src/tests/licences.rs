@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:45.633552
-+ Revised: 	2026/12/22 17:37:47.513251
++ Revised: 	2026/12/23 04:18:08.769984
 */
 
 //! About's licence fold: the app's own licence, then everything that goes into the app, each with its licence.
@@ -33,7 +33,7 @@ fn built_with() -> BTreeSet<String> {
         .collect()
 }
 
-/// When this fails after a change of the dependencies: `uv run python scripts/rust_credits.py`.
+/// When this fails after a change of the dependencies: `python scripts/rust_credits.py`.
 #[test]
 fn golden_every_library_the_app_is_built_with_is_credited() {
     let credited = works().libraries.iter().map(ToString::to_string);

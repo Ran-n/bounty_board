@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/22 17:18:51.567300
++ Revised: 	2026/12/23 04:18:39.345468
 -->
 
 # Development
@@ -11,7 +11,12 @@
 You need [rustup](https://rustup.rs/) with the Visual Studio C++ build tools it asks for (it installs the toolchain
 `rust-toolchain.toml` pins on the first `cargo` command), and for a `--release` build the Windows SDK, whose `fxc.exe`
 gpui compiles its shaders with (`winget install Microsoft.WindowsSDK.10.0.26100`, or `GPUI_FXC_PATH` naming another
-`fxc.exe`). The Python app beside it (`uv sync`, `uv run bounty-board`) is the 0.x reference until 1.0 ships.
+`fxc.exe`). The 0.x Python app the Rust app replaced is on branch `python` (its own README says how to run it); `main`
+holds only the Rust app.
+
+A few maintenance scripts in `scripts/` are Python (any Python 3.12; each names its own dependencies in an inline
+`# /// script` block, so `uv run scripts/<name>.py` needs no project environment): `rust_credits.py` (the Credits'
+licences), `rust_icon_font.py` (the icon font) and `tcg_plus_messages.py` (TCG+'s refusal texts).
 
 ```powershell
 cargo run --release -p bounty-board                  # open the window
@@ -38,11 +43,14 @@ Without `BOUNTY_BOARD_HOME`, `cargo run -p bounty-board` is a person's run on th
 to the source's newest version. An installed copy older than that version then refuses to start
 (`startup.database_newer`). Use a scratch folder for unreleased migrations, or install the release that ships them.
 
-## The Rust rewrite (`rust` branch)
+## Working on the app
 
-The branch rewrites the app in Rust + gpui ([`docs/rust-rewrite.md`](rust-rewrite.md): plan, phases and every
-decision; [`docs/design-decisions.md`](design-decisions.md): where it departs from the usual layout). The Python
-app stays beside it until 1.0 ships: the goldens, the ported-test report and the bridge test read it.
+The app is Rust + gpui since 1.0 ([`docs/rust-rewrite.md`](rust-rewrite.md): how it was rewritten from the 0.x Python
+app, its phases and every decision; [`docs/design-decisions.md`](design-decisions.md): where it departs from the usual
+layout). Paths such as `tests/domain/test_dates.py` or `src/bounty_board/…` in the crates' comments ("Ported from …")
+name the 0.x Python app's files, which are on branch `python`. The rewrite's own Python tools (`scripts/goldens/*.py`,
+`scripts/rust_goldens.py`, `scripts/rust_port.py`, `scripts/rust_port_exempt/`, `scripts/rust_port_map*.py`) never
+were on that branch: they are at tag `v1.0.0`, the last commit that holds them and the Python app together.
 
 ```powershell
 cargo run -p bounty-board --features test-driver -- --test-driver   # the window on demo data, see "Seeing the window"
@@ -71,14 +79,9 @@ cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 handover
                                             # folder the last 0.x left: taken over row for row for each 0.x since 0.15,
                                             # an older revision refused in a box (see "Data hand-over" in rust-rewrite.md)
 cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
-uv run python scripts/rust_goldens.py       # rewrite the goldens after changing Python code a golden reads
-uv run python scripts/rust_port.py tests    # Python tests with no Rust counterpart yet
-uv run python scripts/rust_port.py tests --path tests/adapters/tcg_plus   # only those under a folder or glob
-uv run python scripts/rust_port_map_check.py  # docs/rust-port-map.md still places every Python file (--write: totals)
-uv run python scripts/rust_port.py checklist  # refresh the user guide's checklist in docs/parity.md (ticks kept)
 $env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; cargo test -p bounty-board --test desktop -- --ignored screenshots::   # retake docs/screenshots from the demo at 100 %
                                             # (all but the Map's); look at every picture before keeping it
-uv run python scripts/rust_credits.py       # after a change of dependencies: the third-party licences in About's licence
+python scripts/rust_credits.py              # after a change of dependencies: the third-party licences in About's licence
                                             # fold (needs cargo-about); then rewrite and look at settings_about_licence_*
 ```
 
@@ -87,17 +90,20 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   the ports (traits); `platform/` implements them; `app/` wires them (`docs/design-decisions.md`, "Dependency
   direction"; `tests/component_boundaries.rs` checks it). Every crate and every third-party crate is in the root
   `[workspace.dependencies]`: a crate's manifest names them with `x.workspace = true`.
-- **The port map** (`docs/rust-port-map.md`) says which crate and build batch each Python file goes to; after
-  moving a file between crates, edit its row and run `scripts/rust_port_map_check.py --write`.
+- **The port map** (`docs/rust-port-map.md`) is the record of which crate and build batch each 0.x Python file went
+  to; it is history now, its checker (`scripts/rust_port_map_check.py`) at tag `v1.0.0`.
 - **HTTP** goes through `platform/http` only: one client with the app's User-Agent, timeouts, retries of reads
   (stopped at shutdown through its `Stopper`), body limits and the route out (`Route::Direct` by default, or a
   `socks5h://`/`http://` proxy). Its tests use local servers on 127.0.0.1, never the network.
-- **Goldens.** `scripts/rust_goldens.py` writes what the Python app computes to
-  `crates/<group>/<crate>/goldens/*.json`; the crate's tests compare their own output with it. CI fails when a
-  golden is out of date.
-- **Ported tests.** A Python test counts as ported when a Rust test has its name, `test_` taken off, after a type
-  prefix (`test_`, `unit_`, `regression_`, `lifecycle_`, `entry_point_`, `property_`, `rendered_`, `golden_`).
-  One with no Rust counterpart goes in `scripts/rust_port_exempt/<batch>.txt` (or `rust_port_exempt.txt`, for no batch) with its reason.
+- **Goldens.** `crates/<group>/<crate>/goldens/*.json` hold what the 0.x Python app computed over each corpus; the
+  crate's tests compare their own output with them. They are fixed reference data now: nothing recomputes them on
+  `main`, and a golden test that fails means the Rust code changed, not the golden. To regenerate one (say, after
+  adding a case to a corpus), check out tag `v1.0.0` in a scratch worktree (`git worktree add --detach <folder>
+  v1.0.0`), run `uv sync` and `uv run python scripts/rust_goldens.py` there, then copy the file over; a rule the Rust app now changes on purpose has its golden edited by hand, with the reason in the
+  commit.
+- **Ported tests.** A 0.x Python test counted as ported when a Rust test had its name, `test_` taken off, after a type
+  prefix (`test_`, `unit_`, `regression_`, `lifecycle_`, `entry_point_`, `property_`, `rendered_`, `golden_`); the
+  report (`scripts/rust_port.py`) and its exemptions are at tag `v1.0.0`, and `docs/parity.md` is the sign-off.
 - **Desktop and rendered tests** start a real window in a process of its own, cloaked, and drive it without the mouse,
   the keyboard or the focus: see [A rendered test](#a-rendered-test). Those of the whole app
   (`crates/app/bounty-board/tests/desktop`, a folder for each tab, baselines in `tests/baselines/<tab>/`) run on the demo
@@ -131,7 +137,7 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   key afterwards when it wasn't there before, and only reads the start-at-logon entry. Whether it was there is read
   strictly: any error but "not there" fails the test, since read as missing, a key the installed app wrote would be
   deleted.
-- **The start** (`src/start.rs`, Python's `__main__.py`) is a sequence of steps of a `World`: the app's (`start::Real`)
+- **The start** (`src/start.rs`, the 0.x Python app's `__main__.py`) is a sequence of steps of a `World`: the app's (`start::Real`)
   or the recording one its tests use. `main` first takes what an update handed it out of the environment
   (`BOUNTY_BOARD_WAIT_PID`, `BOUNTY_BOARD_UPDATED_FROM`, `BOUNTY_BOARD_MINIMIZED`) before any thread or child exists;
   `sign-in` and `read-page` run a web window's process only; the app opens its log, installs the crash hooks
@@ -142,7 +148,7 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   be opened in it) too, as `startup.no_data_folder` with the reason, which Python only wrote on its console. The
   listener for second launches is stopped at shutdown, waited for at most 3 s (`instance.rs`, Python's
   `join(timeout=3)`), so a wake-up that never reaches it is logged and never keeps the app from quitting.
-- **Logs** are the Python app's: the same folder, file names, rotation and line format, and `LOG_LEVEL`.
+- **Logs** are the 0.x Python app's: the same folder, file names, rotation and line format, and `LOG_LEVEL`.
 - **A development build is a console program** (the log shows in the terminal, Ctrl+C quits through the
   shutdown steps); a release build has no console. The desktop tests start it with `CREATE_NO_WINDOW`.
 - **The language is the process's**: a unit test of the app crate that chooses it, compares with what it says, or
@@ -151,19 +157,17 @@ uv run python scripts/rust_credits.py       # after a change of dependencies: th
   tests build on. A second hold on the same thread is the same hold, so the two can nest.
 - **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
   since the app logs its data folder; the helper refuses a path that names the user.
-- **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh rust` (Windows:
-  format, lint, every test, the coverage gate, the goldens) before a push, or `bash scripts/ci.sh` for every job this PC
-  can run. Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the
-  interface crates in the shards of its `UI_SHARDS`), `app`, `goldens`, and `rust` for all of them; `python`,
-  `python-lint` and `rust-lint` (Linux: format, and the crates that need no window). `.github/workflows/rust.yml` runs
-  `lint`, `domain`, the four `ui-*`, `app` and `goldens` side by side, each in a job of its own with its build cache,
-  on pushes to `main`, `rust` and `ci/**` and on pull requests into `main`, and keeps only the runner's setup
-  (toolchain, cache, cargo-llvm-cov, uv, `.github/scripts/desktop.ps1`'s desktop of 1920 x 1080 at 100 %) in its
-  YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`, `rust` and merge requests;
-  `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`, started by hand, for the
-  `desktop_real` group on a runner nobody sits at. The Python app's `.github/workflows/ci.yml` (`python`) and GitLab's
-  `check` job (`python-lint`) run on `main` until the Python app goes at the merge. No Codeberg CI (design-decisions.md,
-  "CI on GitHub and GitLab only").
+- **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh` before a push
+  (on Windows it runs `rust`: format, lint, every test with the golden ones, the coverage gate; elsewhere `rust-lint`).
+  Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the interface
+  crates in the shards of its `UI_SHARDS`), `app`, and `rust` for all of them; and `rust-lint` (Linux: format, and the
+  crates that need no window). `.github/workflows/rust.yml` runs `lint`, `domain`, the four `ui-*` and `app` side by
+  side, each in a job of its own with its build cache, on pushes to `main`, `rust` and `ci/**` and on pull requests
+  into `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
+  desktop of 1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`, `rust`
+  and merge requests; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
+  started by hand, for the `desktop_real` group on a runner nobody sits at. No Codeberg CI (design-decisions.md, "CI on
+  GitHub and GitLab only").
 
 ### A rendered test
 
@@ -265,86 +269,80 @@ position for Coruña Duel Hall, so their Map buttons go to Google Maps. Every ta
 
 ## Tests
 
-```powershell
-uv run pytest            # everything
-uv run pytest --cov      # with coverage; fails under 99% (fail_under in pyproject.toml: raise it as coverage grows)
-uv run pytest -m regression  # the pinned bug fixes (each fails on the code before its fix)
-uv run pytest -m ui      # only the Flet widget-tree tests
-uv run pytest -m live    # contract test against the real official site, events and product list (needs the network; not in "everything")
-                         # with BOUNTY_BOARD_LICENCE_TEST_KEY set to a test licence's key, also activates and checks it on clavren.breren.com
-uv run pytest -m desktop      # the real window, every tab, tray and restarts (Windows; your mouse and keyboard stay yours; ~5 min; not in "everything")
-uv run pytest -m desktop_real # what only real input shows: title-bar drag, wheel, Ctrl+A (takes over the cursor: run it away from the PC)
-```
+The commands are under [Working on the app](#working-on-the-app); `bash scripts/ci.sh` runs them as CI does. Each crate
+keeps its tests beside its code (`src/tests.rs` and `src/tests/`, one integration-test binary under `tests/` where
+needed):
 
 | Kind | Where | What |
 |---|---|---|
-| Unit + property | `tests/domain/` | parsing, diffing, calendar, preferences (hypothesis for dates, registration notes and diff invariants) |
-| Adapter | `tests/adapters/` | parser against saved real pages in `tests/fixtures/`, SQLite repositories on a real migrated database, notifiers with mocked SMTP/HTTP, Windows pieces with fakes, the TCG+ sign-in window's socket hand-over with a fake process and its page loop with a fake pywebview window |
-| Use case | `tests/application/` | check site, timed alerts, dispatch, board, scheduler, wired to a real database and fake ports |
-| UI | `tests/ui/` | real Flet control trees built against a fake page |
-| Desktop | `tests/desktop/` | the real app (`tests.desktop.harness`: its UI, scheduler and tray over an offline world of tournaments, stores, products and pictures in a throwaway data folder) driven like a person would: every tab's filters, pages and buttons, "Check now", alerts, players, settings (theme, language), the tray menu, close to tray and restarts |
-| Architecture | `tests/test_architecture.py` | layer dependency rules |
+| Unit + property | `crates/model/*` | the rules: parsing, diffing, dates, the calendar, preferences, alerts, the licence (proptest for the invariants) |
+| Golden | each crate's `goldens/*.json` | the output over each corpus, equal to what the 0.x Python app computed ("Goldens" above) |
+| Adapter | `crates/platform/*` | the parsers against the saved pages of the official site (in `goldens/site.json`), the database on a real migrated SQLite file, notifiers and HTTP against local servers on 127.0.0.1, Windows pieces with fakes |
+| Rendered | `crates/ui/*` | each view in a real window, cloaked, its pictures compared with reviewed baselines ([A rendered test](#a-rendered-test)) |
+| Desktop | `crates/app/bounty-board/tests/desktop` | the whole app on the demo world, driven like a person would: every tab, the tray, restarts, updates, the hand-over of a 0.x data folder |
+| Boundaries | `crates/app/bounty-board/tests/component_boundaries.rs` | the dependency direction between the crates |
+| Live (opt-in) | `crates/platform/official-site/src/tests/live_site.rs`, `crates/platform/clavren/src/tests/live.rs` | the parser against the real site, and a test licence on clavren.breren.com; ignored, run at the release gate through Tor or a proxy (`ALL_PROXY`) with `-- --ignored` |
 
-The licence runs against an in-memory Clavren that signs real Ed25519 tokens (`tests/licence_fakes.py`); every UI and desktop test starts licensed, except the desktop world with `BOUNTY_BOARD_TEST_UNLICENSED` set (`tests/desktop/test_licence.py`). Never write a real licence key in the repository: a test licence works on any number of computers.
+The licence runs against an in-memory Clavren that signs real Ed25519 tokens (`crates/model/licence`'s fakes); every UI
+and desktop test starts licensed, except the demo world's unlicensed twist. Never write a real licence key in the
+repository: a test licence works on any number of computers.
 
-When the official site changes, save fresh copies of the pages into `tests/fixtures/` and update the parser tests.
-
-The parser never fails quietly. `venue_count` counts the venues a page names (every `Venue:` label, every **Location** / **Venue** entry) independently of the event parsing; when it finds more than became tournaments, the check logs a warning, marks the run with **some pages failed**, and alerts once per page. `test_every_venue_a_saved_page_names_becomes_an_event` holds every fixture to that, and `uv run pytest -m live` does the same against every page on the real site: run it before a release and whenever the app reports unread venues. A new layout is then a new fixture, a parser branch and an entry in that test.
-
-Desktop tests never touch your mouse or keyboard. Clicks, hovers and keys are posted as window messages straight to the Flutter view (`tests/desktop/window.py`), the tray icon and its menu get theirs the same way (`tray.py`), and screenshots use `PrintWindow`, so the window can sit behind others. Each test module opens its own window on a fresh data folder, filled before the window opens by one check whose venue, price and picture lookups the world waits for before filling anything still missing itself (so two threads never save the same picture); the window shows up on screen but you can keep working. Scrolling is the one exception to driving it like a person: Flutter places a wheel turn at the real cursor, so tests ask the harness to scroll the open tab (`remote.py`), and the `desktop_real` tests check the wheel itself, a title-bar drag (window placement) and a Ctrl chord with the real cursor.
-
-They read pixels, not controls (Flutter only exposes its widgets to UI Automation while a screen reader is on), and check what each click did in the data folder too: `settings.json`, the database, the alerts the world records in `sent.jsonl` and the log (`app_data.py`). Every position a test clicks is named once in `board.py`, in window coordinates for the harness's fixed 1180 x 820 window at 100% scale; a layout change is fixed there. A failing test leaves a PNG of the window next to its data folder (the path is in the report).
+When the official site changes, add the fresh page to the site's golden (`crates/platform/official-site/goldens/site.json`)
+and the parser tests. The parser never fails quietly: it counts the venues a page names apart from the parsing, and when
+more are named than became tournaments the check logs a warning, marks the run with **some pages failed**, and alerts
+once per page; the live test does the same over every page of the real site: run it before a release and whenever the
+app reports unread venues.
 
 ## Diagnosing a report
 
-Ask for the zip from Settings → System → **Save diagnostics…** (or just `bounty_board.log` from **Open logs folder**). Each run's log starts with a `==== Bounty Board <version> started ====` block naming the build, Python, Flet, Windows, the data folder and the log level; every line carries the thread name. Errors from window handlers (`flet`), background threads and async tasks (`bounty_board.crash`) are there with their tracebacks. For more detail, have the user turn on **Detailed log** and repeat what went wrong.
+Ask for the zip from Settings → System → **Save diagnostics…** (or just `bounty_board.log` from **Open logs folder**). Each run's log starts with a `==== Bounty Board <version> started ====` block naming the build, Windows, the data folder, the log level and the process; every line carries the thread name. Panics and errors of background work are there with their backtraces (`bounty_board::crash`). For more detail, have the user turn on **Detailed log** and repeat what went wrong.
 
-## Lint, format and types
+## Lint and format
 
 ```powershell
-uv run ruff format src tests scripts
-uv run ruff check src tests scripts
-uv run pyright
+cargo fmt --all
+cargo clippy --locked --workspace --all-targets -- -D warnings   # the clean-code limits (clippy.toml)
 ```
 
-Pyright checks the folders listed under `[tool.pyright]` in `pyproject.toml` and must report no errors. A `# pyright: ignore[rule]` needs a reason next to it. Today there are four: two CPython private members in `adapters/windows/socket_close.py`, Flet's private `_isolated` flag that `ui/shell.py` sets on tabs not shown, and the layout keywords `toolkit.plain_button` forwards to Flet unchanged.
+The Python maintenance scripts in `scripts/` have no linter run on them in CI; keep them to the standard library where
+they can be, and their dependencies in their own `# /// script` block.
 
 ## Continuous integration
 
 `scripts/ci.sh` runs the checks every CI runs, one job per argument (the list and the workflows that call each are under
-"CI" in [The Rust rewrite](#the-rust-rewrite-rust-branch)). `bash scripts/ci.sh rust` runs the Rust app's: format, lint
-at the clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards, the
-app's tests and the goldens. `bash scripts/ci.sh` with no argument runs every job the PC can run: on Windows the Python
-app's (`python`: a locked install, format, lint, the type check and its tests with the coverage gate) and then all of
-`rust`, which takes a while; on Linux `python-lint` and `rust-lint`. GitHub runs everything on Windows; GitLab has only
-Linux runners, which can't build the window, so it runs `python-lint` and `rust-lint`. Codeberg runs no CI: its hosted
-runners stop a job after 10 minutes and are meant for free/libre projects (design-decisions.md, "CI on GitHub and GitLab
-only").
+"CI" in [Working on the app](#working-on-the-app)). `bash scripts/ci.sh rust` runs them all: format, lint at the
+clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards and the
+app's tests, the golden tests among them. `bash scripts/ci.sh` with no argument runs every job the PC can run: `rust` on
+Windows, which takes a while; `rust-lint` on Linux. GitHub runs everything on Windows; GitLab has only Linux runners,
+which can't build the window, so it runs `rust-lint`. Codeberg runs no CI: its hosted runners stop a job after 10
+minutes and are meant for free/libre projects (design-decisions.md, "CI on GitHub and GitLab only").
 
 ## Translations
 
-Every user-facing text goes through `bounty_board.i18n` (`t`, `tn`, `label`, `format_date`); no literal strings in views or alerts. To add or change a text, edit `src/bounty_board/i18n/locales/en.json` and the same key in every other catalog; `uv run pytest tests/i18n` fails on a missing key or a placeholder the code doesn't fill.
+Every user-facing text goes through `bounty-board-i18n` (`crates/model/i18n`); no literal strings in views or alerts.
+To add or change a text, edit `crates/model/i18n/locales/en.json` and the same key in every other catalog;
+`cargo test -p bounty-board-i18n` fails on a missing key or a placeholder the code doesn't fill.
 
 To add a language:
 1. copy `en.json` to `<code>.json` (ISO 639-1) and translate every value, keeping `{placeholders}`;
 2. set its `date.*` patterns and names and `number.decimal_separator`;
-3. add it to `LANGUAGES` in `i18n/__init__.py` (named in itself), and to `_plural_form` if its plural rule isn't English's;
+3. add it to `LANGUAGES` and `FLAGS` in `crates/model/i18n/src/lib.rs` (named in itself) and to `BUNDLED` in
+   `catalog.rs`, and to `plural_form` in `translator.rs` if its plural rule isn't English's; the installer needs its
+   language too ("Packaging");
 4. run the tests.
 
 ## Logo
 
-The app icon is drawn in code (`adapters/windows/icon.py`). After changing it, regenerate the README logo:
-
-```powershell
-uv run python -c "from bounty_board.adapters.windows.icon import draw_icon; draw_icon(256).save('docs/logo.png', optimize=True)"
-```
+The app icon is `assets/icons/bounty-board.ico`, one frame per size, and the README's logo `docs/logo.png`: both are
+the 0.x Python app's drawing, fixed files now. That drawing (`adapters/windows/icon.py`, `draw_icon`) is on branch
+`python`; to change the icon, change it there and write both files again from it.
 
 ## Packaging
 
-The release is built by `bounty-board-package` (`crates/tools/release`, `src/package`), which replaces the 0.x
-`scripts/build_windows.py`. That script and its tests (`tests/test_build_windows.py`, `tests/test_installer.py`) stay
-as the 0.x reference, run by the Python suite: they build and test the 0.19 script, kept unchanged as
-`installer\bounty-board-0.x.iss` beside the 1.0 one (`installer\bounty-board.iss`, the Rust app's). It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+The release is built by `bounty-board-package` (`crates/tools/release`, `src/package`), which replaced the 0.x
+`scripts/build_windows.py` (on branch `python`). The 0.19 installer script is kept unchanged as
+`installer\bounty-board-0.x.iss` beside the 1.0 one (`installer\bounty-board.iss`), for the installer test's upgrade
+of a 0.19 install (below). It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)
 (`winget install JRSoftware.InnoSetup`; found on the `PATH` or where Inno Setup installs itself) and the Windows SDK's
 `fxc.exe`, which gpui's release build compiles its shaders with (`winget install Microsoft.WindowsSDK.10.0.26100`; the
 newest SDK installed is found and passed as `GPUI_FXC_PATH`). Without either it stops before cargo runs and says so.
@@ -395,13 +393,14 @@ which starts on the same data (`bridge.rs`); without those two variables both te
 packaging, also run the real setup once: install, start from the Start menu, check **Sign in** opens its window, run the
 setup again while the app is in the tray (it must ask to quit it), then uninstall from Installed apps.
 
-**The 0.19 build for the bridge tests.** It is the last Python release with one change, made only in a scratch
-worktree and never committed: the release key it trusts is the test key's public half, so the tests can sign its update
+**The 0.19 build for the bridge tests.** It is the last Python release, built from branch `python` (the 0.x app's code,
+gone from `main`) in a scratch worktree with that branch's own tools (uv, Flet), with one change made only there and
+never committed: the release key it trusts is the test key's public half, so the tests can sign its update
 without the real key. In PowerShell, with `$w` a scratch folder (Flet fetches its Flutter SDK into `~\flutter` on the
 first build):
 
 ```powershell
-git worktree add --detach $w fd6a6c2        # the python branch's 0.19.0
+git worktree add --detach $w python         # branch python: the 0.19.0 code (built at fd6a6c2 before, ee5aa6f now)
 # in $w\src\bounty_board\adapters\release_signing.py:
 #   TRUSTED_RELEASE_KEYS = {"t1": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"}   # signature::test_keys' public half
 $test = [Convert]::ToBase64String([byte[]](,7 * 32)).TrimEnd('=')   # signature::test_keys' secret: 32 bytes of 7
@@ -449,8 +448,6 @@ Then, on the maintainer's machine:
 For at least six months every release also carries the bridge zip, so 0.x copies, which only look at the latest
 release, can still update (`docs/rust-rewrite.md`, "Bridge from the Python updater").
 
-While the GitHub, GitLab and Codeberg repos are private (since the history rewrite of 2026-11-14), the update check gets a 404 from GitHub and says it couldn't check, so no installed copy sees a new release: each one has to be installed by hand from the forge's release page until the repos are public again.
-
 ### Variables the tests read
 
 Most of these only steer the test harness. The ones the app itself reads say so; each of them only narrows what a run
@@ -458,15 +455,13 @@ reaches, or is honoured by a debug build alone.
 
 | Variable | Read by | What it does |
 |---|---|---|
-| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `crates/platform/clavren/src/tests/live.rs` (and the Python `tests/adapters/test_live_clavren.py`) | a test licence's key for the two live licence tests (skipped without it) |
+| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `crates/platform/clavren/src/tests/live.rs` | a test licence's key for the two live licence tests (skipped without it) |
 | `BOUNTY_BOARD_SCRATCH_PC` | the app (`SCRATCH_PC_ENV` in `model/core`'s `identity.rs`), set by `Launch::person` | a run's name: a person's run under test keeps its registry under `HKCU\Software\BountyBoardTests\<run>`, its credentials in the service `bounty_board-test-<run>` and its toasts under `com.breren.BountyBoard.test`, off the user's own (design-decisions.md, "A scratch PC keeps a person's run under test off the user's own places") |
 | `BOUNTY_BOARD_RELEASES_URL`, `BOUNTY_BOARD_GITLAB_RELEASES_URL` | the app (`platform/releases`, `forge.rs`) | replace GitHub's and GitLab's latest-release feeds; tests and a developer's run serve their own ("Setup"). Set both, or the other forge is still asked |
 | `BOUNTY_BOARD_UPDATE_KEY` | the app, debug builds only (`model/update`, `signature.rs`) | the public key (hex) an update must be signed with instead of the release keys, so tests can sign their own releases; a release build ignores it |
 | `BOUNTY_BOARD_RELEASE_TARGET` | the app, at run time in debug builds only (`model/update`, `names.rs`) | `windows-x86_64` makes a debug build act as a release build, which can install updates; a release build is compiled with it |
-| `BOUNTY_BOARD_UPDATE_BASELINES` | `tests/desktop/baseline.py`, `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
+| `BOUNTY_BOARD_UPDATE_BASELINES` | `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
 | `BOUNTY_BOARD_WRITE_SCREENSHOTS` | `tests/desktop/screenshots.rs` | `1` lets `docs_screenshots_of_the_demo` write over `docs/screenshots`; without it the test writes nothing |
-| `BOUNTY_BOARD_UPDATE_GOLDEN` | `tests/adapters/test_settings_golden.py` | `1` rewrites the newest settings golden file |
-| `BOUNTY_BOARD_TEST_UNLICENSED`, `BOUNTY_BOARD_TEST_LANGUAGE`, `BOUNTY_BOARD_TEST_QUESTIONNAIRE`, `BOUNTY_BOARD_TEST_CLASH`, `BOUNTY_BOARD_TEST_UPDATE`, `BOUNTY_BOARD_TEST_INSTALL` | `tests/desktop/world.py` | set by the desktop tests themselves to start their offline world in a given state |
 | `BOUNTY_BOARD_SHOW_TEST_WINDOW` | the Rust UI tests (`ui/shared`, `driver/cloak.rs`) | `1` shows the windows under test, which are cloaked |
 | `BOUNTY_BOARD_RELEASE_TEST_BINARY` | `crates/app/bounty-board/tests/desktop/release.rs`, `handover.rs` | the release build the opt-in `release::` and `handover::` tests start as a person's run |
 | `BOUNTY_BOARD_INSTALLER_TEST_BINARY` | `crates/tools/release/tests/installer` | the release build the ignored installer tests install under the test names (the release workflow sets it) |
@@ -476,24 +471,14 @@ reaches, or is honoured by a debug build alone.
 
 ## Database migrations
 
-The Rust app's (`platform/database`): `schema.sql` is version 1, the Python app's last schema statement for statement,
+`platform/database`: `schema.sql` is version 1, the 0.x Python app's last schema statement for statement,
 and every later change is a new `Migration` appended to `MIGRATIONS` in `migrate.rs`, with `SCHEMA_VERSION` raised to
 its version; a database records its version in `schema_version`. Keep the schema in BCNF and add its notes to the top
 of `schema.sql` (see [architecture](architecture.md#data-model), which also lists the states a database opens in).
 The app only ever upgrades; a version past the newest is refused untouched (`startup.database_newer`).
 
-The rest of this section is the Python 0.x app's, which the Rust app takes over at its last revision (`0015`).
-The app upgrades its database on start-up. A database already at the newest revision is recognised by comparing its `alembic_version` with the `revision`/`down_revision` lines of the migration files, without loading Alembic; keep those two lines as plain string literals (`revision: str = "0013"`), or every start falls back to Alembic and logs a warning. To add a migration after changing `adapters/sqlite/tables.py`:
-
-```powershell
-uv run alembic -x db=path\to\bounty_board.db revision --autogenerate -m "describe change"
-```
-
-Then review the generated file in `src/bounty_board/adapters/sqlite/migrations/versions/`:
-- use plain `sa.DateTime()`, not the app's `UtcDateTime`, so migrations never import app code;
-- keep the schema in BCNF (see [architecture](architecture.md#data-model)).
-
-The app only ever upgrades. A database at a revision the files don't have (a newer version upgraded it) is refused untouched with `DatabaseTooNewError`, which the packaged app shows in a message box. Each migration's `downgrade` exists for the tests and for stepping back while developing, and several of them drop what the upgrade added, data included: 0003 the players, 0007 the store events and their history, 0011 the players' alert contacts, and 0006 can't bring back the ticket prices it removed. Never run a downgrade on a database you want to keep; copy the file first.
+A 0.x database (its Alembic revision `0015`, or `0013`/`0014`) is taken over at the first start; any other revision
+is refused untouched (rust-rewrite.md, "Data hand-over"). The 0.x Alembic migrations are on branch `python`.
 
 ## Code layout
 
@@ -505,5 +490,5 @@ See [architecture.md](architecture.md). In short, under `crates/`:
 - `app/bounty-board` wires everything together (`src/composition`) and owns the start, the shutdown and the CLI;
 - `tools/release` builds, signs and checks a release.
 
-`crates/app/bounty-board/tests/component_boundaries.rs` holds these rules. Until 1.0 ships, the Python app's
-`src/bounty_board/{domain,application,adapters,ui,bootstrap}` stays beside it as the reference.
+`crates/app/bounty-board/tests/component_boundaries.rs` holds these rules. The 0.x Python app's
+`src/bounty_board/{domain,application,adapters,ui,bootstrap}` is on branch `python`.

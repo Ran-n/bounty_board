@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:05.594111
-+ Revised: 	2026/12/15 15:07:05.594111
++ Revised: 	2026/12/23 04:18:08.409426
 */
 
-//! The differential golden of the stores (`scripts/goldens/a3.py`, `goldens/store_event_fields.json`): each
-//! tracked field's stored form (the registration opening, on this PC's clock, left out), the entry fee as shown,
-//! and stored values as shown in English, as the Python app computes them.
+//! The differential golden of the stores (`scripts/goldens/a3.py` at tag `v1.0.0`,
+//! `goldens/store_event_fields.json`): each tracked field's stored form (the registration opening, on this PC's clock,
+//! left out), the entry fee as shown, and stored values as shown in English, as the Python app computes them.
 
 use crate::fields::{fee_text, shown_value_in, stored_fields};
 use crate::store_events::StoreEvent;

@@ -7,20 +7,9 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "web"
 
-# GitLab's shared runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
-check:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-  variables:
-    UV_LINK_MODE: copy
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-  script:
-    - bash scripts/ci.sh python-lint
-
-# The Rust app: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint and
-# test the crates without a window; GitHub's Windows job runs everything. On main too, which 1.0 ships from once rust
-# merges.
+# GitLab's shared runners are Linux, and the app is Windows-only: they can't build the window (gpui needs a
+# desktop's libraries), so format, and lint and test the crates without a window here; GitHub's Windows jobs run
+# everything.
 rust:
   image: rust:1.95-slim-bookworm
   rules:

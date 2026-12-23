@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.835482
-+ Revised: 	2026/12/22 20:18:02.391211
++ Revised: 	2026/12/23 04:18:07.842705
 */
 
 //! The data folder the last 0.x left (docs/rust-rewrite.md, "Data hand-over"), and what a run of this app must have
@@ -13,7 +13,7 @@
 //! The folder is put together from fixtures: the database the Python migrations built at their last revision from
 //! demo data (`crates/platform/database/fixtures/python_0015.db`, with what Python reads from it in that crate's
 //! `goldens/python_0015.json`), and the settings file of every 0.x since 0.15, the pictures and a log, each written by
-//! the Python app's own code (`tests/handover/data`, `scripts/goldens/h_fixture.py`).
+//! the Python app's own code (`tests/handover/data`, `scripts/goldens/h_fixture.py` at tag `v1.0.0`).
 
 use rusqlite::{Connection, OpenFlags, types::Value as Sql};
 use serde_json::{Map, Value, json};

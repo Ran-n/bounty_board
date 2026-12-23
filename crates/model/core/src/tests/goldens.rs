@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.237307
-+ Revised: 	2026/12/15 12:57:02.237307
++ Revised: 	2026/12/23 04:18:07.900569
 */
 
-//! The differential goldens (`scripts/goldens/a0.py`): what the Python app computes over each corpus, which the
-//! hand-ported rules must compute too, case for case.
+//! The differential goldens (`scripts/goldens/a0.py` at tag `v1.0.0`): what the Python app computes over each
+//! corpus, which the hand-ported rules must compute too, case for case.
 
 use crate::dates::parse_date_range;
 use crate::events::{EventPage, city_of, event_level, normalize, tournament_type};

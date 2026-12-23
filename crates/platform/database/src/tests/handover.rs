@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:16.660072
-+ Revised: 	2026/12/22 18:28:16.396878
++ Revised: 	2026/12/23 04:18:08.444029
 */
 
 //! The hand-over: a database the Python app made at its last revision (`fixtures/python_0015.db`, built by
-//! `scripts/goldens/c1_fixture.py` from demo data) opens here with every row and every repository answer as the
-//! Python app read them (`goldens/python_0015.json`, written by `scripts/goldens/c1.py`); one left at 0013 or 0014
-//! is taken over as the same database (`older.rs`); any other revision is refused untouched.
+//! `scripts/goldens/c1_fixture.py` at tag `v1.0.0` from demo data) opens here with every row and every repository
+//! answer as the Python app read them (`goldens/python_0015.json`, written by `scripts/goldens/c1.py` at tag
+//! `v1.0.0`); one left at 0013 or 0014 is taken over as the same database (`older.rs`); any other revision is refused
+//! untouched.
 
 mod backup;
 mod older;
@@ -147,34 +148,6 @@ fn test_the_tables_match_the_models() {
         schema_json(schema(&scratch.raw()), "schema_version"),
         expected
     );
-}
-
-#[test]
-fn test_the_heads_read_from_the_files_are_alembics() {
-    // While the Python app is on the branch, its last migration is the one this app takes over from.
-    let versions = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../src/bounty_board/adapters/sqlite/migrations/versions");
-    let Ok(entries) = std::fs::read_dir(&versions) else {
-        return; // the Python app is gone (after 1.0): nothing to compare with
-    };
-    let mut revisions = Vec::new();
-    let mut parents = Vec::new();
-    for entry in entries
-        .filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|x| x == "py"))
-    {
-        let text = std::fs::read_to_string(entry.path()).unwrap_or_else(|error| panic!("{error}"));
-        for line in text.lines() {
-            let quoted = || line.split(['"', '\'']).nth(1).map(str::to_owned);
-            if line.starts_with("revision") {
-                revisions.extend(quoted());
-            } else if line.starts_with("down_revision") {
-                parents.extend(quoted());
-            }
-        }
-    }
-    let heads: Vec<&String> = revisions.iter().filter(|r| !parents.contains(r)).collect();
-    assert_eq!(heads, vec![HANDOVER_REVISION]);
 }
 
 /// A database in a scratch folder as the Python app leaves it, its Alembic table holding `revisions`.

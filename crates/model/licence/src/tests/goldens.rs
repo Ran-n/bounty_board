@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:42.947348
-+ Revised: 	2026/12/15 15:55:33.192009
++ Revised: 	2026/12/23 04:18:08.251280
 */
 
-//! The hand-ported rules against what the Python app computes (`scripts/goldens/a1.py`): how typed keys read, how
-//! base64url text decodes, the check message, what claims a token carries, and Python's JSON and ISO time readers.
+//! The hand-ported rules against what the Python app computes (`scripts/goldens/a1.py` at tag `v1.0.0`): how typed
+//! keys read, how base64url text decodes, the check message, what claims a token carries, and Python's JSON and ISO
+//! time readers.
 //!
 //! One named exception: a whole number or a moment past what Rust holds (64 bits; jiff's years) is held at the
 //! nearest one Rust has, which every licence rule decides the same way.

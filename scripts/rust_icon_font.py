@@ -2,17 +2,26 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 01:49:52.201253
-Revised: 2026/12/23 00:01:07.073218
+Revised: 2026/12/23 04:18:54.945983
 
-The icon font of the Rust app: the Material Icons the Python app draws with (Google, Apache 2.0), cut down to the
-glyphs ``crates/ui/shared/src/icons.rs`` names and renamed, so an installed copy is never drawn instead. Run it from
-the repo root after adding an icon there:
+The app's icon font: Google's Material Icons (Apache 2.0), as Flutter ships them, cut down to the glyphs
+``crates/ui/shared/src/icons.rs`` names and renamed, so an installed copy is never drawn instead. Run it from the repo
+root after adding an icon there; uv reads the script's own dependencies (fontTools) from the block below, no project
+environment needed (or ``pip install fonttools`` and ``python scripts/rust_icon_font.py``):
 
-    uv run python scripts/rust_icon_font.py [MaterialIcons-Regular.otf]
+    uv run scripts/rust_icon_font.py [MaterialIcons-Regular.otf]
 
-Without an argument it takes the copy in the Flet client the Python app runs on (``~/.flet``). To look an icon's
-character up, ``--find star`` lists every glyph with that word in its name.
+The font must be the OpenType (CFF) ``MaterialIcons-Regular.otf`` Flutter ships: in a Flutter SDK it is
+``bin/cache/artifacts/material_fonts/materialicons-regular.otf`` (after ``flutter precache``); Google's own
+``MaterialIcons-Regular.ttf`` has no CFF table to rename. Without an argument it takes the copy in the newest Flet
+desktop client on this PC (``~/.flet/client``, which the 0.x Python app, on branch ``python``, downloads). To look an
+icon's character up, ``--find star`` lists every glyph with that word in its name.
 """
+
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["fonttools==4.69.1"]
+# ///
 
 import argparse
 import logging
@@ -36,7 +45,7 @@ def flet_copy() -> Path:
     """The Material Icons font of the newest Flet client on this PC."""
     found = sorted(Path.home().glob(".flet/client/*/flet/data/flutter_assets/fonts/MaterialIcons-Regular.otf"))
     if not found:
-        raise SystemExit("no Flet client under ~/.flet: run the Python app once, or name the font file")
+        raise SystemExit("no Flet client under ~/.flet: name the font file (see the top of this script)")
     return found[-1]
 
 

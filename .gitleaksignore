@@ -1,7 +1,8 @@
 # gitleaks false positives (checked by hand 2026-11-15): public keys, made-up test values and links, none a secret.
 # The global leak-scan hook runs gitleaks on every commit and push; add a fingerprint here only after checking it.
 
-# public key names and keys the app ships (Clavren token keys, the release-signing key)
+# The 0.x Python app's files, gone from main but in its history and on branch python, so history scans still meet
+# them. Public key names and keys the app ships (Clavren token keys, the release-signing key)
 tests/adapters/test_clavren.py:generic-api-key:20
 tests/adapters/test_release_signing.py:generic-api-key:35
 tests/adapters/test_update_download.py:generic-api-key:54

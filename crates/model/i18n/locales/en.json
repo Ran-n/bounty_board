@@ -183,7 +183,6 @@
   "notify": {
     "more": "+{count} more",
     "toast": {
-      "no_powershell": "Windows notifications can't be shown: PowerShell didn't start. The details are in the log.",
       "failed": "Windows didn't show the notification. The details are in the log."
     },
     "email": {

@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:19:21.894730
-+ Revised: 	2026/12/15 15:19:21.894730
++ Revised: 	2026/12/23 04:18:07.964251
 */
 
-//! The differential goldens (`scripts/goldens/a2.py`): what the Python app computes over each corpus, which the
-//! hand-ported rules must compute too, case for case.
+//! The differential goldens (`scripts/goldens/a2.py` at tag `v1.0.0`): what the Python app computes over each
+//! corpus, which the hand-ported rules must compute too, case for case.
 
 use crate::phone_countries::{
     COUNTRY_ALIASES, PHONE_COUNTRIES, PhoneCountry, country_called, country_in_address,

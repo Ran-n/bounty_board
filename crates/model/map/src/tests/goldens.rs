@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:31.452632
-+ Revised: 	2026/12/15 19:35:31.452632
++ Revised: 	2026/12/23 04:18:08.343790
 */
 
-//! The differential goldens of `scripts/goldens/b3.py`: Python's full-width characters
+//! The differential goldens of `scripts/goldens/b3.py` at tag `v1.0.0`: Python's full-width characters
 //! (`goldens/east_asian_wide.json`) and what its layout rules compute over a generated corpus
 //! (`goldens/layout.json`).
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/22 18:02:54.836014
++ Revised: 	2026/12/23 03:55:25.925142
 -->
 
 # TODO
@@ -166,7 +166,7 @@ and shortcuts. A portable copy in a protected folder updates through a one-time 
    note (Inno `[Run]` with `Check:` on `WizardSilent`, and `[Code]`); confirm every directive against the Inno Setup
    documentation (https://jrsoftware.org/ishelp/).
 6. `crates/ui/workspace` / `crates/ui/settings`: the leftover-note failure in the header and in Settings > Updates,
-   new keys in all 7 locales (`crates/model/i18n/locales` and `src/bounty_board/i18n/locales` byte-identical, LF).
+   new keys in all 7 locales (`crates/model/i18n/locales`, LF).
 
 ### Tests
 - `crates/model/update`: mode detection (installed, portable, protected), asset choice per mode, the note written

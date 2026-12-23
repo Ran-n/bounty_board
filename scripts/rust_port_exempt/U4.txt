@@ -1,9 +1,0 @@
-# ------------------------------------------------------------------------------
-#+ Authors: 	Ran# <ran.hash@proton.me>
-#+ Created: 	2026/12/20 15:59:28.363112
-#+ Revised: 	2026/12/20 17:44:05.717039
-# ------------------------------------------------------------------------------
-
-# Batch U4 (ui/settings, ui/licence): the Python tests of what only Flet had.
-test_the_scroll_key_is_on_a_holder_that_outlives_rebuilds  # no scroll keys: gpui scrolls to a section by its place (rendered_scroll_to_updates_targets_the_section_key), and redrawing freezes none
-test_settings_without_a_shell_has_no_pick_on_map  # no tab without a window: Settings asks the window that holds it through Request::PickHomeOnMap (test_pick_on_map_only_when_the_map_can_be_opened)

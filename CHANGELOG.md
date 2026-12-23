@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 01:04:28.342836
++ Revised: 	2026/12/23 03:56:09.906176
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Removed
+
+- Removed the Python app (0.x) and its CI from `main`; its code stays on the `python` branch, and the golden data it computed stays as the tests' fixed reference
 
 ## [1.0.0] - 2026-12-23
 

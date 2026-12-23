@@ -2,15 +2,21 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.712648
-Revised: 2026/11/15 00:17:32.252471
+Revised: 2026/12/23 03:49:02.787355
 
-Refresh TCG+'s refusal texts (``src/bounty_board/adapters/tcg_plus/messages``)
+Refresh TCG+'s refusal texts (``crates/platform/tcg-plus/messages``)
 from the script its website ships: the ``AlertMessage`` catalog of each
 language, in the order the site lists them (``SITE_LANGUAGES``). Only the
 app's languages TCG+ has are kept.
 
-Run: ``uv run python scripts/tcg_plus_messages.py``
+Run from the repo root (uv reads the script's dependencies from the block
+below; no project environment): ``uv run scripts/tcg_plus_messages.py``
 """
+
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["httpx>=0.28"]
+# ///
 
 import json
 import logging
@@ -28,7 +34,7 @@ SITE_LANGUAGES = ("ja", "en", "fr", "zh_tw", "th", "es", "pt")
 KEPT = ("en", "fr", "ja")
 """The app's languages TCG+ has a usable catalog in: its Spanish one is half English with Spanish words swapped in
 ("The capacity must ser %s or less"), so Spanish reads its English."""
-OUT = Path(__file__).resolve().parents[1] / "src" / "bounty_board" / "adapters" / "tcg_plus" / "messages"
+OUT = Path(__file__).resolve().parents[1] / "crates" / "platform" / "tcg-plus" / "messages"
 _PAIR = re.compile(r'(\w+):"((?:[^"\\]|\\.)*)"')
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 

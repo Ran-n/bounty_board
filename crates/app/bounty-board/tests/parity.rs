@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:30:21.226854
-+ Revised: 	2026/12/21 21:30:21.226854
++ Revised: 	2026/12/23 04:18:07.871354
 */
 
 //! `docs/parity.md` holds what it claims (docs/rust-rewrite.md, "Parity checklist"): every test it names exists in
@@ -16,7 +16,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// The test types' prefixes (`scripts/rust_port.py`'s, and the opt-in runs').
+/// The test types' prefixes (`scripts/rust_port.py`'s at tag `v1.0.0`, and the opt-in runs').
 const PREFIXES: [&str; 12] = [
     "test_",
     "unit_",

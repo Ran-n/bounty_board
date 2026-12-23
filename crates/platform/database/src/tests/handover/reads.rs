@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:16.608056
-+ Revised: 	2026/12/16 04:46:16.608056
++ Revised: 	2026/12/23 04:18:08.477894
 */
 
-//! What every repository reads from the taken-over database, in the golden's shape (`scripts/goldens/c1.py`).
+//! What every repository reads from the taken-over database, in the golden's shape (`scripts/goldens/c1.py` at tag
+//! `v1.0.0`).
 
 mod listed;
 mod small;

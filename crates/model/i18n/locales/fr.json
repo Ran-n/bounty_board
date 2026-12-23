@@ -183,7 +183,6 @@
   "notify": {
     "more": "+{count} de plus",
     "toast": {
-      "no_powershell": "Impossible d'afficher les notifications Windows : PowerShell n'a pas démarré. Les détails sont dans le journal.",
       "failed": "Windows n'a pas affiché la notification. Les détails sont dans le journal."
     },
     "email": {

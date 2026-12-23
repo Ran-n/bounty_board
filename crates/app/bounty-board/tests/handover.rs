@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:04.990072
-+ Revised: 	2026/12/22 20:18:02.217173
++ Revised: 	2026/12/23 04:18:07.811889
 */
 
 //! The hand-over of a person's data (docs/rust-rewrite.md, "Data hand-over"), in one process: the settings file of
@@ -35,7 +35,7 @@ use std::{ffi::OsString, fs, io, path::Path, sync::Arc, time::Duration};
 /// Nothing answers here: every request through it fails at once.
 const DEAD: &str = "http://127.0.0.1:9";
 
-/// What the Python app reads from each version's settings file (`scripts/goldens/h.py`).
+/// What the Python app reads from each version's settings file (`scripts/goldens/h.py` at tag `v1.0.0`).
 fn golden() -> Value {
     serde_json::from_str(include_str!("../goldens/handover_settings.json"))
         .expect("the golden is JSON")

@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:07.089721
-+ Revised: 	2026/12/20 01:12:11.659194
++ Revised: 	2026/12/23 04:18:08.709906
 */
 
-//! The differential goldens of the read side (`scripts/goldens/a3.py`): what the Python app's parsers make of the
-//! saved TCG+ answers and of every generated variant (odd types, dates, amounts), case for case. Instants are
-//! microseconds since 1970 in UTC.
+//! The differential goldens of the read side (`scripts/goldens/a3.py` at tag `v1.0.0`): what the Python app's
+//! parsers make of the saved TCG+ answers and of every generated variant (odd types, dates, amounts), case for case.
+//! Instants are microseconds since 1970 in UTC.
 
 use crate::fee::entry_fee;
 use crate::page::{paragraphs, parse_event_details, parse_format_names};

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.489399
-+ Revised: 	2026/12/22 19:51:44.181648
++ Revised: 	2026/12/23 04:18:07.781441
 */
 
 //! The block each run's log starts with, as the Python app writes it (`bootstrap/run_header.py`): which build
@@ -113,7 +113,7 @@ mod tests {
 
     /// The header (and every service's user agent) read the compiled-in version, which the workspace's manifest sets.
     #[test]
-    fn test_the_version_the_app_reports_is_pyprojects() {
+    fn test_the_version_the_app_reports_is_the_workspaces() {
         let version = workspace_version();
         assert_eq!(bounty_board_windows::app_version(), version);
         let header = header_lines(Path::new(r"D:\data"), &Asked::Nothing, "info");
@@ -124,25 +124,13 @@ mod tests {
     }
 
     /// The README's version badge is written by hand: a release that misses it shows an old version on the forges.
-    /// From 1.0 on it is the workspace version; a prerelease still shows the Python app's, `pyproject.toml`'s.
+    /// It shows the workspace version.
     #[test]
-    fn test_the_readme_version_badge_is_the_released_apps() {
+    fn test_the_readme_version_badge_is_the_workspace_version() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let readme = std::fs::read_to_string(root.join("README.md")).expect("the README");
         let version = workspace_version();
-        let shown = if version.contains('-') {
-            let pyproject =
-                std::fs::read_to_string(root.join("pyproject.toml")).expect("pyproject.toml");
-            pyproject
-                .lines()
-                .find_map(|line| line.strip_prefix("version = "))
-                .expect("the Python app's version")
-                .trim_matches('"')
-                .to_owned()
-        } else {
-            version
-        };
-        let badge = format!("![Version {shown}](https://img.shields.io/badge/version-{shown}-");
+        let badge = format!("![Version {version}](https://img.shields.io/badge/version-{version}-");
         assert!(readme.contains(&badge), "no {badge} in the README");
     }
 

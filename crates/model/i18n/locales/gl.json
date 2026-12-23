@@ -183,7 +183,6 @@
   "notify": {
     "more": "+{count} máis",
     "toast": {
-      "no_powershell": "Non se poden amosar notificacións de Windows: PowerShell non se iniciou. Os detalles están no rexistro.",
       "failed": "Windows non amosou a notificación. Os detalles están no rexistro."
     },
     "email": {

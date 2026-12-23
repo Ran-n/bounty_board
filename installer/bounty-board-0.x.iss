@@ -14,9 +14,9 @@
 ; and RunValue in adapters/windows/autostart.py; tests/test_installer.py holds them together.
 ; The tests compile this script with other values so they never touch a real install.
 ;
-; This is the 0.19 script unchanged, kept beside the 1.0 one (bounty-board.iss, the Rust app's) for the 0.x Python
-; build this branch still carries as the reference, and for crates/tools/release/tests/installer.rs, which upgrades
-; an install of it in place.
+; This is the 0.19 script unchanged (the paths above are the 0.x Python app's, on branch python), kept beside the 1.0
+; one (bounty-board.iss, the Rust app's) for crates/tools/release/tests/installer.rs, which compiles it around a
+; stand-in 0.x build and upgrades an install of it in place.
 
 #ifndef AppName
   #define AppName "Bounty Board"
