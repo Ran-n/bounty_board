@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 07:43:39.777016
++ Revised: 	2026/12/23 08:43:48.318659
 -->
 
 # Development
@@ -376,7 +376,8 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 (`crates/app/bounty-board/build.rs`); `tests/release_build.rs` checks both and that it runs alone from an empty folder.
 
 - **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
-- **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. This app's own update moves `bounty-board.exe` aside to `bounty-board.exe.previous` and copies the new one in; installing and uninstalling delete `app` and `app.previous` whole.
+- **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. 1.0.0's update moved `bounty-board.exe` aside to `bounty-board.exe.previous` and copied the new one in; installing and uninstalling delete `app` and `app.previous` whole.
+- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with three parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` to go, else stop changing nothing), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends). A setup run by hand takes none of them.
 - **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). Once the new version of an update from inside the app has started, the app writes it there (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`); a portable copy has no entry and is left alone.
 - **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use.
 - **The Start menu entry carries the app's AppUserModelID** (`com.breren.BountyBoard`), the one its window and toasts carry, so Windows shows toasts in the app's name. A desktop entry is offered, unticked.
@@ -385,7 +386,8 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 
 The installer test compiles the script around a stand-in program under test-only names (its own AppId, mutex, Start menu
 name and a Run key under `HKCU\Software\BountyBoardTests`), installs it into a scratch folder, and checks the install,
-the refusal while the app runs, both kinds of update, installing again, the upgrade of a 0.19 install
+the refusal while the app runs, both kinds of update, an installed copy updated through its silent setup and one that
+never closes (`setup_updates.rs`), installing again, the upgrade of a 0.19 install
 (`installer\bounty-board-0.x.iss`) and uninstalling, which must delete the test AppUserModelID's key
 (`com.breren.BountyBoard.test`, which a test AppId gets) and leave the real app's as it was; with `BOUNTY_BOARD_INSTALLER_TEST_BINARY` naming a release
 build and `--include-ignored --skip zero_nineteen:: --skip bridge::` (the release workflow's form) it also installs that build and checks it answers the version its entry shows, and

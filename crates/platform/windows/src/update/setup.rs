@@ -1,0 +1,102 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 08:09:27.823349
++ Revised: 	2026/12/23 08:43:48.481728
+*/
+
+//! An installed copy's update: the release's setup, run without a window as the app closes, so the copy ends as a
+//! fresh install of the new version leaves it (program, shortcuts, uninstaller, Installed apps entry).
+//!
+//! Before it starts, a note ([`SETUP_NOTE`]) goes in the updates folder; the setup deletes it once it has
+//! finished, so a note still there at the next start says it stopped part-way (`UpdateInstall::last_result`). The
+//! setup waits for this copy's running mark to go ([`SETUP_WAIT`] at most, then it stops before changing
+//! anything) and opens the app again when it ends, finished or not: `installer/bounty-board.iss`, `[Code]`. The
+//! portable copy's swap is in `installer.rs`.
+
+use super::{DETACHED, TARGET, UpdateWorld, new_version_env};
+use crate::process::Launch;
+use bounty_board_update::{
+    UpdateError, UpdateProblem,
+    install::{SETUP_LOG, SETUP_NOTE},
+};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+/// How long the setup waits for the closing copy to end before it stops, changing nothing.
+pub const SETUP_WAIT: Duration = Duration::from_secs(60);
+
+/// What the setup is told: no window and no question, the install's own folder, its log and note in the updates
+/// folder, how long to wait for the closing copy, and to open the app again when it ends.
+pub fn setup_arguments(location: &Path, updates: &Path, wait: Duration) -> Vec<String> {
+    vec![
+        "/VERYSILENT".to_owned(),
+        "/SUPPRESSMSGBOXES".to_owned(),
+        "/NORESTART".to_owned(),
+        format!("/DIR={}", location.display()),
+        format!("/LOG={}", updates.join(SETUP_LOG).display()),
+        format!("/NOTE={}", updates.join(SETUP_NOTE).display()),
+        format!("/WAITFORAPP={}", wait.as_secs()),
+        "/REOPEN=1".to_owned(),
+    ]
+}
+
+/// The updates folder a prepared setup is in: `<updates>/<version>/bounty-board-setup.exe`.
+fn updates_of(prepared: &Path) -> PathBuf {
+    prepared
+        .parent()
+        .and_then(Path::parent)
+        .map_or_else(PathBuf::new, Path::to_path_buf)
+}
+
+/// What the note says: the version being installed and the one it replaces.
+fn note(version: &str, old_version: &str) -> String {
+    serde_json::json!({ "version": version, "from": old_version }).to_string()
+}
+
+/// Writes the note and starts the `prepared` setup of `version` over the install in `location`, to finish once
+/// this process has quit; [`UpdateError`] (no note left, nothing changed) when it can't start.
+pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), UpdateError> {
+    let updates = updates_of(job.prepared);
+    let note_file = updates.join(SETUP_NOTE);
+    std::fs::write(&note_file, note(job.version, job.old_version)).map_err(|error| {
+        UpdateError::new(
+            UpdateProblem::Disk,
+            format!("writing {}: {error}", note_file.display()),
+        )
+    })?;
+    let launch = Launch {
+        cwd: Some(updates.clone()),
+        env: Some(new_version_env(job.old_version, None)),
+        ..Launch::new(
+            job.prepared,
+            setup_arguments(job.location, &updates, job.wait),
+            DETACHED,
+        )
+    };
+    if let Err(error) = world.spawn(&launch) {
+        tracing::error!(target: TARGET, "could not start the setup {}: {error}", job.prepared.display());
+        if let Err(failure) = std::fs::remove_file(&note_file) {
+            tracing::warn!(target: TARGET, "could not delete {}: {failure}", note_file.display());
+        }
+        return Err(UpdateError::new(
+            UpdateProblem::Start,
+            format!("starting {}: {error}", job.prepared.display()),
+        ));
+    }
+    tracing::info!(target: TARGET, "the setup of {} started over {}; it waits for this copy to close", job.version, job.location.display());
+    Ok(())
+}
+
+/// One setup to run.
+pub struct SetupJob<'a> {
+    /// The prepared, proven setup.
+    pub prepared: &'a Path,
+    /// The install's folder (the record's `InstallLocation`).
+    pub location: &'a Path,
+    pub version: &'a str,
+    pub old_version: &'a str,
+    /// How long the setup waits for this copy to close ([`SETUP_WAIT`]).
+    pub wait: Duration,
+}

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/23 07:59:07.254284
++ Revised: 	2026/12/23 08:43:47.761956
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -42,6 +42,11 @@ pub const DOWNLOAD_THREAD: &str = "bounty-board-update-download";
 pub const CLEANUP_THREAD: &str = "bounty-board-update-cleanup";
 /// What the 0.x update helper wrote when it couldn't finish.
 pub const RESULT_FILE: &str = "result.json";
+/// What an installed copy writes before its setup runs, in the updates folder; the setup deletes it once it has
+/// finished, so one still there at the next start means it stopped part-way.
+pub const SETUP_NOTE: &str = "setup-note.json";
+/// The log the setup writes, in the updates folder.
+pub const SETUP_LOG: &str = "setup.log";
 /// How long the shutdown waits for a download to stop.
 pub const STOP_WAIT: Duration = Duration::from_secs(10);
 

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.124159
-+ Revised: 	2026/12/23 07:59:07.482803
++ Revised: 	2026/12/23 08:43:47.955133
 */
 
 //! Fakes of the install's ports: the downloader and the installer.
 
 use super::locked;
 use crate::{
+    names::Build,
     ports::{UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
     release::Release,
 };
@@ -161,6 +162,8 @@ pub struct FakeUpdateInstaller {
     pub order: Arc<Mutex<Vec<&'static str>>>,
     /// The versions [`UpdateInstaller::settle`] was told, in order.
     pub settled: Mutex<Vec<String>>,
+    /// The build this copy takes: the portable one unless a test makes it an installed copy.
+    pub build: Mutex<Build>,
 }
 
 impl FakeUpdateInstaller {
@@ -173,6 +176,7 @@ impl FakeUpdateInstaller {
             left: Mutex::new(None),
             order: Arc::new(Mutex::new(Vec::new())),
             settled: Mutex::new(Vec::new()),
+            build: Mutex::new(Build::Portable),
         }
     }
 
@@ -188,6 +192,10 @@ impl FakeUpdateInstaller {
 impl UpdateInstaller for FakeUpdateInstaller {
     fn app_folder(&self) -> Option<PathBuf> {
         locked(&self.app).clone()
+    }
+
+    fn build(&self) -> Build {
+        *locked(&self.build)
     }
 
     fn can_write(&self, _folder: &Path) -> bool {

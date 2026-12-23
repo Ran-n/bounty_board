@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/23 07:59:07.400010
++ Revised: 	2026/12/23 08:43:47.916011
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
@@ -50,6 +50,8 @@ pub enum UpdateProblem {
     Copy,
     /// The new version couldn't be started (the old one was put back).
     Start,
+    /// An installed copy's setup stopped before it finished: its note was still there at the next start.
+    Setup,
     /// The app is shutting down: the download stopped.
     Cancelled,
     /// A bug stopped the preparation (its details are in the log).
@@ -57,7 +59,7 @@ pub enum UpdateProblem {
 }
 
 impl UpdateProblem {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Unreachable,
         Self::Damaged,
         Self::Unsigned,
@@ -68,6 +70,7 @@ impl UpdateProblem {
         Self::Busy,
         Self::Copy,
         Self::Start,
+        Self::Setup,
         Self::Cancelled,
         Self::Unexpected,
     ];
@@ -85,6 +88,7 @@ impl UpdateProblem {
             Self::Busy => "busy",
             Self::Copy => "copy",
             Self::Start => "start",
+            Self::Setup => "setup",
             Self::Cancelled => "cancelled",
             Self::Unexpected => "unexpected",
         }

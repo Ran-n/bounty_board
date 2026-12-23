@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:46:24.376721
-+ Revised: 	2026/12/22 02:54:17.004861
++ Revised: 	2026/12/23 08:43:47.611693
 */
 
 //! How a run reaches what is outside the app: the route of its client, its registry, its credential store, its variables
@@ -32,6 +32,26 @@ pub struct Reach {
 }
 
 impl Reach {
+    /// The folder the installer put this copy in, when it is the installer's copy (it updates through the setup);
+    /// `None` for a portable copy or a build from source. Read from the registry this reach writes to.
+    pub fn install_location(&self) -> Option<std::path::PathBuf> {
+        let app = self.packaged.app_folder()?;
+        bounty_board_windows::installed::install_location(
+            self.registry.as_ref(),
+            bounty_board_windows::installed::UNINSTALL_KEY,
+            &app,
+        )
+    }
+
+    /// Which build of a release this copy takes: the setup when the installer put it in place.
+    pub fn build(&self) -> bounty_board_update::names::Build {
+        if self.install_location().is_some() {
+            bounty_board_update::names::Build::Setup
+        } else {
+            bounty_board_update::names::Build::Portable
+        }
+    }
+
     /// The real ones: the proxy variables, Windows' registry and Credential Manager, this process's environment. With
     /// the [`SCRATCH_PC_ENV`] set in the environment, the scratch PC's ones instead ([`Reach::on_system`]).
     #[cfg(windows)]

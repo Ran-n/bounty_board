@@ -776,6 +776,7 @@
         "busy": "o cartafol da app estaba en uso (hai unha xanela do Explorador aberta dentro?), así que se mantivo a versión anterior.",
         "copy": "non se puideron copiar os ficheiros novos, así que se restaurou a versión anterior.",
         "start": "non se puido iniciar a actualización. Os detalles están no rexistro.",
+        "setup": "o instalador detívose antes de rematar. O seu rexistro está en {folder}; descarga o instalador da páxina da versión e execútao.",
         "cancelled": "a descarga detívose porque a app estaba a pecharse.",
         "unexpected": "un erro inesperado detívoo. Os detalles están no rexistro; téntao de novo."
       }

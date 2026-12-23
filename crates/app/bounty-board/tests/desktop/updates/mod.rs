@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.872507
-+ Revised: 	2026/12/22 16:53:59.470512
++ Revised: 	2026/12/23 08:43:47.712334
 */
 
 //! A new version, from the header to the restart, on demo worlds where one is out (`Twist::NewVersion`): the notice
@@ -10,6 +10,7 @@
 //! window, of `tests/desktop/test_updates.py`, `test_update_install.py` and `test_update_unsigned.py`.
 
 mod installing;
+mod stopped_setup;
 
 use crate::{app, assert_every_look, into_sight, saved};
 use bounty_board::demo::{TWISTS_ENV, outside::asked, web::OUT_LATER};

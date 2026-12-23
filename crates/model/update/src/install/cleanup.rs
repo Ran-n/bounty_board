@@ -1,14 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/23 07:59:07.300203
++ Revised: 	2026/12/23 08:43:47.792667
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
-//! update moved aside (deleted), and the 0.x helper's record of a failed install (read once).
+//! update moved aside (deleted), and the record of a failed install (read once): the note of a setup that stopped
+//! part-way, or the 0.x helper's.
 
 use super::{
-    CLEANUP_THREAD, FailedUpdate, InstallPhase, InstallState, RESULT_FILE, TARGET, UpdateInstall,
+    CLEANUP_THREAD, FailedUpdate, InstallPhase, InstallState, RESULT_FILE, SETUP_LOG, SETUP_NOTE,
+    TARGET, UpdateInstall,
 };
 use crate::{ports::UpdateProblem, version::version_or_none};
 use bounty_board_core::python::repr::str_of;
@@ -20,8 +22,40 @@ use std::{
 };
 
 impl UpdateInstall {
-    /// The failed install the 0.x helper recorded, read once (the file is deleted); `None` when there is none.
+    /// The failed install of the last update, read once (its file is deleted): an installed copy's setup that
+    /// stopped part-way ([`SETUP_NOTE`] still there), else what the 0.x helper recorded; `None` when there is none.
     pub fn last_result(&self) -> Option<FailedUpdate> {
+        self.unfinished_setup().or_else(|| self.helper_result())
+    }
+
+    /// The setup that left its note: the version it was installing, and its log's path for the user.
+    fn unfinished_setup(&self) -> Option<FailedUpdate> {
+        let note = self.0.dir.join(SETUP_NOTE);
+        let text = match fs::read_to_string(&note) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+            Err(error) => {
+                tracing::warn!(target: TARGET, "could not read {}: {error}", note.display());
+                String::new()
+            }
+        };
+        if let Err(error) = fs::remove_file(&note) {
+            tracing::warn!(target: TARGET, "could not delete {}: {error}", note.display());
+        }
+        let data: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let version = data.get("version").map(str_of).unwrap_or_default();
+        let log = self.0.dir.join(SETUP_LOG);
+        let last = last_line(&log).unwrap_or_else(|| "it wrote no log".to_owned());
+        tracing::warn!(target: TARGET, "the setup of {version} stopped before it finished; its log ({}) ends: {last}", log.display());
+        Some(FailedUpdate {
+            version,
+            problem: UpdateProblem::Setup,
+            detail: log.display().to_string(),
+        })
+    }
+
+    /// What the 0.x helper recorded in [`RESULT_FILE`].
+    fn helper_result(&self) -> Option<FailedUpdate> {
         let path = self.0.dir.join(RESULT_FILE);
         let data = match fs::read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
@@ -206,6 +240,16 @@ fn failed_update(data: &Value) -> FailedUpdate {
         problem,
         detail: text("detail"),
     }
+}
+
+/// The last line of the log at `path` with something on it.
+fn last_line(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    text.lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .map(str::to_owned)
 }
 
 /// The paths in `dir`; an entry that can't be read fails the whole listing, as it does in Python (never skipped

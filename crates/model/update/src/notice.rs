@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:09.945660
-+ Revised: 	2026/12/20 15:58:09.945660
++ Revised: 	2026/12/23 08:43:47.877168
 */
 
 //! What the window says of updates and what it offers to do (`ui/views/settings/updates.py`): the header's notice and
@@ -227,9 +227,15 @@ impl<'a> UpdateWords<'a> {
         self.with("settings.updates.updated", &[("version", &running)])
     }
 
-    /// The start after an update the 0.x helper couldn't finish.
+    /// The start after an update that couldn't finish: the 0.x helper's, or a setup that stopped part-way (whose
+    /// detail is its log, named for the user).
     pub fn failed_update(&self, failed: &FailedUpdate) -> String {
-        let why = problem_text_in(self.translator, failed.problem, Some(Path::new("?")));
+        let shown = if failed.problem == UpdateProblem::Setup {
+            Path::new(&failed.detail)
+        } else {
+            Path::new("?")
+        };
+        let why = problem_text_in(self.translator, failed.problem, Some(shown));
         let values: [Value<'_>; 2] = [("version", &failed.version), ("error", &why)];
         self.with("settings.updates.failed_install", &values)
     }

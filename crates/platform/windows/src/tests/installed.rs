@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/22 15:48:38.141329
++ Revised: 	2026/12/23 08:43:48.091455
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -250,7 +250,10 @@ fn unit_an_entry_that_cant_be_read_is_logged_not_raised() {
         record_version(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
     });
     assert!(!recorded);
-    assert!(logs.contains("could not record version 0.18.0"), "{logs}");
+    assert!(
+        logs.contains("the installed-app record can't be read: access denied"),
+        "{logs}"
+    );
 }
 
 #[test]

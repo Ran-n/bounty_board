@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:25.695316
-+ Revised: 	2026/12/22 18:31:28.159682
++ Revised: 	2026/12/23 08:43:48.251017
 */
 
 //! What can be done about a new version, shared by the header's notice and the Updates section so that both always say
@@ -14,7 +14,7 @@ use bounty_board_ui_shared::{
 };
 use bounty_board_update::{
     Action, FailedUpdate, HeaderNotice, InstallPhase, InstallState, Installing, Primary,
-    UpdateChecker, UpdateInstall, UpdateStatus, notice::words,
+    UpdateChecker, UpdateInstall, UpdateProblem, UpdateStatus, notice::words,
 };
 use gpui::{App, Context};
 use std::{convert::Infallible, rc::Rc, sync::Arc};
@@ -208,33 +208,37 @@ impl UpdateActions {
 
     /// At start: that the app was updated (from `updated_from`), or why the last update failed; then delete what
     /// earlier ones left, in the background. The record of a failed update is a file, read (and deleted) off the
-    /// window's thread.
+    /// window's thread. A setup that stopped part-way still opens the app with the version it was replacing, so its
+    /// failure is told instead of the update; the 0.x helper's record is read after an update too, which says that.
     pub fn announce_update(&self, updated_from: Option<&str>, cx: &mut Context<Self>) {
-        let running = self.updates.current_version();
-        let updated = updated_from.is_some();
-        if let Some(before) = updated_from {
-            tracing::info!(target: TARGET, "updated from {before} to {running}");
-            messages::show(words().updated(running), cx);
-        }
+        let updated_from = updated_from.map(str::to_owned);
         let installs = self.installs.clone();
         background::run(
             Job::new(LAST_RESULT_THREAD).label("reading how the last update went"),
             cx,
-            // Read (and so deleted) after an update too, which says that instead.
-            move || Ok::<_, Infallible>(installs.last_result().filter(|_| !updated)),
-            Self::announced,
+            move || Ok::<_, Infallible>(installs.last_result()),
+            move |this: &mut Self, failed, cx| this.announced(failed, updated_from.as_deref(), cx),
         );
     }
 
     fn announced(
         &mut self,
         failed: Result<Option<FailedUpdate>, JobError<Infallible>>,
+        updated_from: Option<&str>,
         cx: &mut Context<Self>,
     ) {
-        match failed {
-            Ok(Some(failed)) => messages::error(words().failed_update(&failed), cx),
-            Ok(None) => {}
-            Err(_) => messages::error(t("failure.bug"), cx),
+        let running = self.updates.current_version();
+        match (failed, updated_from) {
+            (Ok(Some(failed)), _) if failed.problem == UpdateProblem::Setup => {
+                messages::error(words().failed_update(&failed), cx);
+            }
+            (Ok(_), Some(before)) => {
+                tracing::info!(target: TARGET, "updated from {before} to {running}");
+                messages::show(words().updated(running), cx);
+            }
+            (Ok(Some(failed)), None) => messages::error(words().failed_update(&failed), cx),
+            (Ok(None), None) => {}
+            (Err(_), _) => messages::error(t("failure.bug"), cx),
         }
         if let Err(error) = self.installs.clean_up() {
             tracing::error!(target: TARGET, "could not start deleting what earlier updates left: {error}");

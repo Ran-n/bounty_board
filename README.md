@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.170707
-+ Revised: 	2026/12/23 01:04:19.537319
++ Revised: 	2026/12/23 08:43:47.508067
 -->
 
 <div align="center">
@@ -94,7 +94,7 @@ Bounty Board runs on Windows 10 and 11. Download the installer from the [latest 
 | `….minisig` | Each file's signature, made with Bounty Board's release key, which anyone can check with [minisign](https://jedisct1.github.io/minisign/). The app checks it before it installs an update, so an update not made by Bounty Board is refused (the zip's `.sig` is the one 0.x copies check) |
 
 > [!NOTE]
-> The app isn't signed, so the first time you run the installer (or the portable program) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the portable program, keep it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
+> The app isn't signed, so the first time you run the installer (or the portable program) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** puts it in place and starts it (an installed copy runs the new setup without a window), so you only need to run the installer by hand once. If you use the portable program, keep it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
 
 <details>
 <summary>Check a download yourself</summary>
@@ -165,7 +165,7 @@ Yes. Turn on **Email alerts** or **Telegram alerts** on a player's card and they
 <details>
 <summary><b>How do I update it?</b></summary>
 
-When a new version is out, the top of the window says so. Click **Install**: it downloads the new version and checks it, then **Restart to update** closes the app, puts the new version in place and starts it. If anything goes wrong, the old version starts again and says why. See [Updating](docs/user-guide.md#updating).
+When a new version is out, the top of the window says so. Click **Install**: it downloads the new version and checks it, then **Restart to update** closes the app, puts the new version in place and starts it. An installed copy runs the new version's setup without a window, so its shortcuts and its entry under Installed apps stay right. If anything goes wrong, the app says why. See [Updating](docs/user-guide.md#updating).
 </details>
 
 <details>

@@ -1,103 +1,65 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.320971
-+ Revised: 	2026/12/22 15:48:38.462305
++ Revised: 	2026/12/23 08:43:48.150367
 */
 
-//! [`UpdateInstaller`] for this app's release build: the one-program swap of the program that is running, whatever
-//! it is called (`bounty-board.exe` installed, `bounty-board-<version>-windows-x86_64-portable.exe` as downloaded).
+//! [`UpdateInstaller`] for this app's release build: for a portable copy, the one-program swap of the program that
+//! is running, whatever it is called (`bounty-board-<version>-windows-x86_64-portable.exe` as downloaded); for the
+//! copy the installer put in place, the new version's setup, run as the app closes (`setup.rs`).
 
 use super::{
     DETACHED, TARGET, UpdateWorld, can_write,
     finish::{move_aside, restore},
     new_version_env, previous_of,
+    setup::{SETUP_WAIT, SetupJob, run_setup},
 };
 use crate::{
     packaged::{EXECUTABLE, PYTHON_LAUNCHER, Packaged},
     process::Launch,
 };
-use bounty_board_update::{UpdateError, UpdateInstaller, UpdateProblem};
+use bounty_board_update::{UpdateError, UpdateInstaller, UpdateProblem, names::Build};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 /// Replaces the release build's program with a new version's and starts it.
 pub struct WindowsUpdateInstaller {
     packaged: Packaged,
     world: Arc<dyn UpdateWorld>,
+    /// The install's folder when this is the installer's copy (`installed::install_location`): it takes the setup.
+    location: Option<PathBuf>,
+    setup_wait: Duration,
 }
 
 impl WindowsUpdateInstaller {
+    /// A portable copy's installer.
     pub fn new(packaged: Packaged, world: Arc<dyn UpdateWorld>) -> Self {
-        Self { packaged, world }
-    }
-
-    /// The program an update in `target` replaces: the running one when it is in `target`, else the folder's
-    /// `bounty-board.exe`.
-    fn program_in(&self, target: &Path) -> PathBuf {
-        self.packaged
-            .host_executable()
-            .filter(|program| program.parent() == Some(target))
-            .unwrap_or_else(|| target.join(EXECUTABLE))
-    }
-}
-
-/// Whether `folder` holds what a 0.x copy's swap moved aside: its `bounty-board.exe` with the Flet build's
-/// `data\flutter_assets` or the bridge's `pythonw.exe`. Anything else beside the app folder named `<folder>.previous`
-/// is not this app's, and is never deleted.
-fn is_old_app_folder(folder: &Path) -> bool {
-    folder.join(EXECUTABLE).is_file()
-        && (folder.join("data").join("flutter_assets").is_dir()
-            || folder.join(PYTHON_LAUNCHER).is_file())
-}
-
-/// The version a prepared program is: the name of its folder (`updates/<version>/bounty-board.exe`).
-fn version_of(prepared: &Path) -> String {
-    let folder = prepared
-        .parent()
-        .and_then(Path::file_name)
-        .unwrap_or_default();
-    folder.to_string_lossy().into_owned()
-}
-
-impl UpdateInstaller for WindowsUpdateInstaller {
-    fn app_folder(&self) -> Option<PathBuf> {
-        self.packaged.app_folder()
-    }
-
-    fn can_write(&self, folder: &Path) -> bool {
-        can_write(folder)
-    }
-
-    /// What the last updates moved aside: this app's old program, and a 0.x copy's old folder (only when it
-    /// holds a 0.x copy: a portable copy's folder may have a stranger's `<folder>.previous` beside it).
-    fn leftovers(&self) -> Vec<PathBuf> {
-        let Some(app) = self.app_folder() else {
-            return Vec::new();
-        };
-        let program = previous_of(&self.program_in(&app));
-        let folder = previous_of(&app);
-        let mut found: Vec<PathBuf> = [program]
-            .into_iter()
-            .filter(|path| path.is_file())
-            .collect();
-        if is_old_app_folder(&folder) {
-            found.push(folder);
-        } else if folder.exists() {
-            tracing::info!(target: TARGET, "{} holds no earlier version of the app: left alone", folder.display());
-        }
-        found
-    }
-
-    /// Brings the installed-app record to `version` when this is the installer's copy and it names another one.
-    fn settle(&self, version: &str) {
-        if let Some(app) = self.app_folder() {
-            self.world.refresh(&app, version);
+        Self {
+            packaged,
+            world,
+            location: None,
+            setup_wait: SETUP_WAIT,
         }
     }
 
-    fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
+    /// The same for the copy the installer put in `location` (none: a portable copy), which updates through the
+    /// new version's setup.
+    pub fn with_install_location(mut self, location: Option<PathBuf>) -> Self {
+        self.location = location;
+        self
+    }
+
+    /// The same, its setup waiting `wait` rather than [`SETUP_WAIT`] for this copy to close (tests).
+    pub fn with_setup_wait(mut self, wait: Duration) -> Self {
+        self.setup_wait = wait;
+        self
+    }
+
+    /// A portable copy's update: the `prepared` program swapped in for the one in `target`, and started.
+    fn swap(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
         let world = self.world.as_ref();
         let program = self.program_in(target);
         let previous = previous_of(&program);
@@ -137,5 +99,95 @@ impl UpdateInstaller for WindowsUpdateInstaller {
         world.record(target, &version_of(prepared));
         tracing::info!(target: TARGET, "the new version is in {} and started (waiting for process {})", target.display(), world.pid());
         Ok(())
+    }
+
+    /// The program an update in `target` replaces: the running one when it is in `target`, else the folder's
+    /// `bounty-board.exe`.
+    fn program_in(&self, target: &Path) -> PathBuf {
+        self.packaged
+            .host_executable()
+            .filter(|program| program.parent() == Some(target))
+            .unwrap_or_else(|| target.join(EXECUTABLE))
+    }
+}
+
+/// Whether `folder` holds what a 0.x copy's swap moved aside: its `bounty-board.exe` with the Flet build's
+/// `data\flutter_assets` or the bridge's `pythonw.exe`. Anything else beside the app folder named `<folder>.previous`
+/// is not this app's, and is never deleted.
+fn is_old_app_folder(folder: &Path) -> bool {
+    folder.join(EXECUTABLE).is_file()
+        && (folder.join("data").join("flutter_assets").is_dir()
+            || folder.join(PYTHON_LAUNCHER).is_file())
+}
+
+/// The version a prepared program is: the name of its folder (`updates/<version>/bounty-board.exe`).
+fn version_of(prepared: &Path) -> String {
+    let folder = prepared
+        .parent()
+        .and_then(Path::file_name)
+        .unwrap_or_default();
+    folder.to_string_lossy().into_owned()
+}
+
+impl UpdateInstaller for WindowsUpdateInstaller {
+    fn app_folder(&self) -> Option<PathBuf> {
+        self.packaged.app_folder()
+    }
+
+    fn build(&self) -> Build {
+        if self.location.is_some() {
+            Build::Setup
+        } else {
+            Build::Portable
+        }
+    }
+
+    fn can_write(&self, folder: &Path) -> bool {
+        can_write(folder)
+    }
+
+    /// What the last updates moved aside: this app's old program, and a 0.x copy's old folder (only when it
+    /// holds a 0.x copy: a portable copy's folder may have a stranger's `<folder>.previous` beside it).
+    fn leftovers(&self) -> Vec<PathBuf> {
+        let Some(app) = self.app_folder() else {
+            return Vec::new();
+        };
+        let program = previous_of(&self.program_in(&app));
+        let folder = previous_of(&app);
+        let mut found: Vec<PathBuf> = [program]
+            .into_iter()
+            .filter(|path| path.is_file())
+            .collect();
+        if is_old_app_folder(&folder) {
+            found.push(folder);
+        } else if folder.exists() {
+            tracing::info!(target: TARGET, "{} holds no earlier version of the app: left alone", folder.display());
+        }
+        found
+    }
+
+    /// Brings the installed-app record to `version` when this is the installer's copy and it names another one.
+    fn settle(&self, version: &str) {
+        if let Some(app) = self.app_folder() {
+            self.world.refresh(&app, version);
+        }
+    }
+
+    fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
+        let Some(location) = self
+            .location
+            .as_ref()
+            .filter(|_| Build::of_kept(prepared) == Build::Setup)
+        else {
+            return self.swap(prepared, target, old_version);
+        };
+        let job = SetupJob {
+            prepared,
+            location,
+            version: &version_of(prepared),
+            old_version,
+            wait: self.setup_wait,
+        };
+        run_setup(self.world.as_ref(), &job)
     }
 }

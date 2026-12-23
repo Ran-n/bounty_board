@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.323228
-+ Revised: 	2026/12/15 20:49:48.323228
++ Revised: 	2026/12/23 08:43:47.835439
 */
 
 //! Where an install stands, as the window shows it.
@@ -77,7 +77,8 @@ impl InstallState {
     }
 }
 
-/// An install the 0.x helper couldn't finish (`updates/result.json`): the old version was put back.
+/// An install that couldn't finish: the 0.x helper's (`updates/result.json`, the old version put back), or an installed
+/// copy's setup that stopped part-way (`updates/setup-note.json`; the detail is its log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailedUpdate {
     pub version: String,

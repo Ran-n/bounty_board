@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.582840
-+ Revised: 	2026/12/21 15:42:44.560518
++ Revised: 	2026/12/23 08:43:47.641655
 */
 
 //! What a person's run reads from the web, all through the one client: the official site, TCG+, Nominatim, the map's
@@ -79,12 +79,13 @@ pub fn release_addresses(reach: &Reach) -> [String; 2] {
     ]
 }
 
-/// Both release feeds, GitHub first.
+/// Both release feeds, GitHub first, offering the build this copy takes.
 pub fn releases(client: &Client, reach: &Reach) -> Forges {
     let [github, gitlab] = release_addresses(reach);
+    let build = reach.build();
     Forges::new(vec![
-        Box::new(ForgeFeed::github(client.clone(), github)),
-        Box::new(ForgeFeed::gitlab(client.clone(), gitlab)),
+        Box::new(ForgeFeed::github(client.clone(), github).with_build(build)),
+        Box::new(ForgeFeed::gitlab(client.clone(), gitlab).with_build(build)),
     ])
 }
 

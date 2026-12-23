@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:24.935421
-+ Revised: 	2026/12/21 00:28:46.266717
++ Revised: 	2026/12/23 08:43:48.217646
 */
 
 //! What the app says of an update at its first start after one, and that what it reads of it is read off the window's
@@ -76,8 +76,9 @@ fn test_the_first_start_after_an_update_says_so_once(cx: &mut TestAppContext) {
     let mut shown = show(with_leftovers(World::new()), cx);
     start(&mut shown, Some("0.16.0"));
     let said = (Kind::Done, "Updated to 0.16.1".to_owned());
-    assert_eq!(shown.messages(), [said]);
+    assert_eq!(shown.message(), said);
     until_cleaned(&mut shown);
+    assert_eq!(shown.messages(), [said]);
 }
 
 /// What the 0.x helper wrote of a failed update, where it writes it.
@@ -144,4 +145,33 @@ fn test_an_ordinary_start_says_nothing_but_still_cleans_up(cx: &mut TestAppConte
     start(&mut shown, None);
     until_cleaned(&mut shown);
     assert!(shown.messages().is_empty());
+}
+
+/// What an installed copy writes before its setup runs; still there at the next start, the setup stopped part-way.
+fn with_an_unfinished_setup(world: &World) -> PathBuf {
+    let updates = world.scratch.path().join("updates");
+    std::fs::create_dir_all(&updates).expect("the updates' folder");
+    std::fs::write(updates.join("setup.log"), "Error: in use\n").expect("its log");
+    let note = updates.join("setup-note.json");
+    std::fs::write(&note, r#"{"version": "0.17.0", "from": "0.16.1"}"#).expect("the note");
+    note
+}
+
+/// The setup opens the app again whether it finished or not: one that stopped part-way is told, naming its log,
+/// and the app doesn't claim it was updated.
+#[gpui::test]
+fn test_a_setup_that_stopped_part_way_is_told_instead_of_the_update(cx: &mut TestAppContext) {
+    let world = World::new();
+    let note = with_an_unfinished_setup(&world);
+    let log = note.with_file_name("setup.log");
+    let mut shown = show(world, cx);
+    start(&mut shown, Some("0.16.0"));
+    let said = shown.failure();
+    let why = "The update to 0.17.0 failed: the installer stopped before it finished. Its log is ";
+    assert!(
+        said.starts_with(why) && said.contains(&log.display().to_string()),
+        "{said}"
+    );
+    assert!(!note.exists());
+    assert_eq!(shown.messages().len(), 1, "no word of an update");
 }

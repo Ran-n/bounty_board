@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.957987
-+ Revised: 	2026/12/22 20:18:05.402981
++ Revised: 	2026/12/23 08:43:48.063230
 */
 
 //! The tests of the Windows side, on fakes, scratch folders and a scratch registry key.
@@ -24,5 +24,6 @@ mod tray;
 mod update_finish;
 mod update_helper;
 mod update_install;
+mod update_setup;
 mod update_wait;
 mod update_world;

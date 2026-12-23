@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.160495
-+ Revised: 	2026/12/22 15:48:38.253574
++ Revised: 	2026/12/23 08:43:48.035766
 */
 
 //! What the app shares with its Windows installer (`adapters/windows/installed.py`, Inno Setup).
@@ -18,7 +18,7 @@
 use crate::registry::{RegKey, Registry, is_missing};
 use bounty_board_core::text::casefold;
 use bounty_board_update::version_or_none;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const TARGET: &str = "bounty_board::installed";
 
@@ -67,19 +67,33 @@ pub fn refresh_record(
 
 /// Whether `app_folder` is the copy the installer put in its `InstallLocation` (an unreadable record is logged).
 fn is_installed_copy(registry: &dyn Registry, key: &str, app_folder: &Path, version: &str) -> bool {
+    let found = install_location(registry, key, app_folder).is_some();
+    if !found {
+        tracing::debug!(target: TARGET, "{} is not the installed copy: its version {version} is left alone", app_folder.display());
+    }
+    found
+}
+
+/// The folder the installer put this copy in (the record's `InstallLocation`, the uninstaller's folder), when
+/// `app_folder` is its `app` folder; `None` for a copy elsewhere, or when the record can't be read (logged).
+pub fn install_location(registry: &dyn Registry, key: &str, app_folder: &Path) -> Option<PathBuf> {
     let location = match registry.read(RegKey::user(key), "InstallLocation") {
         Ok(location) => location,
         Err(error) if is_missing(&error) => {
-            tracing::debug!(target: TARGET, "not installed by the installer: no version to record");
-            return false;
+            tracing::debug!(target: TARGET, "not installed by the installer");
+            return None;
         }
-        Err(error) => return refused(version, &error),
+        Err(error) => {
+            tracing::warn!(target: TARGET, "the installed-app record can't be read: {error}");
+            return None;
+        }
     };
-    if !same_folder(&Path::new(&location).join(APP_SUBFOLDER), app_folder) {
-        tracing::debug!(target: TARGET, "{} is not the installed copy ({location}): its version is left alone", app_folder.display());
-        return false;
+    let location = PathBuf::from(location);
+    if !same_folder(&location.join(APP_SUBFOLDER), app_folder) {
+        tracing::debug!(target: TARGET, "{} is not the installed copy ({})", app_folder.display(), location.display());
+        return None;
     }
-    true
+    Some(location)
 }
 
 /// Writes `version` in the record as the installer does: its major and minor numbers (`VersionMajor` and

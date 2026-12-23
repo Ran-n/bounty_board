@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:45.641269
-+ Revised: 	2026/12/21 14:39:28.241737
++ Revised: 	2026/12/23 08:43:47.573001
 */
 
 //! The PC itself in a person's run: the pictures kept beside the database, start at logon, the browsers, the tray
@@ -63,10 +63,10 @@ pub fn system(ground: &Ground<'_>) -> System {
         browsers: Arc::new(RegistryBrowsers::new(registry, spawner)),
         tray: Arc::new(SystemTray::new()),
         downloader: Arc::new(downloader),
-        installer: Arc::new(WindowsUpdateInstaller::new(
-            ground.reach.packaged.clone(),
-            Arc::new(world),
-        )),
+        installer: Arc::new(
+            WindowsUpdateInstaller::new(ground.reach.packaged.clone(), Arc::new(world))
+                .with_install_location(ground.reach.install_location()),
+        ),
         folders: Arc::new(ExplorerFolders::system()),
     }
 }

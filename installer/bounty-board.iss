@@ -5,9 +5,10 @@
 ; AppBinary (the release build's bounty-board.exe), IconFile, OutputName (bounty-board-asset-name --setup's
 ; name) and the output folder.
 ;
-; It installs for the current user only, with no administrator rights, so the app can update itself: an update
-; from inside the app replaces {app}\app\bounty-board.exe (platform/windows, update/installer.rs), and a 0.x
-; copy's update replaced the whole {app}\app folder. That is why the app goes one level below the uninstaller,
+; It installs for the current user only, with no administrator rights, so the app can update itself: an installed
+; copy runs the new version's setup silently as it closes (platform/windows, update/setup.rs, and [Code] below:
+; /WAITFORAPP, /NOTE, /REOPEN); 1.0.0's updater replaced {app}\app\bounty-board.exe, and a 0.x copy's update
+; replaced the whole {app}\app folder. That is why the app goes one level below the uninstaller,
 ; which must outlive such a swap, and why installing and uninstalling delete that folder whole instead of the
 ; list of files this installer put there.
 ;
@@ -134,6 +135,66 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}"
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
 
 [Code]
+{ An update from inside the app (platform/windows, update/setup.rs) starts this setup as the app closes, with three
+  parameters of its own: /WAITFORAPP=<seconds> waits that long for the closing copy's running mark to go (AppMutex is
+  checked only after InitializeSetup, and a silent setup that finds it stops at once), then stops before changing
+  anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
+  the install has finished, so the next start can tell a setup that stopped part-way; /REOPEN=1 opens the app again
+  when the setup ends, finished or not, unless the copy never closed. A setup run by hand has none of them. }
+var
+  AppStillRunning: Boolean;
+
+function InitializeSetup(): Boolean;
+var
+  Waits, Tries: Integer;
+begin
+  Result := True;
+  Waits := StrToIntDef(ExpandConstant('{param:WAITFORAPP|0}'), 0) * 4;
+  Tries := 0;
+  while (Tries < Waits) and CheckForMutexes('{#AppMutex}') do
+  begin
+    Sleep(250);
+    Tries := Tries + 1;
+  end;
+  if (Waits > 0) and CheckForMutexes('{#AppMutex}') then
+  begin
+    Log('the closing copy is still running: stopping before changing anything');
+    AppStillRunning := True;
+    Result := False;
+  end;
+end;
+
+procedure DeleteNote;
+var
+  Note: String;
+begin
+  Note := ExpandConstant('{param:NOTE|}');
+  if (Note <> '') and FileExists(Note) then
+    if DeleteFile(Note) then
+      Log('the install finished: deleted the note ' + Note)
+    else
+      Log('could not delete the note ' + Note);
+end;
+
+procedure DeinitializeSetup();
+var
+  Code: Integer;
+  App: String;
+begin
+  if (ExpandConstant('{param:REOPEN|0}') <> '1') or AppStillRunning then
+    exit;
+  try
+    App := ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}');
+  except
+    Log('no install folder to reopen the app from: ' + GetExceptionMessage);
+    exit;
+  end;
+  if Exec(App, '', ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code) then
+    Log('reopened ' + App)
+  else
+    Log('could not reopen ' + App + ': ' + SysErrorMessage(Code));
+end;
+
 { Start at logon is the app's own Run value (platform/windows, autostart.rs). It belongs to this copy when it
   starts a program in this install's folder; one unzipped elsewhere keeps its own. }
 function StartsThisCopy(Command: String): Boolean;
@@ -148,6 +209,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Command: String;
 begin
+  if CurStep = ssDone then
+    DeleteNote;
   if CurStep = ssPostInstall then
     if RegQueryStringValue(HKCU, '{#RunKey}', '{#RunValue}', Command) then
       if StartsThisCopy(Command) and (Pos('\pythonw.exe"', Lowercase(Command)) > 0) then

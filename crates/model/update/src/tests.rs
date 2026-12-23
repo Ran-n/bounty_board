@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.576618
-+ Revised: 	2026/12/22 15:52:38.524168
++ Revised: 	2026/12/23 08:43:47.995173
 */
 
 //! The tests of the updater rules.
@@ -15,6 +15,7 @@ mod install;
 mod install_cancel;
 mod install_files;
 mod install_recheck;
+mod install_setup;
 mod install_world;
 mod names;
 mod notice;

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 07:43:39.839741
++ Revised: 	2026/12/23 08:43:48.285436
 -->
 
 # Design decisions
@@ -1242,11 +1242,35 @@ under its download name updates too, and its `.previous` is what the next start 
 deleted only when it holds a 0.x copy (`bounty-board.exe` with `data\flutter_assets` or the bridge's `pythonw.exe`):
 beside a portable copy that folder may be anyone's.
 
-Installed copies still update by this swap, not through their setup as the standard asks since 2026-12-21: running
-the setup needs the installer to wait for the closing copy, reopen the app and delete a note, which `bounty-board.iss`
-does not do yet, and the app's restart path to run it. Until then an update from inside the app leaves the
-installer's shortcuts and uninstaller as the installed version wrote them, and a portable copy in a folder this user
-can't write is told so (`not_writable`) instead of being offered the elevated helper.
+This swap is the portable copy's alone.
+
+## Installed copies update through their own setup (2026-12-23)
+
+An update must leave an installed copy as a fresh install of the new version would: program, shortcuts, uninstaller
+and Installed apps entry (the in-app updater standard, 2026-12-21). A copy is installed when the record's
+`InstallLocation` plus `\app` is the running program's folder, compared as `same_folder` does
+(`installed::install_location`, read once at start by `Reach::install_location`). Such a copy is offered the
+release's setup instead of the portable program (`names::Build::Setup`: the feeds pick its `.b3` and `.minisig`). It
+is proven as any download is, kept as `updates\<version>\bounty-board-setup.exe`, and proven again before it runs. A
+kept file is proven against the signed name of its own build, so a portable program can't pass for a setup or the
+other way round.
+
+**Restart to update** writes `updates\setup-note.json` (the version and the one it replaces) and starts the setup
+detached (`update/setup.rs`) with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<location> /LOG=<updates>\setup.log
+/NOTE=<note> /WAITFORAPP=60 /REOPEN=1`. The app then quits the usual way. The waiting is the setup's own
+(`InitializeSetup` in `bounty-board.iss`): a silent setup that finds `AppMutex` held stops at once, and Inno Setup
+checks `AppMutex` only after `InitializeSetup`. Both were tried on Inno Setup 6 on 2026-12-23; its help says neither.
+A copy still running after 60 s makes the setup stop before changing anything: the copy keeps running, and the note
+stays. The note is deleted at `ssDone`, so one left at the next start means the setup stopped part-way.
+`UpdateInstall::last_result` then reports `UpdateProblem::Setup`, whose words name the log, and the start says that
+instead of **Updated to**. `DeinitializeSetup` opens the app again whether the install finished or not, unless the
+copy never closed. The setup inherits `BOUNTY_BOARD_UPDATED_FROM`, so a finished update says **Updated to** once.
+
+The app comes back as a window: **Restart to update** is pressed in the window, never from the tray. Left for later
+(TODO.md): an all-users install and a portable copy in a folder this user can't write, both through the elevated
+helper, which still get `not_writable`; the first-start catch-up of a copy that 1.0.0's swap updated, whose shortcuts
+are already right because 1.0.0 and later install the same ones; and renaming a shortcut whose name changes only in
+case, since no name has changed.
 
 ## The map's tile cache is held to 200 MB (2026-12-22)
 

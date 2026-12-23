@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 07:47:16.382227
++ Revised: 	2026/12/23 08:43:47.477673
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- Changed installed copies to update through their own installer, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way is told at the next start, naming its log
 - Changed the README's Map screenshot to the Rust app's, with real map tiles
 
 ### Removed

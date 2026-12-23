@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/23 04:19:07.344178
++ Revised: 	2026/12/23 08:43:48.352684
 -->
 
 # User guide
@@ -115,9 +115,11 @@ When a new version is out, the top of the window shows **Install X.Y.Z**, also a
 1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the portable program was put under `C:\Program Files`), it says so and downloads nothing: move the program somewhere you can write to, such as your Documents, or update by hand.
 2. It checks the release against Bounty Board's signature before it downloads anything. A release that isn't signed by Bounty Board, or whose signature can't be read, is refused with **This update isn't signed by Bounty Board, so it wasn't installed.** and nothing is downloaded. Otherwise it downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. **Cancel** beside the progress (the ✕ at the top of the window, the button in **Settings → Updates**) stops the download and deletes what it saved; **Install** is offered again. Closing the app stops the download too. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again. A download kept from an earlier run is checked against its signature and checksum again before it is offered and before it is put in place; one that changed is deleted, nothing is started, and **Install** is offered again.
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
-4. **Restart to update** closes Bounty Board the usual way, puts the new version in its folder and starts it, which says **Updated to X.Y.Z** once. The old version is kept aside until then, and deleted afterwards.
+4. **Restart to update** closes Bounty Board the usual way and puts the new version in place, then the new version starts and says **Updated to X.Y.Z** once.
+   - **Installed with the setup:** Bounty Board downloads the new version's setup rather than the program and runs it without a window as it closes. The setup waits for Bounty Board to close, installs over it exactly as installing the new version by hand would (shortcuts, the uninstaller and the entry under **Installed apps** included), then opens Bounty Board again. If the setup stops before it has finished, the next start says so and names the setup's log (`updates\setup.log` in the data folder); download the setup from the release page and run it. If Bounty Board doesn't close within a minute, the setup changes nothing and Bounty Board keeps running.
+   - **Portable copy:** the new program replaces the old one in its folder. The old one is kept aside until the new one starts, and deleted afterwards. If the swap fails (most often an antivirus holding the new program, or a folder that can no longer be written), the old version is put back and started, and says why; **Restart to update** is offered again.
 
-If the swap fails (most often an antivirus holding the new program, or a folder that can no longer be written), the old version is put back and started, and says why; **Restart to update** is offered again. **Start at logon** keeps working: it starts the same `bounty-board.exe`.
+**Start at logon** keeps working either way: it starts the same `bounty-board.exe`.
 
 ## Prizes and entry prices
 

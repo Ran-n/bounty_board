@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/22 15:48:38.575479
++ Revised: 	2026/12/23 08:43:48.121895
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
@@ -31,6 +31,7 @@
 pub mod finish;
 pub mod helper;
 pub mod installer;
+pub mod setup;
 pub mod wait;
 mod world;
 
