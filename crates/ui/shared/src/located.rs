@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.428745
-+ Revised: 	2026/12/21 12:37:02.250289
++ Revised: 	2026/12/23 18:39:16.008209
 */
 
 //! Names for the parts of the window the UI tests click, type in and look at. A test asks for `check-now`, never
@@ -40,12 +40,11 @@ pub fn begin_frame(window: &Window, cx: &mut App) {
 /// in a build for the user.
 pub(crate) fn note_picture(
     name: &SharedString,
-    (source, label): (&ImageSource, &str),
-    (window, cx): (&mut Window, &mut App),
+    (source, label, read): (&ImageSource, &str, bool),
+    cx: &mut App,
 ) {
     #[cfg(feature = "test-driver")]
     {
-        let read = crate::pictures::is_read(source, window, cx);
         let source = match source {
             ImageSource::File(path) => path.to_string_lossy(),
             ImageSource::Url(url) => url.as_str().into(),
@@ -53,7 +52,7 @@ pub(crate) fn note_picture(
         crate::driver::registry::picture(name, (&source, label, read), cx);
     }
     #[cfg(not(feature = "test-driver"))]
-    let _ = (name, source, label, window, cx);
+    let _ = (name, source, label, read, cx);
 }
 
 /// Tell the UI tests the words on the button `name` being drawn; nothing in a build for the user.

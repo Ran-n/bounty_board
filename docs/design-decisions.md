@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 17:35:15.324374
++ Revised: 	2026/12/23 18:39:16.973310
 -->
 
 # Design decisions
@@ -484,8 +484,9 @@ word. Used by the header's status line; the hint holds the whole text.
 Flet loaded a picture's address by itself. gpui 0.2.2 asks the application's HTTP client for it, and has none unless it is
 given one, so every such picture was a broken one. The window hands gpui a client that knows only
 `core::pictures::PictureReader`: `platform/pictures` implements it with the limits, checks and route of a picture that is
-kept, and the demo world draws the picture. At most 8 are read at once. What gpui read, or failed to, it keeps until the
-app ends, so a picture that failed once is tried again only as the saved copy the next check makes.
+kept, and the demo world draws the picture. At most 8 are read at once. A picture that failed once is tried again only as
+the saved copy the next check makes, since a failure is kept until the app ends (what was read is not: "The pictures kept
+decoded are held to 256 MB").
 
 ## Text that can be copied is selected one text at a time (2026-12-20)
 
@@ -664,6 +665,25 @@ The demo world's data folder is a scratch folder whose name changes with every r
 Settings tab of the demo shows and opens `D:\Bounty Board demo` instead (`demo::SHOWN_FOLDER`; the made-up file manager
 writes down only which of the app's folders it was asked for), while the database, the logs and the diagnostics stay in the
 scratch folder.
+
+## The pictures kept decoded are held to 256 MB (2026-12-23)
+
+gpui keeps every picture it decoded, at its full size, until the app ends: 4 bytes a pixel, so one of 4000 x 3000 took
+48 MB for a thumbnail, and scrolling the products only ever added to it. `pictures/kept.rs` stands between: an asset of
+its own (`Small`) has gpui's loader read and decode the picture, then keeps it as small as its place lets it, still off
+the window's thread.
+
+- **Size.** The largest place it can be drawn in, in the screen's own pixels: the side the view gives, or the window's where
+  it depends on the room. Rounded up to a power of two, so it is less than twice as large as needed, stays sharp, and a
+  window made larger bit by bit doesn't decode its pictures again at each step. A picture drawn filling its place keeps
+  its longer side's excess. Smaller ones stay as they are, so their pixels on screen don't change. A place's shape comes from the
+  picture's own size, not the rounded one.
+- **Frames.** Only the first is kept: no picture is ever animated.
+- **Bound.** After each frame that drew pictures, those drawn longest ago go (`App::remove_asset`, `App::drop_image`)
+  until the rest take 256 MB at most; never one that frame drew, so a page of very large pictures may pass the bound
+  while it is open. One let go is decoded again when it is next drawn, from its saved copy, with the quiet mark
+  meanwhile. gpui doesn't count frames: `Window::defer`, asked for by the first picture of a frame, runs after it.
+- A failure takes nothing and is kept, as before.
 
 ## The About section's pictures are decoded as they are first drawn (2026-12-20)
 

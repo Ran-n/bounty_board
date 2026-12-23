@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:03.366816
-#+ Revised: 	2026/12/20 15:29:46.733049
+#+ Revised: 	2026/12/23 18:39:15.372824
 # ------------------------------------------------------------------------------
 
 [package]
@@ -26,7 +26,7 @@ bounty-board-settings.workspace = true
 bounty-board-stores.workspace = true
 async-channel.workspace = true
 gpui.workspace = true
-image = { workspace = true, optional = true }
+image.workspace = true
 jiff.workspace = true
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -46,7 +46,6 @@ bounty-board-stores = { workspace = true, features = ["test-support"] }
 bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
 # Views in a window of gpui's own making, for what needs no real one.
 gpui = { workspace = true, features = ["test-support"] }
-image.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
@@ -62,7 +61,7 @@ windows-sys.workspace = true
 # The app's half of the UI tests: the window cloaked, its state told on stdout, commands read from stdin.
 test-driver = ["dep:serde", "dep:serde_json", "dep:tracing-subscriber"]
 # The tests' half: starting the window, posting input to it, capturing it and comparing the captures.
-test-harness = ["test-driver", "dep:image", "dep:tempfile"]
+test-harness = ["test-driver", "dep:tempfile"]
 
 [lints]
 workspace = true

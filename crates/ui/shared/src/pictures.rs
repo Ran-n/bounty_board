@@ -1,14 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:13.591353
-+ Revised: 	2026/12/21 09:00:31.797391
++ Revised: 	2026/12/23 18:39:16.475577
 */
 
 //! Pictures: shown small with what they are said, and enlarged in place, never in a dialog ([`stage`]).
 
 mod addresses;
+mod kept;
 mod paint;
 pub mod stage;
+
+pub(crate) use kept::Wanted;
+#[cfg(test)]
+pub(crate) use kept::testing;
 
 pub use addresses::read_with;
 pub use stage::{Stage, enlarged_height, picture_arrow};
@@ -22,9 +27,9 @@ use crate::{
 };
 use bounty_board_core::pictures::ImageSource;
 use gpui::{
-    AnyElement, App, Image, ImageFormat, ImgResourceLoader, InteractiveElement, IntoElement,
-    Length, ObjectFit, ParentElement, RenderImage, RenderOnce, Resource, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    AnyElement, App, Image, ImageFormat, InteractiveElement, IntoElement, Length, ObjectFit,
+    ParentElement, RenderImage, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, prelude::FluentBuilder, px,
 };
 use std::sync::{Arc, OnceLock};
 
@@ -99,29 +104,6 @@ impl Picture {
     }
 }
 
-fn resource(source: &ImageSource) -> Resource {
-    match source {
-        ImageSource::File(path) => Resource::Path(path.as_path().into()),
-        ImageSource::Url(url) => Resource::Uri(url.clone().into()),
-    }
-}
-
-/// A read picture's width to its height; `None` until it is read, or when it can't be. The view is drawn again once it
-/// is known.
-fn shape(source: &ImageSource, window: &mut Window, cx: &mut App) -> Option<f32> {
-    // a failure is logged where it is read, and the mark drawn says so
-    let picture = window.use_asset::<ImgResourceLoader>(&resource(source), cx)?;
-    let size = picture.ok()?.size(0);
-    (size.width.0 > 0 && size.height.0 > 0).then(|| size.width.0 as f32 / size.height.0 as f32)
-}
-
-/// Whether gpui has read the picture, or failed to. The view is drawn again once it has, as `img` itself asks for it.
-#[cfg(feature = "test-driver")]
-pub(crate) fn is_read(source: &ImageSource, window: &mut Window, cx: &mut App) -> bool {
-    let read = window.use_asset::<ImgResourceLoader>(&resource(source), cx);
-    read.is_some()
-}
-
 /// What stands where a picture should: `mark` in the middle of its place.
 fn stand_in(mark: Icon, cx: &App) -> impl Fn() -> AnyElement + use<> {
     let dim = theme::active(cx).fg_dim;
@@ -135,17 +117,21 @@ fn stand_in(mark: Icon, cx: &App) -> impl Fn() -> AnyElement + use<> {
 impl RenderOnce for Picture {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let label = self.label;
-        let (width, height) = match self.tall {
-            Some(tall) => {
-                let shape = shape(&self.source, window, cx).unwrap_or(UNREAD_SHAPE);
-                (px(tall * shape).into(), px(tall).into())
-            }
+        let place = match self.tall {
+            Some(tall) => (gpui::relative(1.0).into(), px(tall).into()),
             None => (self.width, self.height),
         };
-        note_picture(&self.id, (&self.source, &label), (window, cx));
+        let wanted = Wanted::new(&self.source, place, &self.fit, window);
         // a failure is logged where it is read, and the mark drawn says so
-        let shown = match window.use_asset::<ImgResourceLoader>(&resource(&self.source), cx) {
-            Some(Ok(read)) => paint::painted(read, self.fit, ROUND).into_any_element(),
+        let read = kept::read(&wanted, window, cx);
+        let (width, height) = self.tall.map_or(place, |tall| {
+            let shape = read.as_ref().and_then(|read| read.as_ref().ok()?.shape);
+            let width = px(tall * shape.unwrap_or(UNREAD_SHAPE));
+            (width.into(), px(tall).into())
+        });
+        note_picture(&self.id, (&self.source, &label, read.is_some()), cx);
+        let shown = match read {
+            Some(Ok(read)) => paint::painted(read.image, self.fit, ROUND).into_any_element(),
             Some(Err(_)) => stand_in(Icon::BrokenImageOutlined, cx)(),
             None => stand_in(Icon::ImageOutlined, cx)(),
         };

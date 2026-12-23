@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 18:00:31.812579
++ Revised: 	2026/12/23 18:39:09.533422
 -->
 
 # Changelog
@@ -38,6 +38,7 @@ All notable changes to this project are documented here.
 - Fixed cancelling a store event in the TCG+ window: signed in there as someone else, that account no longer becomes the player's
 - Fixed the logs and the diagnostics zip naming the Windows user when the name has a letter such as `İ`: the home folder is written as `~` for every name
 - Fixed lost log lines while another program holds an old log file: they are written and the rotation is tried again
+- Fixed the memory pictures took, which only grew while scrolling: each is kept at most twice as wide and high as it is drawn, and those seen longest ago go once all take 256 MB
 - Fixed a quit waiting up to two minutes when Telegram had asked for a pause between messages
 - Fixed an update failing part-way on a computer with an environment variable that isn't valid text
 - Fixed **Start at logon** showing as off when Windows holds the same command in other capitals

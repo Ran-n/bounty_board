@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 17:52:36.001826
++ Revised: 	2026/12/23 18:39:09.882369
 -->
 
 # TODO
@@ -12,13 +12,14 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **1** | **0** |
+| **0** | **0** |
 
 Next item number: 62
 
 ## Index
 
-- [61. Free the pictures no list shows any more](#61-free-the-pictures-no-list-shows-any-more)
+(none yet)
+
 
 ## Adding an item
 
@@ -83,41 +84,3 @@ Next item number: 62
 ```
 
 ---
-
-## 61. Free the pictures no list shows any more
-
-**Why:** `Picture` (`crates/ui/shared/src/pictures.rs`) reads through gpui's `use_asset`, which keeps every decoded
-picture until the app quits. Scrolling a long product list only ever adds memory, and a picture is kept at its full
-size: 4 bytes a pixel, so 4000 x 3000 takes 48 MB for a thumbnail.
-**Goal:** the memory pictures take stays under a bound however long the lists are.
-
-### Behaviour
-- A picture is decoded at most twice as large as the largest place it is drawn in (160 % display scale included), so
-  it stays sharp.
-- At most 256 MB of decoded pictures are kept. The one drawn longest ago goes first, never one drawn in this frame.
-- A picture that was let go is decoded again from its saved copy when it is next drawn, with the quiet mark meanwhile.
-- The map does the same for its tiles already (`crates/ui/map/src/tiles.rs`, `KEPT` and `drop_image`).
-
-### Out of scope
-- The pictures saved on disk (`docs/design-decisions.md`, "Product pictures nothing shows are deleted").
-
-### Implementation
-1. `crates/ui/shared/src/pictures.rs`: a cache of its own, a gpui global keyed by source and size, in place of
-   `use_asset::<ImgResourceLoader>`: decode on the background executor, note the frame each was last drawn in, and let
-   the oldest go with `cx.drop_image`.
-2. Decode with the `image` crate, shrink with `thumbnail`, then gpui's byte order (`decoded` in `tiles.rs` does it).
-3. Keep `is_read` working for the test driver, and the baselines' pixels ("Pictures land on the same pixels in every
-   run").
-
-### Tests
-- `crates/ui/shared/src/tests`: the bound holds after drawing more than fits; one in sight is never let go; one let go
-  is drawn again; a large picture is kept at the size it is drawn in.
-
-### Docs
-- `docs/design-decisions.md`: the bound and the size. Changelog: "Fixed the memory pictures took, which only grew while
-  scrolling".
-
-### Done when
-- [ ] The tests above pass and no baseline changed unless looked at.
-- [ ] Scrolling the demo's whole product list twice leaves the memory as after once (Task Manager).
-- [ ] `bash scripts/ci.sh rust` passes.
