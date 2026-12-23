@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 04:48:22.137284
++ Revised: 	2026/12/23 07:35:17.053119
 -->
 
 # TODO
@@ -12,16 +12,14 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **4** | **0** |
+| **2** | **0** |
 
 Next item number: 58
 
 ## Index
 
-- [53. Fix the changelog's heading dashes and trailing periods](#53-fix-the-changelogs-heading-dashes-and-trailing-periods)
 - [55. Update installed copies through their own installer](#55-update-installed-copies-through-their-own-installer)
 - [56. Retake the Map screenshot from the Rust app with real tiles](#56-retake-the-map-screenshot-from-the-rust-app-with-real-tiles)
-- [57. Make the icon font script rebuild the committed font byte for byte](#57-make-the-icon-font-script-rebuild-the-committed-font-byte-for-byte)
 
 ## Adding an item
 
@@ -84,38 +82,6 @@ Next item number: 58
 ### Done when
 - [ ] Checkable result.
 ```
-
----
-
-## 53. Fix the changelog's heading dashes and trailing periods
-
-**Why:** `~/.claude/memory/feedback_changelog.md`: version headings are `## [x.y.z] — YYYY-MM-DD` (em dash) and
-bullets have no trailing period. `CHANGELOG.md` uses a hyphen in every version heading (for example `## [0.18.0] -
-2026-11-13`, line 28), and the Unreleased "Changed" bullet "Heroines Battle is a store event type of its own …; its
-alerts stay on if "Other" was ticked." ends with a period and isn't phrased like the others ("Changed …").
-**Goal:** every heading uses the em dash and no bullet ends with a period.
-
-### Behaviour
-- Text otherwise unchanged; links to anchors elsewhere (none expected) still work.
-
-### Out of scope
-- Rewriting old entries' content.
-
-### Implementation
-1. Replace ` - 20` with ` — 20` in `## [` heading lines only.
-2. Fix the Heroines Battle bullet: "Changed Heroines Battle to a store event type of its own (it counted as "Other");
-   its alerts stay on if "Other" was ticked".
-3. `tests/test_changelog.py` (new): headings match `^## \[(Unreleased|\d+\.\d+\.\d+)\]( — \d{4}-\d{2}-\d{2})?$`, no
-   bullet ends with `.`.
-
-### Tests
-- The new changelog test.
-
-### Docs
-- This is docs. Changelog: none.
-
-### Done when
-- [ ] The changelog test passes.
 
 ---
 
@@ -224,26 +190,3 @@ demo would show a checkerboard. Phase 5's checklist in `docs/rust-rewrite.md` st
 ### Done when
 - [ ] `docs/screenshots/map.png` is the Rust app's, looked at, with real tiles and no checkerboard.
 - [ ] The twist can't run without a proxy, by test.
-
-## 57. Make the icon font script rebuild the committed font byte for byte
-
-**Why:** `scripts/rust_icon_font.py` (run with `uv run scripts/rust_icon_font.py`, its dependencies in the file) now
-writes a font of 12688 bytes where the committed one is 12628. Its renaming step changed in commit d5e8546 (the name
-records are set with `name.setName(...)` instead of assigning `record.string`), which most likely adds name records
-for another platform. A maintenance script that can't reproduce what it made can't be trusted to rebuild the font.
-**Goal:** running the script on an unchanged icon set gives the committed font's tables (only `head`'s save time may
-differ).
-
-### Implementation
-1. Compare the two fonts' tables with fontTools (`ttx -l`, then `ttx -t name` on both) and find what differs.
-2. Fix the renaming step so it writes exactly the records the committed font has (same platform, encoding and
-   language ids), keeping the type check clean.
-
-### Tests
-- None in the Rust suite; check by hand: build to a scratch path, compare every table but `head` with the committed font.
-
-### Docs
-- The script's docstring says how to check it reproduces the font. Changelog: none.
-
-### Done when
-- [ ] The rebuilt font's tables, but `head`, equal the committed font's.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:22.558011
-+ Revised: 	2026/12/21 14:32:22.558011
++ Revised: 	2026/12/23 07:34:38.315108
 */
 
 //! What a release is held to before it is published: the tag names this version, the CHANGELOG has its section,
@@ -55,7 +55,7 @@ pub fn release_notes(changelog: &str, version: &str) -> Result<String, String> {
     Ok(format!("{notes}\n"))
 }
 
-/// Whether `line` is `heading` itself, or it followed by a date (`## [0.19.0] - 2026-11-30`).
+/// Whether `line` is `heading` itself, or it followed by a date (`## [0.19.0] — 2026-11-30`).
 fn starts_heading(line: &str, heading: &str) -> bool {
     line.strip_prefix(heading)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))

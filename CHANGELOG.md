@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 05:09:10.576306
++ Revised: 	2026/12/23 07:34:38.346836
 -->
 
 # Changelog
@@ -20,7 +20,7 @@ All notable changes to this project are documented here.
 
 - Fixed the `desktop-real` workflow's Japanese IME check, which timed out on Windows Server 2022: it runs in a job of its own on windows-2025, where the IME's switch back from Japanese doesn't wait ten minutes for a user service the runner image turns off
 
-## [1.0.0] - 2026-12-23
+## [1.0.0] — 2026-12-23
 
 ### Added
 
@@ -78,7 +78,7 @@ All notable changes to this project are documented here.
 
 - Removed the Codeberg CI workflow (`.forgejo/workflows/ci.yml`), which never ran: Codeberg Actions stay off, as decided
 
-## [0.19.0] - 2026-11-30
+## [0.19.0] — 2026-11-30
 
 ### Added
 
@@ -88,7 +88,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- Heroines Battle is a store event type of its own (it counted as "Other"); its alerts stay on if "Other" was ticked.
+- Changed Heroines Battle to a store event type of its own (it counted as "Other"); its alerts stay on if "Other" was ticked
 - Changed prize pictures and event banners to enlarge in place when clicked (with ‹ › and *2 / 5* when a prize has several) instead of opening a zoomable viewer
 - Changed the date of birth field to typing only, with a hint showing the format, instead of a calendar
 
@@ -102,7 +102,7 @@ All notable changes to this project are documented here.
 
 - Removed leaked personal data and a licence key from the repository history on every forge
 
-## [0.18.0] - 2026-11-13
+## [0.18.0] — 2026-11-13
 
 ### Added
 
@@ -120,7 +120,7 @@ All notable changes to this project are documented here.
 - Fixed a release zip that Python can't unpack (a broken entry, an unsupported compression) stopping the install instead of being reported as a damaged download
 - Fixed a licence check crashing, instead of being refused or waiting, on a malformed token header or an unusual `Retry-After` header from the licence server
 
-## [0.17.0] - 2026-11-13
+## [0.17.0] — 2026-11-13
 
 ### Added
 
@@ -132,7 +132,7 @@ All notable changes to this project are documented here.
 
 - Changed the README and user guide to install from the release zip (with a Download for Windows button, the files to pick and the SmartScreen warning) instead of running from source
 
-## [0.16.1] - 2026-11-11
+## [0.16.1] — 2026-11-11
 
 ### Fixed
 
@@ -146,13 +146,13 @@ All notable changes to this project are documented here.
 
 - Added `scripts/build_windows.py`, which builds the versioned Windows zip and its `.b3` checksum in one step
 
-## [0.16.0] - 2026-11-11
+## [0.16.0] — 2026-11-11
 
 ### Added
 
 - Added a licence key from Clavren (clavren.breren.com): the app opens on a licence screen until a key is activated on the computer, checks it online once a day, keeps working up to 30 days offline, shows it under Settings → Licence, and locks again with the reason if the licence is cancelled, ends or this computer is freed from it
 
-## [0.15.0] - 2026-11-09
+## [0.15.0] — 2026-11-09
 
 ### Added
 
@@ -167,7 +167,7 @@ All notable changes to this project are documented here.
 
 - Updated oauthlib to 4.0.1 (CVE-2026-49272)
 
-## [0.14.0] - 2026-11-02
+## [0.14.0] — 2026-11-02
 
 ### Changed
 
@@ -240,7 +240,7 @@ All notable changes to this project are documented here.
 - Fixed a scraped link httpx can't parse (a control character in it) stopping a page, ticket price or picture read with an unexplained error
 - Fixed log lines carrying full links and addresses with their user name and password; they keep the site only
 
-## [0.13.0] - 2026-11-01
+## [0.13.0] — 2026-11-01
 
 ### Added
 
@@ -289,7 +289,7 @@ All notable changes to this project are documented here.
 
 - Fixed a toast title or line with a typographic quote (’) breaking out of the PowerShell script that shows it: the toast failed, and text from the sites could run as PowerShell; the toast's XML now goes in an environment variable
 
-## [0.12.0] - 2026-10-28
+## [0.12.0] — 2026-10-28
 
 ### Added
 
@@ -317,7 +317,7 @@ All notable changes to this project are documented here.
 
 - Updated certifi to 2026.10.23 (PYSEC-2026-4320) and opentelemetry-api to 1.45.1 (CVE-2026-114603)
 
-## [0.11.0] - 2026-10-27
+## [0.11.0] — 2026-10-27
 
 ### Added
 
@@ -329,13 +329,13 @@ All notable changes to this project are documented here.
 - Fixed cancelling a TCG+ entry from the app: every TCG+ call now asks for API version `v1` as the TCG+ website does, the only version that has had a cancel route since October 2026, and the empty answer to a cancel counts as done
 - Fixed a chip click right after the app starts registering a player who is already entered: their entries are read from TCG+ first, and the chip turns green with *already registered*
 
-## [0.10.0] - 2026-10-27
+## [0.10.0] — 2026-10-27
 
 ### Added
 
 - Added reading of ticket pages behind a bot wall (Tixr's DataDome, Cloudflare) in a hidden Edge WebView2 window, so Tixr Regionals get an entry price once Tixr lists tickets; the window keeps its own profile in `page_window\` and logs to `page-window.log`
 
-## [0.9.0] - 2026-10-27
+## [0.9.0] — 2026-10-27
 
 ### Added
 
@@ -365,7 +365,7 @@ All notable changes to this project are documented here.
 
 - Updated Pillow to 13.0 for CVE-2026-96636, CVE-2026-114501, CVE-2026-112398 and GHSA-78g4-xqwv-q3g8
 
-## [0.8.0] - 2026-10-12
+## [0.8.0] — 2026-10-12
 
 ### Added
 
@@ -376,7 +376,7 @@ All notable changes to this project are documented here.
 
 - Changed events and tournaments that leave the site after their dates are over to no longer alert as **REMOVED**; **Cancelled or removed events** now covers only ones gone early or without an end date
 
-## [0.7.0] - 2026-10-11
+## [0.7.0] — 2026-10-11
 
 ### Added
 
@@ -402,7 +402,7 @@ All notable changes to this project are documented here.
 - Fixed Python and third-party warnings going to a stderr nobody sees instead of the log
 - Fixed saving settings failing (and the window showing an error) when another program had `settings.json` open at that instant; the save is retried briefly
 
-## [0.6.1] - 2026-10-10
+## [0.6.1] — 2026-10-10
 
 ### Added
 
@@ -421,7 +421,7 @@ All notable changes to this project are documented here.
 - Fixed **Show every pin** on the map not moving the camera; pins are now framed for the map's real size
 - Fixed failed map camera moves (overtaken by another move or a drag) raising instead of being logged
 
-## [0.6.0] - 2026-10-10
+## [0.6.0] — 2026-10-10
 
 ### Added
 
@@ -450,7 +450,7 @@ All notable changes to this project are documented here.
 
 - Fixed the app sometimes never exiting after the window closed, when the Flet client reset its socket on Windows
 
-## [0.5.0] - 2026-10-07
+## [0.5.0] — 2026-10-07
 
 ### Added
 
@@ -470,7 +470,7 @@ All notable changes to this project are documented here.
 
 - Fixed failed official site and prize picture downloads logging httpx's two-line error text; they now log one line with the HTTP status
 
-## [0.4.0] - 2026-10-07
+## [0.4.0] — 2026-10-07
 
 ### Added
 
@@ -498,7 +498,7 @@ All notable changes to this project are documented here.
 - Fixed the Season 1 and Season 2 Finals (Dallas, Utrecht, Santiago, Orlando, London, Puebla, Melbourne) missing from the Tournaments and Map tabs
 - Fixed tournament pages without venue blocks being skipped silently instead of reported
 
-## [0.3.0] - 2026-10-07
+## [0.3.0] — 2026-10-07
 
 ### Added
 
@@ -537,7 +537,7 @@ All notable changes to this project are documented here.
 
 - Removed setting an entry price by hand (the card's **Price** button and editor); the price badge shows only a price read from the ticket page
 
-## [0.2.0] - 2026-10-05
+## [0.2.0] — 2026-10-05
 
 ### Added
 
@@ -564,7 +564,7 @@ All notable changes to this project are documented here.
 
 - Fixed venues with a room in their name (e.g. "Exhibit Hall D", "- Ballroom ABCD") failing to geocode
 
-## [0.1.1] - 2026-10-05
+## [0.1.1] — 2026-10-05
 
 ### Added
 
@@ -581,7 +581,7 @@ All notable changes to this project are documented here.
 - Fixed the map centring on home at a fixed zoom; it now frames every pin and the home marker
 - Fixed `settings.json` saved with a UTF-8 BOM (Notepad, PowerShell 5.1) being treated as unreadable and reset
 
-## [0.1.0] - 2026-10-05
+## [0.1.0] — 2026-10-05
 
 ### Added
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:23.445753
-+ Revised: 	2026/12/21 14:32:23.445753
++ Revised: 	2026/12/23 07:34:38.283507
 */
 
 //! What a release is held to: the tag, the CHANGELOG section, Windows' numeric version and the folder of files.
@@ -20,7 +20,7 @@ use crate::{
 use bounty_board_update::names::{current_version, published_files, release_assets};
 use std::fs;
 
-const CHANGELOG: &str = "# Changelog\n\n---\n\n## [Unreleased]\n\n- Coming\n\n## [1.2.3] - 2026-12-24\n\n### Added\n\n- Added a thing\n\n---\n\n## [1.2.2] - 2026-12-01\n\n- Older\n\n## [1.2.30]\n\n- Not this one\n";
+const CHANGELOG: &str = "# Changelog\n\n---\n\n## [Unreleased]\n\n- Coming\n\n## [1.2.3] — 2026-12-24\n\n### Added\n\n- Added a thing\n\n---\n\n## [1.2.2] — 2026-12-01\n\n- Older\n\n## [1.2.30]\n\n- Not this one\n";
 
 #[test]
 fn unit_windows_gets_the_version_without_its_pre_release() {
@@ -73,7 +73,7 @@ fn unit_the_notes_step_checks_the_tag_then_reads_the_changelog() {
     let version = current_version();
     fs::write(
         &changelog,
-        format!("## [{version}] - 2026-12-24\n\n- Shipped\n"),
+        format!("## [{version}] — 2026-12-24\n\n- Shipped\n"),
     )
     .unwrap();
     assert_eq!(
@@ -189,4 +189,69 @@ fn unit_a_folder_to_publish_needs_every_signature() {
             .unwrap_err()
             .contains("couldn't be read")
     );
+}
+
+/// Whether `line` is a version heading as the changelog writes them: `## [Unreleased]`, or `## [x.y.z] — YYYY-MM-DD`.
+fn is_changelog_heading(line: &str) -> bool {
+    if line == "## [Unreleased]" {
+        return true;
+    }
+    let Some((version, date)) = line
+        .strip_prefix("## [")
+        .and_then(|rest| rest.split_once("] — "))
+    else {
+        return false;
+    };
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let version: Vec<&str> = version.split('.').collect();
+    let date: Vec<&str> = date.split('-').collect();
+    version.len() == 3
+        && version.iter().all(|part| digits(part))
+        && date.len() == 3
+        && [4, 2, 2]
+            .iter()
+            .zip(&date)
+            .all(|(width, part)| part.len() == *width && digits(part))
+}
+
+#[test]
+fn unit_a_changelog_heading_is_the_version_an_em_dash_and_its_date() {
+    assert!(is_changelog_heading("## [Unreleased]"));
+    assert!(is_changelog_heading("## [1.0.0] — 2026-12-23"));
+    assert!(!is_changelog_heading("## [1.0.0] - 2026-12-23"));
+    assert!(!is_changelog_heading("## [1.0] — 2026-12-23"));
+    assert!(!is_changelog_heading("## [1.0.0] — 26-12-23"));
+    assert!(!is_changelog_heading("## [1.0.0]"));
+}
+
+/// The changelog keeps one shape: em-dashed version headings, and bullets without a closing full stop.
+#[test]
+fn contract_the_changelog_keeps_its_headings_and_bullets() {
+    let changelog = include_str!("../../../../../../CHANGELOG.md");
+    let headings: Vec<&str> = changelog
+        .lines()
+        .filter(|line| line.starts_with("## "))
+        .collect();
+    assert!(headings.len() > 1, "the changelog has its versions");
+    for heading in headings {
+        assert!(is_changelog_heading(heading), "{heading}");
+    }
+    let mut bullet = String::new();
+    let mut ends = Vec::new();
+    for line in changelog.lines().chain([""]) {
+        if line.starts_with("  ") && !bullet.is_empty() {
+            bullet = line.trim().to_owned();
+            continue;
+        }
+        if !bullet.is_empty() {
+            ends.push(std::mem::take(&mut bullet));
+        }
+        if let Some(text) = line.strip_prefix("- ") {
+            bullet = text.to_owned();
+        }
+    }
+    assert!(ends.len() > 20, "the changelog has its bullets");
+    for end in ends {
+        assert!(!end.ends_with('.'), "a bullet ends with a full stop: {end}");
+    }
 }
