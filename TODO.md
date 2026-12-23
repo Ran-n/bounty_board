@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 03:55:25.925142
++ Revised: 	2026/12/23 04:48:22.137284
 -->
 
 # TODO
@@ -12,14 +12,16 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **2** | **0** |
+| **4** | **0** |
 
-Next item number: 56
+Next item number: 58
 
 ## Index
 
 - [53. Fix the changelog's heading dashes and trailing periods](#53-fix-the-changelogs-heading-dashes-and-trailing-periods)
 - [55. Update installed copies through their own installer](#55-update-installed-copies-through-their-own-installer)
+- [56. Retake the Map screenshot from the Rust app with real tiles](#56-retake-the-map-screenshot-from-the-rust-app-with-real-tiles)
+- [57. Make the icon font script rebuild the committed font byte for byte](#57-make-the-icon-font-script-rebuild-the-committed-font-byte-for-byte)
 
 ## Adding an item
 
@@ -186,3 +188,62 @@ and shortcuts. A portable copy in a protected folder updates through a one-time 
 - [ ] A portable copy in a protected folder updates through one elevation prompt.
 - [ ] A failed setup is reported at the next start.
 - [ ] `bash scripts/ci.sh rust` passes.
+
+## 56. Retake the Map screenshot from the Rust app with real tiles
+
+**Why:** `docs/screenshots/map.png` (shown in the README) is still the Python app's picture. The other screenshots are
+taken by `docs_screenshots_of_the_demo` (`crates/app/bounty-board/tests/desktop/screenshots.rs`) on the demo world, but
+the demo's map tiles are made up (a test never reaches Esri, design-decisions.md line ~1043), so a Map picture of the
+demo would show a checkerboard. Phase 5's checklist in `docs/rust-rewrite.md` still has this open.
+**Goal:** the README's Map picture is the Rust app's Map tab, with real tiles, demo stores and pins.
+
+### Behaviour
+- A run made only for this picture shows the demo world's data with the real tile source; every tile request goes
+  through Tor (`socks5h://127.0.0.1:9050`), never the real IP; nothing else of the demo reaches the network.
+- The picture is the same size and framing as the other screenshots, light theme like `map.png` today, at 96 dpi.
+
+### Out of scope
+- The other screenshots, and the demo's made-up tiles in every test.
+
+### Implementation
+1. `crates/app/bounty-board/src/demo.rs` (and `demo/` modules): add a `Twist` (for example `RealTiles`) that swaps the
+   fake tile source for the real one (`platform/map-tiles`), built with the proxy the environment names; refuse to
+   start the twist when no proxy variable is set, with a clear error.
+2. `tests/desktop/screenshots.rs`: an ignored test `docs_screenshot_of_the_map_with_real_tiles` that starts the demo
+   with that twist, opens the Map tab, waits until every tile in view is drawn (not the checkerboard) and writes
+   `docs/screenshots/map.png` only with `BOUNTY_BOARD_WRITE_SCREENSHOTS=1`.
+3. Run it once with Tor running and look at the picture before committing it.
+
+### Tests
+- `demo/tests/twists.rs`: the twist refuses to start without a proxy; with one, it builds the real tile source.
+
+### Docs
+- `docs/development.md` (screenshots): how to retake the Map picture. `docs/rust-rewrite.md`: tick the item.
+  `docs/design-decisions.md` (~line 1043): the Map picture now comes from this twist. Changelog: none (docs only).
+
+### Done when
+- [ ] `docs/screenshots/map.png` is the Rust app's, looked at, with real tiles and no checkerboard.
+- [ ] The twist can't run without a proxy, by test.
+
+## 57. Make the icon font script rebuild the committed font byte for byte
+
+**Why:** `scripts/rust_icon_font.py` (run with `uv run scripts/rust_icon_font.py`, its dependencies in the file) now
+writes a font of 12688 bytes where the committed one is 12628. Its renaming step changed in commit d5e8546 (the name
+records are set with `name.setName(...)` instead of assigning `record.string`), which most likely adds name records
+for another platform. A maintenance script that can't reproduce what it made can't be trusted to rebuild the font.
+**Goal:** running the script on an unchanged icon set gives the committed font's tables (only `head`'s save time may
+differ).
+
+### Implementation
+1. Compare the two fonts' tables with fontTools (`ttx -l`, then `ttx -t name` on both) and find what differs.
+2. Fix the renaming step so it writes exactly the records the committed font has (same platform, encoding and
+   language ids), keeping the type check clean.
+
+### Tests
+- None in the Rust suite; check by hand: build to a scratch path, compare every table but `head` with the committed font.
+
+### Docs
+- The script's docstring says how to check it reproduces the font. Changelog: none.
+
+### Done when
+- [ ] The rebuilt font's tables, but `head`, equal the committed font's.
