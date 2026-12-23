@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/23 15:00:21.034655
++ Revised: 	2026/12/23 17:23:00.686539
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -20,6 +20,10 @@ use std::{
     path::{Path, PathBuf},
     thread::JoinHandle,
 };
+
+/// Windows' error for a deletion only an administrator may do (the old program in a protected folder, which Windows
+/// deletes at its next restart), or of a program still running.
+const ACCESS_DENIED: i32 = 5;
 
 impl UpdateInstall {
     /// The failed install of the last update, read once (its file is deleted): an installed copy's setup that
@@ -125,6 +129,9 @@ impl UpdateInstall {
             match remove(&path) {
                 Ok(()) => {
                     tracing::info!(target: TARGET, "deleted {}, left by an earlier update", path.display())
+                }
+                Err(error) if error.raw_os_error() == Some(ACCESS_DENIED) => {
+                    tracing::info!(target: TARGET, "{} can't be deleted by this user, or is still in use: tried again at the next start", path.display());
                 }
                 Err(error) => tracing::warn!(
                     target: TARGET,

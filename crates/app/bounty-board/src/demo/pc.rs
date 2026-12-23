@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.199713
-+ Revised: 	2026/12/22 16:53:59.155812
++ Revised: 	2026/12/23 17:22:56.873344
 */
 
 //! The made-up PC: where alerts arrive, the start-at-logon entry, the browsers, the tray and the updates' files.
@@ -26,7 +26,8 @@ use bounty_board_settings::{
     testing::{FakeAutostart, FakeBrowserCatalog, FakeFolders},
 };
 use bounty_board_update::{
-    Release, UpdateDownloader, UpdateError, UpdateInstaller, Watch, testing::FakeUpdateInstaller,
+    FolderAccess, Release, UpdateDownloader, UpdateError, UpdateInstaller, Watch,
+    testing::FakeUpdateInstaller,
 };
 #[cfg(windows)]
 use bounty_board_windows::tray::SystemTray;
@@ -294,8 +295,8 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
         self.inner.app_folder()
     }
 
-    fn can_write(&self, folder: &Path) -> bool {
-        self.inner.can_write(folder)
+    fn access(&self, folder: &Path) -> FolderAccess {
+        self.inner.access(folder)
     }
 
     fn leftovers(&self) -> Vec<PathBuf> {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/22 11:06:28.630446
++ Revised: 	2026/12/23 17:22:57.325046
 */
 
 //! A start of the program, in the Python app's order (`__main__.py`): a web window's process does only that; the app opens its log, installs the crash hooks and writes its header, waits for the copy an update
@@ -29,6 +29,7 @@ use crate::{failure::Failure, options::Entry, shutdown::Shutdown};
 use bounty_board_core::panics;
 use bounty_board_ui_workspace::Tray;
 use std::{
+    ffi::OsString,
     panic::AssertUnwindSafe,
     path::Path,
     sync::Arc,
@@ -50,6 +51,8 @@ pub trait World {
     fn write_header(&mut self);
     /// Run a web window's process (`sign-in`, `read-page`) to its end: its exit code.
     fn web_window(&mut self, mode: &'static str) -> i32;
+    /// Replace the program as an administrator (`--replace-installed`), given what follows the flag: its exit code.
+    fn replace(&mut self, arguments: &[OsString]) -> u8;
     /// Wait for the copy an update replaced (`BOUNTY_BOARD_WAIT_PID`) to quit: it holds the lock until then.
     fn wait_for_old(&mut self, pid: u32);
     /// Take the one-copy lock; `false` when another copy holds it.
@@ -110,6 +113,10 @@ impl Default for Wires {
 pub fn program(entry: Result<Entry, &'static str>, handed: &Handed, world: &mut dyn World) -> u8 {
     if let Ok(Entry::WebWindow(mode)) = entry {
         return exit_code(world.web_window(mode));
+    }
+    // Before any window, log file or lock: it may run as another account.
+    if let Ok(Entry::Replace(arguments)) = &entry {
+        return world.replace(arguments);
     }
     let code = the_app(entry, handed, world);
     let uptime_s = handed.started.elapsed().as_secs();

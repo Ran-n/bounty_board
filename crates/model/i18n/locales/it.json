@@ -774,6 +774,8 @@
         "busy": "la cartella dell'app era in uso (c'è una finestra di Esplora file aperta al suo interno?), quindi è rimasta la versione precedente.",
         "copy": "non è stato possibile copiare i nuovi file, quindi è stata ripristinata la versione precedente.",
         "start": "non è stato possibile avviare l'aggiornamento. I dettagli sono nel log.",
+        "no_permission": "Windows non ha concesso i diritti di amministratore per la cartella dell'app, quindi è rimasta la vecchia versione. Riprova e rispondi Sì quando Windows lo chiede.",
+        "reopen": "la nuova versione è al suo posto, ma non è stato possibile aprirla. Chiudi Bounty Board e riaprilo.",
         "setup": "il programma di installazione si è fermato prima di finire. Il suo log è {folder}; scarica il programma di installazione dalla pagina della versione ed eseguilo.",
         "cancelled": "il download si è fermato perché l'app si stava chiudendo.",
         "unexpected": "un errore imprevisto l'ha fermato. I dettagli sono nel log; riprova."

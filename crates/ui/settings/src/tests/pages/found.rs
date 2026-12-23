@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 16:16:02.238373
-+ Revised: 	2026/12/22 20:18:06.207846
++ Revised: 	2026/12/23 17:23:08.808951
 */
 
 //! The states the tab is found in.
@@ -156,7 +156,7 @@ impl Found {
         match self {
             Self::Skipped => world.change(|settings| NEW.clone_into(&mut settings.updates.skipped)),
             Self::Preparing => {
-                never_answered(&world.installer.writable);
+                never_answered(&world.installer.access);
                 world.installs.install(&offered);
                 while world.installs.state().phase != InstallPhase::CheckingFolder {
                     std::thread::yield_now();

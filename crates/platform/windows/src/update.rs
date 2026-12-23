@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/23 15:00:26.164236
++ Revised: 	2026/12/23 17:23:06.996761
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
@@ -12,7 +12,8 @@
 //! running program be renamed, not overwritten), copies the new version in under the same name, starts it with the
 //! version it replaced ([`UPDATED_ENV`]) and this process's id ([`WAIT_PID_ENV`]), which it waits for, and only
 //! then tells Windows' list of installed apps the new version when the installer put the app there. Any failure
-//! puts the old program back where it was: the app keeps running and says why. The next start deletes what was
+//! puts the old program back where it was: the app keeps running and says why. In a folder only an administrator can
+//! write, the swap is done by this program run again with those rights ([`elevated`]). The next start deletes what was
 //! moved aside and brings the installed-app record up to date if it names another version.
 //!
 //! Not the `self-replace` crate the plan first named (`docs/design-decisions.md`, "Updates"): it replaces only the running
@@ -29,9 +30,12 @@
 //! Everything that touches files, processes or the registry goes through an [`UpdateWorld`], so the tests can
 //! fail each step on real folders.
 
+pub mod elevated;
 pub mod finish;
 pub mod helper;
 pub mod installer;
+#[cfg(windows)]
+pub(crate) mod rights;
 pub mod setup;
 pub mod wait;
 mod world;
@@ -48,6 +52,7 @@ use crate::{
     packaged::{UPDATED_ENV, WAIT_PID_ENV},
     process::{CREATE_NO_WINDOW, DETACHED_PROCESS},
 };
+use bounty_board_update::FolderAccess;
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -78,14 +83,20 @@ pub fn previous_of(target: &Path) -> PathBuf {
     target.with_file_name(name)
 }
 
-/// Whether a file can be created (and removed) in `folder`.
-pub fn can_write(folder: &Path) -> bool {
+/// Whether a file can be created (and removed) in `folder`. Only Windows' own "access denied" says an administrator
+/// could: nothing else ever leads to its prompt.
+pub fn access(folder: &Path) -> FolderAccess {
+    const ACCESS_DENIED: i32 = 5;
     let probe = folder.join(PROBE);
     match std::fs::write(&probe, b"").and_then(|()| std::fs::remove_file(&probe)) {
-        Ok(()) => true,
+        Ok(()) => FolderAccess::Writable,
+        Err(error) if error.raw_os_error() == Some(ACCESS_DENIED) => {
+            tracing::info!(target: TARGET, "the app folder {} needs administrator rights", folder.display());
+            FolderAccess::NeedsAdmin
+        }
         Err(error) => {
             tracing::warn!(target: TARGET, "the app folder {} can't be written: {error}", folder.display());
-            false
+            FolderAccess::Refused
         }
     }
 }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 15:00:30.868366
++ Revised: 	2026/12/23 17:23:11.535808
 -->
 
 # Development
@@ -147,7 +147,8 @@ python scripts/rust_credits.py              # after a change of dependencies: th
 - **The start** (`src/start.rs`, the 0.x Python app's `__main__.py`) is a sequence of steps of a `World`: the app's (`start::Real`)
   or the recording one its tests use. `main` first takes what an update handed it out of the environment
   (`BOUNTY_BOARD_WAIT_PID`, `BOUNTY_BOARD_UPDATED_FROM`, `BOUNTY_BOARD_MINIMIZED`) before any thread or child exists;
-  `sign-in` and `read-page` run a web window's process only; the app opens its log, installs the crash hooks
+  `sign-in` and `read-page` run a web window's process only; `--replace-installed <download>` only
+  replaces the program, as an administrator (an update in a protected folder); the app opens its log, installs the crash hooks
   (`crash_hooks.rs`), writes its header, waits for the copy an update replaced, takes the lock, holds the installer's
   mark, builds the use cases, carries a 0.x logon entry over, registers the AppUserModelID, and opens the window. A
   failure before the window is said in a box (`failure.rs`) when nothing reads the error output, in the system's

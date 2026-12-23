@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/22 20:51:24.155915
++ Revised: 	2026/12/23 17:22:57.592238
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
@@ -27,7 +27,7 @@ use crate::{
 use bounty_board_ui_workspace::{Hooks, LaunchOptions, Opening, Runner, Tray};
 use bounty_board_windows::packaged::WAIT_PID_ENV;
 use newer::{Progress, Question};
-use std::{fmt::Display, io, sync::Arc};
+use std::{ffi::OsString, fmt::Display, io, sync::Arc};
 
 const TARGET: &str = "bounty_board::startup";
 
@@ -284,6 +284,10 @@ impl World for Real {
 
     fn web_window(&mut self, mode: &'static str) -> i32 {
         pc::web_window(mode)
+    }
+
+    fn replace(&mut self, arguments: &[OsString]) -> u8 {
+        pc::replace(arguments)
     }
 
     fn wait_for_old(&mut self, pid: u32) {

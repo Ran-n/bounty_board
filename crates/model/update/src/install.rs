@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/23 08:43:47.761956
++ Revised: 	2026/12/23 17:23:00.321703
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -20,7 +20,7 @@ mod state;
 pub use state::{FailedUpdate, InstallPhase, InstallState, MB};
 
 use crate::{
-    ports::{UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
+    ports::{FolderAccess, UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
     release::Release,
     version::{Version, version_or_none},
 };
@@ -163,24 +163,26 @@ impl UpdateInstall {
         locked(&self.0.listeners).push(Arc::new(listener));
     }
 
-    /// Checks the app folder can be written, then downloads and checks `release` (on the calling thread;
+    /// Checks the app folder can be written (by an administrator, if not by this user), then downloads and checks `release` (on the calling thread;
     /// [`install`](Self::install) runs it on one of its own).
     pub fn prepare(&self, release: &Release) -> InstallState {
         let version = release.version.to_string();
         self.set(InstallState::new(InstallPhase::CheckingFolder, &version));
         let app = self.0.installer.app_folder();
-        let Some(folder) = app
-            .clone()
-            .filter(|folder| self.0.installer.can_write(folder))
-        else {
+        let access = app
+            .as_ref()
+            .map_or(FolderAccess::Refused, |app| self.0.installer.access(app));
+        if access == FolderAccess::Refused {
             let shown = app
                 .as_ref()
                 .map_or_else(|| "None".to_owned(), |app| app.display().to_string());
             let error =
                 UpdateError::new(UpdateProblem::NotWritable, format!("can't write {shown}"));
             return self.fail(&version, &error, app);
-        };
-        drop(folder);
+        }
+        if access == FolderAccess::NeedsAdmin {
+            tracing::info!(target: TARGET, "the app folder needs administrator rights: Windows asks for them at the restart");
+        }
         self.set(InstallState::new(InstallPhase::Downloading, &version));
         let target = self.0.dir.join(&version);
         let mut progress = self.progress();

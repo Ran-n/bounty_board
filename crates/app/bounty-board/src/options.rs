@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.405952
-+ Revised: 	2026/12/21 14:48:08.985751
++ Revised: 	2026/12/23 17:22:57.127327
 */
 
 //! The command line. The 0.x app's start-at-logon entry runs `bounty-board.exe --minimized`, so that option is
@@ -10,6 +10,7 @@
 use bounty_board_sign_in::child::{READ_PAGE, SIGN_IN};
 use bounty_board_ui_shared::theme::Brightness;
 use bounty_board_ui_workspace::Runner;
+use bounty_board_windows::update::elevated::REPLACE_FLAG;
 use std::ffi::OsString;
 
 /// What a start of the program is: the app, or a web window's process, which only the app starts and which takes no
@@ -19,6 +20,9 @@ pub enum Entry {
     App(Options),
     /// A web window's process (`bounty-board.exe sign-in` or `… read-page`), started by the app.
     WebWindow(&'static str),
+    /// The administrator helper of an update in a protected folder, with what follows its flag
+    /// (`bounty-board.exe --replace-installed <download>`), started by the app.
+    Replace(Vec<OsString>),
 }
 
 impl Entry {
@@ -27,6 +31,7 @@ impl Entry {
         match arguments.first().and_then(|first| first.to_str()) {
             Some(SIGN_IN) if arguments.len() == 1 => Ok(Self::WebWindow(SIGN_IN)),
             Some(READ_PAGE) if arguments.len() == 1 => Ok(Self::WebWindow(READ_PAGE)),
+            Some(REPLACE_FLAG) => Ok(Self::Replace(arguments.into_iter().skip(1).collect())),
             _ => Options::parse(arguments).map(Self::App),
         }
     }
@@ -196,6 +201,21 @@ mod tests {
             Ok(Entry::App(parse(&["--minimized"]).expect("an app")))
         );
         assert_eq!(entry(&[]), Ok(Entry::App(Options::default())));
+    }
+
+    #[test]
+    fn entry_point_the_update_helper_takes_whatever_follows_its_flag() {
+        let asked = |arguments: &[&str]| {
+            let after = arguments.iter().map(OsString::from).collect();
+            Ok(Entry::Replace(after))
+        };
+        let download = r"C:\data\updates\1.2.0\bounty-board.exe";
+        assert_eq!(entry(&[REPLACE_FLAG, download]), asked(&[download]));
+        assert_eq!(entry(&[REPLACE_FLAG]), asked(&[]), "the helper refuses it");
+        assert!(
+            entry(&["--minimized", REPLACE_FLAG, download]).is_err(),
+            "only as the first argument"
+        );
     }
 
     #[test]

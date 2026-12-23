@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.936884
-+ Revised: 	2026/12/23 07:59:07.113623
++ Revised: 	2026/12/23 17:22:59.036042
 */
 
 //! Downloading a release's build and proving it is the one the release published (`adapters/update_download.py`,
@@ -23,7 +23,7 @@ mod kept;
 mod proof;
 mod transfer;
 
-pub use kept::{CHECKSUM_KEPT, SIGNATURE_KEPT};
+pub use kept::{CHECKSUM_KEPT, SIGNATURE_KEPT, prove_copy};
 
 use crate::{
     names::TARGET,

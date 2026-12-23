@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.875360
-+ Revised: 	2026/12/22 15:48:38.216265
++ Revised: 	2026/12/23 17:23:06.015327
 */
 
 //! The update's system calls on real folders, with the steps a test changes, as the Python tests monkeypatched
@@ -13,6 +13,7 @@ use crate::{
     update::{SystemWorld, UpdateWorld},
 };
 use std::{
+    ffi::OsString,
     io,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -22,6 +23,8 @@ use std::{
 type Rename =
     Box<dyn Fn(&Path, &Path, &dyn Fn() -> io::Result<()>) -> io::Result<()> + Send + Sync>;
 type CopyTree = Box<dyn Fn(&Path, &Path) -> io::Result<()> + Send + Sync>;
+
+type Elevate = Box<dyn Fn(&Path, &[OsString]) -> io::Result<u32> + Send + Sync>;
 
 /// The real files, with the steps a test changes: waiting, starting, pausing, recording, renaming and copying.
 pub(super) struct TestWorld {
@@ -35,6 +38,9 @@ pub(super) struct TestWorld {
     pub rename: Option<Rename>,
     pub copy_tree: Option<CopyTree>,
     pub pid: u32,
+    /// What the elevated run answers; none is Windows that knows no such thing.
+    pub elevate: Option<Elevate>,
+    pub at_restart: Mutex<Vec<PathBuf>>,
 }
 
 impl TestWorld {
@@ -49,6 +55,8 @@ impl TestWorld {
             rename: None,
             copy_tree: None,
             pid: 4242,
+            elevate: None,
+            at_restart: Mutex::new(Vec::new()),
         }
     }
 
@@ -108,5 +116,17 @@ impl UpdateWorld for TestWorld {
 
     fn pid(&self) -> u32 {
         self.pid
+    }
+
+    fn elevate(&self, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
+        match &self.elevate {
+            Some(elevate) => elevate(program, arguments),
+            None => Err(io::ErrorKind::Unsupported.into()),
+        }
+    }
+
+    fn delete_at_restart(&self, path: &Path) -> io::Result<()> {
+        locked(&self.at_restart).push(path.to_path_buf());
+        Ok(())
     }
 }

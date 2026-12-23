@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.659537
-+ Revised: 	2026/12/23 15:00:12.210561
++ Revised: 	2026/12/23 17:22:56.731397
 */
 
 //! The real composition's wiring: what each adapter is given and where it keeps its files.
@@ -171,6 +171,34 @@ fn test_the_installers_copy_is_wired_to_take_the_setup_and_any_other_the_portabl
         };
         assert_eq!(pc::system(&ground).installer.build(), build);
     }
+}
+
+/// The setup installs for one user and never runs as an administrator: a copy where only one can write is swapped.
+#[test]
+fn test_the_installers_copy_in_a_protected_folder_takes_the_portable_program() {
+    let (_scratch, folder) = scratch();
+    let install = folder.root().join("Bounty Board");
+    let app = install.join(installed::APP_SUBFOLDER);
+    std::fs::create_dir_all(&app).expect("its folder");
+    std::fs::write(app.join(EXECUTABLE), "MZ").expect("its program");
+    let reach = Reach {
+        registry: Arc::new(InstalledIn(install)),
+        packaged: Packaged::new(Some(TARGET), Some(app.join(EXECUTABLE))),
+        ..nowhere()
+    };
+    let user = std::env::var("USERNAME").expect("a user");
+    let icacls = |arguments: &[&str]| {
+        let done = std::process::Command::new("icacls")
+            .arg(&app)
+            .args(arguments)
+            .output();
+        assert!(done.expect("icacls").status.success(), "{arguments:?}");
+    };
+    icacls(&["/deny", &format!("{user}:(W)")]);
+    let build = reach.build();
+    icacls(&["/remove:d", &user]);
+    assert_eq!(build, Build::Portable);
+    assert_eq!(reach.build(), Build::Setup, "once it can be written");
 }
 
 #[test]

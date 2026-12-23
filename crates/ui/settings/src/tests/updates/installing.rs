@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:23.651248
-+ Revised: 	2026/12/22 18:31:50.886703
++ Revised: 	2026/12/23 17:23:09.296258
 */
 
 //! Installing a new version from the section or the header: its progress, Restart to update, and why it failed.
@@ -192,7 +192,7 @@ fn test_a_folder_that_cant_be_written_is_named(cx: &mut TestAppContext) {
     let world = packaged();
     let folder = PathBuf::from(r"C:\Program Files\Bounty Board");
     *locked(&world.installer.app) = Some(folder);
-    *locked(&world.installer.writable) = false;
+    *locked(&world.installer.access) = bounty_board_update::FolderAccess::Refused;
     let mut shown = show(world, cx);
     press(&mut shown);
     until_phase(&mut shown, InstallPhase::Failed);

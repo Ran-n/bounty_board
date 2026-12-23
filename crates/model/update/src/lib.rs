@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.465631
-+ Revised: 	2026/12/22 15:35:58.190502
++ Revised: 	2026/12/23 17:23:01.371480
 */
 
 //! Signed self-updates (`domain/updates.py`, `application/updates.py`, `application/ports/updates.py`, and the
@@ -36,7 +36,8 @@ pub use feeds::Forges;
 pub use install::{FailedUpdate, InstallPhase, InstallState, UpdateInstall};
 pub use notice::{Action, HeaderNotice, Installing, Primary, Tone, UpdateWords};
 pub use ports::{
-    Progress, ReleaseFeed, UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch,
+    FolderAccess, Progress, ReleaseFeed, UpdateDownloader, UpdateError, UpdateInstaller,
+    UpdateProblem, Watch,
 };
 pub use release::{Release, ReleaseState, release_state, update_to_offer};
 pub use version::{NotAVersion, Part, Version, parse_version, version_or_none};

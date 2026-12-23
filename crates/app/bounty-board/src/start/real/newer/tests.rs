@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:29.011174
-+ Revised: 	2026/12/23 15:00:13.027078
++ Revised: 	2026/12/23 17:22:57.749605
 */
 
 //! The newer-data offer: the Yes/No box it asks Windows for, and what it does with each answer, each release the feeds
@@ -231,7 +231,8 @@ fn test_a_folder_that_cannot_be_written_says_so() {
         Some(app),
         &updates,
     );
-    *fakes.installer.writable.lock().expect("not poisoned") = false;
+    *fakes.installer.access.lock().expect("not poisoned") =
+        bounty_board_update::FolderAccess::Refused;
     let (Offer::Failed(told), 0) = offer(&fakes, &Answering::with(Ok(true))) else {
         panic!("not failed");
     };

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.320971
-+ Revised: 	2026/12/23 15:00:26.203011
++ Revised: 	2026/12/23 17:23:07.556884
 */
 
 //! [`UpdateInstaller`] for this app's release build: for a portable copy, the one-program swap of the program that
@@ -9,7 +9,8 @@
 //! copy the installer put in place, the new version's setup, run as the app closes (`setup.rs`).
 
 use super::{
-    DETACHED, TARGET, UpdateWorld, can_write,
+    DETACHED, TARGET, UpdateWorld, access,
+    elevated::replace_elevated,
     finish::{move_aside, restore},
     new_version_env, previous_of,
     setup::{SETUP_WAIT, SetupJob, run_setup},
@@ -18,7 +19,9 @@ use crate::{
     packaged::{EXECUTABLE, PYTHON_LAUNCHER, Packaged},
     process::Launch,
 };
-use bounty_board_update::{UpdateError, UpdateInstaller, UpdateProblem, names::Build};
+use bounty_board_update::{
+    FolderAccess, UpdateError, UpdateInstaller, UpdateProblem, names::Build,
+};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -101,6 +104,21 @@ impl WindowsUpdateInstaller {
         Ok(())
     }
 
+    /// The same in a folder only an administrator can write, through one Windows prompt.
+    fn swap_elevated(
+        &self,
+        prepared: &Path,
+        target: &Path,
+        old_version: &str,
+    ) -> Result<(), UpdateError> {
+        let world = self.world.as_ref();
+        replace_elevated(world, &self.program_in(target), prepared, old_version)?;
+        // The record is this user's own, which the helper may not see: it may run as another account.
+        world.record(target, &version_of(prepared));
+        tracing::info!(target: TARGET, "the new version is in {} and started (waiting for process {})", target.display(), world.pid());
+        Ok(())
+    }
+
     /// The program an update in `target` replaces: the running one when it is in `target`, else the folder's
     /// `bounty-board.exe`.
     fn program_in(&self, target: &Path) -> PathBuf {
@@ -142,8 +160,8 @@ impl UpdateInstaller for WindowsUpdateInstaller {
         }
     }
 
-    fn can_write(&self, folder: &Path) -> bool {
-        can_write(folder)
+    fn access(&self, folder: &Path) -> FolderAccess {
+        access(folder)
     }
 
     /// What the last updates moved aside: this app's old program, by its own swap or by the setup, and a 0.x copy's old folder (only when it
@@ -180,7 +198,12 @@ impl UpdateInstaller for WindowsUpdateInstaller {
 
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
         if Build::of_kept(prepared) == Build::Portable {
-            return self.swap(prepared, target, old_version);
+            // Looked at again: a version prepared by an earlier run never went through the first look.
+            return if access(target) == FolderAccess::NeedsAdmin {
+                self.swap_elevated(prepared, target, old_version)
+            } else {
+                self.swap(prepared, target, old_version)
+            };
         }
         // A setup swapped in as if it were the program would open the installer at every start.
         let location = self.location.as_ref().ok_or_else(|| {

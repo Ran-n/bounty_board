@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.124159
-+ Revised: 	2026/12/23 08:43:47.955133
++ Revised: 	2026/12/23 17:23:02.673893
 */
 
 //! Fakes of the install's ports: the downloader and the installer.
@@ -9,7 +9,7 @@
 use super::locked;
 use crate::{
     names::Build,
-    ports::{UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
+    ports::{FolderAccess, UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
     release::Release,
 };
 use std::{
@@ -155,7 +155,7 @@ fn fake_disk(error: &std::io::Error) -> UpdateError {
 /// The release build's folder (`None` = a build from source); records each start, or fails it.
 pub struct FakeUpdateInstaller {
     pub app: Mutex<Option<PathBuf>>,
-    pub writable: Mutex<bool>,
+    pub access: Mutex<FolderAccess>,
     pub started: Mutex<Vec<(PathBuf, PathBuf, String)>>,
     pub error: Mutex<Option<UpdateError>>,
     pub left: Mutex<Option<PathBuf>>,
@@ -170,7 +170,7 @@ impl FakeUpdateInstaller {
     pub fn new(app: Option<PathBuf>) -> Self {
         Self {
             app: Mutex::new(app),
-            writable: Mutex::new(true),
+            access: Mutex::new(FolderAccess::Writable),
             started: Mutex::new(Vec::new()),
             error: Mutex::new(None),
             left: Mutex::new(None),
@@ -198,8 +198,8 @@ impl UpdateInstaller for FakeUpdateInstaller {
         *locked(&self.build)
     }
 
-    fn can_write(&self, _folder: &Path) -> bool {
-        *locked(&self.writable)
+    fn access(&self, _folder: &Path) -> FolderAccess {
+        *locked(&self.access)
     }
 
     fn leftovers(&self) -> Vec<PathBuf> {

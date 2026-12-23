@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.614666
-+ Revised: 	2026/12/22 02:54:17.125213
++ Revised: 	2026/12/23 17:22:57.897864
 */
 
 //! What a start asks of Windows itself: the installer's mark, the wait for the version an update replaced, the web
@@ -15,14 +15,17 @@ use crate::{
     start::{carry_over_logon, register_app_id},
 };
 use bounty_board_ui_workspace::Runner;
+use bounty_board_update::signature::release_keys;
 use bounty_board_windows::{
-    RegistryAutostart, RunningMark,
+    Packaged, RegistryAutostart, RunningMark, app_version,
     autostart::launch_command,
     installed::RUNNING_MUTEX,
+    process::SystemSpawner,
+    registry::WinRegistry,
     system_locale::{self, system_locale_tag},
-    update::{self, Kernel, SystemKernel, wait_for_exit},
+    update::{self, Kernel, SystemKernel, SystemWorld, elevated, wait_for_exit},
 };
-use std::io;
+use std::{ffi::OsString, io, sync::Arc};
 
 const TARGET: &str = "bounty_board::startup";
 
@@ -62,6 +65,24 @@ pub fn wait_for_old_on(pid: u32, kernel: &dyn Kernel) {
         let waited = update::WAIT.as_secs();
         tracing::warn!(target: TARGET, "process {pid} is still running after {waited} s: starting anyway");
     }
+}
+
+/// The administrator helper of an update in a protected folder: replaces this very program with the download that
+/// follows its flag in `arguments`, once it proves to be a newer release's. Its exit code.
+pub fn replace(arguments: &[OsString]) -> u8 {
+    let packaged = Packaged::detect();
+    let Some(program) = packaged.host_executable() else {
+        let said = "a build from source is never replaced";
+        failure::report_to(said, None, Reading::Read, &failure::WindowsBox);
+        return elevated::FAILED;
+    };
+    let world = SystemWorld::new(Arc::new(SystemSpawner), Arc::new(WinRegistry::new()));
+    let job = elevated::Replace {
+        program: &program,
+        running: app_version(),
+        keys: &release_keys(),
+    };
+    elevated::run(&job, arguments, &world)
 }
 
 /// A web window's process: its log lines go to its error output, which the app writes to the window's log file.

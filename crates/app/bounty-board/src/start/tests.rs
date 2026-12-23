@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.642740
-+ Revised: 	2026/12/22 15:53:29.277211
++ Revised: 	2026/12/23 17:22:58.088237
 */
 
 //! The entry points (`tests/test_main.py`): the start-up order and clean-up of the app, the web windows' starts, the
@@ -370,4 +370,17 @@ fn entry_point_after_an_update_the_old_copy_is_waited_for_before_the_lock() {
     let calls = recorder.calls();
     assert_eq!(calls[3..5], ["wait for the old copy", "lock"], "{calls:?}");
     assert_eq!(recorder.waited(), [4242]);
+}
+
+#[test]
+fn entry_point_the_update_helper_replaces_the_program_and_nothing_else() {
+    let mut recorder = Recorder::new(&[]);
+    let arguments = vec!["download".into()];
+    let (code, log) = logs_at(tracing::Level::INFO, || {
+        let entry = Ok(Entry::Replace(arguments));
+        program(entry, &Handed::nothing(Instant::now()), &mut recorder)
+    });
+    assert_eq!(code, 1, "the helper's own code");
+    assert_eq!(recorder.calls(), ["replace"], "no log, lock or window");
+    assert!(!log.contains("exited"), "{log}");
 }

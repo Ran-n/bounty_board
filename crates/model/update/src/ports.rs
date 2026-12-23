@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/23 08:43:47.916011
++ Revised: 	2026/12/23 17:23:02.075604
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
@@ -50,6 +50,11 @@ pub enum UpdateProblem {
     Copy,
     /// The new version couldn't be started (the old one was put back).
     Start,
+    /// The user (or a policy) said no to the administrator rights a protected app folder needs.
+    NoPermission,
+    /// The new version is in a protected folder, but couldn't be started: only an administrator could put the old
+    /// one back, and the next start is the new version's.
+    Reopen,
     /// An installed copy's setup stopped before it finished: its note was still there at the next start.
     Setup,
     /// The app is shutting down: the download stopped.
@@ -59,7 +64,7 @@ pub enum UpdateProblem {
 }
 
 impl UpdateProblem {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Unreachable,
         Self::Damaged,
         Self::Unsigned,
@@ -70,6 +75,8 @@ impl UpdateProblem {
         Self::Busy,
         Self::Copy,
         Self::Start,
+        Self::NoPermission,
+        Self::Reopen,
         Self::Setup,
         Self::Cancelled,
         Self::Unexpected,
@@ -88,6 +95,8 @@ impl UpdateProblem {
             Self::Busy => "busy",
             Self::Copy => "copy",
             Self::Start => "start",
+            Self::NoPermission => "no_permission",
+            Self::Reopen => "reopen",
             Self::Setup => "setup",
             Self::Cancelled => "cancelled",
             Self::Unexpected => "unexpected",
@@ -162,6 +171,17 @@ pub trait UpdateDownloader: Send + Sync {
     }
 }
 
+/// Whether an update can replace what is in a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderAccess {
+    /// Files can be created in it.
+    Writable,
+    /// Windows answered "access denied": an administrator can.
+    NeedsAdmin,
+    /// It can't be written, for a reason administrator rights don't change (it is gone, a read-only disk).
+    Refused,
+}
+
 /// Port: replacing the running program with a prepared one.
 pub trait UpdateInstaller: Send + Sync {
     /// The folder of the release build that is running; `None` for a build from source (nothing to replace).
@@ -172,8 +192,8 @@ pub trait UpdateInstaller: Send + Sync {
         Build::Portable
     }
 
-    /// Whether files can be created in `folder`.
-    fn can_write(&self, folder: &Path) -> bool;
+    /// Whether files can be created in `folder`, or an administrator could.
+    fn access(&self, folder: &Path) -> FolderAccess;
 
     /// What earlier updates moved aside and didn't get to delete (the old program, a 0.x app folder).
     fn leftovers(&self) -> Vec<PathBuf>;
@@ -185,6 +205,7 @@ pub trait UpdateInstaller: Send + Sync {
     }
 
     /// Puts the `prepared` program in place of the one in the app folder `target` and starts it, to take over
-    /// once this process has quit; [`UpdateError`] (the old version left in place) when it can't.
+    /// once this process has quit, asking Windows for administrator rights when the folder needs them;
+    /// [`UpdateError`] (the old version left in place, but for [`UpdateProblem::Reopen`]) when it can't.
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError>;
 }

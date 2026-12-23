@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 17:05:09.621057
++ Revised: 	2026/12/23 17:22:56.394511
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Added updates for copies in folders only an administrator can write (such as `C:\Program Files`), through one Windows prompt
 - Added a **Troubleshooting** table and a **Help** section to the user guide, and a line of links between the documents in `docs/`
 - Added to the user guide's known limitations what the keyboard and screen readers can't reach
 

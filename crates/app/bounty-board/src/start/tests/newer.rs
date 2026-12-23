@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:29.050117
-+ Revised: 	2026/12/22 20:51:24.186737
++ Revised: 	2026/12/23 17:22:58.236944
 */
 
 //! A person's start on a database a newer version wrote (`SCHEMA_VERSION + 1`): the update is offered at once, the
@@ -130,7 +130,8 @@ fn test_an_update_that_fails_is_told_in_the_box() {
     newer_data(&folder);
     let error_box = Arc::new(Recorded::default());
     let (mut real, fakes, _asked, quits) = offering(&folder, &error_box, Ok(true));
-    *fakes.installer.writable.lock().expect("not poisoned") = false;
+    *fakes.installer.access.lock().expect("not poisoned") =
+        bounty_board_update::FolderAccess::Refused;
     let failure = real.build().expect_err("not updated");
     assert!(
         failure.reason.starts_with("Bounty Board couldn't start: ")

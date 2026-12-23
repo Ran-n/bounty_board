@@ -774,6 +774,8 @@
         "busy": "the app folder was in use (is an Explorer window open inside it?), so the old version was kept.",
         "copy": "the new files couldn't be copied, so the old version was put back.",
         "start": "the update couldn't be started. The details are in the log.",
+        "no_permission": "Windows gave no administrator rights for the app folder, so the old version was kept. Try again and answer Yes when Windows asks.",
+        "reopen": "the new version is in place, but it couldn't be opened. Close Bounty Board and open it again.",
         "setup": "the installer stopped before it finished. Its log is {folder}; download the setup from the release page and run it.",
         "cancelled": "the download stopped because the app was closing.",
         "unexpected": "an unexpected error stopped it. The details are in the log; try again."

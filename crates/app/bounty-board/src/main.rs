@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.367490
-+ Revised: 	2026/12/22 11:06:28.657799
++ Revised: 	2026/12/23 17:22:56.982422
 */
 
 //! Bounty Board's entry point: takes what an update handed it out of the environment, restricts where libraries load
@@ -36,7 +36,7 @@ fn main() -> ExitCode {
     let entry = Entry::parse(arguments);
     let options = match &entry {
         Ok(Entry::App(options)) => *options,
-        Ok(Entry::WebWindow(_)) => Options::default(),
+        Ok(Entry::WebWindow(_) | Entry::Replace(_)) => Options::default(),
         // As the Python app's command line, a person's wrong option is refused before anything is written; a test's
         // is logged in its own folder.
         Err(message) if runner == Runner::Person => return failed(message),

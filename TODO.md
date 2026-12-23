@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 15:26:10.956921
++ Revised: 	2026/12/23 17:22:56.526417
 -->
 
 # TODO
@@ -12,13 +12,12 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **4** | **0** |
+| **3** | **0** |
 
 Next item number: 62
 
 ## Index
 
-- [58. Update copies in folders this user can't write through the elevated helper](#58-update-copies-in-folders-this-user-cant-write-through-the-elevated-helper)
 - [59. Catch up installed copies that 1.0.0's swap updated](#59-catch-up-installed-copies-that-100s-swap-updated)
 - [60. Reach the map's pins and selectable texts with the keyboard](#60-reach-the-maps-pins-and-selectable-texts-with-the-keyboard)
 - [61. Free the pictures no list shows any more](#61-free-the-pictures-no-list-shows-any-more)
@@ -86,56 +85,6 @@ Next item number: 62
 ```
 
 ---
-
-## 58. Update copies in folders this user can't write through the elevated helper
-
-**Why:** the in-app updater standard (every Breren app follows it) says every copy reaches the new version from the banner. Today a portable copy in a folder this user can't
-write (for example `C:\Program Files\Bounty Board`) and an all-users install are refused at **Install** with *can't
-update the app folder* (`UpdateProblem::NotWritable`, `crates/model/update/src/install.rs`, `prepare`). Installed
-per-user copies already update through their setup (`crates/platform/windows/src/update/setup.rs`, docs/design-decisions.md,
-"Installed copies update through their own setup").
-**Goal:** such a copy updates through one administrator prompt.
-
-### Behaviour
-- Only "access denied" on the write probe (`update::can_write`, `PROBE`) means the folder needs administrator
-  rights; any other failure is reported as it is, so a test never raises a prompt.
-- Restart to update then runs this exe again elevated (`ShellExecuteExW`, verb `runas`, waits for it and reads its
-  exit code; the user saying no is "no permission") with `--replace-installed <download>`, handled in
-  `crates/app/bounty-board/src/start.rs` before any window, log file or lock (its log goes to the terminal only).
-- The helper trusts nothing it is given: its own exe is the program; the download is a plain file (no link or
-  reparse point) named as a download, directly in a folder that isn't a link; the `.minisig` kept beside it is signed
-  by a built-in release key and its trusted comment names this build's file for a version newer than the running one.
-  Only then does it copy the download into a folder only administrators can write, check the copy (BLAKE3 against the
-  signed hash, plus the signature), and swap it in (portable) or run it with the setup's switches (all-users setup).
-- Exit codes: 0 done, 1 refused or failed, 3 swapped but the record wasn't updated (never 2). For 1 and 3 it writes
-  `<download>.reason` (code and detail), which the app reads, caps in size, translates and deletes.
-- The old exe it moved aside is scheduled for deletion at the next Windows restart (`MoveFileExW` with
-  `MOVEFILE_DELAY_UNTIL_REBOOT`); at start, a deletion refused with "access denied" is logged at info.
-
-### Out of scope
-- Offering an all-users mode in the setup itself (it installs per user only).
-
-### Implementation
-1. `crates/platform/windows/src/update/`: an `elevated.rs` with the helper's checks and swap, behind `UpdateWorld`
-   (the `runas` call too), so tests run it unelevated on scratch files.
-2. `crates/model/update/src/install.rs`: `prepare` offers the update when the probe says "access denied", and
-   `restart` hands it to the elevated path.
-3. `crates/app/bounty-board/src/start.rs`: handle `--replace-installed` first.
-4. New words for "no permission" and each reason, in all 7 locales (`crates/model/i18n/locales`).
-
-### Tests
-- `crates/platform/windows/src/tests/`: the helper, unelevated on scratch files, swaps a correctly signed newer
-  download and refuses an unsigned, wrongly named, not-newer or changed one and a linked path (nothing replaced, the
-  staged copy removed), and refuses wrong arguments, each with its exit code and reason note.
-- `crates/model/update`: the probe's "access denied" offers the update; any other failure is told as it is.
-
-### Docs
-- `docs/user-guide.md` "Updating", `docs/design-decisions.md` (the installed copies entry's "Left for later").
-  Changelog: "Added updates for copies in folders only an administrator can write, through one Windows prompt".
-
-### Done when
-- [ ] A portable copy in a protected folder updates through one prompt, proven by the helper's tests.
-- [ ] `bash scripts/ci.sh rust` passes.
 
 ## 59. Catch up installed copies that 1.0.0's swap updated
 

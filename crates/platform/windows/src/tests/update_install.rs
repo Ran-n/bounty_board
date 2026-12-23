@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.688002
-+ Revised: 	2026/12/22 16:06:06.022623
++ Revised: 	2026/12/23 17:23:05.056959
 */
 
 //! This app's one-program update and writing to the app folder (`tests/adapters/windows/test_update_install.py`).
@@ -13,10 +13,10 @@ use super::{
 use crate::{
     packaged::{Packaged, UPDATED_ENV, WAIT_PID_ENV},
     process::Launch,
-    update::{DETACHED, SystemWorld, WindowsUpdateInstaller, can_write, previous_of},
+    update::{DETACHED, SystemWorld, WindowsUpdateInstaller, access, previous_of},
 };
 use bounty_board_core::log_capture::logs_at;
-use bounty_board_update::{UpdateInstaller, UpdateProblem, names::TARGET};
+use bounty_board_update::{FolderAccess, UpdateInstaller, UpdateProblem, names::TARGET};
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -294,14 +294,14 @@ fn test_packaged_the_app_folder_is_the_executables_and_a_leftover_is_found() {
 }
 
 #[test]
-fn test_can_write_a_writable_folder_and_leaves_nothing() {
+fn test_a_writable_folder_is_seen_as_one_and_leaves_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let installer = Install::new().installer(Arc::new(TestWorld::new(RecordingSpawner::new())));
-    assert!(installer.can_write(folder.path()));
+    assert_eq!(installer.access(folder.path()), FolderAccess::Writable);
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
 }
 
-fn icacls(folder: &Path, arguments: &[&str]) {
+pub(super) fn icacls(folder: &Path, arguments: &[&str]) {
     let status = Command::new("icacls")
         .arg(folder)
         .args(arguments)
@@ -312,22 +312,24 @@ fn icacls(folder: &Path, arguments: &[&str]) {
 }
 
 #[test]
-fn test_can_write_is_false_where_windows_refuses() {
+fn test_only_a_folder_windows_denies_needs_an_administrator() {
     let root = tempfile::tempdir().unwrap();
     let locked_folder = root.path().join("locked");
     fs::create_dir(&locked_folder).unwrap();
     let user = std::env::var("USERNAME").unwrap();
     icacls(&locked_folder, &["/deny", &format!("{user}:(W)")]);
-    let (writable, logs) = logs_at(Level::WARN, || can_write(&locked_folder));
+    let (access, logs) = logs_at(Level::INFO, || access(&locked_folder));
     icacls(&locked_folder, &["/remove:d", &user]);
-    assert!(!writable);
-    assert!(logs.contains("can't be written"), "{logs}");
+    assert_eq!(access, FolderAccess::NeedsAdmin);
+    assert!(logs.contains("needs administrator rights"), "{logs}");
 }
 
 #[test]
-fn test_can_write_is_false_for_a_folder_that_isnt_there() {
+fn test_a_folder_that_isnt_there_never_asks_for_an_administrator() {
     let root = tempfile::tempdir().unwrap();
-    assert!(!can_write(&root.path().join("gone")));
+    let (access, logs) = logs_at(Level::WARN, || access(&root.path().join("gone")));
+    assert_eq!(access, FolderAccess::Refused);
+    assert!(logs.contains("can't be written"), "{logs}");
 }
 
 #[test]

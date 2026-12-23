@@ -774,6 +774,8 @@
         "busy": "der App-Ordner war in Benutzung (ist darin ein Explorer-Fenster offen?), deshalb wurde die alte Version behalten.",
         "copy": "die neuen Dateien konnten nicht kopiert werden, deshalb wurde die alte Version wiederhergestellt.",
         "start": "das Update konnte nicht gestartet werden. Die Details stehen im Protokoll.",
+        "no_permission": "Windows hat keine Administratorrechte für den App-Ordner erteilt, deshalb bleibt die alte Version. Versuche es noch einmal und antworte mit Ja, wenn Windows fragt.",
+        "reopen": "die neue Version ist an ihrem Platz, ließ sich aber nicht öffnen. Schließe Bounty Board und öffne es wieder.",
         "setup": "das Setup hat vor dem Ende angehalten. Sein Protokoll liegt unter {folder}; lade das Setup von der Release-Seite herunter und führe es aus.",
         "cancelled": "der Download wurde angehalten, weil die App beendet wurde.",
         "unexpected": "ein unerwarteter Fehler hat es angehalten. Die Details stehen im Protokoll; versuch es noch einmal."

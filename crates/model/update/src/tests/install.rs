@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.782761
-+ Revised: 	2026/12/21 15:42:44.931768
++ Revised: 	2026/12/23 17:23:03.459824
 */
 
 //! `UpdateInstall`: the install's states, its thread, and the new version started before the app quits
@@ -11,7 +11,7 @@ use super::install_world::{Installs, installs};
 use crate::{
     install::{DOWNLOAD_THREAD, InstallPhase, MB, STOP_WAIT, UpdateInstall},
     names::EXECUTABLE,
-    ports::{UpdateError, UpdateProblem},
+    ports::{FolderAccess, UpdateError, UpdateProblem},
     testing::{Files, Gate, Outcome, release, release_with},
 };
 use bounty_board_core::log_capture::logs_at;
@@ -91,9 +91,23 @@ fn regression_progress_with_a_size_of_nothing_counts_megabytes() {
 }
 
 #[test]
+fn test_an_app_folder_only_an_administrator_can_write_is_updated_too() {
+    let w = installs();
+    *w.installer.access.lock().unwrap() = FolderAccess::NeedsAdmin;
+    let (state, logs) = logs_at(Level::INFO, || w.install.prepare(&release("0.17.0")));
+    assert_eq!(state.phase, InstallPhase::Ready);
+    assert!(logs.contains("needs administrator rights"), "{logs}");
+    assert!(
+        w.install.restart(&mut || true),
+        "the installer asks Windows"
+    );
+    assert_eq!(w.installer.started().len(), 1);
+}
+
+#[test]
 fn test_an_app_folder_that_cant_be_written_fails_before_downloading() {
     let w = installs();
-    *w.installer.writable.lock().unwrap() = false;
+    *w.installer.access.lock().unwrap() = FolderAccess::Refused;
     let state = w.install.prepare(&release("0.17.0"));
     assert_eq!(
         (state.phase, state.problem),

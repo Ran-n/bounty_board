@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/23 15:00:30.566156
++ Revised: 	2026/12/23 17:23:09.660415
 -->
 
 # Architecture
@@ -317,7 +317,10 @@ with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. Only once it h
 under Installed apps, when the installer put the app there (`installed::record_version`); every start also rewrites a
 record that names another version than the running one (`installed::refresh_record`, through `UpdateInstaller::settle`).
 The new version takes the two variables out of its environment first thing, waits for the old process to end before it takes the instance lock, says **Updated to X.Y.Z**,
-and deletes what was moved aside. Any failure puts the old program back where it was, and the app says why. A 0.x copy
+and deletes what was moved aside. In a folder only an administrator can write, the app runs its own program again as an
+administrator (`bounty-board.exe --replace-installed <download>`, `update/elevated.rs`), which only proves and swaps;
+the app then starts the new version itself (design-decisions.md, "Updates in protected folders go through one prompt").
+Any failure puts the old program back where it was, and the app says why. A 0.x copy
 updates through the bridge zip instead, whose `pythonw.exe` (a Rust program of the app crate) does the 0.x helper's folder
 swap.
 

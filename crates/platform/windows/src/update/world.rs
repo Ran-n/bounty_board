@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.491265
-+ Revised: 	2026/12/22 15:48:38.538591
++ Revised: 	2026/12/23 17:23:08.206583
 */
 
 //! What installing an update does to the system, behind a trait: files and folders, processes, the pause between
@@ -12,7 +12,7 @@ use crate::{
     process::{Launch, Spawner},
     registry::Registry,
 };
-use std::{io, path::Path, sync::Arc, time::Duration};
+use std::{ffi::OsString, io, path::Path, sync::Arc, time::Duration};
 
 /// The steps an update takes on the system.
 pub trait UpdateWorld: Send + Sync {
@@ -35,6 +35,16 @@ pub trait UpdateWorld: Send + Sync {
     fn remove(&self, path: &Path) -> io::Result<()>;
     /// This process's id.
     fn pid(&self) -> u32;
+    /// Runs `program` with `arguments` as an administrator, once the user allows it, and waits for it: its exit code.
+    fn elevate(&self, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
+        let _ = (program, arguments);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Leaves `path` for Windows to delete at its next restart.
+    fn delete_at_restart(&self, path: &Path) -> io::Result<()> {
+        let _ = path;
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }
 
 /// The system itself.
@@ -114,5 +124,15 @@ impl UpdateWorld for SystemWorld {
 
     fn pid(&self) -> u32 {
         std::process::id()
+    }
+
+    #[cfg(windows)]
+    fn elevate(&self, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
+        super::rights::elevate(program, arguments)
+    }
+
+    #[cfg(windows)]
+    fn delete_at_restart(&self, path: &Path) -> io::Result<()> {
+        super::rights::delete_at_restart(path)
     }
 }

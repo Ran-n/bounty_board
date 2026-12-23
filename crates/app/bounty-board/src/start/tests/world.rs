@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.736000
-+ Revised: 	2026/12/21 16:53:03.522518
++ Revised: 	2026/12/23 17:22:58.453437
 */
 
 //! A [`World`] that writes down each step a start takes, and the shutdown steps it adds, with the twists a test asks
@@ -16,6 +16,7 @@ use crate::{
 use bounty_board_core::store::StoreError;
 use bounty_board_ui_workspace::Tray;
 use std::{
+    ffi::OsString,
     io,
     sync::{Arc, Mutex, PoisonError},
 };
@@ -149,6 +150,11 @@ impl World for Recorder {
             "page window"
         });
         0
+    }
+
+    fn replace(&mut self, arguments: &[OsString]) -> u8 {
+        self.call("replace");
+        u8::try_from(arguments.len()).unwrap_or(u8::MAX)
     }
 
     fn wait_for_old(&mut self, pid: u32) {

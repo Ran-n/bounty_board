@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/23 15:26:11.069703
++ Revised: 	2026/12/23 17:23:11.851783
 -->
 
 # User guide
@@ -114,12 +114,13 @@ Players sharing an address (say, one family chat) get the alerts about any of th
 
 When a new version is out, the top of the window shows **Install X.Y.Z**, also above the licence screen of a copy that isn't licensed. A copy built from the source code offers no new version: **Settings → Updates** says to update it with `git pull` and a new build. Bounty Board looks at every start and once a day; when it couldn't look (offline, GitHub and GitLab both down), it tries again an hour later. A version published without its signed build is never offered: **Settings → Updates** says **Version X.Y.Z is out, but has no build for this system yet**, with its release notes, and the top of the window shows nothing.
 
-1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If it can't (for example the portable program was put under `C:\Program Files`), it says so and downloads nothing: move the program somewhere you can write to, such as your Documents, or update by hand.
+1. **Install** first checks that Bounty Board can write to its own folder. The installed app always can. If only an administrator can write there (for example the portable program was put under `C:\Program Files`), Windows asks for permission at **Restart to update**. If it can't be written at all (a read-only disk), it says so and downloads nothing: move the program somewhere you can write to, such as your Documents, or update by hand.
 2. It checks the release against Bounty Board's signature before it downloads anything. A release that isn't signed by Bounty Board, or whose signature can't be read, is refused with **This update isn't signed by Bounty Board, so it wasn't installed.** and nothing is downloaded. Otherwise it downloads the new version into the data folder (`updates\`), showing how far it got, and checks it against its BLAKE3 checksum. A damaged download is deleted and you're asked to try again. **Cancel** beside the progress (the ✕ at the top of the window, the button in **Settings → Updates**) stops the download and deletes what it saved; **Install** is offered again. Closing the app stops the download too. If anything else stops it, it says so (the details are in the log) and **Install** can be pressed again. A download kept from an earlier run is checked against its signature and checksum again before it is offered and before it is put in place; one that changed is deleted, nothing is started, and **Install** is offered again.
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
 4. **Restart to update** closes Bounty Board the usual way and puts the new version in place, then the new version starts and says **Updated to X.Y.Z** once.
    - **Installed with the setup:** Bounty Board downloads the new version's setup rather than the program and runs it without a window as it closes. The setup waits for Bounty Board to close, installs over it exactly as installing the new version by hand would (shortcuts, the uninstaller and the entry under **Installed apps** included), then opens Bounty Board again. If the setup stops before it has finished, the old version is put back and opened, says so and names the setup's log (`updates\setup.log` in the data folder); download the setup from the release page and run it. If Bounty Board doesn't close within two minutes, the setup changes nothing and Bounty Board keeps running.
    - **Portable copy:** the new program replaces the old one in its folder. The old one is kept aside until the new one starts, and deleted afterwards. If the swap fails (most often an antivirus holding the new program, or a folder that can no longer be written), the old version is put back and started, and says why; **Restart to update** is offered again.
+   - **In a folder only an administrator can write:** Windows asks once whether Bounty Board may make changes. **Yes** replaces the program, after checking the new one's signature once more, and Bounty Board opens again without those rights; the old program is deleted at Windows' next restart. **No** changes nothing: the old version stays and **Install** is offered again.
 
 **Start at logon** keeps working either way: it starts the same `bounty-board.exe`.
 
@@ -259,6 +260,7 @@ Messages about something that went wrong say what kind of problem it was and wha
 | A box says your data was last opened by a newer version | Say **Yes** to install the newest version, or download it from the release page. |
 | **The update to X.Y.Z failed: the installer stopped before it finished** | The old version was put back. Download the setup from the release page and run it; the log it names says what stopped it. |
 | Bounty Board's shortcut opens nothing after the PC went off during an update | Download the setup from the release page and run it. Everything you saved is still there. |
+| **Windows gave no administrator rights for the app folder** | Press **Install** again and answer **Yes** when Windows asks, or move the program to a folder you can write to. |
 | **Can't update the app folder** | Move the portable program to a folder you can write to, such as your Documents. |
 | No alerts arrive | They only come while Bounty Board runs. Press **Send test notification** in **Alerts**; it says which channel failed and why. |
 | **Couldn't read N venues** or **some pages failed** | A page couldn't be read: the connection failed or the site changed. The app keeps what it last saw; if it goes on, look for a new version. |

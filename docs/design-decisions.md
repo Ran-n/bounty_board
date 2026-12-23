@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 15:26:11.235386
++ Revised: 	2026/12/23 17:23:10.348680
 -->
 
 # Design decisions
@@ -1285,10 +1285,44 @@ copy never closed. The setup inherits `BOUNTY_BOARD_UPDATED_FROM`, so a finished
 
 The app comes back as a window. Both callers ask a person who is looking at it: **Restart to update** in the window,
 and the box that offers an update when the data is a newer version's. Left for later
-(TODO.md): an all-users install and a portable copy in a folder this user can't write, both through the elevated
-helper, which still get `not_writable`; the first-start catch-up of a copy that 1.0.0's swap updated, whose shortcuts
+(TODO.md): the first-start catch-up of a copy that 1.0.0's swap updated, whose shortcuts
 are already right because 1.0.0 and later install the same ones; and renaming a shortcut whose name changes only in
 case, since no name has changed.
+
+## Updates in protected folders go through one prompt (2026-12-23)
+
+A copy in a folder this user can't write (`C:\Program Files\Bounty Board`) used to be refused at **Install**. The probe
+(`update::access`, a file created and deleted beside the program) now tells three answers apart: only Windows' error 5,
+"access denied", means an administrator could (`FolderAccess::NeedsAdmin`); any other failure is told as
+`not_writable` and never raises a prompt. It is asked again at **Restart to update**, since a version prepared by an
+earlier run never went through **Install**.
+
+The app then runs its own program with the verb `runas` (`ShellExecuteExW`, `update/rights.rs`) and `--replace-installed
+<download>`, and waits for its exit code: 0 done, 1 refused or failed (never 2, a command line's usual code for wrong
+arguments). Error 1223, or any other refusal, is `no_permission`. The helper (`update/elevated.rs`) is handled first in
+`start::program`, before any window, log file or lock, since it may run as another account. It trusts nothing it is
+given, because any program of the user's can start it:
+
+- The program it replaces is its own file. The download must be a plain file called `bounty-board.exe`, opened without
+  following links, directly in a folder that isn't a link and whose name is a version newer than the running one.
+- It is copied beside the program first (`bounty-board.exe.new`), where only an administrator can write, and that copy
+  is what is proven (`download::prove_copy`): the kept `.minisig` must be a built-in key's, its trusted comment must name
+  that version's portable build and hash, and hash and signature must match the copy's bytes. Checking the user's own
+  file would leave a moment to change it. A failure deletes the copy.
+- The reason of a failure goes in `<download>.reason` (the problem's name and a detail), made only as a new file and
+  only beside something named as a download: a process that may write anywhere must not write through a link the user's
+  folder holds. The app reads at most 4 KB of it, words it and deletes it.
+- It never starts the new version, which would run as an administrator from then on. The app does, once the helper has
+  ended. If that start fails, the old program can't be put back without a second prompt, so the user is told to open the
+  app again (`reopen`).
+- The old program is still running, so Windows is asked to delete it at its next restart
+  (`MOVEFILE_DELAY_UNTIL_REBOOT`). The app's own clean-up tries at every start and logs "access denied" at info.
+
+An installed copy in such a folder takes the same swap, not its setup (`Reach::install_location` counts it as none).
+Bounty Board's setup installs for one user (`PrivilegesRequired=lowest`) and has no all-users mode, so there is no
+all-users install to run a setup for. Run as an administrator, it would write its shortcuts and its entry under the
+administrator's account, which may be another person's, and `/REOPEN` would leave the app running with those rights.
+The entry under Installed apps is this user's own, so the app updates it itself (`record_version`).
 
 ## The map's tile cache is held to 200 MB (2026-12-22)
 
