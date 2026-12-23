@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/23 02:35:21.432497
++ Revised: 	2026/12/23 07:42:17.461421
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -18,6 +18,7 @@ pub mod data;
 pub mod outside;
 pub mod pc;
 mod pictures;
+pub mod real_tiles;
 pub mod release;
 pub mod revoking;
 pub mod saves;
@@ -90,6 +91,9 @@ pub enum Twist {
     /// The licence server revokes the licence once [`revoking::REVOKE`] is in the data folder, and the daily check,
     /// a day later, finds it so.
     RevokedLater,
+    /// The map draws Esri's real tiles, through the proxy the environment names ([`real_tiles`]); refused without one.
+    /// Only for the README's Map picture: every other run keeps the made-up tiles and never reaches the web.
+    RealTiles,
 }
 
 /// How long into a run of a world with [`Twist::AutoEntry`] Dragon Cards' event opens for entries.
@@ -98,7 +102,7 @@ pub const ENTRIES_OPEN_AFTER: Duration = Duration::from_secs(40);
 const TEST_WAIT: Duration = Duration::from_secs(60);
 
 impl Twist {
-    const ALL: [(&'static str, Self); 14] = [
+    const ALL: [(&'static str, Self); 15] = [
         ("unlicensed", Self::Unlicensed),
         ("new-version", Self::NewVersion),
         ("slow-vault", Self::SlowVault),
@@ -113,6 +117,7 @@ impl Twist {
         ("late-window", Self::LateWindow),
         ("empty", Self::Empty),
         ("revoked-later", Self::RevokedLater),
+        ("real-tiles", Self::RealTiles),
     ];
 
     /// The twists `names` asks for.
@@ -150,6 +155,8 @@ pub enum DemoError {
     Check(String),
     #[error("what follows the demo's check is still running after {LOOKUPS_WAIT:?}")]
     Slow,
+    #[error(transparent)]
+    RealTiles(#[from] real_tiles::RealTilesError),
 }
 
 /// The world of one run.
@@ -162,7 +169,11 @@ struct Demo {
 
 /// The app on the demo world kept in `folder`, filled when it is new.
 pub fn open(folder: &DataFolder, twists: &[Twist]) -> Result<Services, DemoError> {
-    let (demo, adapters) = Demo::make(folder, twists);
+    let (demo, mut adapters) = Demo::make(folder, twists);
+    if twists.contains(&Twist::RealTiles) {
+        let tiles = real_tiles::real_tiles(folder, |name| std::env::var(name).ok())?;
+        adapters.sources.tiles = Arc::new(tiles);
+    }
     let mut services = composition::build(folder, adapters)?;
     services.settings = saves::failing(services.settings, folder.root().to_path_buf(), twists);
     services.data_folder = PathBuf::from(SHOWN_FOLDER);

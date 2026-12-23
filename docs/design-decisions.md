@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 04:18:39.378364
++ Revised: 	2026/12/23 07:43:39.839741
 -->
 
 # Design decisions
@@ -1037,11 +1037,13 @@ Python's run header (and so `about.txt` in the diagnostics) named the Windows it
 `RtlGetVersion`, which no compatibility shim alters, where `GetVersionExW` would report Windows 8 to a program whose
 manifest names no later Windows.
 
-## The Map's screenshot stays the 0.x one (2026-12-21)
+## The Map's screenshot has a run of its own with real tiles (2026-12-23)
 
 `docs/screenshots` is retaken from the demo world (`docs_screenshots_of_the_demo`), but the demo's map tiles are made up
-(a test never reaches Esri), so a Map picture of the demo shows a checkerboard. `map.png` stays the one taken with real
-tiles until a picture can be taken on a run allowed to fetch them.
+(a test never reaches Esri), so a Map picture of the demo would show a checkerboard. `map.png` is taken by
+`docs_screenshot_of_the_map_with_real_tiles`: the demo with the `real-tiles` twist (`demo/real_tiles.rs`), whose tiles
+come from Esri only through the proxy a proxy variable names (Tor), and which refuses to start without one, so the
+picture never fetches from the real address. Everything else in that run stays the demo's own: only the tiles reach out.
 
 
 ## A scratch PC keeps a person's run under test off the user's own places (2026-12-22)

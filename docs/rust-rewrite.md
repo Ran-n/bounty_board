@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/23 05:12:28.897315
++ Revised: 	2026/12/23 07:43:39.808723
 -->
 
 # Rust + gpui rewrite: plan
@@ -514,7 +514,9 @@ release key here). Each is ticked with its evidence when it is done:
       scratch PC with every request through Tor: its icon in the title bar, the first frame captured (0.8 s) already
       the finished licence screen, no white or default splash, a clean quit by the sign-out path. The setup was not
       installed here, because it carries the real AppId and would upgrade the user's own 0.19; the release workflow's
-      installer test and the two real 0.19 tests above cover it. The map picture is TODO item 56.)*
+      installer test and the two real 0.19 tests above cover it. The map picture was retaken on 2026-12-23 by
+      `docs_screenshot_of_the_map_with_real_tiles`, the demo with the `real-tiles` twist, its tiles fetched through
+      Tor.)*
 - [x] A build tried on a copy of the user's data (never the real data folder). *(2026-12-22: the release-gate trial
       on a copy: taken over row for row, a live check through Tor with no errors, clean quits.)*
 - [ ] The release key's two secret halves saved in KeePass, then the plain files shredded.

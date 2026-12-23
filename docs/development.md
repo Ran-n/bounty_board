@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 05:09:10.612298
++ Revised: 	2026/12/23 07:43:39.777016
 -->
 
 # Development
@@ -82,8 +82,9 @@ cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 handover
                                             # folder the last 0.x left: taken over row for row for each 0.x since 0.15,
                                             # an older revision refused in a box (see "Data hand-over" in rust-rewrite.md)
 cargo coverage                              # the gate: 99 % of lines in model/, platform/, tools/
-$env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; cargo test -p bounty-board --test desktop -- --ignored screenshots::   # retake docs/screenshots from the demo at 100 %
-                                            # (all but the Map's); look at every picture before keeping it
+$env:BOUNTY_BOARD_WRITE_SCREENSHOTS = '1'; $env:ALL_PROXY = 'socks5h://127.0.0.1:9050'; cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 screenshots::
+                                            # retake docs/screenshots from the demo at 100 %, the Map's with Esri's real
+                                            # tiles through Tor (start Tor first); look at every picture before keeping it
 python scripts/rust_credits.py              # after a change of dependencies: the third-party licences in About's licence
                                             # fold (needs cargo-about); then rewrite and look at settings_about_licence_*
 ```
@@ -259,8 +260,10 @@ release build in its app folder), `unsigned` and `damaged-download` (a release t
 `version-later` (the new version comes out once the test writes `version_out`, and the clock moves a day on),
 `refused-saves` (settings saves fail while `refuse_saves` says so, or panic when it says `panic`), `broken-step` (a
 shutdown step panics), `auto-entry` (the clock runs, and event 101 opens 40 seconds in), `late-window` (the window opens
-only once a quit is asked for) and `empty` (a first start on nothing: the site and the shops list nothing and no player
-is added). The demo's releases are
+only once a quit is asked for), `empty` (a first start on nothing: the site and the shops list nothing and no player
+is added), `revoked-later` (the licence server revokes the licence once `revoke` is in the data folder) and
+`real-tiles` (the map draws Esri's real tiles, only through the proxy `ALL_PROXY` or another proxy variable names; the
+demo refuses to start without one, and only the Map's screenshot uses it). The demo's releases are
 signed with the tests' own throwaway key (`signature::test_keys`), never a release key. A new kind of world is a new `Twist`, and new data goes in `src/demo/data.rs`: every name invented,
 every address `.test`. Two places can't be put on the map on purpose: the geocoder doesn't know Sydney, and TCG+ gives no
 position for Coruña Duel Hall, so their Map buttons go to Google Maps. Every tab is wired to the use cases in
@@ -464,7 +467,7 @@ reaches, or is honoured by a debug build alone.
 | `BOUNTY_BOARD_UPDATE_KEY` | the app, debug builds only (`model/update`, `signature.rs`) | the public key (hex) an update must be signed with instead of the release keys, so tests can sign their own releases; a release build ignores it |
 | `BOUNTY_BOARD_RELEASE_TARGET` | the app, at run time in debug builds only (`model/update`, `names.rs`) | `windows-x86_64` makes a debug build act as a release build, which can install updates; a release build is compiled with it |
 | `BOUNTY_BOARD_UPDATE_BASELINES` | `ui/shared`'s `harness/baseline.rs` | `1` rewrites the desktop screenshots' baselines: look at each one before committing it |
-| `BOUNTY_BOARD_WRITE_SCREENSHOTS` | `tests/desktop/screenshots.rs` | `1` lets `docs_screenshots_of_the_demo` write over `docs/screenshots`; without it the test writes nothing |
+| `BOUNTY_BOARD_WRITE_SCREENSHOTS` | `tests/desktop/screenshots.rs` | `1` lets `docs_screenshots_of_the_demo` and `docs_screenshot_of_the_map_with_real_tiles` write over `docs/screenshots`; without it they write nothing |
 | `BOUNTY_BOARD_SHOW_TEST_WINDOW` | the Rust UI tests (`ui/shared`, `driver/cloak.rs`) | `1` shows the windows under test, which are cloaked |
 | `BOUNTY_BOARD_RELEASE_TEST_BINARY` | `crates/app/bounty-board/tests/desktop/release.rs`, `handover.rs` | the release build the opt-in `release::` and `handover::` tests start as a person's run |
 | `BOUNTY_BOARD_INSTALLER_TEST_BINARY` | `crates/tools/release/tests/installer` | the release build the ignored installer tests install under the test names (the release workflow sets it) |

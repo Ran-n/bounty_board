@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 10:27:25.866628
-+ Revised: 	2026/12/23 02:35:21.476770
++ Revised: 	2026/12/23 07:47:16.442293
 */
 
 //! The twists the window's own tests need: TCG+'s clock in a world whose clock runs, a world with nothing in it, a
@@ -115,4 +115,43 @@ fn regression_the_held_download_is_rechecked_as_the_app_s_own_downloader_checks_
         system.downloader.recheck(NEW_VERSION, &program).is_err(),
         "a changed build is refused"
     );
+}
+
+/// The README's Map picture is the only run that draws the real tiles, and it never fetches them from this PC.
+#[test]
+fn unit_the_real_tiles_go_only_through_a_proxy() {
+    use crate::demo::real_tiles::{RealTilesError, proxy, real_tiles};
+    let (_scratch, folder) = folder();
+    let none = |_: &str| None;
+    assert_eq!(proxy(none), Err(RealTilesError::NoProxy));
+    assert_eq!(
+        proxy(|_: &str| Some(" ".to_owned())),
+        Err(RealTilesError::NoProxy)
+    );
+    assert!(real_tiles(&folder, none).is_err_and(|error| error == RealTilesError::NoProxy));
+    let tor = |name: &str| (name == "https_proxy").then(|| "socks5h://127.0.0.1:9050".to_owned());
+    assert_eq!(proxy(tor).as_deref(), Ok("socks5h://127.0.0.1:9050"));
+    let tiles = real_tiles(&folder, tor).expect("the real tiles");
+    let key = bounty_board_map::TileKey::new(
+        bounty_board_map::TileLayer::Base(bounty_board_map::Shade::Light),
+        3,
+        4,
+        2,
+    );
+    assert!(tiles.url(key).starts_with("https://"), "{}", tiles.url(key));
+    assert!(
+        tiles
+            .path_for(key)
+            .starts_with(folder.root().join("map_tiles"))
+    );
+    let broken = |_: &str| Some("not a proxy".to_owned());
+    assert!(matches!(
+        real_tiles(&folder, broken),
+        Err(RealTilesError::Proxy(_))
+    ));
+}
+
+#[test]
+fn unit_the_real_tiles_twist_is_asked_for_by_name() {
+    assert_eq!(Twist::parse("real-tiles"), Ok(vec![Twist::RealTiles]));
 }

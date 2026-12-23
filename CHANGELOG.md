@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 07:34:38.346836
++ Revised: 	2026/12/23 07:47:16.382227
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the README's Map screenshot to the Rust app's, with real map tiles
 
 ### Removed
 
