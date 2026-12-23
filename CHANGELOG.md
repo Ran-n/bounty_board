@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 21:55:13.257815
++ Revised: 	2026/12/23 22:11:16.038493
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+## [1.1.1] — 2026-12-23
 
 ### Changed
 
