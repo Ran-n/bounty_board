@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:50.556010
-+ Revised: 	2026/12/23 04:18:39.563870
++ Revised: 	2026/12/23 15:00:31.120294
 -->
 
 # Rust port map (phases 2 to 4)
@@ -15,6 +15,8 @@ truth: `scripts/rust_port_map_check.py` reads them and fails when a Python file 
 an import would run against the batch order or the dependency direction
 ([`design-decisions.md`](design-decisions.md), "Dependency direction"), or when the crate-to-crate graph has a cycle.
 `--write` regenerates the [per-batch lists](#batches-generated) at the end from the tables.
+
+At tag `v1.0.0` only (the scripts left `main` with the Python app):
 
 ```powershell
 uv run python scripts/rust_port_map_check.py           # check the map

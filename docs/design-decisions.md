@@ -1,10 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 08:52:50.391485
++ Revised: 	2026/12/23 15:26:11.235386
 -->
 
 # Design decisions
+
+[README](../README.md) · [User guide](user-guide.md) · [Development](development.md) · [Architecture](architecture.md) · **Design decisions**
 
 Where the Rust rewrite departs from the usual project layout or from the plan's first wording
 ([`rust-rewrite.md`](rust-rewrite.md)), and why. One entry per decision, newest last.
@@ -617,9 +619,10 @@ stands under the search box; the filters of All events fit on one line, in Spani
 Python opened the dialogs of Save diagnostics and of the calendar export with a title of their own
 (`settings.system.diagnostics_dialog`, `calendar.save_title`) and listed only `.zip` or `.ics` files. gpui 0.2.2's
 `prompt_for_new_path` takes a folder and a suggested name alone: its dialog has Windows' title ("Save As", in Windows'
-language) and lists all files. The name suggested says what is saved, and `ui/shared`'s `pick` puts the file's kind back
-whatever was typed, so what is saved is the same. A dialog of our own would be unsafe COM code in the window's crates for
-its looks alone. Both catalog keys stay, as the catalogs are the Python app's to the byte.
+language) and lists all files. The name suggested says what is saved, and `ui/shared`'s `pick` adds the file's kind after a
+name typed without it; when that names a file already there, which Windows didn't ask about, a free name is taken
+(`cup (2).ics`). A dialog of our own would be unsafe COM code in the window's crates for
+its looks alone. Both catalog keys went once the catalogs were the app's own (2026-12-23).
 
 ## The note of no favourite stores breaks at its spaces alone (2026-12-20)
 
@@ -1040,7 +1043,7 @@ manifest names no later Windows.
 ## The Map's screenshot has a run of its own with real tiles (2026-12-23)
 
 `docs/screenshots` is retaken from the demo world (`docs_screenshots_of_the_demo`), but the demo's map tiles are made up
-(a test never reaches Esri), so a Map picture of the demo would show a checkerboard. `map.png` is taken by
+(a test never reaches Esri), so a Map picture of the demo would show a checkerboard. `map.svg` is taken by
 `docs_screenshot_of_the_map_with_real_tiles`: the demo with the `real-tiles` twist (`demo/real_tiles.rs`), whose tiles
 come from Esri only through the proxy a proxy variable names (Tor), and which refuses to start without one, so the
 picture never fetches from the real address. Everything else in that run stays the demo's own: only the tiles reach out.
@@ -1257,19 +1260,27 @@ other way round.
 
 **Restart to update** writes `updates\setup-note.json` (the version and the one it replaces) and starts the setup
 detached (`update/setup.rs`) with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<location> /LOG=<updates>\setup.log
-/NOTE=<note> /WAITFORAPP=60 /WAITPID=<its process> /REOPEN=1`. The folder goes without the `\` the record ends it
+/NOTE=<note> /WAITFORAPP=120 /WAITPID=<its process> /REOPEN=1`. The folder goes without the `\` the record ends it
 with, because Inno Setup parses its command line by its own rules. The app then quits the usual way. The waiting is the setup's own
 (`InitializeSetup` in `bounty-board.iss`): a silent setup that finds `AppMutex` held stops at once, and Inno Setup
 checks `AppMutex` only after `InitializeSetup`. Both were tried on Inno Setup 6 on 2026-12-23; its help says neither.
 The running mark goes a moment before the process ends, so the setup also waits for the process (`OpenProcess` and
-`WaitForSingleObject`, imported from kernel32). A copy still running after 60 s makes the setup stop before changing
+`WaitForSingleObject`, imported from kernel32). A copy still running after 120 s (the shutdown steps' own limits add
+up to about 90 s) makes the setup stop before changing
 anything: the copy keeps running, and the note stays. Before installing, an update run moves the old
-`bounty-board.exe` aside to `bounty-board.exe.previous` (`PrepareToInstall`). Windows lets a running program be
-renamed, so a page or sign-in window of the copy that closed, still ending, can't stop the install, and the new
-version deletes the file at its start (`leftovers`). The installer test runs a real process from the install's
-`bounty-board.exe` for each case. The note is deleted at `ssDone`, so one left at the next start means the setup stopped part-way.
+`bounty-board.exe` to `<location>\bounty-board.exe.previous` (`PrepareToInstall`; when it can't, the setup stops with
+nothing changed). Windows lets a running program be renamed, so a page or sign-in window of the copy that closed, still
+ending, can't stop the install. It is kept outside `app` because `[InstallDelete]` empties that folder and Inno Setup's
+rollback never brings back what it took: at first it was kept inside, and an install that failed after that (a full
+disk, an antivirus) left no program at all. `DeinitializeSetup` now puts it back unless the install reached `ssDone`,
+which deletes it; one still in use then goes at the new version's start (`leftovers`), or with the uninstaller. The
+shortcuts and the entry under Installed apps are copied out and put back the same way, since a rollback deletes those it
+had replaced (without the entry the copy would count as portable). Only a setup that is
+killed, or a power cut, in the seconds between leaves no program: running the setup by hand mends it. The installer test runs a real process from the install's
+`bounty-board.exe` for each case. The note is deleted at `ssDone`, so one left at the next start means the setup stopped part-way (one naming a version no newer than the running copy is dropped: the user ran the setup by hand since).
 `UpdateInstall::last_result` then reports `UpdateProblem::Setup`, whose words name the log by its path, and the start
-says that instead of **Updated to**. The log's last line goes to the app's own log, not into the message. `DeinitializeSetup` opens the app again whether the install finished or not, unless the
+says that instead of **Updated to**; on data a newer version wrote, where no window opens, the box that offers the update
+says it. The log's last line goes to the app's own log, not into the message. `DeinitializeSetup` opens the app again whether the install finished or not, unless the
 copy never closed. The setup inherits `BOUNTY_BOARD_UPDATED_FROM`, so a finished update says **Updated to** once.
 
 The app comes back as a window. Both callers ask a person who is looking at it: **Restart to update** in the window,
@@ -1370,3 +1381,23 @@ on Windows and `rust-lint` elsewhere.
   in an inline `# /// script` block, so `uv run scripts/<name>.py` needs no project environment.
 - **The "Ported from `tests/…py`" lines** in the crates' module docs stay as they are: history of where each test came
   from, the paths on branch `python`.
+
+## A proxy variable that can't be used stops the start (2026-12-23)
+
+ureq skips a proxy variable it can't parse, so a mistyped `ALL_PROXY` (`sock5h://…`) sent every request straight out,
+showing the user's own address to each site without a word. `platform/http`'s `environment_proxy` makes it an error, as
+httpx's was: the app says it couldn't start and the log names the variable, never its value, which can hold a password.
+With no variable set the app goes straight out, as it always has.
+
+## The first check for a new version comes with the first check of the site (2026-12-23)
+
+The in-app updater standard waits 60 s after the window opens, so the check doesn't compete with the start. Here it runs
+on the scheduler's own thread, the one that reads the site at start: it can't delay the window, and the texts of
+Settings promise it "when it starts". So there is no wait.
+
+## The README's screenshots are SVGs holding both themes (2026-12-23)
+
+GitLab and Codeberg drop `<picture>` and always showed one theme. Each `docs/screenshots/<name>.svg` embeds the light
+and the dark PNG and shows the one of the reader's mode with `prefers-color-scheme`; `tests/desktop/screenshots.rs`
+writes both in one go, so they never drift apart. The fixed badges are files too (`assets/badges`, shields.io's own
+output), because GitHub's image proxy times out on shields.io now and then; only the version's stays live.

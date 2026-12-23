@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 15:00:10.632739
++ Revised: 	2026/12/23 15:26:10.898824
 -->
 
 # Changelog
@@ -15,6 +15,7 @@ All notable changes to this project are documented here.
 ### Added
 
 - Added a **Troubleshooting** table and a **Help** section to the user guide, and a line of links between the documents in `docs/`
+- Added to the user guide's known limitations what the keyboard and screen readers can't reach
 
 ### Changed
 

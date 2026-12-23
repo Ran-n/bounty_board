@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/23 07:43:39.808723
++ Revised: 	2026/12/23 15:26:11.282211
 -->
 
 # Rust + gpui rewrite: plan
@@ -11,7 +11,7 @@ start phase 3 instead. Phase 2 (everything under the window: the rules, the data
 the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Phase 3 (the
 window and every tab) was built by 2026-12-21, and phase 4 (a person's run on the real services, packaging, the
 release, the data hand-over and the bridge) by 2026-12-22. Phase 5, the parity sign-off, waits only for what the
-release gate does (["Parity checklist"](#parity-checklist)). Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+release gate does (["Parity checklist"](#parity-checklist)); 1.0.0 shipped with two of its lines still open. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 1.0.0, the Rust app, merged into `main` and was released on 2026-12-23; the Python app left `main` the same day and
 is kept on branch `python`. This plan is the record of how the rewrite was done: its paths to `src/` and `tests/` name
@@ -509,7 +509,7 @@ release key here). Each is ticked with its evidence when it is done:
       `ci.yml` and the `goldens` job went); the release workflow's run on the tag `v1.0.0` succeeded
       (https://github.com/Ran-n/bounty_board/actions/runs/51222398927).
 - [ ] The release first look: each file of the draft installed and started, its icon everywhere, a cold start looked
-      at frame by frame, and `docs/screenshots/map.png` retaken from the Rust app with real tiles (the demo's tiles
+      at frame by frame, and `docs/screenshots/map.svg` retaken from the Rust app with real tiles (the demo's tiles
       are made up; the picture is still the Python app's). *(2026-12-23: the shipped portable build started on a
       scratch PC with every request through Tor: its icon in the title bar, the first frame captured (0.8 s) already
       the finished licence screen, no white or default splash, a clean quit by the sign-out path. The setup was not

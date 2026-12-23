@@ -1,10 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/23 03:54:33.576620
++ Revised: 	2026/12/23 15:00:30.566156
 -->
 
 # Architecture
+
+[README](../README.md) · [User guide](user-guide.md) · [Development](development.md) · **Architecture** · [Design decisions](design-decisions.md)
 
 Bounty Board is a single-process desktop app (gpui) with a ports and adapters layout. The rules don't know about gpui,
 SQLite, HTTP or Windows: they ask for what they need through traits, so any of those can be replaced (a test does it
@@ -56,7 +58,7 @@ crates/
     database/       rusqlite: schema.sql, migrate.rs (migrations, the hand-over from Alembic), one repository per
                     store port, all on one Work (UnitOfWork) from Database (UnitOfWorkFactory)
     http/           the one HTTP client (ureq + rustls): User-Agent, timeouts, retries of reads, body limits, the route
-                    out (Route::Direct or a socks5h:// / http:// proxy), stopped at shutdown through its Stopper
+                    out (Route::Environment, the proxy variables, by default; Route::Direct or a named proxy), stopped at shutdown through its Stopper
     official-site/  the official site (scraper)               → EventSource, ProductSource (OfficialSite);
                     organizers' ticket pages                  → TicketPages (HttpTicketPages)
     tcg-plus/       TCG+ search and one event's page          → StoreEventSource, StoreEventDetailSource;
@@ -73,7 +75,8 @@ crates/
     releases/       GitHub's and GitLab's release feeds, side by side → ReleaseFeed (ForgeFeed); downloads →
                     ReleaseFiles, UpdateDownloader
     windows/        tray (tray-icon), start at logon → Autostart, installed browsers → BrowserCatalog, Explorer →
-                    FolderOpener, the one-file update swap → UpdateInstaller (WindowsUpdateInstaller), the system
+                    FolderOpener, installing an update (a portable copy's one-file swap, an installed copy's
+                    setup) → UpdateInstaller (WindowsUpdateInstaller), the system
                     language, how the app was installed
   ui/               gpui views, one-way data flow; talks to model/ only
     shared/         themes, controls, fields, icons, flags, pictures, messages, background work (background::run,
@@ -119,7 +122,7 @@ parity reference; the module documentation gives the details).
 | Use case | Crate, file | What it does |
 |---|---|---|
 | `UpdateChecker` | `model/update`, `checker.rs` | Ask GitHub's and GitLab's latest-release feeds (`ReleaseFeed`, both at once; `BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL` replace them) at start and every 24 hours on the scheduler's thread while **Check for new versions** is on, and on **Check now**. What is offered is newer than the running version and than the skipped one, read live, so Skip needs no new check. A failure is logged and kept for Settings, and comes due again sooner. |
-| `UpdateInstall` | `model/update`, `install.rs` | In a release build, for a release with its portable program, `.b3` and `.minisig`: check the app's folder can be written and the `.minisig` is by a release key before the program is downloaded, then download it and prove it with BLAKE3; on **Restart to update**, quit the clean way and let `platform/windows` swap the program ("Threads and shutdown"). A build from source never installs. |
+| `UpdateInstall` | `model/update`, `install.rs` | In a release build, for a release with its build for this copy (the portable program, or the setup in an installed copy), `.b3` and `.minisig`: check the app's folder can be written and the `.minisig` is by a release key before that build is downloaded, then download it and prove it with BLAKE3; on **Restart to update**, quit the clean way and let `platform/windows` swap the program or run the setup ("Threads and shutdown"). A build from source never installs. |
 | `CheckSite` | `model/check`, `check_site.rs` | Fetch the event list and every Regionals page, diff against storage, store the changes (a changed prize table included), build alerts per the settings (`model/alerts`' `policy`) and dispatch them. The first run sends one summary. Store events and the product list are read in the same run, side by side, each storing what it read itself, so one source's failure holds back no other's alerts. |
 | `StoreWatch` | `model/check`, `store_events.rs` | Search TCG+ around home (the wider of the settings' radius and the Stores tab's; the next 60 days), diff by TCG+ ID, store the changes, and alert about new, changed, cancelled and removed events of the alerting types at favourite stores or within the alert radius. An event is new only when TCG+ listed it after the previous search. Also the store reminders and registration openings (`DueAlerts`). |
 | `ProductWatch` | `model/check`, `products.rs` | Read every page of the official product list in the same check and diff it: the first read is stored quietly; later a product seen for the first time is news only when it was put up since the previous read or isn't out yet; changed titles, categories, release dates or prices alert as changes; nothing is ever reported removed. Also the release reminders (`DueAlerts`). A product's own page is read when it is opened, kept for the session, never stored. |
@@ -247,7 +250,7 @@ worker opens its own transaction; SQLite serialises the writes (WAL, 30 s busy t
 | `bounty-board-update-download` | `model/update`'s install while it downloads and checks a new version; tells the window how far it got; stopped at shutdown, the partial file deleted |
 | `bounty-board-update-cleanup` | at every start: deletes the program an update moved aside and prepared versions no newer than the running one |
 | `bounty-board-progress` | at a start on data a newer version wrote, while the update downloads: drives Windows' progress dialog (its own COM apartment) and hears its Cancel |
-| `bounty-board-update-restart`, `bounty-board-update-result` | **Restart to update** (the swap, below), and reading how the last update went at start |
+| `bounty-board-update-restart`, `bounty-board-update-result` | **Restart to update** (the swap or the setup, below), and reading how the last update went at start |
 | `bounty-board-sign-in-window`, `bounty-board-sign-in-close` | `ui/players` while a TCG+ sign-in window is open, and while **Cancel** closes it (ending its process can take seconds) |
 | `bounty-board-window-work`, `bounty-board-window-reader` | `platform/sign-in`: the web window (WebView2) runs in a child process of the app (`bounty-board.exe sign-in` or `read-page`); these drive it and read its pipe |
 | `bounty-board-calendar-write` | **Export .ics** writing the chosen file |
@@ -303,9 +306,11 @@ being typed in is saved.
 3. `instance lock`: release it, stopping the second-launch listener (waited for at most 3 s);
 4. `running mark`: let go of the mark the installer looks for (`RunningMark`), last.
 
-**Restart to update** quits through the same path, then swaps the program (`platform/windows`' `WindowsUpdateInstaller`):
-first it checks the prepared program again against the `.b3` line and `.minisig` kept beside it
-(`UpdateDownloader::recheck`; one that fails is deleted and nothing starts), then moves the running program aside under
+**Restart to update** quits through the same path (`platform/windows`' `WindowsUpdateInstaller`). First it checks the
+prepared build again against the `.b3` line and `.minisig` kept beside it
+(`UpdateDownloader::recheck`; one that fails is deleted and nothing starts). An installed copy then starts the new
+version's setup, which waits for it to close, installs and opens the app again (design-decisions.md, "Installed copies
+update through their own setup"). A portable copy swaps the program: it moves the running one aside under
 its own name (`bounty-board.exe`, or the portable download's `bounty-board-<version>-windows-x86_64-portable.exe`) to
 `<name>.previous` (Windows lets a running program be renamed, not overwritten), copies the new version in and starts it
 with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. Only once it has started is the new version recorded

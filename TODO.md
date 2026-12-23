@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 08:43:47.540807
++ Revised: 	2026/12/23 15:26:10.956921
 -->
 
 # TODO
@@ -12,14 +12,16 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **2** | **0** |
+| **4** | **0** |
 
-Next item number: 60
+Next item number: 62
 
 ## Index
 
 - [58. Update copies in folders this user can't write through the elevated helper](#58-update-copies-in-folders-this-user-cant-write-through-the-elevated-helper)
 - [59. Catch up installed copies that 1.0.0's swap updated](#59-catch-up-installed-copies-that-100s-swap-updated)
+- [60. Reach the map's pins and selectable texts with the keyboard](#60-reach-the-maps-pins-and-selectable-texts-with-the-keyboard)
+- [61. Free the pictures no list shows any more](#61-free-the-pictures-no-list-shows-any-more)
 
 ## Adding an item
 
@@ -87,8 +89,7 @@ Next item number: 60
 
 ## 58. Update copies in folders this user can't write through the elevated helper
 
-**Why:** the in-app updater standard (`~/.claude/memory/feedback_in_app_updater.md`, section 5, "Every install mode
-updates") says every copy reaches the new version from the banner. Today a portable copy in a folder this user can't
+**Why:** the in-app updater standard (every Breren app follows it) says every copy reaches the new version from the banner. Today a portable copy in a folder this user can't
 write (for example `C:\Program Files\Bounty Board`) and an all-users install are refused at **Install** with *can't
 update the app folder* (`UpdateProblem::NotWritable`, `crates/model/update/src/install.rs`, `prepare`). Installed
 per-user copies already update through their setup (`crates/platform/windows/src/update/setup.rs`, docs/design-decisions.md,
@@ -139,8 +140,7 @@ per-user copies already update through their setup (`crates/platform/windows/src
 ## 59. Catch up installed copies that 1.0.0's swap updated
 
 **Why:** 1.0.0's updater swaps only `bounty-board.exe`, even in an installed copy, so the first version with the
-setup route reaches installed copies by that swap. The standard (`feedback_in_app_updater.md`, section 5, "Catching
-up copies an older updater swapped") asks that version to run its own setup once at its first start, so the copy ends
+setup route reaches installed copies by that swap. The in-app updater standard asks that version to run its own setup once at its first start, so the copy ends
 as a fresh install leaves it. It matters only once a release changes what the setup writes: 1.0.0 and later install
 the same shortcut name, icon and uninstaller, so nothing is wrong yet.
 **Goal:** an installed copy that a binary swap updated runs its own version's setup once, and ends as a fresh install.
@@ -179,4 +179,81 @@ the same shortcut name, icon and uninstaller, so nothing is wrong yet.
 
 ### Done when
 - [ ] The installer test shows a swapped copy caught up by its setup, once.
+- [ ] `bash scripts/ci.sh rust` passes.
+
+## 60. Reach the map's pins and selectable texts with the keyboard
+
+**Why:** two things in the app answer only the mouse. A pin of the Map tab has no focus handle, so opening its panel
+takes a click (the **Map** button on a card is a way round for one venue only). A selectable text
+(`controls/selectable.rs`) understands Shift+arrows, Ctrl+A and Ctrl+C, but nothing gives it the keyboard except a
+click.
+**Goal:** Tab reaches both, with the ring every other control has, and Enter or Space opens a pin.
+
+### Behaviour
+- The map is one tab stop, not one per pin: a region can show hundreds. With the map focused, the arrow keys move the
+  ring to the nearest pin in that direction, Enter or Space opens it, and Escape gives the ring back to the map.
+- Only pins in sight take part. Moving to a pin near the edge doesn't pan the map; the arrow past the last pin pans it by
+  a quarter of its width or height.
+- A shared pin (several venues in one place) opens as a click on it does.
+- A selectable text is a tab stop with the ring. Focusing it selects nothing.
+- The ring shows only while the keyboard is in use (`controls/keyboard.rs`, `ring_shows`), as everywhere.
+
+### Out of scope
+- Names for screen readers: gpui 0.2.2 has no UI Automation support. The user guide says so.
+
+### Implementation
+1. `crates/model/map`: a pure function from the pins' places, the current one and a direction to the next one (nearest
+   within 45 degrees either side of the direction; none: `None`).
+2. `crates/ui/map/src/draw/pins.rs` and `camera.rs`: the focused pin in the tab's state, its ring, and the keys.
+3. `crates/ui/shared/src/controls/selectable.rs`: `focus_of` and `ring` from `keyboard.rs` in place of its own handle.
+4. `docs/user-guide.md`: the Map tab's keys, and the line in Known limitations.
+
+### Tests
+- `crates/model/map`: the next pin in each direction, a tie, and none.
+- `crates/ui/map/src/tests`: Tab, arrows and Enter open the right panel; Escape gives the map the ring.
+- `crates/ui/shared/src/tests`: Tab reaches a selectable text and Ctrl+A, Ctrl+C copy it.
+
+### Docs
+- Changelog: "Added the keyboard to the map's pins and to the texts that can be copied".
+
+### Done when
+- [ ] The tests above pass and the ring is seen on a pin in light and dark.
+- [ ] `bash scripts/ci.sh rust` passes.
+
+## 61. Free the pictures no list shows any more
+
+**Why:** `Picture` (`crates/ui/shared/src/pictures.rs`) reads through gpui's `use_asset`, which keeps every decoded
+picture until the app quits. Scrolling a long product list only ever adds memory, and a picture is kept at its full
+size: 4 bytes a pixel, so 4000 x 3000 takes 48 MB for a thumbnail.
+**Goal:** the memory pictures take stays under a bound however long the lists are.
+
+### Behaviour
+- A picture is decoded at most twice as large as the largest place it is drawn in (160 % display scale included), so
+  it stays sharp.
+- At most 256 MB of decoded pictures are kept. The one drawn longest ago goes first, never one drawn in this frame.
+- A picture that was let go is decoded again from its saved copy when it is next drawn, with the quiet mark meanwhile.
+- The map does the same for its tiles already (`crates/ui/map/src/tiles.rs`, `KEPT` and `drop_image`).
+
+### Out of scope
+- The pictures saved on disk (`docs/design-decisions.md`, "Product pictures nothing shows are deleted").
+
+### Implementation
+1. `crates/ui/shared/src/pictures.rs`: a cache of its own, a gpui global keyed by source and size, in place of
+   `use_asset::<ImgResourceLoader>`: decode on the background executor, note the frame each was last drawn in, and let
+   the oldest go with `cx.drop_image`.
+2. Decode with the `image` crate, shrink with `thumbnail`, then gpui's byte order (`decoded` in `tiles.rs` does it).
+3. Keep `is_read` working for the test driver, and the baselines' pixels ("Pictures land on the same pixels in every
+   run").
+
+### Tests
+- `crates/ui/shared/src/tests`: the bound holds after drawing more than fits; one in sight is never let go; one let go
+  is drawn again; a large picture is kept at the size it is drawn in.
+
+### Docs
+- `docs/design-decisions.md`: the bound and the size. Changelog: "Fixed the memory pictures took, which only grew while
+  scrolling".
+
+### Done when
+- [ ] The tests above pass and no baseline changed unless looked at.
+- [ ] Scrolling the demo's whole product list twice leaves the memory as after once (Task Manager).
 - [ ] `bash scripts/ci.sh rust` passes.

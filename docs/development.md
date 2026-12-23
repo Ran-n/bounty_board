@@ -1,10 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 08:52:50.425307
++ Revised: 	2026/12/23 15:00:30.868366
 -->
 
 # Development
+
+[README](../README.md) · [User guide](user-guide.md) · **Development** · [Architecture](architecture.md) · [Design decisions](design-decisions.md)
 
 ## Setup
 
@@ -31,7 +33,8 @@ addresses serving a release JSON of your own: the first in the shape of GitHub's
 (`/releases/permalink/latest`: `tag_name`, `_links.self`, `assets.links[]` with `name` and `direct_asset_url`). The
 check asks both side by side, so with only the first set it still asks gitlab.com, and a real release there can be
 offered over yours. The notice works with any such JSON. **Install** needs the release's
-`bounty-board-<version>-windows-x86_64-portable.exe` with its `.b3` and its `.minisig`, signed with the release key,
+`bounty-board-<version>-windows-x86_64-portable.exe` (its `…-setup.exe` for a copy the installer put in place) with its
+`.b3` and its `.minisig`, signed with the release key,
 which only the maintainer has, or, on a debug build only, with the key whose public half (hex) is in
 `BOUNTY_BOARD_UPDATE_KEY` (`model/update`, `signature.rs`). Leave out the `.minisig`, or sign with another key, to see
 *This update isn't signed by Bounty Board, so it wasn't installed.* A build from source never installs an update: a
@@ -97,8 +100,8 @@ python scripts/rust_credits.py              # after a change of dependencies: th
 - **The port map** (`docs/rust-port-map.md`) is the record of which crate and build batch each 0.x Python file went
   to; it is history now, its checker (`scripts/rust_port_map_check.py`) at tag `v1.0.0`.
 - **HTTP** goes through `platform/http` only: one client with the app's User-Agent, timeouts, retries of reads
-  (stopped at shutdown through its `Stopper`), body limits and the route out (`Route::Direct` by default, or a
-  `socks5h://`/`http://` proxy). Its tests use local servers on 127.0.0.1, never the network.
+  (stopped at shutdown through its `Stopper`), body limits and the route out (`Route::Environment` by default: the
+  proxy the variables name, an error when one holds no usable address, straight out when none is set). Its tests use local servers on 127.0.0.1, never the network.
 - **Goldens.** `crates/<group>/<crate>/goldens/*.json` hold what the 0.x Python app computed over each corpus; the
   crate's tests compare their own output with them. They are fixed reference data now: nothing recomputes them on
   `main`, and a golden test that fails means the Rust code changed, not the golden. To regenerate one (say, after
@@ -166,10 +169,10 @@ python scripts/rust_credits.py              # after a change of dependencies: th
   Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the interface
   crates in the shards of its `UI_SHARDS`), `app`, and `rust` for all of them; and `rust-lint` (Linux: format, and the
   crates that need no window). `.github/workflows/rust.yml` runs `lint`, `domain`, the four `ui-*` and `app` side by
-  side, each in a job of its own with its build cache, on pushes to `main`, `rust` and `ci/**` and on pull requests
+  side, each in a job of its own with its build cache, on pushes to `main` and `ci/**` and on pull requests
   into `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
-  desktop of 1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`, `rust`
-  and merge requests; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
+  desktop of 1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`,
+  merge requests and pipelines started by hand; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
   started by hand, for the `desktop_real` group on a runner nobody sits at. No Codeberg CI (design-decisions.md, "CI on
   GitHub and GitLab only").
 
@@ -276,8 +279,9 @@ position for Coruña Duel Hall, so their Map buttons go to Google Maps. Every ta
 ## Tests
 
 The commands are under [Working on the app](#working-on-the-app); `bash scripts/ci.sh` runs them as CI does. Each crate
-keeps its tests beside its code (`src/tests.rs` and `src/tests/`, one integration-test binary under `tests/` where
-needed):
+keeps its tests beside its code (`src/tests.rs` and `src/tests/`), with integration tests under `tests/` where needed: one
+binary for a subject, and one of its own for a test that changes something the whole process shares (the language, the log
+level) or runs a release tool as a process:
 
 | Kind | Where | What |
 |---|---|---|
@@ -287,7 +291,7 @@ needed):
 | Rendered | `crates/ui/*` | each view in a real window, cloaked, its pictures compared with reviewed baselines ([A rendered test](#a-rendered-test)) |
 | Desktop | `crates/app/bounty-board/tests/desktop` | the whole app on the demo world, driven like a person would: every tab, the tray, restarts, updates, the hand-over of a 0.x data folder |
 | Boundaries | `crates/app/bounty-board/tests/component_boundaries.rs` | the dependency direction between the crates |
-| Live (opt-in) | `crates/platform/official-site/src/tests/live_site.rs`, `crates/platform/clavren/src/tests/live.rs` | the parser against the real site, and a test licence on clavren.breren.com; ignored, run at the release gate through Tor or a proxy (`ALL_PROXY`) with `-- --ignored` |
+| Live (opt-in) | `crates/platform/official-site/src/tests/live_site.rs`, `crates/platform/clavren/src/tests/live.rs`, `crates/platform/tcg-plus/src/tests/live.rs`, `crates/platform/sign-in/src/tests/live.rs` | the parser against the real site, a test licence on clavren.breren.com, real TCG+ event pages, and the page window on a real Tixr page; ignored, run at the release gate through Tor or a proxy (`ALL_PROXY`) with `-- --ignored` |
 
 The licence runs against an in-memory Clavren that signs real Ed25519 tokens (`crates/model/licence`'s fakes); every UI
 and desktop test starts licensed, except the demo world's unlicensed twist. Never write a real licence key in the
@@ -367,8 +371,8 @@ cargo test --locked -p bounty-board-release --test installer   # real installs u
 
 | File | What it is |
 |---|---|
-| `bounty-board-<version>-windows-x86_64-portable.exe` | the one-file program: runs from wherever it is put, and is what the updater downloads |
-| `bounty-board-<version>-windows-x86_64-setup.exe` | the per-user installer (Inno Setup, `installer\bounty-board.iss`) |
+| `bounty-board-<version>-windows-x86_64-portable.exe` | the one-file program: runs from wherever it is put, and is what a portable copy's updater downloads |
+| `bounty-board-<version>-windows-x86_64-setup.exe` | the per-user installer (Inno Setup, `installer\bounty-board.iss`), and what an installed copy's updater downloads |
 | `bounty-board-<version>-windows.zip` | the bridge for 0.x copies: `bounty-board.exe`, the `pythonw.exe` they start to finish the update, and `LICENSE` |
 
 Every name comes from `bounty-board-update`'s `names`, the rule the updater uses and `bounty-board-asset-name` prints
@@ -377,8 +381,8 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 
 - **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
 - **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. 1.0.0's update moved `bounty-board.exe` aside to `bounty-board.exe.previous` and copied the new one in; installing and uninstalling delete `app` and `app.previous` whole.
-- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` and then the process `/WAITPID=<id>` to go, else stop changing nothing; the old `bounty-board.exe` is then moved aside before installing), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends). A setup run by hand takes none of them.
-- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). Once the new version of an update from inside the app has started, the app writes it there (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`); a portable copy has no entry and is left alone.
+- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` and then the process `/WAITPID=<id>` to go, else stop changing nothing; the old `bounty-board.exe` is then kept as `<install folder>\bounty-board.exe.previous` while it installs, put back if the install stops part-way and deleted once it has finished), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends). A setup run by hand takes none of them.
+- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). The setup writes the version there; after a 0.x or 1.0.0 copy's own swap the app does (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`); a portable copy has no entry and is left alone.
 - **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use.
 - **The Start menu entry carries the app's AppUserModelID** (`com.breren.BountyBoard`), the one its window and toasts carry, so Windows shows toasts in the app's name. A desktop entry is offered, unticked.
 - **Start at logon**: installing over a 0.x install rewrites its Run value (which started the 0.x `pythonw.exe`) to `"…\app\bounty-board.exe" --minimized`; uninstalling deletes the value when it starts this copy, and never touches the data folder.
@@ -386,8 +390,8 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 
 The installer test compiles the script around a stand-in program under test-only names (its own AppId, mutex, Start menu
 name and a Run key under `HKCU\Software\BountyBoardTests`), installs it into a scratch folder, and checks the install,
-the refusal while the app runs, both kinds of update, an installed copy updated through its silent setup and one that
-never closes (`setup_updates.rs`), installing again, the upgrade of a 0.19 install
+the refusal while the app runs, both kinds of update, an installed copy updated through its silent setup, one that
+never closes and an install that fails part-way (`setup_updates.rs`), installing again, the upgrade of a 0.19 install
 (`installer\bounty-board-0.x.iss`) and uninstalling, which must delete the test AppUserModelID's key
 (`com.breren.BountyBoard.test`, which a test AppId gets) and leave the real app's as it was; with `BOUNTY_BOARD_INSTALLER_TEST_BINARY` naming a release
 build and `--include-ignored --skip zero_nineteen:: --skip bridge::` (the release workflow's form) it also installs that build and checks it answers the version its entry shows, and
@@ -463,7 +467,7 @@ reaches, or is honoured by a debug build alone.
 
 | Variable | Read by | What it does |
 |---|---|---|
-| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `crates/platform/clavren/src/tests/live.rs` | a test licence's key for the two live licence tests (skipped without it) |
+| `BOUNTY_BOARD_LICENCE_TEST_KEY` | `crates/platform/clavren/src/tests/live.rs` | a test licence's key for the two live licence tests (they fail without it, naming it) |
 | `BOUNTY_BOARD_SCRATCH_PC` | the app (`SCRATCH_PC_ENV` in `model/core`'s `identity.rs`), set by `Launch::person` | a run's name: a person's run under test keeps its registry under `HKCU\Software\BountyBoardTests\<run>`, its credentials in the service `bounty_board-test-<run>` and its toasts under `com.breren.BountyBoard.test`, off the user's own (design-decisions.md, "A scratch PC keeps a person's run under test off the user's own places") |
 | `BOUNTY_BOARD_RELEASES_URL`, `BOUNTY_BOARD_GITLAB_RELEASES_URL` | the app (`platform/releases`, `forge.rs`) | replace GitHub's and GitLab's latest-release feeds; tests and a developer's run serve their own ("Setup"). Set both, or the other forge is still asked |
 | `BOUNTY_BOARD_UPDATE_KEY` | the app, debug builds only (`model/update`, `signature.rs`) | the public key (hex) an update must be signed with instead of the release keys, so tests can sign their own releases; a release build ignores it |
