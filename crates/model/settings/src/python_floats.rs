@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 14:29:26.973045
-+ Revised: 	2026/12/15 14:29:26.973045
++ Revised: 	2026/12/23 15:00:20.116963
 */
 
 //! The floats JSON can't hold (`NaN`, `Infinity`, `-Infinity`), which Python's `json.dumps` writes and
@@ -10,7 +10,7 @@
 //! Reading: [`marked`] turns each bare literal outside a string into a marker object (`{"\u0000python_float":
 //! "NaN"}`), which a [`Value`] can hold, and the float settings read it back ([`optional`], and the window sizes
 //! through [`float_of_marker`]). Any other setting refuses the marker, so there it is a value of the wrong type,
-//! and an object where one is expected is not one ([`is_marker`]). [`shown`] writes a value with its markers as
+//! and an object where one is expected is not one ([`is_marker`]). [`kind`] says what a value is, a marker being
 //! the literals again, for the log.
 //!
 //! Writing: serde_json writes a float it can't hold as `null` before the formatter sees it, so a float setting
@@ -81,11 +81,18 @@ pub(crate) fn is_marker(value: &Value) -> bool {
         .is_some_and(|object| object.len() == 1 && object.contains_key(MARKER_KEY))
 }
 
-/// `value` as compact JSON text, its markers written as the literals they stand for.
-pub(crate) fn shown(value: &Value) -> String {
-    LITERALS.iter().fold(value.to_string(), |text, literal| {
-        text.replace(&marker_text(literal), literal)
-    })
+/// What `value` is, for the log: never the value itself, which can be an address or a chat ID, and the log goes in the
+/// diagnostics zip as it is.
+pub(crate) fn kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "a yes or no",
+        Value::Number(_) => "a number",
+        Value::String(_) => "a text",
+        Value::Array(_) => "a list",
+        Value::Object(_) if is_marker(value) => "a number",
+        Value::Object(_) => "an object",
+    }
 }
 
 /// The float a literal names.

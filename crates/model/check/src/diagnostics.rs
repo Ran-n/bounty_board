@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.994622
-+ Revised: 	2026/12/19 23:21:45.027437
++ Revised: 	2026/12/23 15:00:13.669302
 */
 
 //! Save diagnostics: one zip to attach to a problem report, holding the log files as they are, `about.txt` (the
@@ -26,7 +26,7 @@ use zip::write::SimpleFileOptions;
 const TARGET: &str = "bounty_board::diagnostics";
 
 /// Settings that say who or where the user is: shown only as [`SET`] or [`EMPTY`].
-pub const MASKED: [&str; 8] = [
+pub const MASKED: [&str; 16] = [
     "email.sender",
     "email.recipient",
     "telegram.chat_id",
@@ -35,6 +35,14 @@ pub const MASKED: [&str; 8] = [
     "home.longitude",
     "view.map.center_latitude", // the map is usually left centred near home
     "view.map.center_longitude",
+    "stores.favourite_stores", // the shops near home, and the events in them
+    "view.stores.open_store",
+    "view.stores.open_details",
+    "view.stores.more_details",
+    "view.stores.history_open",
+    "view.stores.query",
+    "view.map.selected_store",
+    "view.map.shared_stores",
 ];
 pub const SET: &str = "<set>";
 pub const EMPTY: &str = "<empty>";
@@ -81,7 +89,12 @@ pub(crate) fn mask(data: &mut Value) -> Result<(), DiagnosticsError> {
         let mut parts = path.split('.');
         let value = parts.try_fold(&mut *data, |at, part| at.get_mut(part));
         let value = value.ok_or(DiagnosticsError::NotMasked(path))?;
-        let empty = value.is_null() || value.as_str() == Some("");
+        let empty = match &*value {
+            Value::Null => true,
+            Value::String(text) => text.is_empty(),
+            Value::Array(items) => items.is_empty(),
+            _ => false,
+        };
         *value = Value::from(if empty { EMPTY } else { SET });
     }
     Ok(())
@@ -95,13 +108,23 @@ pub(crate) fn zip_date(now: DateTime) -> Result<zip::DateTime, DateTimeRangeErro
     zip::DateTime::from_date_and_time(year, month, day, hour, minute, second)
 }
 
-/// Writes `files` to a zip at `target`, dated now in the user's time zone, as Python's `writestr` dates them.
+/// Writes `files` to a zip at `target`; one that fails part-way is deleted, so no broken zip is attached to a report.
 fn write_zip(target: &Path, files: &[(String, Vec<u8>)]) -> Result<(), DiagnosticsError> {
+    let file = fs::File::create(target)?;
+    fill_zip(file, files).inspect_err(|_| {
+        if let Err(error) = fs::remove_file(target) {
+            tracing::warn!(target: TARGET, "could not delete the unfinished {}: {error}", target.display());
+        }
+    })
+}
+
+/// Dated now in the user's time zone, as Python's `writestr` dates them.
+fn fill_zip(file: fs::File, files: &[(String, Vec<u8>)]) -> Result<(), DiagnosticsError> {
     let now = TimeZone::system().to_datetime(utc_now());
     let options = SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .last_modified_time(zip_date(now).map_err(zip::result::ZipError::from)?);
-    let mut archive = zip::ZipWriter::new(fs::File::create(target)?);
+    let mut archive = zip::ZipWriter::new(file);
     for (name, data) in files {
         archive.start_file(name.as_str(), options)?;
         archive.write_all(data)?;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.122102
-+ Revised: 	2026/12/21 03:55:25.749083
++ Revised: 	2026/12/23 15:00:27.389372
 */
 
 //! Moving the tab's camera: where it looks now, framing every pin, a focus, the zoom buttons, a drag and the wheel;
@@ -123,8 +123,9 @@ impl MapTab {
 
     /// Asks for the tiles of what is drawn now, after the frame: drawing itself changes nothing.
     pub(crate) fn tiles_after_frame(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let keys = self.tiles_in_view(cx);
-        if self.tiles.lacks(keys.into_iter().map(|tile| tile.key))
+        let keys: Vec<_> = self.tiles_in_view(cx).iter().map(|tile| tile.key).collect();
+        if self.tiles.lacks(keys.iter().copied())
+            || self.tiles.sees_others(keys)
             || self.tiles.palette_changed(*theme::active(cx))
         {
             cx.defer_in(window, |tab, _, cx| tab.ask_tiles(cx));

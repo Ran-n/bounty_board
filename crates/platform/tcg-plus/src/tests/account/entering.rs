@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.652406
-+ Revised: 	2026/12/20 01:12:05.976453
++ Revised: 	2026/12/23 15:00:25.532055
 */
 
 //! Entering an event: what is sent, and what the answer means.
@@ -209,4 +209,17 @@ fn unit_one_write_goes_out_at_a_time() {
         assert_eq!(writer.join().unwrap().outcome, EntryOutcome::Registered);
     }
     assert_eq!(most.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+/// The first entry after a start read the site's version first, a second call in the second registration opens.
+#[test]
+fn regression_a_prepared_entry_is_one_call() {
+    let api = FakeApi::new();
+    api.master();
+    api.on("POST", &apply_path(), ok(json!({"team_status": "applied"})));
+    let account = account(&api);
+    account.prepare().unwrap();
+    assert_eq!(api.calls("GET", "/masterdata").len(), 1);
+    account.register(TOKEN, EVENT, &[]).unwrap();
+    assert_eq!(api.calls("GET", "/masterdata").len(), 1);
 }

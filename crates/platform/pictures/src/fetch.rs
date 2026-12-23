@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.466224
-+ Revised: 	2026/12/15 19:25:17.475415
++ Revised: 	2026/12/23 15:00:23.433000
 */
 
 //! One picture downloaded: the whole download within a deadline (each read has its own timeout too, but a server
@@ -219,9 +219,16 @@ fn icon_pngs(content: &[u8]) -> Result<Pngs, &'static str> {
     Ok(all)
 }
 
-/// The pictures an icon's directory points at; `None` when one points outside the file.
-fn icon_entries(content: &[u8]) -> Option<Vec<&[u8]>> {
+/// The most pictures an icon may hold (a real one has a few sizes): each is decoded, and a small file could name the
+/// same one 65,535 times.
+const ICON_PICTURES: u16 = 64;
+
+/// The pictures an icon's directory points at; `None` when one points outside the file, or there are too many.
+pub(crate) fn icon_entries(content: &[u8]) -> Option<Vec<&[u8]>> {
     let count = u16::from_le_bytes(content.get(4..6)?.try_into().ok()?);
+    if count > ICON_PICTURES {
+        return None;
+    }
     (0..usize::from(count))
         .map(|index| {
             let entry = content.get(6 + 16 * index..22 + 16 * index)?;

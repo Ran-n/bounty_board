@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.214737
-+ Revised: 	2026/12/16 04:26:14.168009
++ Revised: 	2026/12/23 15:00:14.921527
 */
 
 //! Use case: enter armed players in a store event the moment its registration opens on Bandai TCG+ (the Python
@@ -73,6 +73,7 @@ pub struct AutoEntries<F> {
     listeners: Mutex<Vec<SharedListener>>,
     rules: Mutex<Option<SharedRules>>,
     rules_due: StopSignal,
+    allowed: Allowed,
     /// Per event, the players armed: what the chips show, read without waiting on the database.
     armed: Mutex<BTreeMap<i64, BTreeSet<i64>>>,
     /// The longest wait between passes ([`MAX_SLEEP`]; shorter in the tests).
@@ -106,7 +107,7 @@ where
             entries: Arc::clone(&parts.entries),
             alerts: parts.alerts,
             clock: Arc::clone(&parts.clock),
-            allowed,
+            allowed: Arc::clone(&allowed),
             sleep,
             stopping: stop.clone(),
         });
@@ -123,6 +124,7 @@ where
             listeners: Mutex::default(),
             rules: Mutex::new(None),
             rules_due,
+            allowed,
             armed: Mutex::default(),
             max_sleep: MAX_SLEEP,
         };
@@ -198,13 +200,14 @@ where
         Ok(next_at)
     }
 
-    /// Applies the rules when due, unless an armed opening is close (they wait until it's past).
+    /// Applies the rules when due, unless an armed opening is close (they wait until it's past) or the app isn't
+    /// licensed (they wait until it is).
     pub(crate) fn apply_rules(&self) {
         // called without the lock: a slow TCG+ pass must not hold up a `follow_rules` meanwhile
         let Some(apply) = locked(&self.rules).clone() else {
             return;
         };
-        if !self.rules_due.is_set() {
+        if !self.rules_due.is_set() || !(self.allowed)() {
             return;
         }
         let due = locked(&self.timer).next_due;

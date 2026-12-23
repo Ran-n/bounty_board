@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:15.903180
-+ Revised: 	2026/12/20 01:11:33.960026
++ Revised: 	2026/12/23 15:00:21.966249
 */
 
 //! Check runs: when the site was last checked and how it went (Python's `SqlRunLog`).
@@ -19,6 +19,12 @@ const RUN: &str = "SELECT id, started_at, finished_at, ok, pages_found, regional
 impl RunLog for Work {
     fn start(&mut self, now: Timestamp) -> Result<i64, StoreError> {
         let connection = self.writing()?;
+        // Made while the PC's clock was ahead: left there, a run would stay the last one until that time came.
+        run(
+            connection,
+            "UPDATE check_run SET started_at = ?1 WHERE started_at > ?1",
+            [Utc(now)],
+        )?;
         run(
             connection,
             "INSERT INTO check_run (started_at, pages_found, regionals_found, alerts, error, store_events_found) \
@@ -64,7 +70,7 @@ impl RunLog for Work {
 
 /// The latest run `filter` keeps, by start.
 fn first(connection: &Connection, filter: &str) -> Result<Option<RunRecord>, StoreError> {
-    let sql = format!("{RUN} {filter} ORDER BY started_at DESC LIMIT 1");
+    let sql = format!("{RUN} {filter} ORDER BY started_at DESC, id DESC LIMIT 1");
     let found = rows(connection, &sql, [], |row| {
         let ok: Option<bool> = row.get(3)?;
         let outcome = match ok {

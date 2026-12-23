@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:11.218530
-+ Revised: 	2026/12/20 11:59:39.065988
++ Revised: 	2026/12/23 15:00:28.769874
 */
 
 //! Scrolling: an area, a list of rows alike and a list of cards of any height, each with a bar that says how far it
@@ -13,10 +13,11 @@ use super::{
 };
 use crate::{Located, theme};
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, Hsla, InteractiveElement, IntoElement, ListAlignment,
-    ListState, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce,
-    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle,
-    Window, canvas, div, fill, list, point, px, size, uniform_list,
+    AnyElement, App, Bounds, DispatchPhase, Hitbox, HitboxBehavior, Hsla, InteractiveElement,
+    IntoElement, ListAlignment, ListState, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement,
+    Styled, UniformListScrollHandle, Window, canvas, div, fill, list, point, px, size,
+    uniform_list,
 };
 use std::{cell::Cell, ops::Range, rc::Rc};
 
@@ -63,38 +64,42 @@ pub(super) fn scroll_bar(
     let grabbed = grabbed.read(cx).clone();
     let ink = Hsla::from(theme::active(cx).fg_dim);
     canvas(
-        |_, _, _| {},
-        move |whole, (), window, _| {
+        |whole, window, _| window.insert_hitbox(whole, HitboxBehavior::Normal),
+        move |whole, place, window, _| {
             let (down, most, mut seen) = scroller.extent();
             // A list leaves its edge free for the bar.
             seen.size.width = whole.right() - seen.left();
             let Some(thumb) = thumb(seen, down, most) else {
                 return;
             };
-            let hovered = grabbed.get().is_some() || thumb.contains(&window.mouse_position());
+            let hovered = grabbed.get().is_some()
+                || (thumb.contains(&window.mouse_position()) && place.is_hovered(window));
             let inner = Bounds::new(
                 thumb.origin + point(px((GRIP - BAR) / 2.0), px(2.0)),
                 size(px(BAR), thumb.size.height - px(4.0)),
             );
             let shade = if hovered { 0.75 } else { 0.4 };
             window.paint_quad(fill(inner, ink.opacity(shade)).corner_radii(px(BAR / 2.0)));
-            drags(&scroller, thumb, &grabbed, window);
+            drags(&scroller, (thumb, place), &grabbed, window);
         },
     )
     .absolute()
     .inset_0()
 }
 
-/// Lets the pointer drag `thumb`.
+/// Lets the pointer drag `thumb`, unless something in front of `place` (a menu, a message) is under it.
 fn drags(
     scroller: &Scroller,
-    thumb: Bounds<Pixels>,
+    (thumb, place): (Bounds<Pixels>, Hitbox),
     grabbed: &Rc<Cell<Option<Pixels>>>,
     window: &mut Window,
 ) {
     let grab = Rc::clone(grabbed);
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-        if phase == DispatchPhase::Capture && thumb.contains(&event.position) {
+        if phase == DispatchPhase::Capture
+            && thumb.contains(&event.position)
+            && place.is_hovered(window)
+        {
             grab.set(Some(event.position.y - thumb.top()));
             window.prevent_default();
             cx.stop_propagation();
@@ -105,6 +110,11 @@ fn drags(
         if phase == DispatchPhase::Capture
             && let Some(held) = grab.get()
         {
+            if !event.dragging() {
+                grab.set(None); // let go outside the window, where nobody said so
+                window.refresh();
+                return;
+            }
             let (_, most, seen) = scroller.extent();
             let top = event.position.y - held - seen.top();
             scroller.scroll_to(dragged_to(top, thumb.size.height, seen, most));

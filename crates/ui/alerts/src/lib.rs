@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 01:46:38.725255
-+ Revised: 	2026/12/21 01:46:39.332428
++ Revised: 	2026/12/23 15:00:27.486570
 */
 
 //! The Alerts tab: the log of every alert sent, the newest first, with how each channel delivered it. An entry opens in
@@ -118,7 +118,9 @@ impl AlertsTab {
         cx.notify();
         let data = Arc::clone(&self.services.data);
         // writing the app's own data has no failure of its own to foresee
-        let job = Job::new(MARK_THREAD).failures(Failures::Bugs);
+        let job = Job::new(MARK_THREAD)
+            .failures(Failures::Bugs)
+            .awaited_at_quit();
         background::run(job, cx, move || data.mark_all_read(), Self::marked);
     }
 

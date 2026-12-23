@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 13:23:22.358822
-+ Revised: 	2026/12/15 14:29:26.622824
++ Revised: 	2026/12/23 15:00:19.893242
 */
 
 //! A settings file with a value of the wrong type, read the way the Python app's `_build` read it: every object
@@ -10,7 +10,7 @@
 
 use crate::format::{FormatError, to_value};
 use crate::preferences::Settings;
-use crate::python_floats::{is_marker, shown};
+use crate::python_floats::{is_marker, kind};
 use crate::writer::TARGET;
 use serde_json::{Map, Number, Value};
 
@@ -44,7 +44,7 @@ fn collect_leaves(
         let place = if pointer.is_empty() { "/" } else { pointer };
         return Err(FormatError::Shape(format!(
             "settings {place} expects an object, got {}",
-            shown(data)
+            kind(data)
         )));
     };
     for (key, default) in shape {
@@ -73,7 +73,7 @@ fn take_leaf(built: &mut Value, pointer: &str, leaf: Value) {
     tracing::warn!(
         target: TARGET,
         "settings file: the field {pointer} holds {}, a value of the wrong type; using its default",
-        shown(&leaf)
+        kind(&leaf)
     );
 }
 

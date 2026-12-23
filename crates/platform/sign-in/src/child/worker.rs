@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.053154
-+ Revised: 	2026/12/20 01:11:59.087158
++ Revised: 	2026/12/23 15:00:24.145288
 */
 
 //! The TCG+ window's work, on the engine's worker thread (the Python `_watch`, `_visit`, `_start_clean`,
@@ -13,7 +13,7 @@
 //! the window closes, and again before each window opens (on the site's clean page, so no session is used before
 //! it is gone), so a half-finished sign-in or a window ended early can't carry over to the next player.
 
-use super::site::Site;
+use super::site::{ELSEWHERE, Site};
 use super::view::{Flags, View};
 use crate::TARGET;
 use bounty_board_core::python::repr::str_of;
@@ -24,6 +24,8 @@ use std::time::Duration;
 pub const READ_SECONDS: Duration = Duration::from_secs(1);
 /// How many times clearing the session is tried before it counts as stuck.
 pub const FORGET_TRIES: usize = 5;
+/// The same, once a tick, after sending a window left on another site back to TCG+ (a slow connection takes a while).
+pub const BACK_TRIES: usize = 30;
 /// What an earlier window left when its session would not clear: going on could sign the wrong player in.
 pub const LEFTOVER: &str = "could not clear an earlier TCG+ session from the window's profile";
 
@@ -122,6 +124,11 @@ impl Worker<'_> {
                     Err(Leftover)
                 };
             }
+            if self.flags.asked.is_set() {
+                // The site isn't up yet (no connection): there is nothing to clear, and the window must close.
+                self.flags.leave(self.view);
+                return Ok(false);
+            }
         }
         Ok(false)
     }
@@ -131,9 +138,20 @@ impl Worker<'_> {
     pub fn forget(&self) -> bool {
         self.view.clear_cookies();
         let script = self.site.forget();
-        for _ in 0..FORGET_TRIES {
-            if self.view.evaluate(&script) == json!("forgotten") {
+        let (mut tries, mut sent_back) = (0, false);
+        while tries < if sent_back { BACK_TRIES } else { FORGET_TRIES } {
+            tries += 1;
+            let done = self.view.evaluate(&script);
+            if done == json!("forgotten") {
                 return true;
+            }
+            if done == json!(ELSEWHERE) && !sent_back {
+                // A link followed off TCG+: its storage is reached from its own pages only.
+                self.view.load_url(&self.site.clean_url());
+                (tries, sent_back) = (0, true);
+            }
+            if (sent_back || done.is_null()) && self.flags.closed.wait(self.tick) {
+                break; // the window is gone
             }
         }
         tracing::error!(target: TARGET, "could not clear the TCG+ session from the TCG+ window's profile");

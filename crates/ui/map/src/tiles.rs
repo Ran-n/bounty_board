@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:21.664329
-+ Revised: 	2026/12/21 02:55:59.329485
++ Revised: 	2026/12/23 15:00:27.377249
 */
 
 //! The basemap's tiles as the tab draws them: asked of the tile source off the window's thread, a few at a time,
-//! and kept decoded for gpui. A tile that fails to load is not asked again until the palette changes (the Python app
-//! rebuilt its map then); the first failure of a map logs one warning and shows a note ([`TileOutage`]).
+//! and kept decoded for gpui. A tile that fails to load is asked again after [`FAILED_FOR`], or once the palette changes
+//! (the Python app rebuilt its map then); the first failure logs one warning and shows a note ([`TileOutage`]), until
+//! every tile in sight is drawn.
 
-use crate::MapTab;
+use crate::{MapTab, stage::told};
 use bounty_board_map::{Tile, TileError, TileKey, TileOutage, TileSource};
 use bounty_board_ui_shared::{
     Palette,
@@ -20,6 +21,7 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     convert::Infallible,
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 /// The thread every tile is read on.
@@ -28,6 +30,8 @@ const TILE_THREAD: &str = "bounty-board-tiles";
 const AT_ONCE: usize = 6;
 /// Tiles kept decoded; the oldest not in sight go first.
 const KEPT: usize = 400;
+/// How long a tile that failed isn't asked for again.
+const FAILED_FOR: Duration = Duration::from_secs(60);
 
 /// A decoded tile, ready to draw.
 pub(crate) type Drawn = Arc<RenderImage>;
@@ -39,10 +43,13 @@ pub(crate) struct Tiles {
     /// In the order they came, for letting the oldest go.
     order: VecDeque<TileKey>,
     asked: HashSet<TileKey>,
-    failed: HashSet<TileKey>,
+    /// When each last failed.
+    failed: HashMap<TileKey, Instant>,
     /// The tiles in sight at the last ask.
     wanted: HashSet<TileKey>,
     outage: TileOutage,
+    /// Whether a look at the failed ones is planned.
+    retrying: bool,
     /// The palette the failures are of.
     palette: Option<Palette>,
 }
@@ -55,9 +62,10 @@ impl Tiles {
             drawn: HashMap::new(),
             order: VecDeque::new(),
             asked: HashSet::new(),
-            failed: HashSet::new(),
+            failed: HashMap::new(),
             wanted: HashSet::new(),
             outage: TileOutage::default(),
+            retrying: false,
             palette: None,
         }
     }
@@ -66,12 +74,15 @@ impl Tiles {
         self.drawn.get(key)
     }
 
-    /// Whether any of `keys` is neither drawn, asked for nor failed.
+    /// Whether any of `keys` is neither drawn, asked for nor failed a short while ago.
     pub(crate) fn lacks(&self, keys: impl IntoIterator<Item = TileKey>) -> bool {
         keys.into_iter().any(|key| {
             !self.drawn.contains_key(&key)
                 && !self.asked.contains(&key)
-                && !self.failed.contains(&key)
+                && self
+                    .failed
+                    .get(&key)
+                    .is_none_or(|at| at.elapsed() >= FAILED_FOR)
         })
     }
 
@@ -106,9 +117,25 @@ impl Tiles {
         self.palette != Some(palette)
     }
 
-    /// Reads those of `keys` that aren't there yet.
+    /// Whether the tiles in sight are others than at the last ask.
+    pub(crate) fn sees_others(&self, keys: impl IntoIterator<Item = TileKey>) -> bool {
+        keys.into_iter().collect::<HashSet<_>>() != self.wanted
+    }
+
+    /// The tiles are back once every one in sight is drawn.
+    fn note_recovery(&self) {
+        if self.wanted.iter().all(|key| self.drawn.contains_key(key)) {
+            self.outage.reset();
+        }
+    }
+
+    /// Reads those of `keys`, the tiles in sight now, that aren't there yet.
     pub(crate) fn ask(&mut self, keys: Vec<TileKey>, cx: &mut Context<MapTab>) {
         self.wanted = keys.iter().copied().collect();
+        if self.down() {
+            self.note_recovery();
+            cx.notify();
+        }
         let missing: Vec<TileKey> = keys.into_iter().filter(|key| self.lacks([*key])).collect();
         for key in missing {
             self.asked.insert(key);
@@ -141,16 +168,41 @@ impl Tiles {
             ),
             Err(error) => self.failed(key, &error),
         }
+        if !self.failed.is_empty() {
+            self.retry_later(cx);
+        }
+    }
+
+    /// Draws the map again once the failed tiles may be asked for again: nothing else would on a window left alone.
+    fn retry_later(&mut self, cx: &mut Context<MapTab>) {
+        if std::mem::replace(&mut self.retrying, true) {
+            return;
+        }
+        cx.spawn(async move |tab, cx| {
+            cx.background_executor().timer(FAILED_FOR).await;
+            told(tab.update(cx, |tab, cx| {
+                let tiles = &mut tab.tiles;
+                tiles.retrying = false;
+                tiles.failed.retain(|key, _| tiles.wanted.contains(key));
+                if !tiles.failed.is_empty() {
+                    tiles.retry_later(cx);
+                    cx.notify();
+                }
+            }));
+        })
+        .detach();
     }
 
     fn failed(&mut self, key: TileKey, error: &TileError) {
         tracing::debug!(target: crate::TARGET, "tile {key} not drawn: {error}");
-        self.failed.insert(key);
+        self.failed.insert(key, Instant::now());
         self.outage.failed();
     }
 
     fn keep(&mut self, key: TileKey, drawn: Drawn, cx: &mut Context<MapTab>) {
+        self.failed.remove(&key);
         self.drawn.insert(key, drawn);
+        self.note_recovery();
         self.order.push_back(key);
         while self.drawn.len() > KEPT {
             let Some(oldest) = self.order.iter().position(|key| !self.wanted.contains(key)) else {

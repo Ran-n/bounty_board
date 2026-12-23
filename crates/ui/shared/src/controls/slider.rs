@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:11.374730
-+ Revised: 	2026/12/20 02:48:11.374730
++ Revised: 	2026/12/23 15:00:28.863108
 */
 
 //! A number picked by dragging, or with the arrow keys.
@@ -181,11 +181,16 @@ struct Drag {
 
 fn follows(drag: &Drag, window: &mut Window) {
     let (dragged, place, scale) = (Rc::clone(&drag.dragged), drag.place.clone(), drag.scale);
-    let change = drag.change.clone();
+    let (change, let_go) = (drag.change.clone(), drag.release.clone());
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
         let Some(last) = dragged.get().filter(|_| phase == DispatchPhase::Capture) else {
             return;
         };
+        if !event.dragging() {
+            dragged.set(None); // let go outside the window, where nobody said so
+            tell(let_go.as_ref(), last, window, cx);
+            return;
+        }
         let to = scale.under(event.position.x, &place);
         if (to - last).abs() > f64::EPSILON {
             dragged.set(Some(to));

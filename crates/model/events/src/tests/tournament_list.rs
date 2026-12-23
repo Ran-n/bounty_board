@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 01:39:36.345461
-+ Revised: 	2026/12/21 04:09:13.441297
++ Revised: 	2026/12/23 15:00:18.189682
 */
 
 //! What the Tournaments tab lists by: the distances, the region chips and a calendar export.
@@ -46,6 +46,16 @@ fn unit_with_nothing_saved_the_followed_regions_are_picked() {
     assert_eq!(choice.saved(), Some(regions(&["Europe"])));
     assert!(choice.is_on(Toggle::Option("Europe")) && !choice.is_on(Toggle::Option("Oceania")));
     assert!(!choice.is_on(Toggle::All));
+}
+
+#[test]
+fn regression_nothing_on_offer_yet_saves_no_choice() {
+    // A fresh install drew the tab before its first check: no region stayed picked, and the tab empty.
+    let mut choice = RegionChoice::new(None);
+    choice.offer(Vec::new(), |_| true);
+    assert_eq!(choice.saved(), None);
+    choice.offer(regions(&["Europe", "Oceania"]), |region| region == "Europe");
+    assert_eq!(choice.picked(), set(&["Europe"]));
 }
 
 #[test]

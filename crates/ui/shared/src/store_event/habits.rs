@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:19.645496
-+ Revised: 	2026/12/20 15:29:19.645496
++ Revised: 	2026/12/23 15:00:29.292092
 */
 
 //! "Enter *name* here every Monday": in an open store event's details, one button per player signed in to TCG+. A click
@@ -62,10 +62,13 @@ impl EntryActions {
             return;
         }
         cx.notify();
-        let (player_id, store_id) = (who.slot.player_id, who.event.store_id);
-        let label = format!("weekly rule for player {player_id} at store {store_id}");
+        let player_id = who.slot.player_id;
+        let label = format!("weekly rule for player {player_id}");
         // saving the app's own data has no failure of its own to foresee
-        let job = Job::new(THREAD).label(label).failures(Failures::Bugs);
+        let job = Job::new(THREAD)
+            .label(label)
+            .failures(Failures::Bugs)
+            .awaited_at_quit();
         let (entries, event) = (Arc::clone(&self.services.entries), Arc::clone(&who.event));
         let who = who.clone();
         background::run(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:55:02.859228
-+ Revised: 	2026/12/20 01:55:02.859228
++ Revised: 	2026/12/23 15:00:15.831752
 */
 
 //! The option filter: the ported chip filter cases of `tests/ui/test_types_players_prizes.py`, and the words and
@@ -99,4 +99,12 @@ proptest! {
         filter.toggle(Toggle::Option(names[option]));
         prop_assert_eq!(filter.selected(), before);
     }
+}
+
+/// "All" clicked before anything was listed was saved as "none", and hid what was listed later.
+#[test]
+fn regression_all_clicked_with_nothing_on_offer_changes_nothing() {
+    let mut filter = OptionFilter::new(None);
+    filter.toggle(Toggle::All);
+    assert_eq!(filter.saved(), None);
 }

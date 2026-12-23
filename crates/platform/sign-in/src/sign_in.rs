@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.277304
-+ Revised: 	2026/12/20 01:59:02.009563
++ Revised: 	2026/12/23 15:00:24.788055
 */
 
 //! [`SignInWindow`] as a window of the app's own (the Python `AppSignInWindow`): the TCG+ site in a frameless
@@ -32,6 +32,7 @@ use crate::process::{
 use bounty_board_core::python::{repr::str_of, values::truthy};
 use bounty_board_core::stop::StopSignal;
 use bounty_board_entries::{Area, SignInWindow, SignInWindowError};
+use bounty_board_http::safe_url;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -235,7 +236,7 @@ impl SignInWindow for AppSignInWindow {
         over: Option<Area>,
     ) -> Result<Option<String>, SignInWindowError> {
         let held = self.show(Some(json!({"token": token, "url": url})), over)?;
-        tracing::info!(target: TARGET, "TCG+ window on {url} closed");
+        tracing::info!(target: TARGET, "TCG+ window on {} closed", safe_url(url));
         Ok(held)
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:17.064018
-+ Revised: 	2026/12/16 04:46:17.064018
++ Revised: 	2026/12/23 15:00:22.301861
 */
 
 //! The run log, the geocoding cache and the counts.
@@ -48,6 +48,26 @@ fn test_runs() {
     let successful = ok(work.runs().last_successful()).unwrap_or_else(|| panic!("a good run"));
     assert_eq!(successful.outcome, Some(went_well([21, 37, 2])));
     assert_ne!(last.id, unfinished);
+}
+
+/// A run from before the PC's clock was put back stayed the last one, and a check was due at every look.
+#[test]
+fn regression_the_last_run_is_the_last_one_made_whatever_the_clock_said() {
+    let scratch = Scratch::new();
+    let newer = committed(&scratch, |work| {
+        let runs = work.runs();
+        let ahead = ok(runs.start(t1()));
+        ok(runs.finish(ahead, &went_well([1, 1, 1]), t1()));
+        let newer = ok(runs.start(t0()));
+        ok(runs.finish(newer, &went_well([2, 2, 2]), t0()));
+        newer
+    });
+    let mut work = scratch.work();
+    assert_eq!(ok(work.runs().last()).map(|run| run.id), Some(newer));
+    assert_eq!(
+        ok(work.runs().last_successful()).map(|run| run.id),
+        Some(newer)
+    );
 }
 
 #[test]

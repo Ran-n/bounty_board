@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.455104
-+ Revised: 	2026/12/20 01:59:01.832712
++ Revised: 	2026/12/23 15:00:25.393539
 */
 
 //! Entering an event: the answers, the TCG+ app version its site sends, and what the answer means.
@@ -17,7 +17,7 @@ use std::sync::PoisonError;
 
 impl TcgPlusAccounts {
     /// The TCG+ app version its site sends with every entry (from its master data, read once).
-    fn version(&self) -> Result<String, Failure> {
+    pub(crate) fn version(&self) -> Result<String, Failure> {
         let mut known = self
             .app_version
             .lock()

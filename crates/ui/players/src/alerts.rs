@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:21:34.373217
-+ Revised: 	2026/12/20 15:43:35.471457
++ Revised: 	2026/12/23 15:00:27.973746
 */
 
 //! Where a player gets the alerts about their own events: the email and Telegram switches, the chat found on Telegram,
@@ -44,7 +44,10 @@ impl PlayersTab {
         card.alerts.switching.insert(name, to == Switch::On);
         let data = Arc::clone(&self.services.data);
         let job = Job::new(SWITCH_THREAD).label(format!("switching {name} of player {id}"));
-        let job = job.gate(&self.writes).failures(Failures::Bugs);
+        let job = job
+            .gate(&self.writes)
+            .failures(Failures::Bugs)
+            .awaited_at_quit();
         let work = move || data.set_switch(id, name, to).map_err(Failure::from);
         background::run(job, cx, work, move |tab, saved, cx| {
             tab.switched((id, name), saved, cx);

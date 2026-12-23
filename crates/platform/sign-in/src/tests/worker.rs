@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.626014
-+ Revised: 	2026/12/16 04:26:14.592822
++ Revised: 	2026/12/23 15:00:25.179623
 */
 
 //! The TCG+ window's own loops (start clean, read the token, sign the site in for a visit, clear the session)
 //! against a fake page.
 
 use super::fakes::{FakeView, THREW};
-use crate::child::site::{KEEP, Site, TOKEN_KEY};
+use crate::child::site::{ELSEWHERE, KEEP, Site, TOKEN_KEY};
 use crate::child::view::{Flags, View};
 use crate::child::worker::{LEFTOVER, Worker};
 use bounty_board_core::log_capture::logs_at;
@@ -220,5 +220,51 @@ fn test_a_script_the_page_threw_on_or_answered_oddly_gives_none() {
     assert_eq!(
         script_value(Ok(r#"{"a": [1]}"#.to_owned())),
         json!({"a": [1]})
+    );
+}
+
+/// With no connection the clean page never came up, and the title bar's button did nothing.
+#[test]
+fn regression_a_window_whose_site_never_comes_up_closes_when_asked() {
+    let flags = Flags::default();
+    let view = FakeView::new(vec![Value::Null]);
+    *view.clean.lock().unwrap() = [json!(false)].into();
+    flags.asked.set();
+    let sent = watched(&view, &flags);
+    let calls = view.calls();
+    assert_eq!(calls.last().map(String::as_str), Some("destroy"));
+    assert!(sent.is_empty() && !calls.contains(&"read".to_owned()));
+}
+
+/// A visit closed on another site cleared that site's storage and left the player's session in the profile.
+#[test]
+fn regression_a_window_closed_on_another_site_goes_back_to_clear_the_session() {
+    let flags = Flags::default();
+    let view = FakeView::new(vec![Value::Null]);
+    *view.forget.lock().unwrap() = [
+        json!("forgotten"),
+        json!(ELSEWHERE),
+        Value::Null,
+        json!(ELSEWHERE),
+        json!("forgotten"),
+    ]
+    .into();
+    let asked = flags.asked.clone();
+    *view.on_read.lock().unwrap() = Some(Box::new(move |_| asked.set()));
+    watched(&view, &flags);
+    let calls = view.calls();
+    let clean = format!("load {}", view.site.clean_url());
+    assert_eq!(
+        calls[calls.len() - 7..],
+        [
+            "cookies",
+            "forget",
+            clean.as_str(),
+            "forget",
+            "forget",
+            "forget",
+            "destroy"
+        ],
+        "sent back once, however long the page takes"
     );
 }

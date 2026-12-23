@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.090419
-+ Revised: 	2026/12/20 22:50:26.486744
++ Revised: 	2026/12/23 15:00:28.639129
 */
 
 //! Slow work (the network, the database, the vault, files) away from the UI thread. A handler never waits: it hands
@@ -11,9 +11,10 @@ use bounty_board_core::panics::panic_text;
 use bounty_board_i18n::t;
 use gpui::Context;
 use std::{
+    collections::VecDeque,
     fmt::Display,
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, Condvar, Mutex, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
 };
@@ -109,35 +110,80 @@ impl Job {
     }
 }
 
-/// Lets so many jobs through at once; the rest wait on their own threads.
+/// A job's work, ready for a thread.
+type Work = Box<dyn FnOnce() + Send>;
+
+/// Lets so many jobs through at once; the rest wait in line, in the order they came, without a thread.
 #[derive(Clone)]
-pub struct Gate(Arc<(Mutex<usize>, Condvar)>);
+pub struct Gate(Arc<Mutex<Turns>>);
+
+struct Turns {
+    free: usize,
+    waiting: VecDeque<Work>,
+}
 
 impl Gate {
     pub fn new(at_once: usize) -> Self {
-        Self(Arc::new((Mutex::new(at_once.max(1)), Condvar::new())))
+        Self(Arc::new(Mutex::new(Turns {
+            free: at_once.max(1),
+            waiting: VecDeque::new(),
+        })))
     }
 
-    fn enter(&self) -> Inside {
-        let (free, freed) = &*self.0;
-        let free = free.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut free = freed
-            .wait_while(free, |free| *free == 0)
-            .unwrap_or_else(PoisonError::into_inner);
-        *free -= 1;
-        Inside(self.clone())
+    fn turns(&self) -> MutexGuard<'_, Turns> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `work` back when there is a place for it; else it waits for one ([`Gate::next`]).
+    fn enter(&self, work: Work) -> Option<Work> {
+        let mut turns = self.turns();
+        if turns.free == 0 {
+            turns.waiting.push_back(work);
+            return None;
+        }
+        turns.free -= 1;
+        Some(work)
+    }
+
+    /// The next in line takes over a place; with nobody waiting, the place is free again.
+    fn next(&self) -> Option<Work> {
+        let mut turns = self.turns();
+        let next = turns.waiting.pop_front();
+        if next.is_none() {
+            turns.free += 1;
+        }
+        next
     }
 }
 
-/// One of the gate's places, given back when dropped, after a panic too.
-struct Inside(Gate);
-
-impl Drop for Inside {
-    fn drop(&mut self) {
-        let (free, freed) = &*self.0.0;
-        *free.lock().unwrap_or_else(PoisonError::into_inner) += 1;
-        freed.notify_one();
+/// `work` on a thread called `name`, once `gate` lets it through; the thread then does what waited there.
+fn start(name: &str, gate: Option<Gate>, work: Work) {
+    let Some(gate) = gate else {
+        let _told = on_a_thread(name, work);
+        return;
+    };
+    let mut next = gate.enter(work);
+    while let Some(work) = next.take() {
+        let line = gate.clone();
+        let started = on_a_thread(name, move || {
+            work();
+            while let Some(work) = line.next() {
+                work();
+            }
+        });
+        if !started {
+            next = gate.next(); // its place goes to the next in line, or stays free
+        }
     }
+}
+
+/// Whether the thread started; if not, `work` is dropped, which tells whoever waits for it.
+fn on_a_thread(name: &str, work: impl FnOnce() + Send + 'static) -> bool {
+    let started = thread::Builder::new().name(name.to_owned()).spawn(work);
+    if let Err(error) = &started {
+        tracing::error!(target: TARGET, "the thread {name} could not start: {error}");
+    }
+    started.is_ok()
 }
 
 /// `work` on a thread called `job.name`; then `done` on the view, unless it or the window is gone (logged).
@@ -165,18 +211,14 @@ pub fn run<V: 'static, T: Send + 'static, E: Display + Send + 'static>(
         let log = tracing::dispatcher::get_default(Clone::clone);
         move || {
             let _log = tracing::dispatcher::set_default(&log);
-            let inside = gate.as_ref().map(Gate::enter);
             let result = attempt(&what, failures, work);
-            drop(inside);
             drop(counted); // the save is over, whether the view hears of it or not
             if sender.send_blocking(result).is_err() {
                 tracing::debug!(target: TARGET, "nobody waits for {what} any more");
             }
         }
     };
-    if let Err(error) = thread::Builder::new().name(name.to_owned()).spawn(worker) {
-        tracing::error!(target: TARGET, "{what} could not start: {error}");
-    }
+    start(name, gate, Box::new(worker));
     cx.spawn(async move |view, cx| {
         // No answer: the thread never started.
         let result = outcome.recv().await.unwrap_or(Err(JobError::Bug));

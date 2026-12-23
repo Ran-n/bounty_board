@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:15.848962
-+ Revised: 	2026/12/16 04:46:15.848962
++ Revised: 	2026/12/23 15:00:21.480299
 */
 
 //! The official product list, its shop tags and change history (Python's `SqlProductStore`).
@@ -42,6 +42,12 @@ impl ProductStore for Work {
         announced: &[(String, String)],
     ) -> Result<(), StoreError> {
         let connection = self.writing()?;
+        // Read while the PC's clock was ahead: left there, the read before this one would stay in the future.
+        exec(
+            connection,
+            "UPDATE product SET last_seen = ?1 WHERE last_seen > ?1",
+            params![Utc(now)],
+        )?;
         for product in &diff.added {
             add(connection, product, announced, now)?;
         }

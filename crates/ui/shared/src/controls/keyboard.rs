@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.702346
-+ Revised: 	2026/12/20 02:48:10.702346
++ Revised: 	2026/12/23 15:00:28.574322
 */
 
 //! Using the controls from the keyboard: Tab and Shift+Tab go round them in the order drawn, Enter or Space presses
@@ -121,11 +121,20 @@ impl Pressable {
     /// The element, for the control to fill and dress.
     pub(crate) fn element(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         let base = div().id(self.id.clone()).relative().rounded(px(self.round));
-        if !self.availability.is_enabled() {
-            // Takes the click, so nothing behind it does.
-            return base.on_click(|_, _, cx| cx.stop_propagation());
-        }
         let focus = focus_of(&self.id, window, cx);
+        if !self.availability.is_enabled() {
+            // Pressed with the keyboard, a control often switches itself off while it works: it keeps the keyboard, so
+            // the next Tab goes on from it. It isn't a stop, and a click doesn't bring the keyboard to it.
+            let focus = focus.tab_stop(false);
+            return base
+                .when(focus.is_focused(window), |control| {
+                    control
+                        .track_focus(&focus)
+                        .children(ring(&focus, self.round, window, cx))
+                })
+                // Takes the click, so nothing behind it does.
+                .on_click(|_, _, cx| cx.stop_propagation());
+        }
         let place = super::Place::default();
         let on_click = self.on_click;
         place

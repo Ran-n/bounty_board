@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.754215
-+ Revised: 	2026/12/16 03:56:13.099086
++ Revised: 	2026/12/23 15:00:17.820790
 */
 
 //! Withdrawing an entry, through TCG+'s API or on its own page in the TCG+ window, and naming the entry a time
@@ -124,6 +124,23 @@ fn test_a_session_the_site_renewed_is_kept() {
     assert_eq!(found.outcome, EntryOutcome::StillEntered);
     assert_eq!(w.token_of(w.ran), "token-1b");
     assert!(!logged.contains("token-1b"), "{logged}");
+}
+
+/// Whatever account the window was left signed in to became the player's, and took their next entries.
+#[test]
+fn regression_another_account_signed_in_on_the_page_is_not_kept() {
+    let w = Wired::signed_in();
+    w.entries.register(w.ran, 5, &[]).unwrap();
+    w.api.with(|s| {
+        let mut other = ran_account();
+        other.account_id = "bnid-other".to_owned();
+        s.accounts.insert("token-other".to_owned(), other);
+        s.valid.insert("token-other".to_owned());
+    });
+    w.window.with(|s| s.held = Some("token-other".to_owned()));
+    let found = w.entries.cancel_on_site(w.ran, 5, URL, None).unwrap();
+    assert_eq!(found.outcome, EntryOutcome::StillEntered);
+    assert_eq!(w.token_of(w.ran), "token-1");
 }
 
 #[test]

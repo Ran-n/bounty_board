@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/28 09:29:56.712648
-Revised: 2026/12/23 03:49:02.787355
+Revised: 2026/12/23 15:00:31.796491
 
 Refresh TCG+'s refusal texts (``crates/platform/tcg-plus/messages``)
 from the script its website ships: the ``AlertMessage`` catalog of each
@@ -10,16 +10,19 @@ language, in the order the site lists them (``SITE_LANGUAGES``). Only the
 app's languages TCG+ has are kept.
 
 Run from the repo root (uv reads the script's dependencies from the block
-below; no project environment): ``uv run scripts/tcg_plus_messages.py``
+below; no project environment), through Tor or a proxy named in
+``ALL_PROXY`` (without one it asks nothing and stops):
+``ALL_PROXY=socks5h://127.0.0.1:9050 uv run scripts/tcg_plus_messages.py``
 """
 
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["httpx>=0.28"]
+# dependencies = ["httpx[socks]>=0.28,<0.29"]
 # ///
 
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -41,6 +44,9 @@ _STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if not (os.environ.get("ALL_PROXY") or os.environ.get("HTTPS_PROXY")):
+        logger.error("set ALL_PROXY to Tor or a proxy first: this reads a third party's site")
+        return 1
     return refresh(OUT)
 
 

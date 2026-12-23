@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:15.200709
-+ Revised: 	2026/12/15 20:24:15.200709
++ Revised: 	2026/12/23 15:00:13.109074
 */
 
 //! Use case: record alerts in the notification log and deliver them on every enabled channel, batched into one
@@ -135,7 +135,11 @@ where
         }
         let ids = self.record(&alerts)?;
         let alerts = match &self.pictures {
-            Some(pictures) => pictures.add(alerts)?,
+            // They are recorded and won't be found again: without pictures is better than not at all.
+            Some(pictures) => pictures.add(alerts.clone()).unwrap_or_else(|error| {
+                tracing::warn!(target: TARGET, "the alerts go without pictures: {error}");
+                alerts
+            }),
             None => alerts,
         };
         let settings = self.setup.settings.current();
@@ -240,12 +244,13 @@ where
             .map(|alert| work.notifications().add(&to_notification(alert), now))
             .collect::<Result<Vec<_>, _>>()?;
         work.commit()?;
-        let headlines: Vec<&str> = alerts.iter().map(|a| a.headline.as_str()).collect();
+        // Their kinds, not their headlines: those name the shops near home, and the logs go into diagnostics.
+        let kinds: Vec<&str> = alerts.iter().map(|a| a.kind.value()).collect();
         tracing::info!(
             target: TARGET,
             "logged {} alert(s): {}",
             alerts.len(),
-            headlines.join(" | ")
+            kinds.join(", ")
         );
         Ok(ids)
     }

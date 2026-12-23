@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:07:04.805504
-+ Revised: 	2026/12/15 15:07:04.805504
++ Revised: 	2026/12/23 15:00:20.463702
 */
 
 //! Use case: locate venues (cached, with their country) and the user's home location.
@@ -103,9 +103,14 @@ where
 
     /// Locates `place` and saves it as home; `None` (and nothing saved) when not found.
     pub fn set_home(&self, place: &str) -> Result<Option<Coordinates>, HomeError> {
+        let before = self.settings.current().home.clone();
         let Some(found) = self.geocoder.locate(place)? else {
             return Ok(None);
         };
+        if self.settings.current().home != before {
+            tracing::info!(target: TARGET, "home was set another way meanwhile: the place looked up is not kept");
+            return Ok(Some(found.coordinates));
+        }
         self.save_home(place, found.coordinates)?;
         tracing::info!(target: TARGET, "home location set"); // never the address: the logs go into diagnostics
         Ok(Some(found.coordinates))

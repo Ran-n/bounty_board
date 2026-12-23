@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:22.438849
-+ Revised: 	2026/12/22 18:31:38.188024
++ Revised: 	2026/12/23 15:00:28.572555
 */
 
 //! The Updates section: each state's words and buttons, checking, skipping and the switch (`test_updates_view.py`).
@@ -123,11 +123,11 @@ fn test_a_failed_check_says_why_in_words_in_the_danger_colour(cx: &mut TestAppCo
     let failures = [
         (
             SourceError::Unreachable("x: ConnectError".to_owned()),
-            "Couldn't reach GitHub. Check the internet connection",
+            "Couldn't reach GitHub / GitLab. Check the internet connection",
         ),
         (
             SourceError::Layout("x: unexpected answer".to_owned()),
-            "GitHub sent an answer the app doesn't understand",
+            "GitHub / GitLab sent an answer the app doesn't understand",
         ),
     ];
     for (error, words) in failures {

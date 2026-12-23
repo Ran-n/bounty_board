@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.553301
-+ Revised: 	2026/12/22 15:42:23.599653
++ Revised: 	2026/12/23 15:00:23.731606
 */
 
 //! [`PictureFiles`] on disk, one folder per kind of picture: one file per picture address, named by
@@ -84,6 +84,8 @@ impl HttpPictureFiles {
         std::fs::create_dir_all(&self.dir)?;
         let mut partial = partial_file(&self.dir, target)?;
         partial.write_all(content)?;
+        // Renamed into place unwritten, a power cut would leave an empty picture that counts as saved for good.
+        partial.as_file().sync_all()?;
         (self.persist)(partial, target)
     }
 }

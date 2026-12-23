@@ -88,7 +88,7 @@
     "title": "Titel",
     "kind": "Art",
     "period": "Zeitraum",
-    "prizes": "Preise",
+    "prizes": "Gewinne",
     "starts_at": "Beginn",
     "address": "Adresse",
     "series": "Serie",
@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Veranstalter: {organizer}\nAnmeldung: {link}",
     "nothing": "Nichts zu exportieren: keine Turniere mit Datum in dieser Liste.",
-    "save_title": "Kalenderdatei speichern",
     "save_failed": "{name} konnte nicht gespeichert werden: {error}",
     "saved": "In {name} gespeichert: {events}. Öffne die Datei, um sie deinem Kalender hinzuzufügen."
   },
@@ -359,8 +358,8 @@
     "going": "Wer ist dabei",
     "hide_going": "Wer ist dabei ausblenden",
     "going_tip": "Markiere, wer dabei ist, und kopiere Spielerdaten",
-    "prizes": "Preise",
-    "hide_prizes": "Preise ausblenden",
+    "prizes": "Gewinne",
+    "hide_prizes": "Gewinne ausblenden",
     "add_to_calendar": "Zum Kalender hinzufügen",
     "event_page": "Eventseite",
     "history": "Verlauf",
@@ -371,13 +370,13 @@
     "website": "Website"
   },
   "picture": {
-    "prize_of": "Preisbild von {name}",
+    "prize_of": "Bild des Gewinns von {name}",
     "product_of": "Produktbild von {name}",
     "banner_of": "Banner von {name}",
     "flag_of": "Flagge von {name}"
   },
   "prizes": {
-    "none": "Noch keine Preisliste auf der offiziellen Seite.",
+    "none": "Auf der offiziellen Seite stehen noch keine Gewinne.",
     "more_pictures": "Weitere Bilder",
     "view_bigger": "Größer anzeigen"
   },
@@ -393,7 +392,7 @@
     "retry": "Erneut versuchen",
     "refresh": "Aktualisieren",
     "refresh_tip": "Das Event erneut von TCG+ lesen",
-    "read_at": "Von TCG+ gelesen um {when}",
+    "read_at": "Von TCG+ gelesen am {when}",
     "more": "Mehr Details",
     "less": "Weniger Details",
     "more_tip": "Teamgröße, Telefon, Bedingungen und Hinweise des Ladens, Beschreibung des Events und seine Änderungen",
@@ -710,7 +709,6 @@
       "debug_log_env": "Festgelegt durch LOG_LEVEL={value}",
       "open_logs": "Protokollordner öffnen",
       "save_diagnostics": "Diagnose speichern…",
-      "diagnostics_dialog": "Diagnose speichern",
       "diagnostics_saved": "Diagnose gespeichert unter {path}",
       "diagnostics_failed": "Diagnose konnte nicht gespeichert werden: {error}",
       "browser": "Links öffnen in",
@@ -850,7 +848,7 @@
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "die One-Piece-Website",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "{source} war nicht erreichbar. Prüfe die Internetverbindung und versuche es in einer Weile noch einmal.",
     "layout": "{source} hat eine Antwort geschickt, die die App nicht versteht; die Website hat sich vielleicht geändert. Details stehen im Protokoll.",

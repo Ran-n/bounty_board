@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:33.185541
-+ Revised: 	2026/12/21 03:12:52.700420
++ Revised: 	2026/12/23 15:20:57.570791
 */
 
 //! The histories open, remembered and bounded, and a favourite that can't be saved: the ported cases of
@@ -54,7 +54,7 @@ fn regression_stores_tab_favourite_failure_is_shown(cx: &mut TestAppContext) {
     assert!(messages[0].0, "an error: {messages:?}");
     let lines: Vec<&str> = logged
         .lines()
-        .filter(|line| line.contains("favourite store 7"))
+        .filter(|line| line.contains("a favourite store failed"))
         .collect();
     assert_eq!(lines.len(), 1, "{logged}");
     assert!(world.settings.current().stores.favourite_stores.is_empty());

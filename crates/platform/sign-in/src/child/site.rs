@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.001341
-+ Revised: 	2026/12/16 03:56:13.796804
++ Revised: 	2026/12/23 15:00:23.722945
 */
 
 //! The TCG+ site the window shows, and the scripts it runs on its pages (the Python `sign_in_window.py`'s
@@ -38,6 +38,9 @@ pub struct Site {
     pub api_host: String,
 }
 
+/// What [`Site::forget`] answers on a page of another site.
+pub const ELSEWHERE: &str = "elsewhere";
+
 impl Default for Site {
     fn default() -> Self {
         Self {
@@ -73,10 +76,13 @@ impl Site {
         )
     }
 
-    /// Clears every TCG+ local-storage entry but [`KEEP`], and the session storage.
+    /// Clears every TCG+ local-storage entry but [`KEEP`], and the session storage; [`ELSEWHERE`] on another site, whose
+    /// storage is not TCG+'s.
     pub fn forget(&self) -> String {
         format!(
-            "(() => {{\n  const keep = new Set({});\n  for (const key of Object.keys(localStorage)) if (!keep.has(key)) localStorage.removeItem(key);\n  sessionStorage.clear();\n  return localStorage.getItem({}) === null ? \"forgotten\" : \"kept\";\n}})()",
+            "(() => {{\n  if (location.host !== {}) return {};\n  const keep = new Set({});\n  for (const key of Object.keys(localStorage)) if (!keep.has(key)) localStorage.removeItem(key);\n  sessionStorage.clear();\n  return localStorage.getItem({}) === null ? \"forgotten\" : \"kept\";\n}})()",
+            json!(self.host),
+            json!(ELSEWHERE),
             json!(KEEP),
             json!(TOKEN_KEY)
         )

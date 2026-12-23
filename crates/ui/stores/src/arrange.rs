@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:29.710812
-+ Revised: 	2026/12/21 02:15:29.710812
++ Revised: 	2026/12/23 15:00:29.907820
 */
 
 //! What the filters let through, laid out as rows: the list by day, or the open store's page. It is laid out again after
@@ -58,8 +58,10 @@ impl StoresTab {
             return; // the loading state stays until the first read is shown
         }
         self.searching = self.services.data.searching();
-        let players = self.entries.read(cx).players().to_vec();
-        if self.list.registered.set_players(&players) == Pick::FellBack {
+        let entries = self.entries.read(cx);
+        let (players, unknown) = (entries.players().to_vec(), entries.players_unknown());
+        // A credential store that can't be read right now signs nobody out: the filter stays as it was.
+        if !unknown && self.list.registered.set_players(&players) == Pick::FellBack {
             let _told = self.save(cx); // the player is signed out or gone: back to every event, and remembered so
         }
         self.list.offer_types_of(&self.views);

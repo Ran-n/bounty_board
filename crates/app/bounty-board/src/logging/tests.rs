@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.331937
-+ Revised: 	2026/12/21 17:37:50.590423
++ Revised: 	2026/12/23 15:00:12.718002
 */
 
 //! Ported from `tests/bootstrap/test_logging_setup.py` where the case is the same in Rust; the cases about
@@ -170,6 +170,44 @@ fn test_the_home_folder_is_written_as_a_tilde_in_lines_and_tracebacks() {
 #[test]
 fn unit_a_home_folder_of_one_part_is_never_replaced() {
     assert!(Home::new(Path::new("C:\\")).is_none());
+}
+
+#[test]
+fn regression_a_home_folder_whose_small_letters_take_more_bytes_is_still_hidden() {
+    let home = Home::new(Path::new(r"C:\Users\İlker")).expect("a home folder");
+    assert_eq!(home.tilde(r"open C:\Users\İlker\a.db İ"), r"open ~\a.db İ");
+    assert_eq!(home.tilde("c:/users/İLKER/b"), "~/b");
+    assert_eq!(home.tilde(r"C:\Users\İlk"), r"C:\Users\İlk");
+    let plain = Home::new(Path::new(r"C:\Users\ana")).expect("a home folder");
+    assert_eq!(plain.tilde(r"C:\Users\ANA\İ.db"), r"~\İ.db");
+}
+
+#[cfg(windows)]
+#[test]
+fn regression_a_rotation_that_fails_loses_no_line() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    let mut file = RotatingFile::open(folder.path().join(MAIN_LOG), 40, 3).expect("opened");
+    file.write_line(b"line one, thirty bytes long...\n")
+        .expect("written");
+    let old = folder.path().join(format!("{MAIN_LOG}.1"));
+    // Another program holds the old file and lets nobody delete it.
+    let held = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .share_mode(1)
+        .open(&old)
+        .expect("held");
+    file.write_line(b"line two\n").expect_err("no rotation");
+    file.write_line(b"line three\n").expect_err("no rotation");
+    let written = read(folder.path(), MAIN_LOG);
+    assert!(
+        written.contains("line two") && written.contains("line three"),
+        "{written}"
+    );
+    drop(held);
+    file.write_line(b"line four\n").expect("rotated");
+    assert_eq!(read(folder.path(), MAIN_LOG), "line four\n");
 }
 
 #[test]

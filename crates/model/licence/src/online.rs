@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.805711
-+ Revised: 	2026/12/22 20:18:02.718407
++ Revised: 	2026/12/23 15:00:19.116040
 */
 
 //! What the licence asks the Clavren server: activating a key on this computer, and the signed daily check.
@@ -252,7 +252,10 @@ impl Licence {
                 let mut kept = held.state.clone();
                 if refusal == Refusal::Expired {
                     let claims = kept.token.as_deref().and_then(unverified_claims);
-                    kept.refusal_at = claims.and_then(|claims| claims.lic_exp).map(from_timestamp);
+                    // The first refusal drops the token: a later one keeps the date that told.
+                    if let Some(ended) = claims.and_then(|claims| claims.lic_exp) {
+                        kept.refusal_at = Some(from_timestamp(ended));
+                    }
                 }
                 kept.token = None;
                 kept.refusal = Some(refusal);

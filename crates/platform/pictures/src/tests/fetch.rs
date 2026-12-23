@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:20:22.983399
-+ Revised: 	2026/12/20 01:11:54.414067
++ Revised: 	2026/12/23 15:00:23.704956
 */
 
 //! Which answers are pictures, and how a picture that can't be decoded is named, as PIL named it.
 
 use super::files::{URL, host, png};
-use crate::fetch::{Limits, fetch_picture, kind_of, webp_complete};
+use crate::fetch::{Limits, fetch_picture, icon_entries, kind_of, webp_complete};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bounty_board_core::log_capture::logs_at;
@@ -137,4 +137,21 @@ fn unit_a_webp_container_is_whole_when_every_chunk_fits_the_size_it_declares() {
     assert!(!webp_complete(&riff(14, &odd)));
     assert!(!webp_complete(&riff(8, &odd[..4])));
     assert!(!webp_complete(b"RIFF"));
+}
+
+/// An icon could name one picture 65,535 times, each decoded: hours of work from a small file.
+#[test]
+fn regression_an_icon_with_too_many_pictures_is_refused() {
+    let icon = |count: u16| {
+        let end = 6 + 16 * u32::from(count);
+        let mut content = [&[0, 0, 1, 0][..], &count.to_le_bytes()].concat();
+        for _ in 0..count {
+            content.extend([&[16, 16, 0, 0, 1, 0, 32, 0][..], &1_u32.to_le_bytes()].concat());
+            content.extend(end.to_le_bytes());
+        }
+        content.push(7);
+        content
+    };
+    assert_eq!(icon_entries(&icon(64)).map(|all| all.len()), Some(64));
+    assert!(icon_entries(&icon(65)).is_none());
 }

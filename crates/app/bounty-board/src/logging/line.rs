@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.214953
-+ Revised: 	2026/12/15 10:34:28.422077
++ Revised: 	2026/12/23 15:00:12.498498
 */
 
 //! One log line in the Python app's format:
@@ -85,21 +85,17 @@ impl Home {
             .to_string_lossy()
             .split(['\\', '/'])
             .filter(|part| !part.is_empty())
-            .map(str::to_lowercase)
+            .map(|part| part.chars().flat_map(char::to_lowercase).collect())
             .collect();
         (parts.len() > 1).then_some(Self { parts })
     }
 
     /// `text` with every mention of the home folder written as `~`.
     pub fn tilde(&self, text: &str) -> String {
-        let lower = text.to_lowercase();
-        if lower.len() != text.len() {
-            return text.to_owned(); // a case change moved the bytes: leave it rather than cut a character
-        }
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
         while at < text.len() {
-            match self.match_at(&lower, at) {
+            match self.match_at(text, at) {
                 Some(end) => {
                     out.push('~');
                     at = end;
@@ -115,10 +111,10 @@ impl Home {
     }
 
     /// Where a mention of the home folder starting at `at` ends, if one does.
-    fn match_at(&self, lower: &str, mut at: usize) -> Option<usize> {
+    fn match_at(&self, text: &str, mut at: usize) -> Option<usize> {
         for (index, part) in self.parts.iter().enumerate() {
             if index > 0 {
-                let separators = lower[at..]
+                let separators = text[at..]
                     .bytes()
                     .take_while(|b| *b == b'\\' || *b == b'/')
                     .count();
@@ -127,11 +123,28 @@ impl Home {
                 }
                 at += separators;
             }
-            if !lower[at..].starts_with(part.as_str()) {
-                return None;
-            }
-            at += part.len();
+            at += starting_length(&text[at..], part)?;
         }
         Some(at)
     }
+}
+
+/// How many bytes of `text` are `lower` (in small letters) in any case, when it starts with it. Compared letter by
+/// letter, since a letter's small form can take more bytes than the letter (`İ`).
+fn starting_length(text: &str, lower: &str) -> Option<usize> {
+    let mut wanted = lower.chars().peekable();
+    let mut length = 0;
+    for letter in text.chars() {
+        if wanted.peek().is_none() {
+            break;
+        }
+        if letter
+            .to_lowercase()
+            .any(|small| wanted.next() != Some(small))
+        {
+            return None;
+        }
+        length += letter.len_utf8();
+    }
+    wanted.peek().is_none().then_some(length)
 }

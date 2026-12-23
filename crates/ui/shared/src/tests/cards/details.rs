@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:31.034816
-+ Revised: 	2026/12/22 15:38:04.329151
++ Revised: 	2026/12/23 15:00:29.457021
 */
 
 //! A store event's details inside its card: opening them in two steps, closing them, and what each says.
@@ -75,7 +75,7 @@ fn test_first_step_shows_players_in_big_and_the_key_facts(cx: &mut TestAppContex
     let registration = summary["facts"][1][1].as_str().expect("when");
     assert!(registration.starts_with("opens ") && registration.contains(" · closes "));
     let read = summary["read"].as_str().expect("when it was read");
-    assert!(read.starts_with("Read from TCG+ at "), "{read}");
+    assert!(read.starts_with("Read from TCG+ on "), "{read}");
     for fact in MORE {
         assert!(!text.contains(fact), "{fact}");
     }

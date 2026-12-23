@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.392847
-+ Revised: 	2026/12/16 03:56:12.744889
++ Revised: 	2026/12/23 15:00:17.190705
 */
 
 //! Ports of the store entries (the Python `application/ports/store_entries.py`, and the automatic entries'
@@ -97,6 +97,11 @@ pub trait TcgPlusAccountApi: Send + Sync {
 
     /// What TCG+ says about entering the event, its questionnaire included.
     fn conditions(&self, token: &str, event_id: i64) -> Result<EntryConditions, SourceError>;
+
+    /// Reads what every entry needs besides the event, so the entry itself is one call.
+    fn prepare(&self) -> Result<(), SourceError> {
+        Ok(())
+    }
 
     /// Enters the event, with the answers to its questionnaire (none when it asks nothing).
     fn register(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.011747
-+ Revised: 	2026/12/19 23:21:45.411945
++ Revised: 	2026/12/23 15:00:14.278185
 */
 
 //! Which store events are worth an alert: after a search (new, changed, cancelled, gone), and when the clock makes
@@ -110,10 +110,10 @@ impl<W: StoreEvents + Notifications> ChangeLog for StoreLog<'_, W> {
 fn sent<W: StoreEvents + Notifications>(
     work: &mut W,
     kind: AlertKind,
-    event_id: i64,
-    field: &str,
+    about: (i64, &str),
+    now: Timestamp,
 ) -> Result<bool, StoreError> {
-    sent_since_change(&mut StoreLog(work), kind, event_id, field)
+    sent_since_change(&mut StoreLog(work), kind, about, now)
 }
 
 /// What one look for due store event alerts goes by.
@@ -167,7 +167,14 @@ impl DueLook<'_> {
         let reminds = alerts.reminders
             && (!alerts.reminders_entered_only || self.entries.entered_by_anyone(event.id))
             && days_left <= self.settings.stores.remind_days_before;
-        if !reminds || sent(work, AlertKind::StoreReminder, event.id, "starts_at")? {
+        if !reminds
+            || sent(
+                work,
+                AlertKind::StoreReminder,
+                (event.id, "starts_at"),
+                self.now,
+            )?
+        {
             return Ok(None);
         }
         Ok(Some(days_left))
@@ -184,7 +191,7 @@ impl DueLook<'_> {
         let lead = SignedDuration::from_mins(self.settings.registration_lead_minutes);
         let kind = AlertKind::StoreRegistrationOpening;
         opening_pending(event.registration_opens_at, lead, self.now, || {
-            sent(work, kind, event.id, "registration_opens_at")
+            sent(work, kind, (event.id, "registration_opens_at"), self.now)
         })
     }
 }

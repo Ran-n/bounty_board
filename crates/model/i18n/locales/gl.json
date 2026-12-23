@@ -21,7 +21,7 @@
     "list_separator": ", ",
     "sentence_separator": "; ",
     "joined_last": "{head} e {last}",
-    "view_smaller": "Mostrar máis pequena"
+    "view_smaller": "Amosar máis pequena"
   },
   "number": {
     "decimal_separator": ","
@@ -172,7 +172,7 @@
     },
     "missed": {
       "venues": {"one": "{count} sede", "other": "{count} sedes"},
-      "headline": "Non se puideron ler {venues} en {title}",
+      "headline": "Sen poder ler {venues} en {title}",
       "detail": "{title} menciona {venues} que Bounty Board non puido ler, así que faltan nas lapelas Torneos e Mapa. O deseño da páxina é novo para a aplicación; revisa ti a páxina:\n  {url}"
     }
   },
@@ -193,7 +193,7 @@
       "unreachable": "Non se puido conectar co servidor de correo: revisa o servidor e o porto SMTP en Axustes → Correo, e a conexión.",
       "refused": "O servidor de correo rexeitou a mensaxe. Os detalles están no rexistro.",
       "bad_message": "Non se puido crear a mensaxe: un enderezo de correo ou o asunto ten caracteres que un correo non admite. Revisa os enderezos en Axustes → Correo.",
-      "no_account": "non hai conta de email configurada (Axustes → Correo: De e servidor SMTP)"
+      "no_account": "non hai conta de correo configurada (Axustes → Correo: De e servidor SMTP)"
     },
     "photo": {
       "unavailable": "Non se puido descargar a imaxe. Os detalles están no rexistro.",
@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Organizador: {organizer}\nInscrición: {link}",
     "nothing": "Nada que exportar: non hai torneos con data nesta lista.",
-    "save_title": "Gardar ficheiro de calendario",
     "save_failed": "Non se puido gardar {name}: {error}",
     "saved": "Gardado en {name}: {events}. Ábreo para engadilos ao teu calendario."
   },
@@ -248,7 +247,7 @@
       "phone": "Teléfono",
       "country": "País",
       "birth_date": "Data de nacemento",
-      "alert_email": "Email de avisos",
+      "alert_email": "Correo de avisos",
       "telegram_chat_id": "ID de chat de Telegram"
     },
     "error": {
@@ -337,7 +336,7 @@
   },
   "price": {
     "not_read": "Páxina de entradas aínda sen ler",
-    "none": "A páxina de entradas non mostra prezo (revisada {checked})",
+    "none": "A páxina de entradas non amosa prezo (revisada {checked})",
     "found": "Da páxina de entradas, revisada {checked}"
   },
   "filter": {
@@ -354,10 +353,10 @@
   },
   "card": {
     "register": "Inscribirse",
-    "register_tip": "Abre a páxina de inscrición e mostra os teus xogadores gardados para copiar os seus datos",
+    "register_tip": "Abre a páxina de inscrición e amosa os teus xogadores gardados para copiar os seus datos",
     "map": "Mapa",
     "going": "Quen vai",
-    "hide_going": "Ocultar quen vai",
+    "hide_going": "Agochar quen vai",
     "going_tip": "Marca quen vai e copia os datos dos xogadores",
     "prizes": "Premios",
     "hide_prizes": "Agochar premios",
@@ -393,7 +392,7 @@
     "retry": "Tentar de novo",
     "refresh": "Actualizar",
     "refresh_tip": "Volver ler o evento de TCG+",
-    "read_at": "Lido de TCG+ ás {when}",
+    "read_at": "Lido de TCG+ o {when}",
     "more": "Máis detalles",
     "less": "Menos detalles",
     "more_tip": "Tamaño de equipo, teléfono, condicións e notas da tenda, descrición do evento e os seus cambios",
@@ -579,11 +578,11 @@
       "taken": "Esa conta de TCG+ xa é de {other}. Cada xogador precisa o seu propio Bandai Namco ID; inicia sesión de {player} con outra conta.",
       "use_token_tip": "Inicia sesión na web de TCG+ e copia o valor userToken do almacenamento local do navegador (DevTools → Aplicación → Almacenamento local). A app nunca ve o teu contrasinal."
     },
-    "email_alerts": "Avisos por email",
+    "email_alerts": "Avisos por correo",
     "telegram_alerts": "Avisos por Telegram",
     "send_test": "Enviar proba",
-    "test_nowhere": "Non hai onde enviar: activa o email ou Telegram e enche onde.",
-    "no_alert_email": "O email está activado pero sen enderezo: non se envía nada",
+    "test_nowhere": "Non hai onde enviar: activa o correo ou Telegram e cubre onde.",
+    "no_alert_email": "O correo está activado pero sen enderezo: non se envía nada",
     "no_chat_id": "Telegram está activado pero sen ID de chat: non se envía nada"
   },
   "alerts": {
@@ -592,7 +591,7 @@
     "empty": "Aínda non hai avisos.",
     "open_link": "Abrir ligazón",
     "show_details": "Amosar os detalles",
-    "hide_details": "Ocultar os detalles",
+    "hide_details": "Agochar os detalles",
     "marked_read": {"one": "{count} aviso marcado como lido.", "other": "{count} avisos marcados como lidos."},
     "no_channel": "Rexistrado, pero non hai ningunha canle activa. Activa unha en Axustes.",
     "player_number": "xogador #{id}",
@@ -645,7 +644,7 @@
       "changes": "Cambios de data, sede ou ligazón",
       "removals": "Eventos cancelados ou eliminados",
       "ended": "Eventos que remataron",
-      "reminders": "Lembranza antes dun torneo",
+      "reminders": "Recordatorio antes dun torneo",
       "reminders_entered_only": "Lembrar só os eventos aos que vou ou nos que estou inscrito",
       "registration_opening": "Apertura da inscrición",
       "heads_up": "Aviso previo á inscrición",
@@ -697,7 +696,7 @@
       "none": "Ningunha aínda: na lapela Tendas, fai clic no nome dunha tenda e despois en «Engadir ás tendas favoritas».",
       "store_id": "Tenda {id}",
       "remove_favourite": "Quitar das favoritas",
-      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; que tipos avisan, e os cambios, cancelacións, lembranzas e aperturas de inscrición, seguen os axustes de Avisos. A lapela Tendas pode amosar outro raio un tempo; un raio novo aquí volve ser o seu."
+      "note": "Torneos de tenda de Bandai TCG+, arredor da túa casa. Os eventos dentro do raio de aviso (0 = só favoritas) envían avisos; que tipos avisan, e os cambios, cancelacións, recordatorios e aperturas de inscrición, seguen os axustes de Avisos. A lapela Tendas pode amosar outro raio un tempo; un raio novo aquí volve ser o seu."
     },
     "system": {
       "title": "Sistema",
@@ -710,7 +709,6 @@
       "debug_log_env": "Fixado por LOG_LEVEL={value}",
       "open_logs": "Abrir cartafol de rexistros",
       "save_diagnostics": "Gardar diagnóstico…",
-      "diagnostics_dialog": "Gardar diagnóstico",
       "diagnostics_saved": "Diagnóstico gardado en {path}",
       "diagnostics_failed": "Non se puido gardar o diagnóstico: {error}",
       "browser": "Abrir as ligazóns en",
@@ -755,7 +753,7 @@
       "unskip": "Non omitir",
       "notes": "Notas da versión",
       "failed": "Non se puido buscar actualizacións: {error}",
-      "note": "Bounty Board busca unha versión nova en GitHub e GitLab ao arrancar e unha vez ao día. Unha versión omitida non se volve ofrecer ata que saia outra máis nova.",
+      "note": "Bounty Board busca unha versión nova en GitHub e GitLab ao arrincar e unha vez ao día. Unha versión omitida non se volve ofrecer ata que saia outra máis nova.",
       "install": "Instalar {version}",
       "preparing": "Preparando {version}…",
       "downloading": "Descargando {version}… {percent} %",
@@ -766,8 +764,8 @@
       "updated": "Actualizado a {version}",
       "failed_install": "A actualización a {version} fallou: {error}",
       "problem": {
-        "unreachable": "a descarga non chegou. Revisa a conexión a internet e volve intentalo.",
-        "damaged": "a descarga está danada (a suma de comprobación non coincide). Volve intentalo.",
+        "unreachable": "a descarga non chegou. Revisa a conexión a internet e téntao de novo.",
+        "damaged": "a descarga está danada (a suma de comprobación non coincide). Téntao de novo.",
         "unsigned": "esta actualización non está asinada por Bounty Board, así que non se instalou.",
         "unsafe": "a descarga contén ficheiros que irían fóra do cartafol da app, así que non se descomprimiu.",
         "no_exe": "a descarga non contén bounty-board.exe.",
@@ -805,7 +803,7 @@
     "questionnaire_number": "Escribe un número",
     "signed_out": "TCG+ pechou a sesión de {name}. Volve iniciala na lapela Xogadores.",
     "window_title": "Bounty Board – cancelar en TCG+",
-    "window_failed": "Non se puido amosar a xanela de TCG+. Abrindo o evento no teu navegador para cancelala alí.",
+    "window_failed": "Non se puido amosar a xanela de TCG+. Abrindo o evento no teu navegador para cancelar alí a inscrición.",
     "clash_with": "{store}, {when}",
     "filter": {
       "all": "Todos os eventos",
@@ -850,7 +848,7 @@
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "a web de One Piece",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "{source} non responde. Revisa a conexión a internet e volve tentalo dentro dun anaco.",
     "layout": "{source} enviou unha resposta que a aplicación non entende; pode que a web cambiase. Os detalles están no rexistro.",
@@ -883,7 +881,7 @@
     "series_limit": "A conta xa se inscribiu nesta serie de eventos todas as veces que permite TCG+.",
     "monthly_limit": "A conta chegou ao límite de inscricións de TCG+ para este mes.",
     "ask_store": "TCG+ xa ten unha solicitude para este evento. Pregunta á tenda en que estado está.",
-    "deck": "Este evento precisa antes un mazo rexistrado en TCG+.",
+    "deck": "Este evento precisa antes unha baralla rexistrada en TCG+.",
     "face_review": "Este evento precisa unha foto da cara na conta, e TCG+ aínda a está revisando. Contacta con TCG+ se tarda.",
     "face_rejected": "Este evento precisa unha foto da cara na conta, e TCG+ rexeitou a enviada.",
     "try_later": "TCG+ non puido aceptar a inscrición agora mesmo. Volve tentalo dentro dun anaco.",

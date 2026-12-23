@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:19.317854
-+ Revised: 	2026/12/15 20:24:19.317854
++ Revised: 	2026/12/23 15:00:13.456461
 */
 
 //! `tests/application/test_timed_alerts.py`: reminders before a followed tournament and registration openings,
@@ -197,8 +197,15 @@ fn test_sent_since_change_asks_the_log_since_the_field_last_changed() {
         changed: Some(changed),
         asked: Vec::new(),
     };
-    assert!(sent_since_change(&mut log, AlertKind::Reminder, 4, "date_text").unwrap());
-    assert_eq!(log.asked, [("reminder".to_owned(), 4, Some(changed))]);
+    let mut asked_at = |now| {
+        let about = (4, "date_text");
+        sent_since_change(&mut log, AlertKind::Reminder, about, now).unwrap()
+    };
+    assert!(asked_at(changed));
+    let before = changed - SignedDuration::from_hours(1);
+    assert!(asked_at(before), "changed while the clock was ahead");
+    let reminder = |since| ("reminder".to_owned(), 4, since);
+    assert_eq!(log.asked, [reminder(Some(changed)), reminder(None)]);
 }
 
 #[test]

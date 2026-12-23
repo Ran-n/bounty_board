@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:52:55.404213
-+ Revised: 	2026/12/20 02:18:51.369701
++ Revised: 	2026/12/23 15:00:14.681205
 */
 
 //! A filter over a changing set of options: "All" plus one toggle per option, drawn as chips or as a checklist.
@@ -99,6 +99,9 @@ impl OptionFilter {
     }
 
     pub fn toggle(&mut self, toggle: Toggle<'_>) {
+        if self.options.is_empty() && self.picked.is_none() {
+            return; // nothing on offer yet: "none of them" would hide what comes
+        }
         self.picked = match (toggle, self.picked.take()) {
             (Toggle::All, None) => Some(BTreeSet::new()),
             (Toggle::All, Some(_)) => None,

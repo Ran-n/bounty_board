@@ -2671,7 +2671,7 @@
   },
   {
    "name": "pin-project-lite",
-   "version": "0.2.18",
+   "version": "0.2.19",
    "licences": [
     {
      "name": "Apache License 2.0",
@@ -3405,7 +3405,7 @@
   },
   {
    "name": "serde",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licences": [
     {
      "name": "Apache License 2.0",
@@ -3415,7 +3415,7 @@
   },
   {
    "name": "serde_core",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licences": [
     {
      "name": "Apache License 2.0",
@@ -3425,7 +3425,7 @@
   },
   {
    "name": "serde_derive",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licences": [
     {
      "name": "Apache License 2.0",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:01.922602
-+ Revised: 	2026/12/15 13:04:06.156652
++ Revised: 	2026/12/23 15:00:15.832480
 */
 
 //! Ported from `tests/domain/test_diff.py`.
@@ -162,6 +162,14 @@ fn test_removed_event_that_returns_is_restored_not_new() {
     let d = diff_regionals(&[removed(5, r.clone())], &[r]);
     assert!(d.added.is_empty());
     assert_eq!(d.restored().iter().map(|m| m.key).collect::<Vec<_>>(), [5]);
+}
+
+#[test]
+fn regression_a_listed_event_pairs_before_a_removed_one_like_it() {
+    let r = regional();
+    let d = diff_regionals(&[removed(5, r.clone()), stored(6, r.clone())], &[r]);
+    assert!(d.restored().is_empty() && d.removed.is_empty() && d.added.is_empty());
+    assert_eq!(d.matched[0].key, 6);
 }
 
 #[test]

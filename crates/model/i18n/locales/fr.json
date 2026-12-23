@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Organisateur : {organizer}\nInscription : {link}",
     "nothing": "Rien à exporter : aucun tournoi daté dans cette liste.",
-    "save_title": "Enregistrer le fichier de calendrier",
     "save_failed": "Impossible d'enregistrer {name} : {error}",
     "saved": "Enregistré dans {name} : {events}. Ouvrez-le pour les ajouter à votre calendrier."
   },
@@ -266,7 +265,7 @@
     "auto_favourites": "Boutiques favorites",
     "auto_radius": "À moins de {km} km",
     "auto_pick": "Choisissez au moins un jour et un type",
-    "auto_other_tip": "Programme aussi les types d'évènement que l'app ne connaît pas encore",
+    "auto_other_tip": "Programme aussi les types d'événement que l'app ne connaît pas encore",
     "auto_delete_rule": "Supprimer cette règle"
   },
   "tab": {
@@ -393,7 +392,7 @@
     "retry": "Réessayer",
     "refresh": "Actualiser",
     "refresh_tip": "Relire l'événement sur TCG+",
-    "read_at": "Lu sur TCG+ à {when}",
+    "read_at": "Lu sur TCG+ le {when}",
     "more": "Plus de détails",
     "less": "Moins de détails",
     "more_tip": "Taille des équipes, téléphone, conditions et notes de la boutique, description de l'événement et ses modifications",
@@ -710,7 +709,6 @@
       "debug_log_env": "Défini par LOG_LEVEL={value}",
       "open_logs": "Ouvrir le dossier des journaux",
       "save_diagnostics": "Enregistrer le diagnostic…",
-      "diagnostics_dialog": "Enregistrer le diagnostic",
       "diagnostics_saved": "Diagnostic enregistré dans {path}",
       "diagnostics_failed": "Impossible d’enregistrer le diagnostic : {error}",
       "browser": "Ouvrir les liens dans",
@@ -805,7 +803,7 @@
     "questionnaire_number": "Saisissez un nombre",
     "signed_out": "TCG+ a déconnecté {name}. Reconnectez ce joueur dans l'onglet Joueurs.",
     "window_title": "Bounty Board – annuler sur TCG+",
-    "window_failed": "Impossible d'afficher la fenêtre TCG+. Ouverture de l'évènement dans votre navigateur pour l'annuler là-bas.",
+    "window_failed": "Impossible d'afficher la fenêtre TCG+. Ouverture de l'événement dans votre navigateur pour l'annuler là-bas.",
     "clash_with": "{store}, {when}",
     "filter": {
       "all": "Tous les événements",
@@ -824,15 +822,15 @@
       "at_store": "{store} gère les inscriptions lui-même, pas via TCG+. Renseignez-vous en boutique.",
       "not_open": "Les inscriptions pour {store}, {when}, ne sont pas encore ouvertes.",
       "closed": "TCG+ n'accepte pas d'inscription pour {store}, {when} (fermé, complet ou pas pour le compte de {name}).",
-      "event_cancelled": "{store} a annulé cet évènement.",
-      "needs_site": "Cet évènement demande une étape possible uniquement sur le site TCG+ (questionnaire que l'app ne peut pas afficher, équipe, vérification d'identité ou nouvelles conditions). Ouverture sur TCG+.",
+      "event_cancelled": "{store} a annulé cet événement.",
+      "needs_site": "Cet événement demande une étape possible uniquement sur le site TCG+ (questionnaire que l'app ne peut pas afficher, équipe, vérification d'identité ou nouvelles conditions). Ouverture sur TCG+.",
       "needs_address": "TCG+ a d'abord besoin de l'adresse de {name} dans son profil. Ouverture de TCG+.",
       "time_clash": "{name} est déjà inscrit à un autre événement qui commence à moins de 2 heures de {store}, {when}. TCG+ n'accepte qu'une inscription par créneau : annulez d'abord l'autre.",
       "time_clash_named": "{name} est déjà inscrit à {detail}, qui commence à moins de 2 heures de {store}, {when}. TCG+ n'accepte qu'une inscription par créneau : annulez d'abord celle-là.",
       "not_entered": "TCG+ n'a aucune inscription de {name} à {store}, {when} (déjà annulée, ou jamais faite).",
       "refused": "TCG+ a refusé {name} : {detail}",
       "missing_answers": "Répondez à toutes les questions marquées * pour inscrire {name}.",
-      "arm_needs_answers": "Cet évènement pose des questions avant l'inscription ; inscrivez {name} à la main à l'ouverture."
+      "arm_needs_answers": "Cet événement pose des questions avant l'inscription ; inscrivez {name} à la main à l'ouverture."
     },
     "arm_tip": "Inscrire {name} dès l'ouverture des inscriptions ({when})",
     "armed_chip": "{name} · {when}",
@@ -841,16 +839,16 @@
     "auto_late": "En retard : l'app ne tournait pas à l'ouverture des inscriptions.",
     "auto_entered": "{name} : inscrit.",
     "auto_waitlisted": "{name} : sur liste d'attente.",
-    "auto_dropped_started": "{name} : non inscrit, l'évènement a commencé.",
+    "auto_dropped_started": "{name} : non inscrit, l'événement a commencé.",
     "auto_dropped_too_late": "{name} : non inscrit, les inscriptions ont ouvert il y a plus d'un jour, app fermée.",
-    "auto_dropped_removed": "{name} : non inscrit, la boutique a retiré l'évènement de TCG+.",
-    "auto_dropped_cancelled": "{name} : non inscrit, la boutique a annulé l'évènement."
+    "auto_dropped_removed": "{name} : non inscrit, la boutique a retiré l'événement de TCG+.",
+    "auto_dropped_cancelled": "{name} : non inscrit, la boutique a annulé l'événement."
   },
   "failure": {
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "le site One Piece",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "{source} ne répond pas. Vérifiez la connexion Internet et réessayez dans un moment.",
     "layout": "{source} a envoyé une réponse que l'application ne comprend pas ; le site a peut-être changé. Les détails sont dans le journal.",

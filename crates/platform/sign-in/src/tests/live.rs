@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.451322
-+ Revised: 	2026/12/16 03:56:14.289367
++ Revised: 	2026/12/23 15:00:24.544465
 */
 
 //! `tests/adapters/test_live_page_window.py`: the hidden page reader against a real Tixr page behind its bot wall.
 //! Live: run only at the release gate, through Tor or a proxy (`ALL_PROXY`, as the app reads it), with
-//! `cargo test -p bounty-board-sign-in -- --ignored live`. The page window itself goes out directly (WebView2 takes
-//! no proxy here), so the release gate runs it on a machine where that is allowed.
+//! `cargo test -p bounty-board-sign-in -- --ignored live`. The page window's process inherits that variable and goes
+//! out the same way (`engine.rs`, `BrowserRoute`).
 
 use super::real_windows::window_program;
 use crate::{PageWindow, ReaderOptions};

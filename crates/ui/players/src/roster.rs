@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:21:34.922158
-+ Revised: 	2026/12/20 17:14:08.161356
++ Revised: 	2026/12/23 15:00:27.681225
 */
 
 //! Adding a player, and deleting one once the question on their card was answered.
@@ -29,7 +29,9 @@ impl PlayersTab {
             return;
         }
         let data = Arc::clone(&self.services.data);
-        let job = Job::new(ADD_THREAD).failures(Failures::Bugs);
+        let job = Job::new(ADD_THREAD)
+            .failures(Failures::Bugs)
+            .awaited_at_quit();
         let work = move || data.add_player().map_err(Failure::from);
         background::run(job.gate(&self.writes), cx, work, |tab, added, cx| {
             tab.adding = false;
@@ -80,7 +82,7 @@ impl PlayersTab {
             })?;
             Ok::<(), Failure>(())
         };
-        let job = Job::new(DELETE_THREAD).gate(&self.writes);
+        let job = Job::new(DELETE_THREAD).gate(&self.writes).awaited_at_quit();
         background::run(job, cx, work, move |tab, deleted, cx| {
             tab.deleted(player, deleted, cx);
         });

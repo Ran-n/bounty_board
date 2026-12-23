@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.272252
-+ Revised: 	2026/12/16 01:05:19.792962
++ Revised: 	2026/12/23 15:00:22.961596
 */
 
 //! The SMTP conversation, step by step so each refusal is told apart as Python's `smtplib` told them: the login
@@ -14,6 +14,7 @@ use lettre::transport::smtp::client::{SmtpConnection, TlsParameters};
 use lettre::transport::smtp::commands::Data;
 use lettre::transport::smtp::extension::ClientId;
 use std::fmt;
+use std::net::Ipv4Addr;
 use std::time::Duration;
 
 const TARGET: &str = "bounty_board::notify::email";
@@ -197,7 +198,8 @@ impl LettreServer {
         let tls = self
             .tls(server.host)
             .map_err(|e| failure(Step::Connect, &e))?;
-        let hello = ClientId::default();
+        // The computer's own name is nobody's business: the address of "here", as mail programs behind a router send.
+        let hello = ClientId::Ipv4(Ipv4Addr::LOCALHOST);
         SmtpConnection::connect(
             addresses.as_slice(),
             Some(server.timeout),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.529914
-+ Revised: 	2026/12/16 03:56:14.850582
++ Revised: 	2026/12/23 15:00:25.034899
 */
 
 //! [`TcgPlusAccountApi`] for Bandai TCG+: the calls its own website makes for a signed-in player, read from that
@@ -140,6 +140,11 @@ impl TcgPlusAccountApi for TcgPlusAccounts {
         let profile = self.request(&Call::get("/user/profile").token(token))?;
         let name = token::find_text(&Value::Object(profile), "player_name");
         Ok(TcgPlusAccount::new(name, account_id(token)))
+    }
+
+    fn prepare(&self) -> Result<(), SourceError> {
+        self.version()?;
+        Ok(())
     }
 
     fn conditions(&self, token: &str, event_id: i64) -> Result<EntryConditions, SourceError> {

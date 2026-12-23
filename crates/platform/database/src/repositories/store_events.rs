@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:16.066120
-+ Revised: 	2026/12/16 04:46:16.066120
++ Revised: 	2026/12/23 15:00:21.782935
 */
 
 //! Store events (Bandai TCG+), their stores and change history (Python's `SqlStoreEventStore`).
@@ -46,6 +46,12 @@ impl StoreEventStore for Work {
         now: Timestamp,
     ) -> Result<(), StoreError> {
         let connection = self.writing()?;
+        // Read while the PC's clock was ahead: left there, the read before this one would stay in the future.
+        exec(
+            connection,
+            "UPDATE store_event SET last_seen = ?1 WHERE last_seen > ?1",
+            params![Utc(now)],
+        )?;
         put_stores(connection, diff)?;
         for added in &diff.added {
             add_event(connection, added, now)?;

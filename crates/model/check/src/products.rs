@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.278092
-+ Revised: 	2026/12/22 12:14:01.043440
++ Revised: 	2026/12/23 15:00:13.888957
 */
 
 //! Use case: keep the official product list up to date, alert about new products and changed release dates or
@@ -187,7 +187,7 @@ where
     fn store(&self, fetched: &[Product], now: Timestamp) -> Result<StoredRead, StoreError> {
         let mut work = self.uow.begin()?;
         let stored = work.products().stored()?;
-        let previous = work.products().last_read()?;
+        let previous = work.products().last_read()?.map(|at| at.min(now));
         let diff = bounty_board_products::diff_products(&stored, fetched);
         let news: Vec<Product> = match previous {
             None => Vec::new(),
@@ -246,7 +246,8 @@ where
         if !settings.alerts.product_releases {
             return Ok(Vec::new());
         }
-        let today = local_date(self.parts.clock.now());
+        let now = self.parts.clock.now();
+        let today = local_date(now);
         let text = AlertText::new(self.translator);
         let mut due = Vec::new();
         let mut work = self.uow.begin()?;
@@ -257,7 +258,7 @@ where
                 continue;
             };
             let mut log = ProductLog(&mut work);
-            if !sent_since_change(&mut log, kind, tracked.id, "release_date")? {
+            if !sent_since_change(&mut log, kind, (tracked.id, "release_date"), now)? {
                 due.push(alert);
             }
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:15.504575
-+ Revised: 	2026/12/20 22:11:12.685157
++ Revised: 	2026/12/23 15:00:20.768938
 */
 
 //! What a store event's card and its details say, in each state of the event's page.
@@ -246,7 +246,7 @@ fn unit_when_the_page_was_read_is_left_out_when_nobody_knows() {
     assert_eq!(words.read_at(&store_event_details(1)), None);
     let read = words.read_at(&page()).expect("read");
     let when = moment_text(&tr, &madrid(), at(4, 10), "day_month_time");
-    assert_eq!(read, format!("Read from TCG+ at {when}"));
+    assert_eq!(read, format!("Read from TCG+ on {when}"));
     assert!(read.contains("12:00"), "on the given clock: {read}");
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.461463
-+ Revised: 	2026/12/21 09:00:31.983069
++ Revised: 	2026/12/23 15:20:57.521203
 */
 
 //! Messages, the notice that speaks once, the clipboard, and the favourite star that can't be saved.
@@ -80,7 +80,7 @@ fn unit_a_favourite_that_cannot_be_saved_says_why(cx: &mut TestAppContext) {
         cx.update(|cx| favourites::toggle_favourite_store(7, |_| Err(SettingsLocked), cx))
     });
     assert_eq!(refused, Saved::No);
-    assert!(log.contains("favourite store 7"), "{log}");
+    assert!(log.contains("a favourite store failed"), "{log}");
     assert!(told(cx)[0].1.starts_with("Could not save the setting:"));
 }
 

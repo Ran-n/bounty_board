@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.087964
-+ Revised: 	2026/12/21 14:16:46.451640
++ Revised: 	2026/12/23 15:00:14.172199
 */
 
 //! Use case: keep the store events near home up to date, and say which of them are worth an alert.
@@ -200,7 +200,7 @@ where
             .collect();
         let mut work = self.uow.begin()?;
         let stored = work.store_events().stored()?;
-        let previous_sync = work.store_events().last_sync()?;
+        let previous_sync = work.store_events().last_sync()?.map(|at| at.min(area.now));
         let expected = |e: &StoreEvent| listing.complete && area.expected(e);
         let diff = diff_store_events(&stored, &fetched, expected);
         work.store_events().apply_diff(&diff, area.now)?;
@@ -249,7 +249,7 @@ where
         } else {
             "removed from"
         };
-        tracing::info!(target: TARGET, "store {store_id} {done} favourites");
+        tracing::info!(target: TARGET, "a store {done} favourites");
         Ok(favourite)
     }
 

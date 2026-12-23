@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 21:00:33.527699
-#+ Revised: 	2026/12/23 04:57:35.877020
+#+ Revised: 	2026/12/23 15:00:11.304117
 # ------------------------------------------------------------------------------
 
 name: desktop-real
 
-# The opt-in `desktop_real` tests (docs/development.md, "The Rust rewrite"), which take over the real mouse and keyboard
+# The opt-in `desktop_real` tests (docs/development.md, "Working on the app"), which take over the real mouse and keyboard
 # or need a window in sight, run where nobody is at the computer: a GitHub-hosted Windows runner has a console session
 # of its own, so SendInput, the tray and toasts work. The runner is set up first as the tests need it: a desktop the
 # window fits in with room to drag it, every tray icon out of the overflow area, and, for the IME check on a runner of

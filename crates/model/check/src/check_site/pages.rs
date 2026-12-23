@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:06.730270
-+ Revised: 	2026/12/19 23:21:44.883151
++ Revised: 	2026/12/23 15:00:13.535299
 */
 
 //! Recording what the event list and the tournament pages say: the pages' and tournaments' changes, prizes, the
@@ -58,6 +58,21 @@ struct Listed<'a> {
     url: &'a str,
     listing: &'a RegionalsPage,
     diff: &'a Diff<i64, Regional>,
+}
+
+/// What changed on a tournament page; nothing counts as removed while some of its venues couldn't be read, since one of
+/// them may be the one that seems gone.
+fn listed_diff(
+    stored: &[StoredRegional],
+    listing: &RegionalsPage,
+    url: &str,
+) -> Diff<i64, Regional> {
+    let mut diff = diff_regionals(stored, &listing.regionals);
+    if listing.missed > 0 && !diff.removed.is_empty() {
+        tracing::warn!(target: TARGET, "{} tournament(s) not found on {url}, whose venues weren't all read: kept", diff.removed.len());
+        diff.removed.clear();
+    }
+    diff
 }
 
 impl<F> CheckSite<F>
@@ -156,7 +171,7 @@ where
             self.nothing_listed(&page, &stored, gathered);
             return Ok(());
         }
-        let diff = diff_regionals(&stored, &listing.regionals);
+        let diff = listed_diff(&stored, &listing, &url);
         let listed = Listed {
             url: &url,
             listing: &listing,

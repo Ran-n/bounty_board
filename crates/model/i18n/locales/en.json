@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Organizer: {organizer}\nRegistration: {link}",
     "nothing": "Nothing to export: no dated tournaments in this list.",
-    "save_title": "Save calendar file",
     "save_failed": "Could not save {name}: {error}",
     "saved": "Saved {events} to {name}. Open it to add them to your calendar."
   },
@@ -393,7 +392,7 @@
     "retry": "Try again",
     "refresh": "Refresh",
     "refresh_tip": "Read the event from TCG+ again",
-    "read_at": "Read from TCG+ at {when}",
+    "read_at": "Read from TCG+ on {when}",
     "more": "More details",
     "less": "Fewer details",
     "more_tip": "Team size, phone, the store's conditions and notes, the event's description and its changes",
@@ -710,7 +709,6 @@
       "debug_log_env": "Set by LOG_LEVEL={value}",
       "open_logs": "Open logs folder",
       "save_diagnostics": "Save diagnostics…",
-      "diagnostics_dialog": "Save diagnostics",
       "diagnostics_saved": "Diagnostics saved to {path}",
       "diagnostics_failed": "Could not save the diagnostics: {error}",
       "browser": "Open links in",
@@ -850,7 +848,7 @@
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "the One Piece site",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "Couldn't reach {source}. Check the internet connection and try again in a while.",
     "layout": "{source} sent an answer the app doesn't understand; the site may have changed. The details are in the log.",

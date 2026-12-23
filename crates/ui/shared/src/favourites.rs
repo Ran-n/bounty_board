@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.117435
-+ Revised: 	2026/12/20 02:48:12.117435
++ Revised: 	2026/12/23 15:19:44.096781
 */
 
 //! Adding a store to the favourites or taking it out: from its cards and from Settings.
@@ -25,7 +25,7 @@ pub fn toggle_favourite_store(
     match toggle(store_id) {
         Ok(_) => Saved::Yes,
         Err(refused) => {
-            tracing::error!(target: TARGET, "toggling favourite store {store_id} failed: {refused}");
+            tracing::error!(target: TARGET, "toggling a favourite store failed: {refused}");
             messages::error(refusal_text(refused), cx);
             Saved::No
         }

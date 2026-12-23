@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.128212
-+ Revised: 	2026/12/16 03:56:13.920712
++ Revised: 	2026/12/23 15:00:24.241938
 */
 
 //! The engine's window, made with the Windows API: its class and messages, how it is shown (on screen, cloaked or
@@ -10,6 +10,7 @@
 use super::proxy;
 use crate::TARGET;
 use crate::child::view::{EngineError, Flags, Showing, WindowSpec};
+use bounty_board_core::stop::StopSignal;
 use bounty_board_entries::Area;
 use std::num::NonZeroIsize;
 use std::sync::Once;
@@ -195,12 +196,15 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, w: WPARAM, l: LP
     }
 }
 
-/// Runs the window's messages until it is gone.
-pub(super) fn run_messages() {
+/// Runs the window's messages until it is gone, `closed` being set then: wry's cookie read runs messages of its own and
+/// can take the `WM_QUIT` meant for this loop.
+pub(super) fn run_messages(closed: &StopSignal) {
     // SAFETY: an empty message filled by GetMessageW.
     let mut message: MSG = unsafe { std::mem::zeroed() };
     // SAFETY: `message` is this thread's; 0 is WM_QUIT, -1 an error, which also ends the loop.
-    while unsafe { GetMessageW(&raw mut message, std::ptr::null_mut(), 0, 0) } > 0 {
+    while !closed.is_set()
+        && unsafe { GetMessageW(&raw mut message, std::ptr::null_mut(), 0, 0) } > 0
+    {
         // SAFETY: as GetMessageW filled it.
         unsafe {
             TranslateMessage(&raw const message);

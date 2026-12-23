@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:24.246092
-+ Revised: 	2026/12/16 01:19:58.920339
++ Revised: 	2026/12/23 15:00:23.182130
 */
 
 //! Windows toast notifications through the WinRT API, sent as the app's own AppUserModelID (the installer
@@ -65,7 +65,7 @@ impl Notifier for ToastNotifier {
             tracing::error!(target: TARGET, "Windows didn't show a toast: {why}");
             return Err(NotifyError(bounty_board_i18n::t("notify.toast.failed")));
         }
-        tracing::info!(target: TARGET, "toast shown: {}", message.title);
+        tracing::info!(target: TARGET, "toast shown: {} alert(s)", message.headlines.len());
         Ok(())
     }
 }

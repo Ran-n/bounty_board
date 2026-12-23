@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.356130
-+ Revised: 	2026/12/21 02:55:58.896339
++ Revised: 	2026/12/23 15:00:27.398159
 */
 
 //! The map's place on screen and what the pointer does there: a drag moves the map, the wheel and a double click
@@ -75,6 +75,10 @@ pub(crate) fn follow(tab: &Entity<MapTab>, press: &Rc<Cell<Option<Press>>>, wind
         let Some(mut press) = held.get().filter(|_| phase == DispatchPhase::Capture) else {
             return;
         };
+        if !event.dragging() {
+            held.set(None); // let go outside the window, where nobody said so
+            return;
+        }
         let gone = event.position - press.from;
         let far = f32::from(gone.x).hypot(f32::from(gone.y)) >= DRAG_FROM;
         press.dragged |= far;

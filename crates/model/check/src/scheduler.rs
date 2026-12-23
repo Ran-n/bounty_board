@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.825110
-+ Revised: 	2026/12/21 14:16:46.326042
++ Revised: 	2026/12/23 15:00:13.898301
 */
 
 //! Background worker: checks the site every N hours (sooner after a failure, and at start-up when an upgrade left
@@ -303,7 +303,7 @@ where
     pub fn check_due(&self) -> Result<bool, StoreError> {
         let now = self.parts.clock.now();
         let crashed = self.state().failed_check_at;
-        if crashed.is_some_and(|at| now.duration_since(at) < RETRY_AFTER_FAILURE) {
+        if crashed.is_some_and(|at| now.duration_since(at).abs() < RETRY_AFTER_FAILURE) {
             return Ok(false); // only when the crashed check could not even close its run as failed
         }
         let last = self.uow.begin()?.runs().last()?;
@@ -317,7 +317,9 @@ where
         } else {
             RETRY_AFTER_FAILURE
         };
-        Ok(now.duration_since(started_at) >= wait)
+        let since = now.duration_since(started_at);
+        // The last check is in the future when the PC's clock was set back: waiting for it could take months.
+        Ok(since >= wait || since <= -RETRY_AFTER_FAILURE)
     }
 
     /// Tournaments are listed but no prizes are stored at all: data from before prizes were read. One page
@@ -338,11 +340,12 @@ where
     }
 
     /// One iteration: a check if due (or requested), otherwise timed alerts; nothing while the app may not work
-    /// (a requested check waits for it). Then the new-version check, when it is due.
+    /// (a requested check waits for it). Then the new-version check, when it is due, also when the work failed: the new
+    /// version may be what mends it.
     pub fn run_once(self: &Arc<Self>) -> Result<(), StoreError> {
-        self.run_work()?;
+        let worked = self.run_work();
         self.check_updates();
-        Ok(())
+        worked
     }
 
     fn check_updates(&self) {

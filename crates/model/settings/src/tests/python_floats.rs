@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 14:29:27.011667
-+ Revised: 	2026/12/15 14:29:27.011667
++ Revised: 	2026/12/23 15:00:20.385924
 */
 
 //! The floats JSON can't hold in a settings file: Python's `json.dumps` writes `NaN`, `Infinity` and `-Infinity`
@@ -11,7 +11,7 @@
 use super::golden::fixed;
 use crate::format::{FormatError, from_bytes, to_text, to_value};
 use crate::preferences::Settings;
-use crate::python_floats::{marked, shown};
+use crate::python_floats::marked;
 use crate::view_state::WindowSize;
 use bounty_board_core::log_capture::logs_at;
 
@@ -83,11 +83,11 @@ fn unit_a_literal_where_no_float_goes_is_a_value_of_the_wrong_type() {
     let defaults = Settings::default();
     assert!(s.theme == defaults.theme && s.regions == defaults.regions && s.language == "es");
     assert!(
-        logged.contains("the field /theme holds NaN, a value of the wrong type"),
+        logged.contains("the field /theme holds a number, a value of the wrong type"),
         "{logged}"
     );
     assert!(
-        logged.contains("the field /regions holds [Infinity], "),
+        logged.contains("the field /regions holds a list, "),
         "{logged}"
     );
 }
@@ -97,7 +97,7 @@ fn unit_a_literal_where_an_object_goes_makes_the_file_unreadable() {
     let error = from_bytes(br#"{"view": NaN}"#).err();
     let words = error.as_ref().map(ToString::to_string).unwrap_or_default();
     assert!(matches!(error, Some(FormatError::Shape(_))), "{error:?}");
-    assert_eq!(words, "settings /view expects an object, got NaN");
+    assert_eq!(words, "settings /view expects an object, got a number");
 }
 
 #[test]
@@ -138,7 +138,6 @@ fn unit_text_without_literals_is_read_as_it_is() {
         marked(r#"["NaN", NaN]"#),
         r#"["NaN", {"\u0000python_float":"NaN"}]"#
     );
-    assert_eq!(shown(&serde_json::json!(["NaN"])), r#"["NaN"]"#);
     // `to_value` can't hold the literals either: there they are `null`, and nothing is left for the next `null`.
     let value = to_value(&odd_floats());
     assert!(value["home"]["latitude"].is_null());

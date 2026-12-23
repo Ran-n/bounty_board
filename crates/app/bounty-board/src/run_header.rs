@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.489399
-+ Revised: 	2026/12/23 04:18:07.781441
++ Revised: 	2026/12/23 15:00:13.053169
 */
 
 //! The block each run's log starts with, as the Python app writes it (`bootstrap/run_header.py`): which build
@@ -123,15 +123,14 @@ mod tests {
         );
     }
 
-    /// The README's version badge is written by hand: a release that misses it shows an old version on the forges.
-    /// It shows the workspace version.
+    /// A version badge written by hand showed an old version on the forges after a release that missed it: the README's
+    /// is read from the latest release.
     #[test]
-    fn test_the_readme_version_badge_is_the_workspace_version() {
+    fn test_the_readme_version_badge_follows_the_releases() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let readme = std::fs::read_to_string(root.join("README.md")).expect("the README");
-        let version = workspace_version();
-        let badge = format!("![Version {version}](https://img.shields.io/badge/version-{version}-");
-        assert!(readme.contains(&badge), "no {badge} in the README");
+        assert!(readme.contains("https://img.shields.io/github/v/release/Ran-n/bounty_board"));
+        assert!(!readme.contains("img.shields.io/badge/version-"));
     }
 
     #[test]

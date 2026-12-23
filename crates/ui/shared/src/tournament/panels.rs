@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:39.705090
-+ Revised: 	2026/12/21 06:14:57.088283
++ Revised: 	2026/12/23 15:00:29.835355
 */
 
 //! The panels a tournament can have open on the Tournaments tab's card and in the Map tab's side panel: its prize table
@@ -204,7 +204,9 @@ impl TournamentPanels {
         cx.notify();
         let data = Arc::clone(&self.services.going);
         // writing the app's own data has no failure of its own to foresee
-        let job = Job::new(GOING_THREAD).failures(Failures::Bugs);
+        let job = Job::new(GOING_THREAD)
+            .failures(Failures::Bugs)
+            .awaited_at_quit();
         background::run(
             job,
             cx,

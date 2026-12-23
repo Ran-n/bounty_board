@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/23 04:19:12.267542
+#+ Revised: 	2026/12/23 15:00:10.238478
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -16,7 +16,7 @@ on:
   push:
     # main: the branch releases ship from, so a push there runs every check before a tag does. ci/*: the throwaway
     # branches a CI-only change is tried on before it lands in one commit.
-    branches: [main, rust, 'ci/**']
+    branches: [main, 'ci/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
@@ -56,7 +56,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
@@ -86,7 +86,7 @@ jobs:
         shard: [1, 2, 3, 4]
     name: ui (${{ matrix.shard }})
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: A desktop of 1920 x 1080 at 100 %
@@ -114,7 +114,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: A desktop of 1920 x 1080 at 100 %

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:10.186117
-+ Revised: 	2026/12/21 02:15:10.186117
++ Revised: 	2026/12/23 15:00:30.606845
 */
 
 //! Saving tournaments as an `.ics` file: nothing dated, the save dialog dismissed, a file written (always with the
@@ -60,7 +60,7 @@ fn events_in(file: &Path) -> usize {
 fn test_saves_the_dated_regionals_with_the_ics_extension(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().expect("a folder");
     let (tab, _, cx) = tab(&World::new(seeded()), cx);
-    export(&tab, seeded(), Some(folder.path().join("mine.txt")), cx);
+    export(&tab, seeded(), Some(folder.path().join("mine")), cx);
     assert_eq!(
         told(cx),
         ["Saved 3 events to mine.ics. Open it to add them to your calendar."]
@@ -136,7 +136,7 @@ fn regression_the_file_is_written_off_the_ui_loop(cx: &mut TestAppContext) {
     let world = World::new(seeded());
     let (tab, _, cx) = tab(&world, cx);
     let hold = world.data.hold();
-    export(&tab, seeded(), Some(folder.path().join("later.txt")), cx);
+    export(&tab, seeded(), Some(folder.path().join("later")), cx);
     assert!(!folder.path().join("later.ics").exists() && shown(cx).is_empty());
     hold.set();
     assert_eq!(

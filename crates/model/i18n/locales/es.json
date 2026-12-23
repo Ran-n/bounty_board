@@ -172,7 +172,7 @@
     },
     "missed": {
       "venues": {"one": "{count} sede", "other": "{count} sedes"},
-      "headline": "No se pudieron leer {venues} en {title}",
+      "headline": "Sin poder leer {venues} en {title}",
       "detail": "{title} menciona {venues} que Bounty Board no pudo leer, así que faltan en las pestañas Torneos y Mapa. El diseño de la página es nuevo para la aplicación; revisa la página tú mismo:\n  {url}"
     }
   },
@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Organizador: {organizer}\nInscripción: {link}",
     "nothing": "Nada que exportar: no hay torneos con fecha en esta lista.",
-    "save_title": "Guardar archivo de calendario",
     "save_failed": "No se pudo guardar {name}: {error}",
     "saved": "Guardado en {name}: {events}. Ábrelo para añadirlos a tu calendario."
   },
@@ -393,7 +392,7 @@
     "retry": "Reintentar",
     "refresh": "Actualizar",
     "refresh_tip": "Volver a leer el evento de TCG+",
-    "read_at": "Leído de TCG+ a las {when}",
+    "read_at": "Leído de TCG+ el {when}",
     "more": "Más detalles",
     "less": "Menos detalles",
     "more_tip": "Tamaño de equipo, teléfono, condiciones y notas de la tienda, descripción del evento y sus cambios",
@@ -710,7 +709,6 @@
       "debug_log_env": "Fijado por LOG_LEVEL={value}",
       "open_logs": "Abrir carpeta de registros",
       "save_diagnostics": "Guardar diagnóstico…",
-      "diagnostics_dialog": "Guardar diagnóstico",
       "diagnostics_saved": "Diagnóstico guardado en {path}",
       "diagnostics_failed": "No se pudo guardar el diagnóstico: {error}",
       "browser": "Abrir los enlaces en",
@@ -850,7 +848,7 @@
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "la web de One Piece",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "{source} no responde. Revisa la conexión a internet y vuelve a intentarlo dentro de un rato.",
     "layout": "{source} ha enviado una respuesta que la aplicación no entiende; puede que la web haya cambiado. Los detalles están en el registro.",

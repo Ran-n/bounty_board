@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.701760
-+ Revised: 	2026/12/19 23:21:45.924396
++ Revised: 	2026/12/23 15:00:14.237233
 */
 
 //! The diagnostics zip (Python's `tests/application/test_diagnostics.py`): logs, about.txt and masked settings
@@ -53,6 +53,14 @@ fn personal(s: &mut Settings) {
     s.home.label = "Rúa do Príncipe, Vigo".to_owned();
     (s.home.latitude, s.home.longitude) = (Some(42.23), Some(-8.72));
     (s.view.map.center_latitude, s.view.map.center_longitude) = (Some(42.2), Some(-8.7));
+    s.stores.favourite_stores = vec![4711];
+    s.view.stores.open_store = Some(4711);
+    s.view.stores.open_details = vec![815];
+    s.view.stores.more_details = vec![815];
+    s.view.stores.history_open = vec![815];
+    s.view.stores.query = "Vigo".to_owned();
+    s.view.map.selected_store = Some(4711);
+    s.view.map.shared_stores = vec![4711];
 }
 
 /// Every file in the zip at `path`, by name.

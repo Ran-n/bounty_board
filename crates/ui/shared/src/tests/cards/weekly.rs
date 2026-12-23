@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:37.741663
-+ Revised: 	2026/12/20 15:29:37.741663
++ Revised: 	2026/12/23 15:00:29.696910
 */
 
 //! "Enter ran here every Saturday", at the top of a store event's open details.
@@ -57,7 +57,7 @@ fn unit_a_weekly_rule_that_cannot_be_saved_is_told_and_logged(cx: &mut TestAppCo
     shown.world.uow.fail_with(Some(full));
     let ((), log) = logs_at(Level::ERROR, || add(&mut shown));
     assert!(
-        log.contains("weekly rule for player 1 at store 7") && log.contains("disk full"),
+        log.contains("weekly rule for player 1") && log.contains("disk full"),
         "{log}"
     );
     assert_eq!(shown.told()[0].0, Kind::Failure);

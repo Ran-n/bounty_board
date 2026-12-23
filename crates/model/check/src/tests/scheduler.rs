@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.072814
-+ Revised: 	2026/12/20 14:54:46.263458
++ Revised: 	2026/12/23 15:00:14.385695
 */
 
 //! The scheduler (Python's `tests/application/test_services_misc.py`, scheduler part): when a check is due, what an
@@ -75,6 +75,16 @@ fn test_check_due_rules() {
     w.clock.advance(10.minutes());
     assert!(!w.scheduler.check_due().unwrap());
     w.clock.advance(6.minutes());
+    assert!(w.scheduler.check_due().unwrap());
+}
+
+#[test]
+fn regression_a_clock_set_back_doesnt_stop_the_checks_until_it_catches_up() {
+    let w = World::new();
+    seed(&w, &[regional()]);
+    w.clock.advance(-10.minutes());
+    assert!(!w.scheduler.check_due().unwrap(), "a clock put right");
+    w.clock.advance(-24.hours());
     assert!(w.scheduler.check_due().unwrap());
 }
 

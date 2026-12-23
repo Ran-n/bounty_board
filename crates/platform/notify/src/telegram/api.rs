@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.642458
-+ Revised: 	2026/12/20 01:59:01.919491
++ Revised: 	2026/12/23 15:00:23.180150
 */
 
 //! One Bot API call: the token from the credential store, a rate limit waited out, and Telegram's refusal in words
@@ -144,6 +144,9 @@ impl Call<'_> {
             let Some(wait) = answer.wait() else { break };
             tracing::warn!(target: TARGET, "telegram rate limit hit on {method}; waiting {wait}s");
             (self.sleep)(Duration::from_secs(wait));
+            if self.client.stopper().is_stopped() {
+                break; // the app is quitting
+            }
             answer = self.post(&token, method, upload)?;
         }
         if answer.data.get("ok").is_some_and(truthy) {

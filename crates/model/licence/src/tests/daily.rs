@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:42.785245
-+ Revised: 	2026/12/15 18:44:25.591853
++ Revised: 	2026/12/23 15:00:19.494206
 */
 
 //! Ported from `tests/application/test_licence.py`, "the daily check": the device proves its key, the token is
@@ -143,6 +143,29 @@ fn test_an_expired_licence_says_when_and_unlocks_once_extended() {
         .server
         .update_licence(CANONICAL, |record| record.expires_at = None);
     assert!(licence.check().expect("decided").licensed());
+}
+
+/// The first refusal drops the token the date came from, so the next daily check lost it.
+#[test]
+fn regression_a_licence_still_expired_the_next_day_keeps_its_date() {
+    let world = LicenceWorld::new();
+    let ends = start() + days(3);
+    world.server.set_licence(
+        CANONICAL,
+        FakeLicenceRecord {
+            expires_at: Some(ends),
+            ..FakeLicenceRecord::default()
+        },
+    );
+    let licence = world.licensed();
+    advance(&world, days(4));
+    licence.check().expect("decided");
+    advance(&world, days(1));
+    let status = licence.check().expect("decided");
+    assert_eq!(
+        (status.kind, status.licence_expires_at),
+        (LicenceKind::Expired, Some(ends))
+    );
 }
 
 #[test]

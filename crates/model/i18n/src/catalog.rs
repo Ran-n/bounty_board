@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.982963
-+ Revised: 	2026/12/15 10:34:29.130315
++ Revised: 	2026/12/23 15:00:18.750105
 */
 
 //! One language's catalog: its JSON file read once and flattened to dotted keys.
@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 /// Every key of one language with its text.
 pub type Catalog = BTreeMap<String, String>;
 
-/// The JSON files the app ships, by language code: the same bytes as the Python app's.
+/// The JSON files the app ships, by language code.
 pub const BUNDLED: [(&str, &str); 7] = [
     ("en", include_str!("../locales/en.json")),
     ("es", include_str!("../locales/es.json")),

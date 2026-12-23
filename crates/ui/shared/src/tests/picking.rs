@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.523751
-+ Revised: 	2026/12/20 02:48:14.523751
++ Revised: 	2026/12/23 15:00:29.604690
 */
 
 //! Asking where to save a file.
@@ -31,9 +31,13 @@ fn saved_to(cx: &mut TestAppContext, picked: Option<&str>) -> Vec<PathBuf> {
 
 #[gpui::test]
 fn unit_the_place_picked_keeps_the_files_kind(cx: &mut TestAppContext) {
-    let whole = [PathBuf::from("C:/cal/mine.ics")];
-    for typed in ["C:/cal/mine.ics", "C:/cal/mine", "C:/cal/mine.txt"] {
-        assert_eq!(saved_to(cx, Some(typed)), whole, "{typed}");
+    let kept = [
+        ("C:/cal/mine.ics", "C:/cal/mine.ics"),
+        ("C:/cal/mine", "C:/cal/mine.ics"),
+        ("C:/cal/mine.txt", "C:/cal/mine.txt.ics"),
+    ];
+    for (typed, whole) in kept {
+        assert_eq!(saved_to(cx, Some(typed)), [PathBuf::from(whole)], "{typed}");
     }
 }
 

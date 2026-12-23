@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:29:18.945140
-+ Revised: 	2026/12/20 15:29:18.945140
++ Revised: 	2026/12/23 15:00:29.033202
 */
 
 //! Entering store events from the app: what a click on a player's chip, on "Cancel entry" or on Register starts. What
@@ -41,6 +41,8 @@ pub struct EntryActions {
     /// Whose weekly rule is being saved, from which event.
     pub(super) saving_habits: BTreeSet<Slot>,
     vault_notice: FailureNotice,
+    /// The credential store couldn't be read: who is signed in isn't known.
+    unknown: bool,
 }
 
 impl EventEmitter<EntryAsk> for EntryActions {}
@@ -63,11 +65,13 @@ impl EntryActions {
             fields: BTreeMap::new(),
             saving_habits: BTreeSet::new(),
             vault_notice: FailureNotice::default(),
+            unknown: false,
         }
     }
 
     /// Show who is signed in, as the tab read it ([`super::EntryData::signed_in_players`], in its own loader).
     pub fn apply(&mut self, found: EntryPlayers, cx: &mut Context<Self>) {
+        self.unknown = found.vault_error.is_some();
         match &found.vault_error {
             None => self.vault_notice.succeeded(),
             Some(error) => {
@@ -82,6 +86,11 @@ impl EntryActions {
     /// Players signed in to TCG+, in the Players tab's order.
     pub fn players(&self) -> &[Player] {
         self.desk.players()
+    }
+
+    /// Whether who is signed in couldn't be read, so a player missing from [`Self::players`] may still be.
+    pub fn players_unknown(&self) -> bool {
+        self.unknown
     }
 
     /// Whether any of these players is entered in the event on TCG+; not read yet counts as not entered.

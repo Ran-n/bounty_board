@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:02.086288
-+ Revised: 	2026/12/15 13:51:29.591923
++ Revised: 	2026/12/23 15:00:14.951770
 */
 
 //! Ported from `tests/application/test_failures.py`: every kind of failure reading a source in words for the
@@ -244,7 +244,10 @@ fn test_a_refusal_without_wording_of_its_own_gives_its_message_as_the_reason() {
 fn unit_the_shared_translator_words_failures_too() {
     // The process-wide language is English unless a test chooses another; none in this crate does.
     let error = SourceError::Missing(RAW.into());
-    assert!(failure_text(&error, Source::Releases).starts_with("GitHub no longer has this page"));
+    assert!(
+        failure_text(&error, Source::Releases)
+            .starts_with("GitHub / GitLab no longer has this page")
+    );
     assert_eq!(
         unexpected_failure_text(&SecretVaultError(RAW.into())),
         in_language("en").t("failure.vault", &[])

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.326571
-+ Revised: 	2026/12/21 14:16:46.601670
++ Revised: 	2026/12/23 15:00:14.524600
 */
 
 //! The scheduler under failure (Python's `tests/application/test_scheduler_robustness.py`): back-off after a
@@ -433,7 +433,7 @@ fn test_a_lookup_round_that_crashes_outright_does_not_block_the_next() {
 }
 
 #[test]
-fn unit_an_iteration_that_fails_asks_for_no_new_version() {
+fn unit_an_iteration_that_fails_still_asks_for_a_new_version() {
     let w = World::new();
     let (_, feed) = with_updates(&w);
     let broken = || StoreError::Failed("locked".to_owned());
@@ -444,9 +444,5 @@ fn unit_an_iteration_that_fails_asks_for_no_new_version() {
         log.contains("reading the last check (") && log.contains("scheduler.rs:"),
         "what failed, and where: {log}"
     );
-    assert_eq!(feed.calls(), 0);
-    w.uow.fail_with(None);
-    checked_once(&w);
-    w.scheduler.run_once().unwrap();
-    assert_eq!(feed.calls(), 1);
+    assert_eq!(feed.calls(), 1, "it may be what mends the app");
 }

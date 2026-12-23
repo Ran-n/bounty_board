@@ -14,19 +14,53 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Added a **Troubleshooting** table and a **Help** section to the user guide, and a line of links between the documents in `docs/`
 
 ### Changed
 
 - Changed installed copies to update through their own installer, run without a window once the app has closed, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way puts the old version back and opens it, and it says so, naming the setup's log; this starts with the update after 1.1.0, since 1.0.0 still swaps only the program
+- Changed a start with a proxy variable (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`) that holds no usable address: the app doesn't start and its log names the variable, instead of reaching every site straight from your own address
+- Changed the README: every screenshot follows the reader's light or dark mode on every forge, the fixed badges are files of the repository, and it links the contributors, the design decisions and what is planned; its Map picture is the Rust app's, with real map tiles
+- Changed the Galician texts that mixed in other wordings (**Correo** for email, **Agochar** and **Amosar** throughout, **Recordatorio** for a reminder) and made the French ones spell **événement** one way
+- Changed "GitHub" to "GitHub / GitLab" in the message of a check for a new version that failed, since both are asked
 
 ### Removed
 
 - Removed the Python app (0.x) and its CI from `main`; its code stays on the `python` branch, and the golden data it computed stays as the tests' fixed reference
+- Removed two texts no screen showed (the titles of the 0.x save dialogs)
 
 ### Fixed
 
+- Fixed cancelling a store event in the TCG+ window: signed in there as someone else, that account no longer becomes the player's
+- Fixed the logs and the diagnostics zip naming the Windows user when the name has a letter such as `İ`: the home folder is written as `~` for every name
+- Fixed lost log lines while another program holds an old log file: they are written and the rotation is tried again
+- Fixed a quit waiting up to two minutes when Telegram had asked for a pause between messages
 - Fixed an update failing part-way on a computer with an environment variable that isn't valid text
 - Fixed **Start at logon** showing as off when Windows holds the same command in other capitals
+- Fixed **Save diagnostics…** leaving a broken zip when it couldn't be written whole
+- Fixed the first automatic entry after a start reading TCG+'s site version in the second registration opens: it is read when the entry is prepared, so the entry itself is one call
+- Fixed an automatic entry turned off by hand being turned on again by a rule that ran at that very moment
+- Fixed the **Registered** filter being lost, or hiding every event, while Windows' credential store couldn't be read
+- Fixed automatic entry rules entering players while the app isn't licensed
+- Fixed a new version not being looked for while the app's database fails
+- Fixed the cross of a TCG+ window doing nothing while the site can't be reached, a session staying in the window's profile when it was closed on another site, and a rare hang on closing it
+- Fixed tournaments told as removed when some venues of their page couldn't be read, and a listed tournament told as back because an old removed one looked the same
+- Fixed alerts not being sent when their pictures couldn't be looked up: they go without them
+- Fixed what followed the PC's clock being put back: checks, automatic looks for a new version and a rule's retries stopped until the old time came round again, due alerts could go out at every look, and new store events could be stored without an alert
+- Fixed the Tournaments tab staying empty on a fresh install when it was opened before the first check ended
+- Fixed a save dialog's file name: an extension of your own is kept, and an existing file is never written over unasked
+- Fixed a quit losing changes that were still being saved: alerts and rules, players, who's going, alerts marked read and sign-outs
+- Fixed a home looked up slowly replacing one set meanwhile
+- Fixed the scroll bar taking clicks meant for a menu above it, and a slider, scroll bar or map that kept following the pointer after the button was let go outside the window
+- Fixed the keyboard's place being lost when the pressed control switches itself off while it works
+- Fixed map tiles that failed once staying blank until the theme changed: they are asked for again after a minute, and the note goes once the map is drawn
+- Fixed the Stores tab starting a thread for every event listed; the reads wait in line
+- Fixed the filter by type hiding every store event when **All** was clicked before any was listed
+- Fixed German calling the prizes a price list, and two Japanese email errors naming fields by other names than Settings
+- Fixed "Read from TCG+ at" before a date in six languages
+- Fixed the expiry date missing from the licence screen from the second day after a licence ended
+- Fixed the logs naming settings' values, a ticket page's full address and, to mail servers, the PC's name; the diagnostics zip also hides the favourite stores, the stores and events left open and the store search, and its logs name neither a store nor an alert's text
+- Fixed a picture left empty for good by a power cut while it was saved, and an icon file made to keep the app decoding for hours
 - Fixed the `desktop-real` workflow's Japanese IME check, which timed out on Windows Server 2022: it runs in a job of its own on windows-2025, where the IME's switch back from Japanese doesn't wait ten minutes for a user service the runner image turns off
 
 ## [1.0.0] — 2026-12-23

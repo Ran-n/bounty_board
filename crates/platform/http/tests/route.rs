@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:53.242570
-+ Revised: 	2026/12/20 01:11:42.148133
++ Revised: 	2026/12/23 15:00:22.615624
 */
 
 //! The route out against the proxy variables: [`Route::Direct`] ignores them, [`Route::Environment`] follows
@@ -15,7 +15,7 @@ use std::{
     thread,
 };
 
-use bounty_board_http::{Client, Route};
+use bounty_board_http::{Client, PROXY_VARIABLES, Route};
 
 /// A listener that answers `ok` to every connection and reports each request line (a `CONNECT` is tunnelled to
 /// the same answer).
@@ -85,4 +85,26 @@ fn unit_direct_ignores_the_proxy_variables_and_environment_follows_them() {
     let proxied = Client::new(&Route::Environment).expect("a client on the proxy variables");
     assert_eq!(proxied.fetch_text("http://bounty.test/page").unwrap(), "ok");
     assert!(proxy_seen.recv().unwrap().contains("bounty.test"));
+
+    // SAFETY: as above.
+    unsafe {
+        for name in PROXY_VARIABLES {
+            std::env::remove_var(name);
+        }
+    }
+    assert!(Client::new(&Route::Environment).is_ok(), "none set");
+    let login = "user:secret";
+    // SAFETY: as above.
+    unsafe {
+        std::env::set_var("HTTPS_PROXY", format!("http://{proxy}"));
+        std::env::set_var("ALL_PROXY", format!("sock5h://{login}@127.0.0.1:9050"));
+    }
+    let refused = Client::new(&Route::Environment)
+        .err()
+        .expect("a mistyped proxy never means another one, or none")
+        .to_string();
+    assert!(
+        refused.contains("ALL_PROXY") && !refused.contains("secret"),
+        "{refused}"
+    );
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:32.917115
-+ Revised: 	2026/12/21 03:12:52.627590
++ Revised: 	2026/12/23 15:00:30.481086
 */
 
 //! The registered filter: the ported cases of `tests/ui/test_store_entry.py` about it.
@@ -10,7 +10,8 @@ use super::{
     made_up::{ANA, RAN, Stored, World},
     support::Shown,
 };
-use bounty_board_settings::SettingsRepository;
+use bounty_board_entries::testing::GetHook;
+use bounty_board_settings::{SecretVaultError, SettingsRepository};
 use bounty_board_stores::{
     StoreEvent,
     testing::{in_madrid, store_event},
@@ -18,6 +19,7 @@ use bounty_board_stores::{
 use gpui::TestAppContext;
 use jiff::civil::date;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 /// Python's `listed`: event 1 at Dragon Cards and 2 at Hobby Port upcoming, 3 cancelled, 4 already over; the players
 /// ran and ana, `signed_in` of them signed in to TCG+.
@@ -145,6 +147,19 @@ fn test_registered_filter_is_remembered_and_falls_back_when_signed_out(cx: &mut 
     let mut out = Shown::new(&world, cx);
     assert_eq!(registered(&mut out)["value"], "");
     assert_eq!(world.settings.current().view.stores.registered, "");
+}
+
+/// A credential store locked for a moment read as everyone signed out, and the saved filter was lost.
+#[gpui::test]
+fn regression_registered_filter_is_kept_while_the_vault_cant_be_read(cx: &mut TestAppContext) {
+    let world = entered();
+    let ran = RAN.to_string();
+    drop(filtered(&world, &ran, cx));
+    let locked: GetHook = Arc::new(|_, _| Some(Err(SecretVaultError("locked".to_owned()))));
+    world.cards.vault.hook(Some(locked));
+    let mut shown = Shown::new(&world, cx);
+    assert_eq!(registered(&mut shown)["value"], *ran);
+    assert_eq!(world.settings.current().view.stores.registered, ran);
 }
 
 #[gpui::test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.350969
-+ Revised: 	2026/12/16 01:05:19.746843
++ Revised: 	2026/12/23 15:00:22.590862
 */
 
 //! Email notifications over SMTP with implicit TLS (Gmail: port 465 and an app password), through the account in
@@ -107,7 +107,7 @@ impl PersonalNotifier for EmailNotifier {
             tracing::error!(target: TARGET, "email delivery failed: {failure}");
             return Err(NotifyError(bounty_board_i18n::t(failure.key())));
         }
-        tracing::info!(target: TARGET, "email sent: {}", message.title); // never the address
+        tracing::info!(target: TARGET, "email sent: {} alert(s)", message.headlines.len()); // never the address, nor a title: it can name a store
         Ok(())
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.442675
-+ Revised: 	2026/12/16 03:56:12.794798
++ Revised: 	2026/12/23 15:00:17.472843
 */
 
 //! Arming what the rules match.
@@ -80,13 +80,14 @@ where
             .filter(|t| t.removed_at.is_none() && !t.event.cancelled)
             .map(|t| t.event)
             .collect();
-        let skipped = work.auto_entry_rules().skipped()?;
         let armed: BTreeSet<(i64, i64)> = work
             .auto_entries()
             .armed()?
             .iter()
             .map(|a| (a.player_id, a.event_id))
             .collect();
+        // After the armed ones: an alarm turned off between both reads is then among the skipped, not armed again.
+        let skipped = work.auto_entry_rules().skipped()?;
         let origin = home_of(&settings);
         Ok(Some(World {
             now,
@@ -171,7 +172,8 @@ where
         let asked = locked(&self.asked);
         let failed = asked.failed.get(&key);
         !asked.refused.contains(&key)
-            && failed.is_none_or(|at| now.duration_since(*at) >= RETRY_AFTER)
+            // Also when it failed in the future: the PC's clock was put back since.
+            && failed.is_none_or(|at| now < *at || now.duration_since(*at) >= RETRY_AFTER)
     }
 
     /// Arms the player for the event; whether it worked.

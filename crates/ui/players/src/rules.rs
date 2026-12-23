@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:21:34.981200
-+ Revised: 	2026/12/20 15:43:35.826597
++ Revised: 	2026/12/23 15:00:27.913990
 */
 
 //! A player's automatic entry rules, edited in place: every change is stored at once, its line dimmed meanwhile. One
@@ -117,7 +117,7 @@ impl PlayersTab {
             // At once, so the line is never undimmed as it was before.
             Ok::<_, Failure>(data.rules()?)
         };
-        let job = job.failures(Failures::Bugs);
+        let job = job.failures(Failures::Bugs).awaited_at_quit();
         background::run(job, cx, work, move |tab, written, cx| {
             tab.rules_busy.remove(&what);
             tab.stored_something();

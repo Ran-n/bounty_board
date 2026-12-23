@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:20.954053
-+ Revised: 	2026/12/15 20:24:20.954053
++ Revised: 	2026/12/23 15:00:13.535645
 */
 
 //! Use case: alerts that depend on the clock rather than on site changes.
@@ -52,14 +52,15 @@ pub trait ChangeLog {
     ) -> Result<bool, StoreError>;
 }
 
-/// Whether `kind` went out for `owner_id` since `field` last changed (ever, if it never has).
+/// Whether `kind` went out for `owner_id` since `field` last changed (ever, if it never has, or if it changed after
+/// `now`: seen while the PC's clock was ahead, nothing sent since would count and the alert would go out at every look).
 pub fn sent_since_change(
     log: &mut dyn ChangeLog,
     kind: AlertKind,
-    owner_id: i64,
-    field: &str,
+    (owner_id, field): (i64, &str),
+    now: Timestamp,
 ) -> Result<bool, StoreError> {
-    let since = log.last_change(owner_id, field)?;
+    let since = log.last_change(owner_id, field)?.filter(|at| *at <= now);
     log.was_sent(kind.value(), owner_id, since)
 }
 
@@ -210,7 +211,12 @@ where
             return Ok(None);
         }
         let mut log = TournamentLog(work);
-        let sent = sent_since_change(&mut log, AlertKind::Reminder, tracked.id, "date_text")?;
+        let sent = sent_since_change(
+            &mut log,
+            AlertKind::Reminder,
+            (tracked.id, "date_text"),
+            look.now,
+        )?;
         Ok((!sent).then_some(days_left))
     }
 
@@ -231,7 +237,7 @@ where
         let mut log = TournamentLog(work);
         let sent = || {
             let kind = AlertKind::RegistrationOpening;
-            sent_since_change(&mut log, kind, tracked.id, "registration_note")
+            sent_since_change(&mut log, kind, (tracked.id, "registration_note"), look.now)
         };
         let Some(opens) = opens else {
             return Ok(None);

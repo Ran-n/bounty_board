@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:22.866284
-+ Revised: 	2026/12/15 20:31:36.557712
++ Revised: 	2026/12/23 15:00:22.981519
 */
 
 //! Telegram notifications through the Bot API.
@@ -52,12 +52,16 @@ pub struct TelegramNotifier {
 impl TelegramNotifier {
     /// Without photos, Telegram fetches each picture from its address itself.
     pub fn new(secrets: Arc<dyn SecretVault>, client: Client) -> Self {
+        // A quit ends the wait a rate limit asks for, as it ends the client's own.
+        let stopper = client.stopper().clone();
         Self {
             secrets,
             client,
             photos: None,
             api: API.to_owned(),
-            sleep: Arc::new(std::thread::sleep),
+            sleep: Arc::new(move |wait| {
+                stopper.wait(wait);
+            }),
         }
     }
 
@@ -131,7 +135,7 @@ impl TelegramNotifier {
         };
         match self.send_photo(address, &message.image, &caption) {
             Ok(()) => {
-                tracing::info!(target: TARGET, "telegram photo sent: {}", message.title);
+                tracing::info!(target: TARGET, "telegram photo sent: {} alert(s)", message.headlines.len());
                 fits
             }
             Err(error) => {
@@ -180,7 +184,7 @@ impl PersonalNotifier for TelegramNotifier {
         }
         let payload = json!({"chat_id": address, "text": text, "link_preview_options": {"is_disabled": true}});
         self.call("sendMessage", &payload)?;
-        tracing::info!(target: TARGET, "telegram message sent: {}", message.title);
+        tracing::info!(target: TARGET, "telegram message sent: {} alert(s)", message.headlines.len());
         Ok(())
     }
 

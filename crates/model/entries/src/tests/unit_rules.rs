@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:22.182743
-+ Revised: 	2026/12/16 03:56:13.524962
++ Revised: 	2026/12/23 15:00:18.269409
 */
 
 //! The automatic entry rules' paths the use case tests pass by: rules that fail or panic, rules not due, no rule,
@@ -46,7 +46,7 @@ fn unit_rules_list_the_stores_and_log_what_they_save() {
     assert_eq!(stores.keys().copied().collect::<Vec<_>>(), [7, 8]);
     let (_, logged) = logs_at(Level::INFO, || setup.habit(&[0]));
     assert!(
-        logged.contains("saved (store, store 7, 1 day(s), 1 type(s))"),
+        logged.contains("saved (store, 1 day(s), 1 type(s))"),
         "{logged}"
     );
     let gone = AutoEntryRule {

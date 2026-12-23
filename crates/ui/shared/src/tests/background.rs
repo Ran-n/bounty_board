@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.231598
-+ Revised: 	2026/12/20 22:50:26.876962
++ Revised: 	2026/12/23 15:00:29.246451
 */
 
 //! The ported cases of `tests/ui/test_background_work.py`, `test_ui_fixes.py` and `test_loader.py` about
@@ -14,9 +14,10 @@ use bounty_board_core::log_capture::logs_at;
 use gpui::{AppContext, TestAppContext};
 use std::{
     cell::RefCell,
+    collections::HashSet,
     rc::Rc,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
         mpsc,
     },
@@ -156,6 +157,29 @@ fn test_work_behind_a_gate_runs_one_at_a_time(cx: &mut TestAppContext) {
     });
     until(cx, "all three", |_| *finished.borrow() == 3);
     assert_eq!(most.load(Ordering::SeqCst), 1);
+}
+
+/// Every event listed started a thread of its own, most of them only to wait: hundreds in a wide radius.
+#[gpui::test]
+fn regression_jobs_waiting_at_a_gate_have_no_thread(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx);
+    let gate = Gate::new(2);
+    let threads = Arc::new(Mutex::new(HashSet::new()));
+    let done = Rc::new(RefCell::new(Vec::new()));
+    view.update(cx, |_, cx| {
+        for turn in 0..20 {
+            let (threads, done) = (Arc::clone(&threads), Rc::clone(&done));
+            let work = move || {
+                threads.lock().unwrap().insert(thread::current().id());
+                thread::sleep(Duration::from_millis(5));
+                Ok::<_, NotifyError>(())
+            };
+            let job = Job::new("gated").gate(&gate);
+            background::run(job, cx, work, move |_, _, _| done.borrow_mut().push(turn));
+        }
+    });
+    until(cx, "all of them", |_| done.borrow().len() == 20);
+    assert!(threads.lock().unwrap().len() <= 2);
 }
 
 #[gpui::test]

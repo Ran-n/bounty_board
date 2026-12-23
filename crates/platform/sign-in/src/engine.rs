@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:23.153440
-+ Revised: 	2026/12/22 12:14:02.335212
++ Revised: 	2026/12/23 15:00:24.094570
 */
 
 //! The browser engine of the window's process: WebView2 through `wry`, in a window of the app's own made with the
@@ -74,7 +74,7 @@ impl Engine for WryEngine {
                 let _heard = done.send(());
             })
             .map_err(|error| EngineError::new("OSError", error))?;
-        window::run_messages();
+        window::run_messages(&flags.closed);
         flags.gone();
         proxy::uninstall();
         drop(context);

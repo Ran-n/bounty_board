@@ -10,6 +10,8 @@
 crates/model/i18n/locales/*.json -text
 # The TCG+ refusal catalogs are compared with what scripts/tcg_plus_messages.py writes, byte for byte.
 crates/platform/tcg-plus/messages/*.json text eol=lf
+# The README's screenshots: two pictures in one file, written by tests/desktop/screenshots.rs.
+docs/screenshots/*.svg -diff
 # The 0.x data folder the hand-over tests open is compared byte for byte: its log keeps the CRLF the 0.x Python app
 # wrote.
 crates/app/bounty-board/tests/handover/data/** -text

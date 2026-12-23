@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:56:40.283753
-+ Revised: 	2026/12/20 01:56:40.283753
++ Revised: 	2026/12/23 15:00:13.699690
 */
 
 //! The choices the list tabs share: which of its two orders a list is in, and the filter by player (the Python
@@ -109,8 +109,12 @@ impl PlayerFilter {
         !self.players.is_empty()
     }
 
-    /// The players the filter keeps items for; `None` when it is off.
+    /// The players the filter keeps items for; `None` when it is off, and while there is nobody to pick: greyed out, a
+    /// saved pick would hide everything with no way to clear it.
     pub fn picked(&self) -> Option<BTreeSet<i64>> {
+        if !self.has_players() {
+            return None;
+        }
         if self.value == GOING_ANYONE {
             return Some(self.players.iter().map(|(id, _)| *id).collect());
         }

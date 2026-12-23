@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 15:10:41.739890
-+ Revised: 	2026/12/22 20:18:02.547937
++ Revised: 	2026/12/23 15:00:19.226701
 */
 
 //! The app's licence from Clavren: activating a key on this computer, running offline on the saved licence for up
@@ -227,6 +227,9 @@ impl Licence {
         let Some(last_check) = state.last_check.filter(|_| settled) else {
             return Duration::ZERO;
         };
+        if state.refusal.is_some() && last_check > now {
+            return Duration::ZERO; // refused before the PC's clock was put back
+        }
         // a refusal is an answer too: asked again at the usual pace, as an expiry may be extended
         let next = SignedDuration::try_from(self.config.check_interval)
             .ok()

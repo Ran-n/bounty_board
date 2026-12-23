@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.541977
-+ Revised: 	2026/12/20 17:14:07.986273
++ Revised: 	2026/12/23 15:00:17.394186
 */
 
 //! Use case: enter store events on Bandai TCG+, each saved player with their own TCG+ account (the Python
@@ -278,6 +278,11 @@ where
     /// Reads the event's entry conditions with the player's session, renewing it now if TCG+ turned it down, so
     /// no renewal is left for the opening second.
     pub fn warm_up(&self, player_id: i64, event_id: i64) -> Result<EntryConditions, EntryError> {
+        // Before the conditions, whose answer the entry is timed by.
+        if let Err(error) = self.ports.api.prepare() {
+            // The entry reads it then: later, but still sent.
+            tracing::warn!(target: TARGET, "TCG+ event {event_id}'s entry could not be prepared: {error}");
+        }
         self.call(player_id, |token| {
             self.ports.api.conditions(token, event_id)
         })
@@ -334,8 +339,19 @@ where
         }
         let held = self.ports.window.visit(&token, url, over)?;
         if let Some(held) = held.filter(|held| !held.is_empty() && *held != token) {
-            self.put_token(session, &held)?;
-            tracing::info!(target: TARGET, "player {player_id}'s TCG+ session was renewed in the TCG+ window");
+            match self.is_their_account(player_id, &held) {
+                Ok(true) => {
+                    self.put_token(session, &held)?;
+                    tracing::info!(target: TARGET, "player {player_id}'s TCG+ session was renewed in the TCG+ window");
+                }
+                Ok(false) => {
+                    tracing::warn!(target: TARGET, "the TCG+ window was left signed in to another account than player {player_id}'s: not kept");
+                }
+                // What was cancelled is still to be read, with the session they had.
+                Err(error) => {
+                    tracing::warn!(target: TARGET, "whose session the TCG+ window held can't be told, so it isn't kept: {error}");
+                }
+            }
         }
         let entered = self.call(player_id, |token| self.ports.api.entered(token))?;
         let outcome = if entered.contains(&event_id) {
@@ -349,6 +365,19 @@ where
     }
 
     // ------------------------------------------------------------- internals
+
+    /// Whether `token` is a session of the TCG+ account the player signed in with: someone can sign in as another in
+    /// the TCG+ window, and the player's entries must never go to that account.
+    fn is_their_account(&self, player_id: i64, token: &str) -> Result<bool, EntryError> {
+        let accounts = self.accounts()?;
+        let Some(theirs) = accounts
+            .get(&player_id)
+            .filter(|a| !a.account_id.is_empty())
+        else {
+            return Ok(true); // kept without its id: nothing to compare
+        };
+        Ok(self.ports.api.account(token)?.account_id == theirs.account_id)
+    }
 
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         locked(&self.state)

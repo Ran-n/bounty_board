@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:56:59.464796
-+ Revised: 	2026/12/15 13:04:06.118468
++ Revised: 	2026/12/23 15:00:14.577287
 */
 
 //! Change detection between what is stored and what was just scraped.
@@ -110,6 +110,8 @@ const TIERS: [Tier; 3] = [
 pub fn diff_regionals(stored: &[StoredRegional], scraped: &[Regional]) -> Diff<i64, Regional> {
     let mut result = Diff::default();
     let mut stored_pool: Vec<&StoredRegional> = stored.iter().collect();
+    // Those listed until now pair first: an old removed row with the same key would come back in their place.
+    stored_pool.sort_by_key(|stored| stored.removed);
     let mut scraped_pool: Vec<&Regional> = scraped.iter().collect();
     for (tier, key) in TIERS.into_iter().enumerate() {
         let compatible = if tier == 1 {

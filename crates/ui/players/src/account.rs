@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:21:34.309270
-+ Revised: 	2026/12/20 17:59:24.601859
++ Revised: 	2026/12/23 15:00:27.740728
 */
 
 //! Signing a player in to TCG+ and out of it. "Sign in to TCG+" opens TCG+'s own page in a window over the app; once the
@@ -92,13 +92,18 @@ impl PlayersTab {
         let data = Arc::clone(&self.services.data);
         let work =
             move || foreseen("a late TCG+ sign-out", data.sign_out(id)).map_err(Failure::from);
-        background::run(Job::new(SIGN_OUT_THREAD), cx, work, |tab, done, cx| {
-            tab.stored_something();
-            if let Err(error) = done {
-                messages::error(sign_out_words(&error), cx);
-            }
-            tab.refresh(cx);
-        });
+        background::run(
+            Job::new(SIGN_OUT_THREAD).awaited_at_quit(),
+            cx,
+            work,
+            |tab, done, cx| {
+                tab.stored_something();
+                if let Err(error) = done {
+                    messages::error(sign_out_words(&error), cx);
+                }
+                tab.refresh(cx);
+            },
+        );
     }
 
     /// Close the sign-in window: its process may take a moment to end. The sign-in then ends by itself.
@@ -132,18 +137,23 @@ impl PlayersTab {
         }
         let data = Arc::clone(&self.services.data);
         let work = move || foreseen("a TCG+ sign-out", data.sign_out(id)).map_err(Failure::from);
-        background::run(Job::new(SIGN_OUT_THREAD), cx, work, move |tab, done, cx| {
-            tab.stored_something();
-            if let Some(card) = tab.card_mut(id) {
-                card.account.signing_out = false;
-            }
-            match done {
-                Ok(()) => drop(tab.accounts.remove(&id)),
-                Err(error) => messages::error(sign_out_words(&error), cx),
-            }
-            tab.refresh(cx);
-            cx.notify();
-        });
+        background::run(
+            Job::new(SIGN_OUT_THREAD).awaited_at_quit(),
+            cx,
+            work,
+            move |tab, done, cx| {
+                tab.stored_something();
+                if let Some(card) = tab.card_mut(id) {
+                    card.account.signing_out = false;
+                }
+                match done {
+                    Ok(()) => drop(tab.accounts.remove(&id)),
+                    Err(error) => messages::error(sign_out_words(&error), cx),
+                }
+                tab.refresh(cx);
+                cx.notify();
+            },
+        );
         cx.notify();
     }
 }

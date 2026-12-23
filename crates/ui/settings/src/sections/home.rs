@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:22.715804
-+ Revised: 	2026/12/20 15:58:22.715804
++ Revised: 	2026/12/23 15:00:28.006254
 */
 
 //! Where the user lives: by the name of the place, looked up once, or picked on the map.
@@ -159,11 +159,13 @@ impl Home {
         let clear = Button::new("home-clear", t("settings.home.clear"))
             .quiet()
             .icon(Icon::Clear)
-            .enabled(self.services.settings.current().home.is_set())
+            // While a place is looked up, its answer would undo either.
+            .enabled(!self.locating && self.services.settings.current().home.is_set())
             .on_click(cx.listener(|home, _, _, cx| home.clear(cx)));
         let pick = Button::new("home-pick", t("settings.home.pick_on_map"))
             .quiet()
             .icon(Icon::AddLocationAltOutlined)
+            .enabled(!self.locating)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Request::PickHomeOnMap)));
         [set, clear, pick]
     }

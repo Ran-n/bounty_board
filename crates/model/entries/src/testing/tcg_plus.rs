@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.622041
-+ Revised: 	2026/12/16 03:56:12.974252
++ Revised: 	2026/12/23 15:00:17.818465
 */
 
 //! TCG+ with two accounts, one per token (`FakeTcgPlusApi` of the Python `tests/fakes.py`).
@@ -46,6 +46,8 @@ pub struct TcgPlusState {
     pub reads: Vec<(String, String, i64)>,
     /// A renewed token TCG+ turns down at once.
     pub reject_renewed: bool,
+    /// How many times it was asked to prepare for an entry.
+    pub prepared: usize,
 }
 
 impl Default for TcgPlusState {
@@ -69,6 +71,7 @@ impl Default for TcgPlusState {
             clock: None,
             reads: Vec::new(),
             reject_renewed: false,
+            prepared: 0,
         }
     }
 }
@@ -165,6 +168,12 @@ impl TcgPlusAccountApi for FakeTcgPlusApi {
                 .push(("conditions".to_owned(), account.player_name, event_id));
             s.conditions_for.get(&event_id).cloned().unwrap_or_default()
         }))
+    }
+
+    fn prepare(&self) -> Result<(), SourceError> {
+        self.reachable()?;
+        self.with(|s| s.prepared += 1);
+        Ok(())
     }
 
     fn register(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 01:39:36.149845
-+ Revised: 	2026/12/21 04:09:13.355284
++ Revised: 	2026/12/23 15:00:18.632174
 */
 
 //! What the Tournaments tab lists by beside the filter itself (`bounty_board_check::RegionalFilter`): the distances it
@@ -44,9 +44,9 @@ impl RegionChoice {
     }
 
     /// The regions on offer now, in their order. The first time, with nothing saved, those `followed` lets through
-    /// are picked.
+    /// are picked; none on offer yet (before the first check) leaves that for when there are.
     pub fn offer(&mut self, regions: Vec<String>, followed: impl Fn(&str) -> bool) {
-        if self.picked.is_none() {
+        if self.picked.is_none() && !regions.is_empty() {
             let followed = regions.iter().filter(|region| followed(region));
             self.picked = Some(followed.cloned().collect());
         }

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:52.614523
-+ Revised: 	2026/12/15 19:25:14.591351
++ Revised: 	2026/12/23 15:00:22.472995
 */
 
 //! The client: one agent (connections, the proxy, the identity), the retries of reads, and the page fetch the
 //! official site's and TCG+'s readers share (the Python app's `adapters/official_site/client.py`).
 
-use std::{fmt, sync::Arc, time::Duration};
+use std::{ffi::OsStr, fmt, sync::Arc, time::Duration};
 
 use ureq::{RequestExt, http::header};
 
@@ -15,6 +15,7 @@ use crate::{
     ATTEMPTS, Error, Reason, Request, Response, Stopper, Stream, TARGET, TRANSIENT_STATUSES,
     Timeouts, USER_AGENT,
     answer::Answered,
+    browser::PROXY_VARIABLES,
     redirect,
     request::Prepared,
     retry::{is_transient, pause_before, retry_after},
@@ -53,6 +54,24 @@ impl fmt::Debug for Route {
 
 type Pause = Arc<dyn Fn(Duration) + Send + Sync>;
 
+/// The proxy the variables name, none when none is set. The first one set must hold a proxy address, or it is an error,
+/// as httpx's was: ureq passes over it, to the next variable or straight out, which would show the user's own address to
+/// every site without a word.
+fn environment_proxy() -> Result<Option<ureq::Proxy>, Error> {
+    let set = PROXY_VARIABLES.iter().find_map(|name| {
+        let value = std::env::var_os(name).filter(|value| !value.is_empty())?;
+        Some((name, value))
+    });
+    let usable = |value: &OsStr| value.to_str().is_some_and(|v| ureq::Proxy::new(v).is_ok());
+    match set {
+        Some((name, value)) if !usable(&value) => Err(Error::new(
+            "",
+            Reason::Transport(format!("{name} holds no proxy address the app can use")),
+        )),
+        _ => Ok(ureq::Proxy::try_from_env()),
+    }
+}
+
 /// The app's one HTTP client. Clones share the connections and the [`Stopper`].
 #[derive(Clone)]
 pub struct Client {
@@ -62,11 +81,11 @@ pub struct Client {
 }
 
 impl Client {
-    /// A client on `route`; an `Err` when the proxy address can't be used.
+    /// A client on `route`; an `Err` when the proxy address, its own or the variables', can't be used.
     pub fn new(route: &Route) -> Result<Self, Error> {
         let proxy = match route {
             Route::Direct => None,
-            Route::Environment => ureq::Proxy::try_from_env(),
+            Route::Environment => environment_proxy()?,
             Route::Proxy(address) => Some(
                 ureq::Proxy::new(address)
                     .map_err(|error| Error::new(address, Reason::Transport(one_line(&error))))?,

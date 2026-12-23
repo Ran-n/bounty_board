@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:18.081703
-+ Revised: 	2026/12/20 15:59:18.081703
++ Revised: 	2026/12/23 15:19:44.040332
 */
 
 //! The store events' section (`test_stores.py`, `test_remembered_open_state.py`,
@@ -121,7 +121,7 @@ fn test_settings_remove_favourite_failure_is_shown_and_keeps_the_chip(cx: &mut T
     shown.failure();
     assert_eq!(shown.world.current().stores.favourite_stores, [7]);
     assert_eq!(log.lines().count(), 1, "{log}");
-    assert!(log.contains("toggling favourite store 7 failed"), "{log}");
+    assert!(log.contains("toggling a favourite store failed"), "{log}");
 }
 
 /// A store without a name, or not known any more, goes by its ID; the chips are there before the names.

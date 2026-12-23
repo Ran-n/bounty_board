@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 04:46:17.128002
-+ Revised: 	2026/12/19 23:14:36.978195
++ Revised: 	2026/12/23 15:00:22.514934
 */
 
 //! Store events, their stores and history.
@@ -267,4 +267,13 @@ fn unit_a_store_keeps_its_newest_name_and_is_not_rewritten_when_it_has_not_chang
     assert_eq!(scratch.count("SELECT count(*) FROM store_writes"), 0);
     store_diff(&scratch, &[store_event(1)], &[], t1());
     assert_eq!(scratch.count("SELECT count(*) FROM store_writes"), 1);
+}
+
+/// Rows last seen while the PC's clock was ahead made every newly listed event look older than the last search.
+#[test]
+fn regression_a_search_after_the_clock_was_put_back_is_the_last_one() {
+    let scratch = Scratch::new();
+    store_diff(&scratch, &[store_event(1), store_event(2)], &[], t1());
+    store_diff(&scratch, &[store_event(2)], &[], t0());
+    assert_eq!(ok(scratch.work().store_events().last_sync()), Some(t0()));
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.906080
-+ Revised: 	2026/12/20 15:29:45.123245
++ Revised: 	2026/12/23 15:00:18.225386
 */
 
 //! A player's TCG+ session: renewed once when TCG+ turns it down, forgotten when it can't be, read from the vault
@@ -196,6 +196,11 @@ fn test_warm_up_renews_a_refused_session_once() {
     let conditions = w.entries.warm_up(w.ran, 5).unwrap();
     assert_eq!(conditions.opens_at, Some(opens));
     assert_eq!(w.vault.get(&tcg_plus_token(w.ran)).unwrap(), "token-1b");
+    assert_eq!(
+        w.api.with(|s| s.prepared),
+        1,
+        "the entry itself is one call"
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:08.513010
-+ Revised: 	2026/12/19 23:21:45.809259
++ Revised: 	2026/12/23 15:00:14.068497
 */
 
 //! The site check (Python's `tests/application/test_check_site.py`, first part): the first run's summary,
@@ -156,6 +156,19 @@ fn test_missed_venues_warn_once_per_page_and_fail_every_run() {
     assert_eq!(log.matches("could not be parsed").count(), 2, "{log}");
     // ...but alerted once
     assert_eq!(w.kinds().iter().filter(|k| *k == "site_warning").count(), 1);
+}
+
+#[test]
+fn regression_a_tournament_whose_venue_couldnt_be_read_isnt_told_as_removed() {
+    let w = World::new();
+    first_run(&w, Some(&[regional(), at("NoHEROES", "Munich, Germany")]));
+    w.site.regionals(REG_URL, &[regional()]);
+    w.site.missed(REG_URL, 1);
+    w.run_check();
+    assert!(!w.kinds().iter().any(|kind| kind == "regional_removed"));
+    w.site.missed(REG_URL, 0);
+    w.run_check();
+    assert_eq!(w.kinds()[0], "regional_removed", "gone once all are read");
 }
 
 #[test]

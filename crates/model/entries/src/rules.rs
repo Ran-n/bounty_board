@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/16 02:52:21.467416
-+ Revised: 	2026/12/16 03:56:12.820052
++ Revised: 	2026/12/23 15:00:17.461023
 */
 
 //! Use case: each player's automatic entry rules, and arming the store events they match (the Python
@@ -115,12 +115,9 @@ where
         let mut work = self.uow.begin()?;
         let saved = work.auto_entry_rules().save(rule)?;
         work.commit()?;
-        let store = rule
-            .store_id
-            .map_or_else(|| "None".to_owned(), |id| id.to_string());
         tracing::info!(
             target: TARGET,
-            "player {}: automatic entry rule {} saved ({}, store {store}, {} day(s), {} type(s))",
+            "player {}: automatic entry rule {} saved ({}, {} day(s), {} type(s))",
             rule.player_id,
             saved.id.unwrap_or_default(),
             rule.scope.as_str(),

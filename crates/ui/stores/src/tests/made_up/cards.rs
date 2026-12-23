@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:15:31.673900
-+ Revised: 	2026/12/21 03:12:53.152557
++ Revised: 	2026/12/23 15:00:30.389317
 */
 
 //! What the shared cards are given: the real entry use cases over the model's fakes, and the events' TCG+ pages.
@@ -77,6 +77,7 @@ impl AlertSink for Unread {
 
 pub struct Cards {
     pub api: Arc<FakeTcgPlusApi>,
+    pub vault: Arc<HookedVault>,
     pub uow: EntriesUow,
     pub entries: Arc<StoreEntries<EntriesUow>>,
     pub pages: Arc<Pages>,
@@ -94,7 +95,7 @@ impl Cards {
         let ports = EntryPorts {
             api: Arc::clone(&api) as _,
             window: window as _,
-            vault: vault as _,
+            vault: Arc::clone(&vault) as _,
         };
         let entries = Arc::new(StoreEntries::new(
             ports,
@@ -120,6 +121,7 @@ impl Cards {
         };
         Self {
             api,
+            vault,
             uow,
             entries,
             pages,

@@ -218,7 +218,6 @@
   "calendar": {
     "description": "Organizzatore: {organizer}\nIscrizione: {link}",
     "nothing": "Niente da esportare: nessun torneo con data in questo elenco.",
-    "save_title": "Salva file calendario",
     "save_failed": "Impossibile salvare {name}: {error}",
     "saved": "Salvato in {name}: {events}. Aprilo per aggiungerli al tuo calendario."
   },
@@ -393,7 +392,7 @@
     "retry": "Riprova",
     "refresh": "Aggiorna",
     "refresh_tip": "Rileggi l'evento da TCG+",
-    "read_at": "Letto da TCG+ alle {when}",
+    "read_at": "Letto da TCG+ il {when}",
     "more": "Altri dettagli",
     "less": "Meno dettagli",
     "more_tip": "Dimensione delle squadre, telefono, condizioni e note del negozio, descrizione dell'evento e modifiche",
@@ -710,7 +709,6 @@
       "debug_log_env": "Impostato da LOG_LEVEL={value}",
       "open_logs": "Apri cartella dei registri",
       "save_diagnostics": "Salva diagnostica…",
-      "diagnostics_dialog": "Salva diagnostica",
       "diagnostics_saved": "Diagnostica salvata in {path}",
       "diagnostics_failed": "Impossibile salvare la diagnostica: {error}",
       "browser": "Apri i link in",
@@ -850,7 +848,7 @@
     "source": {
       "tcg_plus": "TCG+",
       "official_site": "il sito di One Piece",
-      "releases": "GitHub"
+      "releases": "GitHub / GitLab"
     },
     "unreachable": "{source} non risponde. Controlla la connessione a Internet e riprova tra un po'.",
     "layout": "{source} ha inviato una risposta che l'app non capisce; il sito potrebbe essere cambiato. I dettagli sono nel registro.",

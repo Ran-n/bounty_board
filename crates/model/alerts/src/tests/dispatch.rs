@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:24:17.790789
-+ Revised: 	2026/12/15 20:24:17.790789
++ Revised: 	2026/12/23 15:00:13.269805
 */
 
 //! `tests/application/test_dispatch.py`: messages composed, logged, sent on every enabled channel side by side,
@@ -11,11 +11,14 @@ use super::meeting::Meeting;
 use super::world::{World, channels};
 use crate::alert::Alert;
 use crate::batches::BatchDelivery;
-use crate::dispatch::{DispatchError, Outgoing, PlayerDelivery, compose};
+use crate::dispatch::{
+    DispatchError, DispatchSetup, Dispatcher, Outgoing, PictureFinder, PlayerDelivery, compose,
+};
 use crate::notify::{Notifier, NotifyError};
 use crate::testing::FakeNotifier;
 use crate::text::AlertText;
 use bounty_board_core::log_capture::logs;
+use bounty_board_core::store::StoreError;
 use bounty_board_core::testing::{EVENTS_URL, REG_URL, page, regional};
 use bounty_board_products::testing::product;
 use std::sync::Arc;
@@ -340,4 +343,26 @@ fn unit_a_test_without_player_channels_sends_nothing_but_is_logged() {
     let result = dispatcher.test_player(4).unwrap();
     assert!(result.deliveries.is_empty() && result.notification_ids.len() == 1);
     assert_eq!(DispatchError::UnknownPlayer(4).to_string(), "no player 4");
+}
+
+/// The alerts were recorded, so no later check found them again: nobody heard of them.
+#[test]
+fn regression_alerts_go_without_pictures_when_those_cant_be_looked_up() {
+    struct NoPictures;
+    impl PictureFinder for NoPictures {
+        fn add(&self, _: Vec<Alert>) -> Result<Vec<Alert>, StoreError> {
+            Err(StoreError::Failed("locked".to_owned()))
+        }
+    }
+    let world = World::new();
+    let toast = channel("toast");
+    let setup = DispatchSetup {
+        notifiers: dyns(&[&toast]),
+        settings: world.settings.clone(),
+        clock: Arc::new(world.clock.clone()),
+        fallback_link: EVENTS_URL.to_owned(),
+    };
+    let dispatcher = Dispatcher::new(world.uow.clone(), setup).with_pictures(Arc::new(NoPictures));
+    let result = dispatcher.dispatch(vec![new_product()]).unwrap();
+    assert_eq!(outcomes(&result), pairs(&[("toast", true)]));
 }
