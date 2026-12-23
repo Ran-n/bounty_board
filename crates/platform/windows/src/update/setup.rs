@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:09:27.823349
-+ Revised: 	2026/12/23 08:43:48.481728
++ Revised: 	2026/12/23 08:52:50.461349
 */
 
 //! An installed copy's update: the release's setup, run without a window as the app closes, so the copy ends as a
@@ -9,9 +9,9 @@
 //!
 //! Before it starts, a note ([`SETUP_NOTE`]) goes in the updates folder; the setup deletes it once it has
 //! finished, so a note still there at the next start says it stopped part-way (`UpdateInstall::last_result`). The
-//! setup waits for this copy's running mark to go ([`SETUP_WAIT`] at most, then it stops before changing
-//! anything) and opens the app again when it ends, finished or not: `installer/bounty-board.iss`, `[Code]`. The
-//! portable copy's swap is in `installer.rs`.
+//! setup waits for this copy's running mark and then its process to go ([`SETUP_WAIT`] at most, then it stops before
+//! changing anything), moves the old program aside, and opens the app again when it ends, finished or not:
+//! `installer/bounty-board.iss`, `[Code]`. The portable copy's swap is in `installer.rs`.
 
 use super::{DETACHED, TARGET, UpdateWorld, new_version_env};
 use crate::process::Launch;
@@ -27,17 +27,21 @@ use std::{
 /// How long the setup waits for the closing copy to end before it stops, changing nothing.
 pub const SETUP_WAIT: Duration = Duration::from_secs(60);
 
-/// What the setup is told: no window and no question, the install's own folder, its log and note in the updates
-/// folder, how long to wait for the closing copy, and to open the app again when it ends.
-pub fn setup_arguments(location: &Path, updates: &Path, wait: Duration) -> Vec<String> {
+/// What the setup is told: no window and no question, the install's own folder (without the `\` the record ends it
+/// with: Inno Setup reads its command line by its own rules, and a quoted folder ending in one isn't sure to survive
+/// them), its log and note in the updates folder, how long to wait for the closing copy and which process that is, and
+/// to open the app again when it ends.
+pub fn setup_arguments(location: &Path, updates: &Path, wait: Duration, pid: u32) -> Vec<String> {
+    let folder = location.display().to_string();
     vec![
         "/VERYSILENT".to_owned(),
         "/SUPPRESSMSGBOXES".to_owned(),
         "/NORESTART".to_owned(),
-        format!("/DIR={}", location.display()),
+        format!("/DIR={}", folder.trim_end_matches(['\\', '/'])),
         format!("/LOG={}", updates.join(SETUP_LOG).display()),
         format!("/NOTE={}", updates.join(SETUP_NOTE).display()),
         format!("/WAITFORAPP={}", wait.as_secs()),
+        format!("/WAITPID={pid}"),
         "/REOPEN=1".to_owned(),
     ]
 }
@@ -71,7 +75,7 @@ pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), Upda
         env: Some(new_version_env(job.old_version, None)),
         ..Launch::new(
             job.prepared,
-            setup_arguments(job.location, &updates, job.wait),
+            setup_arguments(job.location, &updates, job.wait, world.pid()),
             DETACHED,
         )
     };

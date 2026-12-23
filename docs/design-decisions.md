@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 08:43:48.285436
++ Revised: 	2026/12/23 08:52:50.391485
 -->
 
 # Design decisions
@@ -1257,16 +1257,23 @@ other way round.
 
 **Restart to update** writes `updates\setup-note.json` (the version and the one it replaces) and starts the setup
 detached (`update/setup.rs`) with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<location> /LOG=<updates>\setup.log
-/NOTE=<note> /WAITFORAPP=60 /REOPEN=1`. The app then quits the usual way. The waiting is the setup's own
+/NOTE=<note> /WAITFORAPP=60 /WAITPID=<its process> /REOPEN=1`. The folder goes without the `\` the record ends it
+with, because Inno Setup parses its command line by its own rules. The app then quits the usual way. The waiting is the setup's own
 (`InitializeSetup` in `bounty-board.iss`): a silent setup that finds `AppMutex` held stops at once, and Inno Setup
 checks `AppMutex` only after `InitializeSetup`. Both were tried on Inno Setup 6 on 2026-12-23; its help says neither.
-A copy still running after 60 s makes the setup stop before changing anything: the copy keeps running, and the note
-stays. The note is deleted at `ssDone`, so one left at the next start means the setup stopped part-way.
-`UpdateInstall::last_result` then reports `UpdateProblem::Setup`, whose words name the log, and the start says that
-instead of **Updated to**. `DeinitializeSetup` opens the app again whether the install finished or not, unless the
+The running mark goes a moment before the process ends, so the setup also waits for the process (`OpenProcess` and
+`WaitForSingleObject`, imported from kernel32). A copy still running after 60 s makes the setup stop before changing
+anything: the copy keeps running, and the note stays. Before installing, an update run moves the old
+`bounty-board.exe` aside to `bounty-board.exe.previous` (`PrepareToInstall`). Windows lets a running program be
+renamed, so a page or sign-in window of the copy that closed, still ending, can't stop the install, and the new
+version deletes the file at its start (`leftovers`). The installer test runs a real process from the install's
+`bounty-board.exe` for each case. The note is deleted at `ssDone`, so one left at the next start means the setup stopped part-way.
+`UpdateInstall::last_result` then reports `UpdateProblem::Setup`, whose words name the log by its path, and the start
+says that instead of **Updated to**. The log's last line goes to the app's own log, not into the message. `DeinitializeSetup` opens the app again whether the install finished or not, unless the
 copy never closed. The setup inherits `BOUNTY_BOARD_UPDATED_FROM`, so a finished update says **Updated to** once.
 
-The app comes back as a window: **Restart to update** is pressed in the window, never from the tray. Left for later
+The app comes back as a window. Both callers ask a person who is looking at it: **Restart to update** in the window,
+and the box that offers an update when the data is a newer version's. Left for later
 (TODO.md): an all-users install and a portable copy in a folder this user can't write, both through the elevated
 helper, which still get `not_writable`; the first-start catch-up of a copy that 1.0.0's swap updated, whose shortcuts
 are already right because 1.0.0 and later install the same ones; and renaming a shortcut whose name changes only in

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 08:43:48.318659
++ Revised: 	2026/12/23 08:52:50.425307
 -->
 
 # Development
@@ -377,7 +377,7 @@ Every name comes from `bounty-board-update`'s `names`, the rule the updater uses
 
 - **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
 - **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. 1.0.0's update moved `bounty-board.exe` aside to `bounty-board.exe.previous` and copied the new one in; installing and uninstalling delete `app` and `app.previous` whole.
-- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with three parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` to go, else stop changing nothing), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends). A setup run by hand takes none of them.
+- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` and then the process `/WAITPID=<id>` to go, else stop changing nothing; the old `bounty-board.exe` is then moved aside before installing), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends). A setup run by hand takes none of them.
 - **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). Once the new version of an update from inside the app has started, the app writes it there (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`); a portable copy has no entry and is left alone.
 - **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use.
 - **The Start menu entry carries the app's AppUserModelID** (`com.breren.BountyBoard`), the one its window and toasts carry, so Windows shows toasts in the app's name. A desktop entry is offered, unticked.

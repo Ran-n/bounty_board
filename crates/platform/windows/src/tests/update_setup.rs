@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:19:00.018645
-+ Revised: 	2026/12/23 08:43:48.449199
++ Revised: 	2026/12/23 08:52:50.496960
 */
 
 //! An installed copy's update through its setup (`update/setup.rs`): the copy found by the installer's record, the
@@ -55,10 +55,12 @@ fn unit_only_the_installers_copy_has_an_install_location() {
 
 #[test]
 fn unit_the_setup_is_told_to_install_silently_where_the_copy_is() {
+    // As the record names it, with a `\` at the end.
     let arguments = setup_arguments(
-        Path::new(r"C:\Apps\Bounty Board"),
+        Path::new(r"C:\Apps\Bounty Board\"),
         Path::new(r"D:\data\updates"),
         SETUP_WAIT,
+        4242,
     );
     assert_eq!(
         arguments,
@@ -70,6 +72,7 @@ fn unit_the_setup_is_told_to_install_silently_where_the_copy_is() {
             r"/LOG=D:\data\updates\setup.log",
             r"/NOTE=D:\data\updates\setup-note.json",
             "/WAITFORAPP=60",
+            "/WAITPID=4242",
             "/REOPEN=1",
         ]
     );
@@ -144,7 +147,12 @@ fn test_an_installed_copy_starts_its_setup_after_writing_the_note() {
     let location = installed.root.path().join("Bounty Board");
     assert_eq!(
         arguments,
-        setup_arguments(&location, &installed.updates(), Duration::from_secs(5))
+        setup_arguments(
+            &location,
+            &installed.updates(),
+            Duration::from_secs(5),
+            4242
+        )
     );
     let env = launch.env.clone().unwrap_or_default();
     assert!(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:23.814417
-+ Revised: 	2026/12/23 08:43:48.181770
++ Revised: 	2026/12/23 08:52:50.606249
 */
 
 //! `installer/bounty-board.iss` (`tests/test_installer.py`): its names are the app's own, it speaks every language
@@ -39,6 +39,8 @@ mod release;
 mod script;
 #[path = "installer/setup_updates.rs"]
 mod setup_updates;
+#[path = "installer/setup_world.rs"]
+mod setup_world;
 #[path = "installer/support.rs"]
 mod support;
 #[path = "installer/updates.rs"]

@@ -140,13 +140,40 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
   checked only after InitializeSetup, and a silent setup that finds it stops at once), then stops before changing
   anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
   the install has finished, so the next start can tell a setup that stopped part-way; /REOPEN=1 opens the app again
-  when the setup ends, finished or not, unless the copy never closed. A setup run by hand has none of them. }
+  when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also waits, in the same time, for
+  the closing process itself, which lets its mark go a moment before it ends. A setup run by hand has none of them. }
 var
   AppStillRunning: Boolean;
+
+const
+  SYNCHRONIZE = $00100000;
+
+function OpenProcess(Access: Cardinal; Inherit: Boolean; Id: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ Whether process Id has ended within Milliseconds (one that can't be opened has). }
+function ProcessEnded(Id: Cardinal; Milliseconds: Cardinal): Boolean;
+var
+  Process: THandle;
+begin
+  Result := True;
+  if Id = 0 then
+    exit;
+  Process := OpenProcess(SYNCHRONIZE, False, Id);
+  if Process = 0 then
+    exit;
+  Result := WaitForSingleObject(Process, Milliseconds) = 0;
+  CloseHandle(Process);
+end;
 
 function InitializeSetup(): Boolean;
 var
   Waits, Tries: Integer;
+  Id: Cardinal;
 begin
   Result := True;
   Waits := StrToIntDef(ExpandConstant('{param:WAITFORAPP|0}'), 0) * 4;
@@ -156,12 +183,36 @@ begin
     Sleep(250);
     Tries := Tries + 1;
   end;
-  if (Waits > 0) and CheckForMutexes('{#AppMutex}') then
+  Id := StrToIntDef(ExpandConstant('{param:WAITPID|0}'), 0);
+  if (Waits > 0) and (CheckForMutexes('{#AppMutex}')
+      or not ProcessEnded(Id, (Waits - Tries) * 250 + 1000)) then
   begin
     Log('the closing copy is still running: stopping before changing anything');
     AppStillRunning := True;
     Result := False;
   end;
+end;
+
+{ On an update run: the old program moved aside first, so a process of it that is still ending (a page or sign-in
+  window of the copy that closed) can't stop the install. Windows lets a running program be renamed; the new version
+  deletes bounty-board.exe.previous at its start (platform/windows, update/installer.rs, leftovers). }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Old, Aside: String;
+begin
+  Result := '';
+  if ExpandConstant('{param:WAITFORAPP|0}') = '0' then
+    exit;
+  Old := ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}');
+  Aside := Old + '.previous';
+  if not FileExists(Old) then
+    exit;
+  if FileExists(Aside) then
+    DeleteFile(Aside);
+  if RenameFile(Old, Aside) then
+    Log('moved the old program aside to ' + Aside)
+  else
+    Log('could not move the old program aside: installing over it');
 end;
 
 procedure DeleteNote;
