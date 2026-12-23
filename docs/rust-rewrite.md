@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/23 15:26:11.282211
++ Revised: 	2026/12/23 21:16:30.047853
 -->
 
 # Rust + gpui rewrite: plan
@@ -11,7 +11,7 @@ start phase 3 instead. Phase 2 (everything under the window: the rules, the data
 the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Phase 3 (the
 window and every tab) was built by 2026-12-21, and phase 4 (a person's run on the real services, packaging, the
 release, the data hand-over and the bridge) by 2026-12-22. Phase 5, the parity sign-off, waits only for what the
-release gate does (["Parity checklist"](#parity-checklist)); 1.0.0 shipped with two of its lines still open. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+release gate does (["Parity checklist"](#parity-checklist)); 1.0.0 shipped with some of its lines still open, and 1.1.0 with two: the live tests of the Tixr page, and the release keys in KeePass. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 1.0.0, the Rust app, merged into `main` and was released on 2026-12-23; the Python app left `main` the same day and
 is kept on branch `python`. This plan is the record of how the rewrite was done: its paths to `src/` and `tests/` name
@@ -490,7 +490,8 @@ release key here). Each is ticked with its evidence when it is done:
 - [ ] Live tests green through Tor or a proxy the user starts: every `live_*` test of the workspace, the two live
       licence tests with `BOUNTY_BOARD_LICENCE_TEST_KEY` set. *(2026-12-22, through Tor: 7 of 10 green; the other 3
       were refused by the sites at Tor's exits — TCG+ answers 403 and Tixr's DataDome blocks them — not a change on
-      the sites. Rerun them through a proxy that isn't a Tor exit to tick this.)*
+      the sites. Rerun them through a proxy that isn't a Tor exit to tick this. 2026-12-23, on
+      1.1.0: 8 of 10 green, TCG+ among them; the two of Tixr's page are still refused at Tor's exits.)*
 - [x] The `desktop_real` group green on the runner: push, then Actions, desktop-real, Run workflow
       (`.github/workflows/desktop-real.yml`); fix what it shows (most likely the display, IME or tray steps, or the
       toast history check), and tick this with the run's link. *(2026-12-23: green in
@@ -508,7 +509,7 @@ release key here). Each is ticked with its evidence when it is done:
       *Done:* actionlint 1.x on `.github/workflows/*.yml` reports nothing (at `9c115a1`, and again on 2026-12-23 after
       `ci.yml` and the `goldens` job went); the release workflow's run on the tag `v1.0.0` succeeded
       (https://github.com/Ran-n/bounty_board/actions/runs/51222398927).
-- [ ] The release first look: each file of the draft installed and started, its icon everywhere, a cold start looked
+- [x] The release first look: each file of the draft installed and started, its icon everywhere, a cold start looked
       at frame by frame, and `docs/screenshots/map.svg` retaken from the Rust app with real tiles (the demo's tiles
       are made up; the picture is still the Python app's). *(2026-12-23: the shipped portable build started on a
       scratch PC with every request through Tor: its icon in the title bar, the first frame captured (0.8 s) already
@@ -516,7 +517,8 @@ release key here). Each is ticked with its evidence when it is done:
       installed here, because it carries the real AppId and would upgrade the user's own 0.19; the release workflow's
       installer test and the two real 0.19 tests above cover it. The map picture was retaken on 2026-12-23 by
       `docs_screenshot_of_the_map_with_real_tiles`, the demo with the `real-tiles` twist, its tiles fetched through
-      Tor.)*
+      Tor. The setup was installed on a GitHub runner with 1.1.0's files, over 1.0.0: icons, shortcuts and entry right,
+      cold starts filmed in both looks with no white frame, nothing left after uninstalling.)*
 - [x] A build tried on a copy of the user's data (never the real data folder). *(2026-12-22: the release-gate trial
       on a copy: taken over row for row, a live check through Tor with no errors, clean quits.)*
 - [ ] The release key's two secret halves saved in KeePass, then the plain files shredded.

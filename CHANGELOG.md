@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 19:14:22.814033
++ Revised: 	2026/12/23 21:16:29.994440
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the Rust rewrite's checklist to what 1.1.0 settled: the release first look is done
 
 ## [1.1.0] — 2026-12-23
 
