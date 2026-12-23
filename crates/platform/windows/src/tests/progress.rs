@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 20:18:13.486293
-+ Revised: 	2026/12/22 20:51:24.059335
++ Revised: 	2026/12/23 18:39:13.253263
 */
 
 //! The progress dialog's driving loop, on fakes of the dialog: every line put on it in order, Cancel heard, and the
@@ -153,6 +153,48 @@ fn unit_a_line_for_a_dialog_whose_thread_ended_is_dropped_quietly() {
     std::thread::sleep(Duration::from_millis(50));
     window.set("never shown", 1, 2);
     assert!(!window.cancelled());
+}
+
+/// Windows' own dialog, made and never started: it takes every call, and no window comes up.
+#[cfg(windows)]
+#[test]
+fn test_windows_dialog_takes_the_lines_and_the_bar_and_closes() {
+    use crate::progress::shown::{drive_opened, made};
+    fn unseen(
+        title: &str,
+        started: &mpsc::Sender<io::Result<()>>,
+        heard: &mpsc::Receiver<Command>,
+        pressed: &AtomicBool,
+    ) {
+        drive_opened(|| made(title), started, heard, pressed);
+    }
+    let (cancelled, logs) = bounty_board_core::log_capture::logs_at(tracing::Level::WARN, || {
+        let window = ProgressWindow::show_with("Bounty Board", unseen).expect("made");
+        window.set("Preparing 1.2.0…", 0, 0);
+        window.set("Downloading 1.2.0… 40%", 400, 1000);
+        let cancelled = window.cancelled();
+        drop(window);
+        cancelled
+    });
+    assert!(!cancelled, "nobody pressed Cancel");
+    assert_eq!(logs, "", "Windows took every call");
+}
+
+#[cfg(windows)]
+#[test]
+fn test_a_dialog_windows_cannot_make_is_told() {
+    use crate::progress::shown::drive_opened;
+    use windows::{Win32::Foundation::E_ACCESSDENIED, core::Error};
+    fn refused(
+        _: &str,
+        started: &mpsc::Sender<io::Result<()>>,
+        heard: &mpsc::Receiver<Command>,
+        pressed: &AtomicBool,
+    ) {
+        drive_opened(|| Err(Error::from(E_ACCESSDENIED)), started, heard, pressed);
+    }
+    let error = ProgressWindow::show_with("Bounty Board", refused).err();
+    assert!(error.is_some_and(|error| error.to_string().contains("0x80070005")));
 }
 
 /// Windows' own dialog, in sight: Cancel can be pressed on it by hand (desktop_real: shows a window on the desktop).

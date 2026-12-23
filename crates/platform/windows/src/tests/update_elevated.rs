@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:13:18.721939
-+ Revised: 	2026/12/23 17:52:36.915324
++ Revised: 	2026/12/23 18:39:13.984382
 */
 
 //! Updating in a folder only an administrator can write: the helper, run without those rights on scratch files, takes
@@ -411,4 +411,45 @@ fn unit_a_program_the_shell_runs_is_waited_for_and_its_code_read() {
     assert_eq!(run_and_wait("open", &shell, &arguments).unwrap(), 3);
     let gone = tempfile::tempdir().unwrap().path().join("gone.exe");
     assert!(run_and_wait("open", &gone, &[]).is_err());
+}
+
+/// Opens `path` as a program that lets nobody else at it, a virus scanner's way.
+fn held(path: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = fs::OpenOptions::new();
+    options.read(true).share_mode(0).open(path).unwrap()
+}
+
+#[test]
+fn test_the_helper_changes_nothing_while_a_file_it_must_write_over_is_held() {
+    for (staged, said) in [(true, "copy "), (false, "busy ")] {
+        let scratch = Scratch::new("1.2.0");
+        let program = scratch.program();
+        let left = if staged {
+            program.with_file_name(format!("{EXECUTABLE}{STAGED}"))
+        } else {
+            previous_of(&program)
+        };
+        fs::write(&left, b"MZ left").unwrap();
+        let holding = held(&left);
+        assert_eq!(scratch.run(&[&scratch.download], &quiet()), FAILED);
+        drop(holding);
+        assert_eq!(fs::read(&program).unwrap(), b"MZ old");
+        let reason = fs::read_to_string(scratch.note()).unwrap();
+        assert!(reason.starts_with(said), "{reason}");
+    }
+}
+
+#[test]
+fn test_an_old_program_windows_wont_delete_later_is_logged_and_the_update_stands() {
+    let scratch = Scratch::new("1.2.0");
+    let mut world = quiet();
+    world.keeps_at_restart = true;
+    let (code, logs) = logs_at(Level::ERROR, || scratch.run(&[&scratch.download], &world));
+    assert_eq!(code, DONE);
+    assert!(
+        logs.contains("stays until an administrator deletes it"),
+        "{logs}"
+    );
+    assert_eq!(fs::read(scratch.program()).unwrap(), NEW);
 }

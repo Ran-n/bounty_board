@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 18:39:09.533422
++ Revised: 	2026/12/23 18:40:25.056876
 -->
 
 # Changelog
@@ -18,6 +18,7 @@ All notable changes to this project are documented here.
 - Added the keyboard to the map's pins (one stop of Tab, then the arrow keys, Enter and Escape) and to the texts that can be copied
 - Added a **Troubleshooting** table and a **Help** section to the user guide, and a line of links between the documents in `docs/`
 - Added to the user guide's known limitations that screen readers can't read the app
+- Added tests of what the update helper refuses and of Windows' progress dialog, made without being shown
 
 ### Changed
 

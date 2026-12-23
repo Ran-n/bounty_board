@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 20:18:13.435721
-+ Revised: 	2026/12/22 20:18:13.435721
++ Revised: 	2026/12/23 18:39:12.261770
 */
 
 //! The dialog itself, on Windows: made, shown, kept up to date and closed on the driving thread.
@@ -26,13 +26,23 @@ pub(super) fn drive(
     heard: &mpsc::Receiver<Command>,
     pressed: &AtomicBool,
 ) {
+    drive_opened(|| opened(title), started, heard, pressed);
+}
+
+/// [`drive`] with the dialog `open` makes: the tests' is made by Windows too, and never put on the screen.
+pub(crate) fn drive_opened(
+    open: impl Fn() -> windows::core::Result<IProgressDialog>,
+    started: &mpsc::Sender<io::Result<()>>,
+    heard: &mpsc::Receiver<Command>,
+    pressed: &AtomicBool,
+) {
     // SAFETY: this thread's own apartment, left below once the dialog is gone.
     let joined = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     if let Err(error) = joined.ok() {
         let _gone = started.send(Err(io::Error::other(error)));
         return;
     }
-    match opened(title) {
+    match open() {
         Ok(dialog) => {
             let _told = started.send(Ok(()));
             let mut act = |command: &Command| put(&dialog, command);
@@ -54,14 +64,19 @@ pub(super) fn drive(
 }
 
 fn opened(title: &str) -> windows::core::Result<IProgressDialog> {
+    let dialog = made(title)?;
+    // SAFETY: no owner window, no modeless parent.
+    unsafe { dialog.StartProgressDialog(None, None::<&IUnknown>, FLAGS, None)? };
+    Ok(dialog)
+}
+
+/// The dialog titled `title`, not shown yet.
+pub(crate) fn made(title: &str) -> windows::core::Result<IProgressDialog> {
     // SAFETY: the shell's own in-process class, on this thread's apartment.
     let dialog: IProgressDialog =
         unsafe { CoCreateInstance(&CLSID_ProgressDialog, None, CLSCTX_INPROC_SERVER)? };
-    // SAFETY: the strings live for each call; no owner window, no modeless parent.
-    unsafe {
-        dialog.SetTitle(&HSTRING::from(title))?;
-        dialog.StartProgressDialog(None, None::<&IUnknown>, FLAGS, None)?;
-    }
+    // SAFETY: the string lives for the call.
+    unsafe { dialog.SetTitle(&HSTRING::from(title))? };
     Ok(dialog)
 }
 

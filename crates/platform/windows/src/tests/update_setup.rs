@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:19:00.018645
-+ Revised: 	2026/12/23 17:35:12.558042
++ Revised: 	2026/12/23 18:39:14.512146
 */
 
 //! An installed copy's update through its setup (`update/setup.rs`): the copy found by the installer's record, the
@@ -276,4 +276,21 @@ fn unit_a_portable_copy_has_no_setup_to_catch_up_with() {
         .catch_up(Path::new("setup.exe"), "1.0.1", Reopen::Window)
         .unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Start);
+}
+
+#[test]
+fn test_a_setup_for_a_copy_that_isnt_installed_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    let app = root.path().join("app");
+    fs::create_dir(&app).unwrap();
+    let program = app.join(EXECUTABLE);
+    fs::write(&program, b"MZ old").unwrap();
+    let setup = root.path().join("updates").join("1.2.0").join(SETUP_KEPT);
+    let world = Arc::new(TestWorld::new(RecordingSpawner::new()));
+    let packaged = Packaged::new(Some(TARGET), Some(program.clone()));
+    let installer = WindowsUpdateInstaller::new(packaged, world.clone());
+    let error = installer.start(&setup, &app, "1.1.0").unwrap_err();
+    assert_eq!(error.problem, UpdateProblem::Start, "{error}");
+    assert!(world.spawner.starts().is_empty());
+    assert_eq!(fs::read(&program).unwrap(), b"MZ old");
 }

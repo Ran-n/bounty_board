@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.199713
-+ Revised: 	2026/12/23 17:35:08.016482
++ Revised: 	2026/12/23 18:39:10.305171
 */
 
 //! The made-up PC: where alerts arrive, the start-at-logon entry, the browsers, the tray and the updates' files.
@@ -26,8 +26,8 @@ use bounty_board_settings::{
     testing::{FakeAutostart, FakeBrowserCatalog, FakeFolders},
 };
 use bounty_board_update::{
-    FolderAccess, Release, UpdateDownloader, UpdateError, UpdateInstaller, Watch,
-    testing::FakeUpdateInstaller,
+    FolderAccess, Release, Reopen, UpdateDownloader, UpdateError, UpdateInstaller, Watch,
+    names::Build, testing::FakeUpdateInstaller,
 };
 #[cfg(windows)]
 use bounty_board_windows::tray::SystemTray;
@@ -295,6 +295,10 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
         self.inner.app_folder()
     }
 
+    fn build(&self) -> Build {
+        self.inner.build()
+    }
+
     fn access(&self, folder: &Path) -> FolderAccess {
         self.inner.access(folder)
     }
@@ -310,6 +314,10 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
     /// No demo copy was swapped by an older updater.
     fn swapped(&self, version: &str) -> bool {
         self.inner.swapped(version)
+    }
+
+    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
+        self.inner.catch_up(setup, version, reopen)
     }
 
     /// The folders as places in the data folder: its own path is this PC's.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.875360
-+ Revised: 	2026/12/23 17:23:06.015327
++ Revised: 	2026/12/23 18:39:14.867082
 */
 
 //! The update's system calls on real folders, with the steps a test changes, as the Python tests monkeypatched
@@ -41,6 +41,8 @@ pub(super) struct TestWorld {
     /// What the elevated run answers; none is Windows that knows no such thing.
     pub elevate: Option<Elevate>,
     pub at_restart: Mutex<Vec<PathBuf>>,
+    /// Windows refuses to leave a deletion to its next restart.
+    pub keeps_at_restart: bool,
 }
 
 impl TestWorld {
@@ -57,6 +59,7 @@ impl TestWorld {
             pid: 4242,
             elevate: None,
             at_restart: Mutex::new(Vec::new()),
+            keeps_at_restart: false,
         }
     }
 
@@ -126,7 +129,61 @@ impl UpdateWorld for TestWorld {
     }
 
     fn delete_at_restart(&self, path: &Path) -> io::Result<()> {
+        if self.keeps_at_restart {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         locked(&self.at_restart).push(path.to_path_buf());
         Ok(())
+    }
+}
+
+/// A world that answers only what it must, as the 0.x bridge's tests have it.
+struct Bare;
+
+impl UpdateWorld for Bare {
+    fn wait(&self, _: u32, _: Duration) -> bool {
+        false
+    }
+
+    fn spawn(&self, _: &Launch) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn pause(&self, _: Duration) {}
+
+    fn record(&self, _: &Path, _: &str) {}
+
+    fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn copy_tree(&self, _: &Path, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn copy_file(&self, _: &Path, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn remove(&self, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn pid(&self) -> u32 {
+        1
+    }
+}
+
+#[test]
+fn unit_a_world_that_knows_no_installer_or_administrator_says_so() {
+    let path = Path::new("app");
+    Bare.refresh(path, "1.1.0");
+    assert!(!Bare.swapped(path, "1.1.0"));
+    let refused = [
+        Bare.elevate(path, &[]).map(drop),
+        Bare.delete_at_restart(path),
+    ];
+    for answer in refused {
+        assert_eq!(answer.unwrap_err().kind(), io::ErrorKind::Unsupported);
     }
 }

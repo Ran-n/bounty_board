@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:10:45.716635
-+ Revised: 	2026/12/23 17:52:36.989327
++ Revised: 	2026/12/23 18:39:15.078351
 */
 
 //! The two calls only the elevated update makes: running a program with administrator rights, and leaving a deletion
@@ -27,10 +27,15 @@ use windows_sys::Win32::{
 
 /// Runs `program` with `arguments` as an administrator, Windows asking the user, and waits for it: its exit code.
 pub(super) fn elevate(program: &Path, arguments: &[OsString]) -> io::Result<u32> {
+    run_and_wait("runas", program, arguments)
+}
+
+/// Has the shell do `verb` with `program` and `arguments`, and waits for the process: its exit code.
+pub(crate) fn run_and_wait(verb: &str, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
     // SAFETY: this thread's own apartment, which the shell's extensions may need; left below when it was joined.
     let joined =
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok();
-    let code = run_and_wait("runas", program, arguments);
+    let code = shell_run(verb, program, arguments);
     if joined {
         // SAFETY: pairs the CoInitializeEx above.
         unsafe { CoUninitialize() };
@@ -38,8 +43,7 @@ pub(super) fn elevate(program: &Path, arguments: &[OsString]) -> io::Result<u32>
     code
 }
 
-/// Has the shell do `verb` with `program` and `arguments`, and waits for the process: its exit code.
-pub(crate) fn run_and_wait(verb: &str, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
+fn shell_run(verb: &str, program: &Path, arguments: &[OsString]) -> io::Result<u32> {
     let units: Vec<Vec<u16>> = arguments
         .iter()
         .map(|argument| argument.encode_wide().collect())

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/23 17:35:12.312477
++ Revised: 	2026/12/23 18:39:12.844422
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -14,10 +14,10 @@ use crate::{
         RUNNING_MUTEX, RunningMark, SETUP_VERSION, UNINSTALL_KEY, record_version, refresh_record,
         swapped,
     },
-    registry::{Hive, RegKey},
+    registry::{Hive, RegKey, Registry},
 };
 use bounty_board_core::log_capture::logs_at;
-use std::{path::Path, sync::Arc};
+use std::{io, path::Path, sync::Arc};
 use tracing::Level;
 
 fn entry() -> RegKey<'static> {
@@ -346,4 +346,39 @@ fn test_only_the_setups_own_mark_says_whether_a_copy_was_swapped() {
     assert!(!is_swapped(app), "this version's setup ran");
     registry.set(entry(), SETUP_VERSION, "1.0.5");
     assert!(!is_swapped(Path::new(r"D:\portable")), "no installed copy");
+}
+
+#[test]
+fn unit_a_setups_mark_that_cant_be_read_says_nothing() {
+    /// The record without its mark, which Windows refuses to show.
+    struct Unmarked(Arc<MemoryRegistry>);
+    impl Registry for Unmarked {
+        fn read(&self, key: RegKey<'_>, name: &str) -> io::Result<String> {
+            if name == SETUP_VERSION {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            self.0.read(key, name)
+        }
+
+        fn write(&self, key: RegKey<'_>, name: &str, value: &str) -> io::Result<()> {
+            self.0.write(key, name, value)
+        }
+
+        fn delete(&self, key: RegKey<'_>, name: &str) -> io::Result<()> {
+            self.0.delete(key, name)
+        }
+
+        fn subkeys(&self, key: RegKey<'_>) -> io::Result<Vec<String>> {
+            self.0.subkeys(key)
+        }
+    }
+    let registry = Unmarked(installed_in(r"C:\Apps\Bounty Board\"));
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let (behind, logs) = logs_at(Level::WARN, || {
+        swapped(&registry, UNINSTALL_KEY, app, "1.1.0")
+    });
+    assert!(!behind && logs.contains("can't be read"), "{logs}");
+    // It keeps text only, as the trait has it: the numbers are refused and the record stays behind.
+    assert!(!record_version(&registry, UNINSTALL_KEY, app, "1.1.0"));
+    assert_eq!(shown(&registry.0).as_deref(), Some("0.17.0"));
 }

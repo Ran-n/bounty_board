@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/23 17:35:10.782888
++ Revised: 	2026/12/23 18:39:10.952443
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
@@ -196,10 +196,8 @@ pub trait UpdateInstaller: Send + Sync {
     /// The folder of the release build that is running; `None` for a build from source (nothing to replace).
     fn app_folder(&self) -> Option<PathBuf>;
 
-    /// Which build of a release this copy takes. The portable one by default.
-    fn build(&self) -> Build {
-        Build::Portable
-    }
+    /// Which build of a release this copy takes.
+    fn build(&self) -> Build;
 
     /// Whether files can be created in `folder`, or an administrator could.
     fn access(&self, folder: &Path) -> FolderAccess;
@@ -208,25 +206,16 @@ pub trait UpdateInstaller: Send + Sync {
     fn leftovers(&self) -> Vec<PathBuf>;
 
     /// At start, before the clean-up: brings what the system says about this copy up to date with the running
-    /// `version` (Windows' list of installed apps). Nothing to do by default.
-    fn settle(&self, version: &str) {
-        let _ = version;
-    }
+    /// `version` (Windows' list of installed apps).
+    fn settle(&self, version: &str);
 
     /// Whether this is the installer's copy and its setup never ran for `version`, the one running: an older updater
-    /// swapped the program alone. Never by default.
-    fn swapped(&self, version: &str) -> bool {
-        let _ = version;
-        false
-    }
+    /// swapped the program alone.
+    fn swapped(&self, version: &str) -> bool;
 
     /// Runs the running `version`'s own prepared `setup` over this copy, to finish once this process has quit and then
-    /// open the app as `reopen` says. By default a copy has none.
-    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
-        let _ = reopen;
-        let detail = format!("{}: no setup of {version} to run here", setup.display());
-        Err(UpdateError::new(UpdateProblem::Start, detail))
-    }
+    /// open the app as `reopen` says.
+    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError>;
 
     /// Puts the `prepared` program in place of the one in the app folder `target` and starts it, to take over
     /// once this process has quit, asking Windows for administrator rights when the folder needs them;

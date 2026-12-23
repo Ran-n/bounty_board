@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 20:18:13.378207
-+ Revised: 	2026/12/22 20:51:23.897583
++ Revised: 	2026/12/23 18:39:11.536586
 */
 
 //! Windows' own progress dialog (the shell's `IProgressDialog`): a title, a line of text, a bar and Cancel. The shell
@@ -145,7 +145,7 @@ pub fn follow(
 }
 
 #[cfg(windows)]
-mod shown;
+pub(crate) mod shown;
 
 #[cfg(not(windows))]
 mod shown {
