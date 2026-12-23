@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.751889
-#+ Revised: 	2026/12/21 08:34:53.539736
+#+ Revised: 	2026/12/23 01:04:19.431062
 # ------------------------------------------------------------------------------
 
 # The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
@@ -13,8 +13,7 @@ members = ["crates/*/*"]
 
 [workspace.package]
 description = "Watches One Piece Card Game events, store tournaments and products, and alerts you"
-# 1.0.0 ships at full parity; until then every build is a development one.
-version = "1.0.0-dev.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false

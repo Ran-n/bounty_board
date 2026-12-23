@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-alerts"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-events",
@@ -928,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-check"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-alerts",
  "bounty-board-core",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-clavren"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bounty-board-core",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-core"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-i18n",
  "jiff",
@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-database"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-alerts",
  "bounty-board-core",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-entries"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-alerts",
  "bounty-board-core",
@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-events"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "jiff",
@@ -1038,7 +1038,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-geocode"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-http",
@@ -1052,7 +1052,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-http"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "encoding_rs",
  "proptest",
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-i18n"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "jiff",
  "proptest",
@@ -1077,7 +1077,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-licence"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -1093,7 +1093,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-map"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-check",
  "bounty-board-core",
@@ -1110,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-map-tiles"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-http",
@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-notify"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "bounty-board-alerts",
@@ -1146,7 +1146,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-official-site"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-events",
@@ -1164,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-pictures"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -1179,7 +1179,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-players"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-events",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-products"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-events",
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-release"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bounty-board-clavren",
@@ -1230,7 +1230,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-releases"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bounty-board-core",
@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-settings"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-i18n",
@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-sign-in"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-entries",
@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-stores"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-i18n",
@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-tcg-plus"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "bounty-board-core",
@@ -1311,7 +1311,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-alerts"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1329,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-events"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-check",
@@ -1345,7 +1345,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-licence"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-core",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-map"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1387,7 +1387,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-players"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-alerts",
  "bounty-board-core",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-products"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-settings"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-shared"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1481,7 +1481,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-stores"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-alerts",
@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-tournaments"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-check",
@@ -1524,7 +1524,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-ui-workspace"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "async-channel 2.5.0",
  "bounty-board-check",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-update"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "blake2",
@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-vault"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "bounty-board-core",
  "bounty-board-settings",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "bounty-board-windows"
-version = "1.0.0-dev.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bounty-board-core",
