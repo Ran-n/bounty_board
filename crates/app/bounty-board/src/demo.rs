@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/22 16:53:59.188010
++ Revised: 	2026/12/23 02:35:21.432497
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -210,8 +210,11 @@ fn waited(done: impl Fn() -> bool) -> bool {
     true
 }
 
-/// The clock goes on from the window's start, as a real one would; TCG+'s with it.
+/// The clock goes on from the window's start, as a real one would; TCG+'s with it. TCG+ is told the time before
+/// the thread starts: an opening a few seconds after the start is warmed up at once, and a warm-up that came before
+/// the thread's first tick found no clock and warned.
 fn running(clock: &FakeClock, tcg_plus: &accounts::TcgPlus) {
+    accounts::tell_the_time(tcg_plus, start());
     let (clock, tcg_plus) = (clock.clone(), tcg_plus.clone());
     let began = std::time::Instant::now();
     let ticking = std::thread::Builder::new()

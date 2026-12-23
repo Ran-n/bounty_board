@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 10:27:25.866628
-+ Revised: 	2026/12/22 18:28:16.576217
++ Revised: 	2026/12/23 02:35:21.476770
 */
 
 //! The twists the window's own tests need: TCG+'s clock in a world whose clock runs, a world with nothing in it, a
@@ -9,7 +9,12 @@
 
 use super::{close, folder, opened};
 use crate::demo::{Twist, accounts, late_window, outside::Outside, pc, web::NEW_VERSION};
-use bounty_board_core::{StopSignal, store::Stats, store::UnitOfWorkFactory, testing::start};
+use bounty_board_core::{
+    StopSignal,
+    store::Stats,
+    store::UnitOfWorkFactory,
+    testing::{FakeClock, start},
+};
 use bounty_board_entries::TcgPlusAccountApi;
 use bounty_board_update::{Watch, testing::release};
 use jiff::SignedDuration;
@@ -25,6 +30,17 @@ fn unit_tcg_plus_tells_the_time_in_whole_seconds() {
     let clock = tcg_plus.server_clock().expect("its clock");
     let whole = start() + SignedDuration::from_secs(1);
     assert_eq!((clock.server, clock.received), (whole, now));
+}
+
+/// A warm-up at the start, before the clock's thread first ticked, found no clock and warned (twice, on a busy PC and
+/// on a runner): TCG+ knows the time as soon as the clock runs.
+#[test]
+fn regression_tcg_plus_knows_the_time_as_soon_as_the_clock_runs() {
+    let (_scratch, folder) = folder();
+    let tcg_plus = accounts::tcg_plus(&Arc::new(Outside::of(&folder)));
+    crate::demo::running(&FakeClock::new(start()), &tcg_plus);
+    let clock = tcg_plus.server_clock().expect("its clock at once");
+    assert!(clock.server >= start(), "{clock:?}");
 }
 
 #[test]
