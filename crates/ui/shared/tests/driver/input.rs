@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.519574
-+ Revised: 	2026/12/22 14:28:51.645122
++ Revised: 	2026/12/23 01:37:55.355019
 */
 
 //! Posted input reaches gpui's elements.
@@ -30,7 +30,7 @@ fn rendered_a_posted_click_reaches_the_element_under_it() {
 /// A click aims where the element is once the pointer is there, not where it was in the frame its place was read in.
 #[test]
 fn regression_a_click_reaches_an_element_that_moved_in_the_frame_after_its_place_was_read() {
-    let app = probe::open();
+    let app = probe::untouched();
     let before = app.state().visible("skittish").expect("in sight");
     app.click("skittish");
     let state = app.wait_for("the click", |state| state.page()["skittish_clicks"] == 1);

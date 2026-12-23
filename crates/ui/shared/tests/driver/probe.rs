@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.547403
-+ Revised: 	2026/12/22 14:28:51.712463
++ Revised: 	2026/12/23 01:37:55.316632
 */
 
 //! The page the driver is proven on: something to click, the least field that takes typed text, and a list to
@@ -11,7 +11,7 @@
 use bounty_board_ui_shared::{
     Located,
     driver::{Inspect, serve},
-    harness::App as Harness,
+    harness::{App as Harness, Launch},
     native::app_area,
     theme,
 };
@@ -61,6 +61,14 @@ fn broken_page() {
 /// The page in a window of its own.
 pub fn open() -> Harness {
     Harness::page("probe::page")
+}
+
+/// The page in a window of its own that the pointer gpui sees has not come into yet: [`Harness::drawn`] rests it in a
+/// corner, which already sends the skittish button elsewhere.
+pub fn untouched() -> Harness {
+    let app = Harness::start(Launch::page("probe::page"));
+    app.wait_for("the first frame", |state| state.frame() > 0);
+    app
 }
 
 struct Probe {
