@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.871692
-+ Revised: 	2026/12/20 01:59:01.527311
++ Revised: 	2026/12/23 07:59:07.605837
 */
 
 //! A forge's answer about its latest release, read as the Python app read GitHub's (`adapters/github_releases.py`):
@@ -13,7 +13,7 @@ use bounty_board_core::python::{
 };
 use bounty_board_update::{
     Release, Version,
-    names::{TARGET, asset_name, checksum_name, signature_name},
+    names::{Build, TARGET, checksum_name, signature_name},
     parse_version,
 };
 use serde_json::Value;
@@ -72,11 +72,12 @@ fn address(assets: &[(String, String)], name: &str) -> Option<String> {
 }
 
 impl Answer {
-    /// The release, with this system's portable build of its own version, its checksum and its signature, when
-    /// it carries them.
-    pub fn release(&self) -> Release {
-        let binary = asset_name(&self.version, TARGET);
+    /// The release, with this system's `build` of its own version, its checksum and its signature, when it carries
+    /// them.
+    pub fn release(&self, build: Build) -> Release {
+        let binary = build.asset(&self.version, TARGET);
         let mut release = Release::bare(self.version.clone(), &self.page);
+        release.build = build;
         release.checksum_url = address(&self.assets, &checksum_name(&binary));
         release.signature_url = address(&self.assets, &signature_name(&binary));
         release.binary_url = address(&self.assets, &binary);

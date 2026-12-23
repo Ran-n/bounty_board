@@ -1,13 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.718975
-+ Revised: 	2026/12/15 20:49:48.718975
++ Revised: 	2026/12/23 07:59:07.445187
 */
 
 //! A published release and which one, if any, is worth offering to the user (the Python app's
 //! `domain/updates.py`).
 
-use crate::version::{Version, version_or_none};
+use crate::{
+    names::Build,
+    version::{Version, version_or_none},
+};
 
 /// A published release: its page (the release notes) and, when it has them, this system's build, its checksum
 /// and its signature (`.b3` and `.minisig`; a release without all three is never offered).
@@ -15,7 +18,9 @@ use crate::version::{Version, version_or_none};
 pub struct Release {
     pub version: Version,
     pub page_url: String,
-    /// The portable executable for this system (`bounty-board-<version>-windows-x86_64-portable.exe`).
+    /// Which build the files below are: the portable executable, or the setup an installed copy takes.
+    pub build: Build,
+    /// That build for this system (`bounty-board-<version>-windows-x86_64-portable.exe` or `-setup.exe`).
     pub binary_url: Option<String>,
     /// Its BLAKE3 checksum file (`.b3`).
     pub checksum_url: Option<String>,
@@ -29,6 +34,7 @@ impl Release {
         Self {
             version,
             page_url: page_url.into(),
+            build: Build::Portable,
             binary_url: None,
             checksum_url: None,
             signature_url: None,

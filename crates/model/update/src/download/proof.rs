@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.773559
-+ Revised: 	2026/12/22 15:52:38.807809
++ Revised: 	2026/12/23 07:59:07.195255
 */
 
 //! Proving a download: the signed checksum that vouches for it, and the check that the saved file matches that
@@ -9,7 +9,7 @@
 
 use super::{LOG, MAX_SMALL_BYTES, ReleaseFiles};
 use crate::{
-    names::{TARGET, asset_name},
+    names::TARGET,
     ports::{UpdateError, UpdateProblem},
     release::Release,
     signature::{
@@ -80,7 +80,7 @@ pub(super) fn check_signature(
     let data = read_small(files, url)?;
     let comment = minisign::comment(
         &release.version,
-        &asset_name(&release.version, TARGET),
+        &release.build.asset(&release.version, TARGET),
         &digest,
     );
     let signature = String::from_utf8_lossy(&data).into_owned();

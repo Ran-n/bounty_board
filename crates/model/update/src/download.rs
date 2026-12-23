@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.936884
-+ Revised: 	2026/12/22 15:53:52.685395
++ Revised: 	2026/12/23 07:59:07.113623
 */
 
 //! Downloading a release's build and proving it is the one the release published (`adapters/update_download.py`,
@@ -26,7 +26,7 @@ mod transfer;
 pub use kept::{CHECKSUM_KEPT, SIGNATURE_KEPT};
 
 use crate::{
-    names::{EXECUTABLE, TARGET, asset_name},
+    names::TARGET,
     ports::{UpdateDownloader, UpdateError, UpdateProblem, Watch},
     release::Release,
 };
@@ -150,7 +150,7 @@ impl Proving<'_> {
             );
             return Err(UpdateError::new(UpdateProblem::Unreachable, detail));
         };
-        let name = asset_name(&release.version, TARGET);
+        let name = release.build.asset(&release.version, TARGET);
         let expected = proof::expected_hash(self.files, checksum)?;
         let vouched = proof::check_signature(self.files, release, self.keys, expected)?;
         let transfer = transfer::Transfer {
@@ -161,7 +161,7 @@ impl Proving<'_> {
         };
         let (file, hashes) = transfer.save(binary, target_dir, watch)?;
         proof::verify(release, &name, &vouched, &hashes)?;
-        let program = transfer::keep(file, &target_dir.join(EXECUTABLE), &name)?;
+        let program = transfer::keep(file, &target_dir.join(release.build.kept()), &name)?;
         // A program without its proof would be refused at its next use: it isn't kept either.
         kept::keep_proof(&program, &name, &vouched).inspect_err(|_| {
             if let Err(failure) = std::fs::remove_file(&program) {

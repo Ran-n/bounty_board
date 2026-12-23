@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.371309
-+ Revised: 	2026/12/20 01:59:01.617827
++ Revised: 	2026/12/23 07:59:07.671962
 */
 
 //! GitHub's feed: the latest release read from its API, this system's build, checksum and signature picked by
@@ -295,4 +295,32 @@ fn test_a_query_in_the_address_stays_out_of_the_error() {
         "{logs}"
     );
     assert!(!error.to_string().contains("secret"), "{error}");
+}
+
+/// An installed copy is offered the setup: its files, its own proof, and no build when the release has none.
+#[test]
+fn test_an_installed_copy_is_offered_the_setup_and_its_proof() {
+    use bounty_board_update::names::Build;
+    let setup = names::installer_name("0.17.0", names::TARGET);
+    let mut assets = files().to_vec();
+    assets.extend([
+        names::checksum_name(&setup),
+        names::signature_name(&setup),
+        setup.clone(),
+    ]);
+    let (_server, feed) = serving(&answer("v0.17.0", &assets));
+    let release = feed.with_build(Build::Setup).latest().unwrap();
+    assert_eq!(release.build, Build::Setup);
+    assert_eq!(release.binary_url, Some(format!("{DOWNLOAD}{setup}")));
+    assert_eq!(release.checksum_url, Some(format!("{DOWNLOAD}{setup}.b3")));
+    assert_eq!(
+        release.signature_url,
+        Some(format!("{DOWNLOAD}{setup}.minisig"))
+    );
+    let (_server, feed) = serving(&answer("v0.17.0", &files()));
+    let portable_only = feed.with_build(Build::Setup).latest().unwrap();
+    assert!(
+        !portable_only.installable(),
+        "no setup: announced, never offered"
+    );
 }

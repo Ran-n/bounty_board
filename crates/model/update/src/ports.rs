@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/22 15:52:38.839110
++ Revised: 	2026/12/23 07:59:07.400010
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
 //! (`application/ports/updates.py`). `platform/releases` reads the feeds and downloads; `platform/windows`
 //! replaces the running program.
 
-use crate::release::Release;
+use crate::{names::Build, release::Release};
 use bounty_board_core::{SourceError, StopSignal};
 use std::{
     fmt,
@@ -162,6 +162,11 @@ pub trait UpdateDownloader: Send + Sync {
 pub trait UpdateInstaller: Send + Sync {
     /// The folder of the release build that is running; `None` for a build from source (nothing to replace).
     fn app_folder(&self) -> Option<PathBuf>;
+
+    /// Which build of a release this copy takes. The portable one by default.
+    fn build(&self) -> Build {
+        Build::Portable
+    }
 
     /// Whether files can be created in `folder`.
     fn can_write(&self, folder: &Path) -> bool;

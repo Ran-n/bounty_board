@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:51:58.859910
-+ Revised: 	2026/12/22 15:51:58.859910
++ Revised: 	2026/12/23 07:59:07.153014
 */
 
 //! The proof kept beside a prepared program, and the check against it just before the program is offered again
@@ -13,7 +13,7 @@ use super::{
     proof::{Vouched, hash_in, is_program, why},
 };
 use crate::{
-    names::{TARGET, asset_name},
+    names::{Build, TARGET},
     ports::{UpdateError, UpdateProblem},
     signature::{hashes::FileHasher, minisign},
     version::version_or_none,
@@ -84,7 +84,7 @@ pub(super) fn recheck(keys: &[String], version: &str, program: &Path) -> Result<
             format!("{version:?} is not a version"),
         ));
     };
-    let name = asset_name(&parsed, TARGET);
+    let name = Build::of_kept(program).asset(&parsed, TARGET);
     let digest = hash_in(&read_kept(&beside(program, CHECKSUM_KEPT))?).ok_or_else(|| {
         error(
             UpdateProblem::Damaged,

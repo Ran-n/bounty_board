@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/22 20:18:03.050180
++ Revised: 	2026/12/23 07:59:07.254284
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -20,7 +20,6 @@ mod state;
 pub use state::{FailedUpdate, InstallPhase, InstallState, MB};
 
 use crate::{
-    names::EXECUTABLE,
     ports::{UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
     release::Release,
     version::{Version, version_or_none},
@@ -241,8 +240,8 @@ impl UpdateInstall {
         })
     }
 
-    /// The program a prepared version's folder holds.
-    fn prepared_program(folder: &Path) -> PathBuf {
-        folder.join(EXECUTABLE)
+    /// The build a prepared version's folder holds for this copy (a build of the other kind is never offered).
+    fn prepared_program(&self, folder: &Path) -> PathBuf {
+        folder.join(self.0.installer.build().kept())
     }
 }

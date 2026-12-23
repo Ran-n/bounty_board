@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.490376
-+ Revised: 	2026/12/15 20:49:50.490376
++ Revised: 	2026/12/23 07:59:07.566103
 */
 
 //! Version numbers of releases, compared as numbers, and which release is worth offering
@@ -25,6 +25,7 @@ fn rel_with(version: &str, files: [Option<&str>; 3]) -> Release {
     Release {
         version: v(version),
         page_url: PAGE.to_owned(),
+        build: crate::names::Build::Portable,
         binary_url: binary,
         checksum_url: checksum,
         signature_url: signature,

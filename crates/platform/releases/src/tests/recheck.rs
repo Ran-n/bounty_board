@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:24.828852
-+ Revised: 	2026/12/23 00:03:29.489501
++ Revised: 	2026/12/23 07:59:07.703227
 */
 
 //! A prepared program proven again against the release's proof kept beside it: as downloaded it passes; changed,
@@ -180,4 +180,50 @@ fn test_the_proving_downloader_rechecks_through_the_port_too() {
     port.recheck("0.17.0", &kept).unwrap();
     let error = port.recheck("9.9.9", &kept).unwrap_err();
     assert_eq!(error.problem, UpdateProblem::Unsigned, "{error}");
+}
+
+/// The setup an installed copy takes, signed under its own name: downloaded, kept as the setup and proven again.
+#[test]
+fn test_a_setup_is_kept_as_one_and_proves_again_under_its_own_name() {
+    use bounty_board_http::testing::Reply;
+    use bounty_board_update::{
+        names::{Build, SETUP_KEPT, TARGET, installer_name},
+        signature::{hashes::hashes_of, minisign},
+    };
+    let world = World::new();
+    let content = program();
+    let name = installer_name("0.17.0", TARGET);
+    let digest = blake3::hash(&content).to_hex().to_string();
+    let comment = minisign::comment("0.17.0", &name, &digest);
+    let signature = minisign::sign(&test_keys().0, &comment, &hashes_of(&content).prehash).unwrap();
+    world.serve_files(
+        &format!("{digest}  {name}\n"),
+        &signature,
+        Reply::ok(content),
+    );
+    let mut release = world.release();
+    release.build = Build::Setup;
+    let kept = world.fetch_release(&release).unwrap();
+    assert_eq!(kept.file_name().unwrap(), SETUP_KEPT);
+    world.downloader.recheck("0.17.0", &kept).unwrap();
+    // The same bytes and proof kept as the portable program name another file: refused.
+    let portable = kept.with_file_name(EXECUTABLE);
+    for suffix in ["", ".b3", ".minisig"] {
+        let from = format!("{}{suffix}", kept.display());
+        fs::copy(from, format!("{}{suffix}", portable.display())).unwrap();
+    }
+    let error = world.downloader.recheck("0.17.0", &portable).unwrap_err();
+    assert_eq!(error.problem, UpdateProblem::Unsigned, "{error}");
+}
+
+/// A portable program's proof doesn't pass for a setup's.
+#[test]
+fn regression_a_portable_build_asked_for_as_a_setup_is_refused_before_the_build() {
+    let world = World::new();
+    world.serve(&program());
+    let mut release = world.release();
+    release.build = bounty_board_update::names::Build::Setup;
+    let error = world.fetch_release(&release).unwrap_err();
+    assert_eq!(error.problem, UpdateProblem::Unsigned, "{error}");
+    assert!(!world.build_asked());
 }

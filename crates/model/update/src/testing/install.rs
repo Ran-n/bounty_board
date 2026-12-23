@@ -1,14 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.124159
-+ Revised: 	2026/12/22 15:52:38.659157
++ Revised: 	2026/12/23 07:59:07.482803
 */
 
 //! Fakes of the install's ports: the downloader and the installer.
 
 use super::locked;
 use crate::{
-    names::EXECUTABLE,
     ports::{UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
     release::Release,
 };
@@ -111,7 +110,7 @@ impl UpdateDownloader for FakeUpdateDownloader {
             Outcome::Panic(message) => panic!("{message}"),
             Outcome::Finish => {}
         }
-        let program = target_dir.join(EXECUTABLE);
+        let program = target_dir.join(release.build.kept());
         std::fs::create_dir_all(target_dir)
             .and_then(|()| fake_prepared(&program, b"MZ new"))
             .map_err(|error| fake_disk(&error))?;
@@ -134,7 +133,9 @@ impl UpdateDownloader for FakeUpdateDownloader {
 
 /// Where the fake keeps a prepared program's checksum.
 fn kept_checksum(program: &Path) -> PathBuf {
-    program.with_file_name(format!("{EXECUTABLE}.b3"))
+    let mut name = program.file_name().unwrap_or_default().to_os_string();
+    name.push(".b3");
+    program.with_file_name(name)
 }
 
 /// Writes `content` as the prepared `program` with its checksum beside it, as a download that proved it leaves it.

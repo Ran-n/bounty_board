@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.565040
-+ Revised: 	2026/12/16 01:03:14.143944
++ Revised: 	2026/12/23 07:59:07.353835
 */
 
 //! Which release build this is, and what a release's files are called: the one definition of the naming, shared
@@ -17,7 +17,7 @@
 //! and the zip 0.x copies download (`bounty-board-<version>-windows.zip`, holding the one executable), with its
 //! `.b3` and a `.sig` in the 0.x format.
 
-use std::{fmt::Display, sync::Once};
+use std::{fmt::Display, path::Path, sync::Once};
 
 /// The one target a release carries a build for.
 pub const TARGET: &str = "windows-x86_64";
@@ -25,6 +25,8 @@ pub const TARGET: &str = "windows-x86_64";
 pub const TARGETS: [&str; 1] = [TARGET];
 /// The executable's file name, in an install and inside the bridge zip.
 pub const EXECUTABLE: &str = "bounty-board.exe";
+/// What a prepared setup is kept as, in its version's folder of the updates folder.
+pub const SETUP_KEPT: &str = "bounty-board-setup.exe";
 /// The variable a release build is compiled with, and that debug builds also read at run time.
 pub const RELEASE_TARGET_ENV: &str = "BOUNTY_BOARD_RELEASE_TARGET";
 
@@ -70,6 +72,42 @@ pub fn current_version() -> &'static str {
 /// The portable executable of `version` for `target`: what the updater downloads.
 pub fn asset_name(version: impl Display, target: &str) -> String {
     format!("bounty-board-{version}-{target}-portable.exe")
+}
+
+/// Which of a release's builds a copy takes: the portable program it swaps in itself, or the setup an installed copy
+/// runs, so the update leaves it as a fresh install of the new version would.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Build {
+    #[default]
+    Portable,
+    Setup,
+}
+
+impl Build {
+    /// The release's file of this build of `version` for `target`.
+    pub fn asset(self, version: impl Display, target: &str) -> String {
+        match self {
+            Self::Portable => asset_name(version, target),
+            Self::Setup => installer_name(version, target),
+        }
+    }
+
+    /// What it is kept as once downloaded and proven, in its version's folder.
+    pub fn kept(self) -> &'static str {
+        match self {
+            Self::Portable => EXECUTABLE,
+            Self::Setup => SETUP_KEPT,
+        }
+    }
+
+    /// The build a kept file is, by its name ([`kept`](Self::kept)): only [`SETUP_KEPT`] is a setup.
+    pub fn of_kept(file: &Path) -> Self {
+        if file.file_name().is_some_and(|name| name == SETUP_KEPT) {
+            Self::Setup
+        } else {
+            Self::Portable
+        }
+    }
 }
 
 /// The installer of `version` for `target`.

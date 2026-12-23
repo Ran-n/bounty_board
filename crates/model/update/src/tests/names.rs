@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.011099
-+ Revised: 	2026/12/15 20:49:50.011099
++ Revised: 	2026/12/23 07:59:07.524294
 */
 
 //! The release's file names, the build's target and the problems' names and words.
@@ -104,4 +104,26 @@ fn unit_every_problem_keeps_the_python_apps_name_and_has_words() {
         "busy: in use"
     );
     assert!(!crate::wording::problem_text(UpdateProblem::Disk, None).is_empty());
+}
+
+#[test]
+fn unit_each_build_has_its_file_and_is_kept_under_its_own_name() {
+    use crate::names::{Build, SETUP_KEPT};
+    use std::path::Path;
+    assert_eq!(Build::default(), Build::Portable);
+    assert_eq!(
+        Build::Portable.asset("1.2.0", TARGET),
+        asset_name("1.2.0", TARGET)
+    );
+    assert_eq!(
+        Build::Setup.asset("1.2.0", TARGET),
+        installer_name("1.2.0", TARGET)
+    );
+    assert_eq!(Build::Portable.kept(), EXECUTABLE);
+    assert_eq!(Build::Setup.kept(), SETUP_KEPT);
+    for build in [Build::Portable, Build::Setup] {
+        let kept = Path::new("updates").join("1.2.0").join(build.kept());
+        assert_eq!(Build::of_kept(&kept), build);
+    }
+    assert_eq!(Build::of_kept(Path::new("updates")), Build::Portable);
 }

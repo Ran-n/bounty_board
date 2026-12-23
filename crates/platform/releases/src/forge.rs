@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.049190
-+ Revised: 	2026/12/21 15:35:49.929338
++ Revised: 	2026/12/23 07:59:07.637072
 */
 
 //! The two forges' latest-release feeds: GitHub's `/releases/latest` (which leaves out drafts and pre-releases)
@@ -16,7 +16,7 @@ use bounty_board_core::{
     python::{json::python_str, values::Unreadable as Refused},
 };
 use bounty_board_http::{Client, Request, Response, Timeouts, VERSION, safe_url};
-use bounty_board_update::{Release, ReleaseFeed};
+use bounty_board_update::{Release, ReleaseFeed, names::Build};
 use serde_json::Value;
 use std::{ffi::OsString, time::Duration};
 
@@ -70,6 +70,7 @@ pub struct ForgeFeed {
     client: Client,
     url: String,
     kind: Kind,
+    build: Build,
 }
 
 impl ForgeFeed {
@@ -79,6 +80,7 @@ impl ForgeFeed {
             client,
             url: url.into(),
             kind: Kind::GitHub,
+            build: Build::Portable,
         }
     }
 
@@ -88,7 +90,14 @@ impl ForgeFeed {
             client,
             url: url.into(),
             kind: Kind::GitLab,
+            build: Build::Portable,
         }
+    }
+
+    /// The same, offering `build`'s files of each release (an installed copy takes the setup).
+    pub fn with_build(mut self, build: Build) -> Self {
+        self.build = build;
+        self
     }
 
     fn request(&self) -> Request {
@@ -152,7 +161,7 @@ impl ReleaseFeed for ForgeFeed {
             .and_then(Response::error_unless_success)
             .map_err(|error| SourceError::Unreachable(error.to_string()))?;
         let answer = self.parse(response.bytes())?;
-        let release = answer.release();
+        let release = answer.release(self.build);
         tracing::debug!(target: TARGET, "{}: latest release {} (build: {})", self.name(), release.version, release.binary_url.is_some());
         Ok(release)
     }

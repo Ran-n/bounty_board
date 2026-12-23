@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/22 20:51:24.091373
++ Revised: 	2026/12/23 07:59:07.300203
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -119,7 +119,7 @@ impl UpdateInstall {
             .filter(|folder| self.is_newer(&file_name(folder)))
             .filter_map(|folder| {
                 let version = version_or_none(&file_name(&folder))?;
-                let program = Self::prepared_program(&folder);
+                let program = self.prepared_program(&folder);
                 program.is_file().then_some((version, program))
             })
             .collect();
