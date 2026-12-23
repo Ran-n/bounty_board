@@ -2,11 +2,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/10/27 12:11:17.661545
-#+ Revised: 	2026/12/23 04:18:39.686562
+#+ Revised: 	2026/12/24 00:56:30.308551
 # ------------------------------------------------------------------------------
 
-# The checks every CI (GitHub, GitLab; Codeberg runs none: docs/design-decisions.md, "CI on GitHub and GitLab
-# only") runs, and the same ones to run locally before pushing: `bash scripts/ci.sh` before a push. The workflows
+# The checks to run before every push to main: `bash scripts/ci.sh`. GitHub runs the same ones for pull
+# requests and by hand (docs/design-decisions.md, "CI on GitHub and GitLab only"). The workflows
 # pass the job they run (only runner setup, such as the toolchain, the build cache and the desktop of the window
 # tests, stays in their YAML); no argument runs every job this OS can run.
 #

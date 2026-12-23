@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 22:11:16.038493
++ Revised: 	2026/12/24 00:56:30.007693
 -->
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Changed
+- The checks run on the PC before each push; GitHub runs them only for pull requests, `ci/**` branches and by hand
+
+### Removed
+- GitLab's pipeline: it repeated the lint, and its upcoming release is now made by hand when the release is published
 
 ## [1.1.1] — 2026-12-23
 

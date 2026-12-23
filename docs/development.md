@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 21:55:15.396552
++ Revised: 	2026/12/24 00:56:30.212131
 -->
 
 # Development
@@ -165,17 +165,16 @@ python scripts/rust_credits.py              # after a change of dependencies: th
   tests build on. A second hold on the same thread is the same hold, so the two can nest.
 - **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
   since the app logs its data folder; the helper refuses a path that names the user.
-- **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh` before a push
+- **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh` before a push to `main`
   (on Windows it runs `rust`: format, lint, every test with the golden ones, the coverage gate; elsewhere `rust-lint`).
   Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the interface
   crates in the shards of its `UI_SHARDS`), `app`, and `rust` for all of them; and `rust-lint` (Linux: format, and the
   crates that need no window). `.github/workflows/rust.yml` runs `lint`, `domain`, the four `ui-*` and `app` side by
-  side, each in a job of its own with its build cache, on pushes to `main` and `ci/**` and on pull requests
-  into `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
-  desktop of 1920 x 1080 at 100 %) in its YAML; the `rust` job of `.gitlab-ci.yml` calls `rust-lint` on `main`,
-  merge requests and pipelines started by hand; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
-  started by hand, for the `desktop_real` group on a runner nobody sits at. No Codeberg CI (design-decisions.md, "CI on
-  GitHub and GitLab only").
+  side, each in a job of its own with its build cache, on pushes to `ci/**`, on pull requests
+  into `main` and by hand, not on pushes to `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
+  desktop of 1920 x 1080 at 100 %) in its YAML; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
+  started by hand, for the `desktop_real` group on a runner nobody sits at. GitLab and Codeberg run
+  nothing (design-decisions.md, "CI on GitHub and GitLab only").
 
 ### A rendered test
 
@@ -320,13 +319,12 @@ they can be, and their dependencies in their own `# /// script` block.
 
 ## Continuous integration
 
-`scripts/ci.sh` runs the checks every CI runs, one job per argument (the list and the workflows that call each are under
+`scripts/ci.sh` holds every check, one job per argument (the list and the workflows that call each are under
 "CI" in [Working on the app](#working-on-the-app)). `bash scripts/ci.sh rust` runs them all: format, lint at the
 clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards and the
 app's tests, the golden tests among them. `bash scripts/ci.sh` with no argument runs every job the PC can run: `rust` on
-Windows, which takes a while; `rust-lint` on Linux. GitHub runs everything on Windows; GitLab has only Linux runners,
-which can't build the window, so it runs `rust-lint`. Codeberg runs no CI: its hosted runners stop a job after 10
-minutes and are meant for free/libre projects (design-decisions.md, "CI on GitHub and GitLab only").
+Windows, which takes a while; `rust-lint` on Linux. The PC runs it before every push to `main`; GitHub runs everything on Windows for
+pull requests and by hand. GitLab and Codeberg run nothing (design-decisions.md, "CI on GitHub and GitLab only").
 
 ## Translations
 
@@ -435,15 +433,13 @@ That key is public in the code (its base64 has no `+` or `/` to swap for base64u
 | `windows-latest` | `windows-x86_64` | the portable executable, the installer, the bridge zip, each with `.b3` and, once signed, `.minisig` (the zip: `.sig`) |
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: the tag must be the workspace version and `CHANGELOG.md`
-must have its section; then every check of `rust.yml`; then the build above with the lockfile, the portable program run
+must have its section (the checks passed on the PC: its pre-push hook refuses a tag they didn't pass); then the build above with the lockfile, the portable program run
 alone from an empty folder, `b3sum --check` (pinned 1.8.7) on every `.b3`, `check`, the release build as a person's run
 (`release::`) and on the data folder the last 0.x left (`handover::`), the installer test with the release build (all
 but the two tests of a real 0.19, which the maintainer runs: "Packaging"), an attestation of where each file came from, and a **draft** release `Bounty Board X.Y.Z` with the CHANGELOG
-section as notes. Permissions are read-only but for the attestations and the release; no step holds a key. On GitLab the
-`release` job of `.gitlab-ci.yml` makes an upcoming release (GitLab has no drafts: it is dated 2099) with the same
-name and notes. GitLab's `/releases/permalink/latest` picks by that date, so while it is upcoming it answers with this
-release: the app's GitLab feed (`platform/releases`, `forge.rs`) refuses a release GitLab marks `upcoming_release`, so
-until its date is set the update check takes GitHub's answer alone and offers nothing from GitLab.
+section as notes. Permissions are read-only but for the attestations and the release; no step holds a key. GitLab
+runs nothing: its release is made by hand in step 3. The app's GitLab feed (`platform/releases`, `forge.rs`) refuses a
+release GitLab marks `upcoming_release`, so one dated in the future is never offered.
 
 Then, on the maintainer's machine:
 
@@ -455,8 +451,8 @@ Then, on the maintainer's machine:
    cargo run --locked -q -p bounty-board-release --bin bounty-board-sign -- verify <folder>\bounty-board-X.Y.Z-windows-x86_64-portable.exe <folder>\bounty-board-X.Y.Z-windows-x86_64-setup.exe <folder>\bounty-board-X.Y.Z-windows.zip
    ```
    `sign` writes each file's `.b3` again and its `.minisig`, `sign-bridge` the zip's `.sig` in the 0.x format, and `verify` checks each the way the updater and the 0.x copies do. `bounty-board-package sign --dist <folder>` does all three at once with the keys in `BOUNTY_BOARD_MINISIGN_KEY` and `BOUNTY_BOARD_SIGNING_KEY` (this session's environment only); without both, or with one whose public half isn't built into the app, it signs nothing and says why.
-3. `bounty-board-package check --signed --dist <folder>`, then upload the `.minisig` and `.sig` files to the draft, and attach the same full set to the GitLab and Codeberg releases (GitLab must carry everything: the updater asks it on every check).
-4. Publish the draft, and set the GitLab release's date (to now: no longer upcoming, GitLab offers it too). The updater offers nothing that lacks its `.minisig`, only published releases that aren't pre-releases, and nothing GitLab still marks upcoming.
+3. `bounty-board-package check --signed --dist <folder>`, then upload the `.minisig` and `.sig` files to the draft, and create the GitLab release with the same full set, name and notes: `glab release create vX.Y.Z --name "Bounty Board X.Y.Z" --notes-file <notes> <files>` (GitLab must carry everything: the updater asks it on every check).
+4. Publish the draft. The updater offers nothing that lacks its `.minisig`, only published releases that aren't pre-releases, and nothing GitLab still marks upcoming.
 
 For at least six months every release also carries the bridge zip, so 0.x copies, which only look at the latest
 release, can still update (`docs/rust-rewrite.md`, "Bridge from the Python updater").

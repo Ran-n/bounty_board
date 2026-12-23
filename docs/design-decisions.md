@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 21:55:15.328896
++ Revised: 	2026/12/24 00:56:30.122998
 -->
 
 # Design decisions
@@ -65,6 +65,10 @@ is captured, reviewed or kept for 125 %, 150 % or 200 %; the DPI stays in the na
 The plan listed Codeberg CI too; Codeberg's hosted runners stop a job after at most 10 minutes and are meant for
 free/libre projects, so Codeberg Actions stay off (the user's standing choice, 2026-11-15). GitHub's Windows job
 runs everything; GitLab's Linux runners can't build the window, so they lint and test the crates that need none.
+
+Amended 2026-12-23: the checks run on the PC before every push to `main`, where the caches are warm, and GitHub runs them
+only for pull requests, `ci/**` branches and by hand; a release only builds, and tests what it built. GitLab runs nothing: its pipeline repeated the lint, and
+its free minutes (400 a month for the whole account) ran out in December 2026.
 
 ## Formatting at rustfmt's defaults (2026-12-15)
 

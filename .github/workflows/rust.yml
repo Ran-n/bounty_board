@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/23 15:00:10.238478
+#+ Revised: 	2026/12/24 00:56:29.884007
 # ------------------------------------------------------------------------------
 
 name: rust
@@ -14,14 +14,12 @@ name: rust
 
 on:
   push:
-    # main: the branch releases ship from, so a push there runs every check before a tag does. ci/*: the throwaway
-    # branches a CI-only change is tried on before it lands in one commit.
-    branches: [main, 'ci/**']
+    # The throwaway branches a CI-only change is tried on before it lands in one commit. Not main: the PC runs
+    # scripts/ci.sh before every push there and of a version tag.
+    branches: ['ci/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # The release workflow (release.yml) runs these checks first: nothing is built for a release they refuse.
-  workflow_call:
 
 permissions:
   contents: read

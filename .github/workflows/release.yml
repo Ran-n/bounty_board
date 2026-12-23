@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 14:32:22.282927
-#+ Revised: 	2026/12/22 00:07:08.275860
+#+ Revised: 	2026/12/24 00:56:29.779388
 # ------------------------------------------------------------------------------
 
 name: release
@@ -42,15 +42,10 @@ jobs:
           path: notes.md
           if-no-files-found: error
 
-  # Nothing is built for a release the checks refuse.
-  checks:
-    name: Checks
-    needs: verify
-    uses: ./.github/workflows/rust.yml
-
   build:
     name: Build / windows-x86_64
-    needs: checks
+    # rust.yml's checks passed on the maintainer's PC: its pre-push hook refuses a tag they didn't pass.
+    needs: verify
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
