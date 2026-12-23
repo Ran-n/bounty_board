@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:18.612915
-+ Revised: 	2026/12/21 06:14:56.983035
++ Revised: 	2026/12/23 17:52:37.536278
 */
 
 //! The Map tab: upcoming tournaments and, on a chip, store events as pins on a quiet basemap that follows the theme,
@@ -18,6 +18,7 @@ mod camera;
 mod draw;
 #[cfg(feature = "test-driver")]
 mod inspect;
+mod keys;
 pub mod services;
 mod stage;
 #[cfg(test)]
@@ -38,7 +39,7 @@ use bounty_board_ui_shared::{
     tab::{MapTarget, Request, Tab},
     tournament::{PanelsChange, TournamentPanels},
 };
-use gpui::{AppContext, Context, Entity, EventEmitter, ScrollHandle, Window};
+use gpui::{AppContext, Context, Entity, EventEmitter, FocusHandle, ScrollHandle, Window};
 use services::{Snapshot, StoresWanted};
 use stage::Stage;
 use std::{collections::BTreeSet, sync::Arc};
@@ -69,6 +70,10 @@ pub struct MapTab {
     /// Whether the tiles' credits are unfolded.
     credits_open: bool,
     panel_scroll: ScrollHandle,
+    /// The keyboard's place on the map, one stop of Tab.
+    keyboard: FocusHandle,
+    /// The venue whose pin the arrow keys gave the ring; none: the map itself has it.
+    ringed: Option<Ident>,
     loader: Loader<Self, StoresWanted, Snapshot>,
 }
 
@@ -108,6 +113,8 @@ impl MapTab {
             ),
             credits_open: false,
             panel_scroll: ScrollHandle::new(),
+            keyboard: cx.focus_handle().tab_stop(true),
+            ringed: None,
             loader: Loader::new("the map", load, Self::show),
             services,
         }

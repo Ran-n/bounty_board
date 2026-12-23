@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 12:54:42.346066
-+ Revised: 	2026/12/20 13:05:18.973911
++ Revised: 	2026/12/23 17:52:38.439991
 */
 
 //! Text that can be selected and copied: a change, an address, an alert's words. Dragging selects, a double click a
-//! word, a triple one everything; Shift and the arrows extend it, Ctrl+A and Ctrl+C do what they do everywhere. A click
+//! word, a triple one everything; Tab gives it the keyboard with nothing selected; Shift and the arrows extend it, Ctrl+A and Ctrl+C do what they do everywhere. A click
 //! elsewhere lets go of it, so there is one selection in the window at most.
 
-use super::part;
+use super::{Place, focus_of, part, ring};
 use crate::{
     Located, clipboard,
     fields::{Command, command},
@@ -42,8 +42,6 @@ impl SelectableText {
 /// What is selected of one text, kept by its ID.
 struct Selected {
     selection: Selection,
-    /// The selection shows while the text has the keyboard.
-    focus: FocusHandle,
     /// The button was pressed in it and is still down: the selection follows the pointer.
     dragging: bool,
 }
@@ -107,16 +105,14 @@ fn place_at(text: &TextLayout, point_at: Point<Pixels>) -> usize {
 impl RenderOnce for SelectableText {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let key = part(&self.id, "selection");
-        let selected = window.use_keyed_state(key, cx, |_, cx| Selected {
+        let selected = window.use_keyed_state(key, cx, |_, _| Selected {
             selection: Selection::default(),
-            focus: cx.focus_handle(),
             dragging: false,
         });
         selected.update(cx, |selected, _| selected.selection.show(&self.text));
-        let (focus, range) = {
-            let selected = selected.read(cx);
-            (selected.focus.clone(), selected.selection.range())
-        };
+        let focus = focus_of(&self.id, window, cx);
+        let range = selected.read(cx).selection.range();
+        // The selection shows while the text has the keyboard.
         let shows = focus.is_focused(window) && !range.is_empty();
         let ground = Hsla::from(theme::active(cx).primary).opacity(0.35);
         let marked = HighlightStyle {
@@ -126,10 +122,13 @@ impl RenderOnce for SelectableText {
         let text = StyledText::new(self.text).with_highlights(shows.then_some((range, marked)));
         let layout = text.layout().clone();
         let follows = follows(&selected, layout.clone());
+        let place = Place::default();
         let element = div().id(self.id.clone()).relative().min_w_0().cursor_text();
+        let element = place.answers(element).child(place.tracker());
         answers(element, (&selected, &focus), layout)
             .child(text)
             .child(follows)
+            .children(ring(&focus, 2.0, window, cx))
             .located(self.id)
     }
 }
@@ -144,6 +143,7 @@ fn answers<E: InteractiveElement>(
     let (taken, left) = (focus.clone(), focus.clone());
     element
         .track_focus(focus)
+        .tab_index(0)
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             window.prevent_default(); // it takes the keyboard itself
             cx.stop_propagation(); // selecting is no click on what the text lies on

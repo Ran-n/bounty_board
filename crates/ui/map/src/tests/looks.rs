@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.512778
-+ Revised: 	2026/12/21 02:55:59.025838
++ Revised: 	2026/12/23 17:52:37.881726
 */
 
 //! How the tab looks in each state, against its reviewed baselines: dark and light, wide and narrow, and in Spanish.
@@ -124,4 +124,26 @@ fn rendered_map_loading() {
 #[test]
 fn rendered_map_empty() {
     looks(Found::Empty, "empty");
+}
+
+/// Escape gives the ring back to the map.
+#[test]
+fn rendered_map_from_the_keyboard() {
+    let app = opened(Found::Pins);
+    app.click("map-stage");
+    // The ring shows once Tab is used: on to the first zoom button, and back.
+    app.shortcut("tab");
+    app.shortcut("shift-tab");
+    app.shortcut("left");
+    app.wait_for("the ring on a pin", |state| {
+        state.whole("map-pin-ring").is_some()
+    });
+    assert_every_look(&app, "ringed_pin");
+    app.shortcut("escape");
+    app.wait_for("the ring on the map", |state| {
+        state.whole("map-pin-ring").is_none()
+    });
+    drawn(&app);
+    app.assert_looks(env!("CARGO_MANIFEST_DIR"), "map_ringed_map_dark");
+    app.close();
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.702346
-+ Revised: 	2026/12/23 15:00:28.574322
++ Revised: 	2026/12/23 17:52:38.277107
 */
 
 //! Using the controls from the keyboard: Tab and Shift+Tab go round them in the order drawn, Enter or Space presses
@@ -73,7 +73,7 @@ pub(crate) fn focus_of(id: &SharedString, window: &mut Window, cx: &mut App) -> 
 }
 
 /// The ring of a control that has the keyboard, with corners of `round`; nothing around any other.
-pub(crate) fn ring(
+pub fn ring(
     focus: &FocusHandle,
     round: f32,
     window: &Window,

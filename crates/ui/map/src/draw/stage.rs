@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.209036
-+ Revised: 	2026/12/22 14:44:45.818654
++ Revised: 	2026/12/23 18:00:02.621095
 */
 
 //! The map itself: the tiles in the theme's shade, home, the pins over it, the camera buttons in its top right corner
@@ -16,7 +16,7 @@ use bounty_board_i18n::t;
 use bounty_board_map::{ESRI_ATTRIBUTION, ESRI_TERMS, OSM_COPYRIGHT, PlacedTile, TileLayer};
 use bounty_board_ui_shared::{
     Icon, Located,
-    controls::{IconButton, Link},
+    controls::{IconButton, Link, ring},
     style::{ROUND_CARD, SMALL, column},
     theme,
 };
@@ -40,12 +40,10 @@ impl MapTab {
             move |bounds, window, cx| measured(&measure, &place, bounds, (window, cx)),
             move |_, (), window, _| follow(&held, &press, window),
         );
-        div()
+        let stage = div()
             .id("map-stage")
             .relative()
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .overflow_hidden()
             .rounded(px(ROUND_CARD))
             .bg(palette.surface)
@@ -60,7 +58,32 @@ impl MapTab {
             .children(self.pins(window, cx))
             .child(self.camera_buttons(cx))
             .child(self.credits(cx))
-            .located("map-stage")
+            .located("map-stage");
+        self.with_keys(stage, window, cx)
+    }
+
+    /// `stage` with the keyboard: a stop of Tab with the ring, unless a pin has that.
+    fn with_keys(
+        &self,
+        stage: impl IntoElement,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        // The ring lies outside the map, which cuts what leaves it.
+        let own_ring = self
+            .ringed()
+            .is_none()
+            .then(|| ring(&self.keyboard, ROUND_CARD, window, cx));
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .track_focus(&self.keyboard)
+            .tab_index(0)
+            .on_key_down(cx.listener(|tab, event, window, cx| tab.key(event, window, cx)))
+            .child(stage)
+            .children(own_ring.flatten())
             .into_any_element()
     }
 

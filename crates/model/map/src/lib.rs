@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.120314
-+ Revised: 	2026/12/21 03:55:25.455303
++ Revised: 	2026/12/23 17:52:36.274517
 */
 
 //! The map's pure layout (the Python app's `ui/views/map_clusters.py` and the sizes of `ui/views/map_dots.py`):
@@ -32,6 +32,7 @@ mod places;
 mod projection;
 mod shown;
 mod stacks;
+mod steps;
 pub mod store_places;
 mod text;
 mod tiles;
@@ -56,6 +57,7 @@ pub use labels::{Block, DotsMismatch, LabelLayout, Side, Spot, place_labels};
 pub use places::{VenueWithoutCoordinates, located};
 pub use projection::{PixelBox, Size, TILE_SIZE, project, unproject, view_box};
 pub use stacks::{Fit, centre, centroid, fit_zoom, stack};
+pub use steps::{Way, next_place};
 pub use text::{EM_BOLD, EM_REGULAR, EM_WIDE, Weight, is_wide, text_width};
 pub use tiles::{
     ESRI_ATTRIBUTION, ESRI_TERMS, OSM_COPYRIGHT, Shade, TILE_MAX_ZOOM, TILES_UNAVAILABLE, Tile,

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.227464
-+ Revised: 	2026/12/21 10:44:38.306533
++ Revised: 	2026/12/23 17:52:38.100635
 */
 
 //! The controls every tab is built from, in the theme's colours. Each takes an ID, unique in the window, which is
@@ -40,6 +40,7 @@ pub use chips::{Chip, ChipFilter};
 pub use clamped::Clamped;
 pub use dropdown::{Choice, Dropdown, Mark};
 pub use filters::{CheckMenu, PlayerFilterWords, order_button, player_filter};
+pub use keyboard::ring;
 pub use look::{Availability, Emphasis, Look, look};
 pub use menu::{MenuButton, MenuItem, right_click_menu};
 pub use progress::{Meter, ProgressBar, spinner};
@@ -55,7 +56,7 @@ pub use toggles::{Checkbox, Switch};
 pub use tooltip::{Tip, tip};
 pub use wrapped::Wrapped;
 
-pub(crate) use keyboard::{Pressable, focus_of, hear_tab, ring, ring_leaves_with_a_click};
+pub(crate) use keyboard::{Pressable, focus_of, hear_tab, ring_leaves_with_a_click};
 pub(crate) use look::{BoxLook, box_look};
 pub(crate) use reveal::Place;
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:21.593769
-+ Revised: 	2026/12/21 06:15:43.465148
++ Revised: 	2026/12/23 17:52:37.738402
 */
 
 //! The Map tab on made-up tournaments, store events and tiles: in gpui's own test application, where a test can ask
@@ -16,6 +16,7 @@ mod from_model;
 mod gestures;
 mod home;
 #[cfg(windows)]
+mod keys;
 mod looks;
 mod made_up;
 mod made_up_tiles;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.181329
-+ Revised: 	2026/12/22 14:58:33.675434
++ Revised: 	2026/12/23 18:00:02.547257
 */
 
 //! The pins (the Python app's `map_dots.venue_pin`): a round dot on the venue, filled with how soon its events are and
@@ -15,7 +15,11 @@ use bounty_board_map::{
     dots::OUTLINE, entries, lay_out, pin_box, pins::HOME_SIZE,
 };
 use bounty_board_map::{Marks, dots::LABEL_SIZE};
-use bounty_board_ui_shared::{Color, Icon, Located, Palette, Role, controls::tip, icon, theme};
+use bounty_board_ui_shared::{
+    Color, Icon, Located, Palette, Role,
+    controls::{ring, tip},
+    icon, theme,
+};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Hsla, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Stateful, StatefulInteractiveElement, Styled, Window,
@@ -85,22 +89,41 @@ impl MapTab {
     }
 
     /// The pins in sight, drawn where they stand.
-    pub(crate) fn pins(&self, _: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn pins(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let ringed = self.ringed();
         let (camera, size) = (self.camera(), self.stage.size);
         let pins = self.laid_pins().into_iter().filter_map(|pin| {
             let at = camera.screen_of(size, pin.at);
-            in_sight(&pin, at, size).then(|| self.pin(Rc::new(pin), at, cx))
+            let ringed = ringed == Some(pin.lead().ident);
+            in_sight(&pin, at, size).then(|| {
+                let ring = ringed.then(|| self.pin_ring(&pin, window, cx)).flatten();
+                self.pin((Rc::new(pin), ring), at, cx)
+            })
         });
         pins.collect()
     }
 
-    fn pin(&self, pin: Rc<Pin>, (x, y): (f64, f64), cx: &mut Context<Self>) -> AnyElement {
-        let selection = if pin.is_selected() {
-            Selection::Selected
-        } else {
-            Selection::Plain
-        };
-        let shape = pin_box(pin.at, selection, pin.label.as_deref(), pin.side);
+    /// The keyboard's ring round the dot of `pin`, while the ring shows.
+    fn pin_ring(&self, pin: &Pin, window: &Window, cx: &App) -> Option<AnyElement> {
+        let shape = shape_of(pin);
+        let ring = ring(&self.keyboard, shape.dot as f32 / 2.0, window, cx)?;
+        let round = div()
+            .absolute()
+            .left(px(shape.dot_left as f32))
+            .top(px(shape.dot_top as f32))
+            .size(px(shape.dot as f32))
+            .child(ring)
+            .located("map-pin-ring");
+        Some(round.into_any_element())
+    }
+
+    fn pin(
+        &self,
+        (pin, ring): (Rc<Pin>, Option<AnyElement>),
+        (x, y): (f64, f64),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let shape = shape_of(&pin);
         let name = pin_name(pin.lead().ident);
         let me = cx.entity().downgrade();
         let tapped: Tapped = Rc::new({
@@ -130,6 +153,7 @@ impl MapTab {
             .tooltip(tip(pin.tooltip().join("\n")))
             .child(dot)
             .children(label)
+            .children(ring)
             .located(name)
             .into_any_element()
     }
@@ -160,6 +184,16 @@ impl MapTab {
             .located("map-home");
         Some(pin.into_any_element())
     }
+}
+
+/// The box `pin` is drawn in.
+fn shape_of(pin: &Pin) -> PinBox {
+    let selection = if pin.is_selected() {
+        Selection::Selected
+    } else {
+        Selection::Plain
+    };
+    pin_box(pin.at, selection, pin.label.as_deref(), pin.side)
 }
 
 /// Whether any of the pin's box, centred on `at`, is on a map of `size`.

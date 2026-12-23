@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 12:54:42.399392
-+ Revised: 	2026/12/20 13:05:19.414415
++ Revised: 	2026/12/23 17:52:38.593960
 */
 
 //! Text to be read that can be selected and copied: the changes of an event, and a text of several lines.
@@ -182,5 +182,21 @@ fn rendered_a_click_elsewhere_lets_go_of_the_selection() {
     app.shortcut("ctrl-c");
     // A shortcut is answered once it was handled.
     assert_eq!(app.state().clipboard(), Some("untouched"));
+    app.close();
+}
+
+/// Only a click gave a text the keyboard: what could be copied with the mouse couldn't be without it.
+#[test]
+fn regression_rendered_tab_reaches_a_text_with_the_ring_and_selects_nothing() {
+    let app = open();
+    app.shortcut("tab");
+    app.set_clipboard("untouched");
+    app.shortcut("ctrl-c");
+    assert_eq!(app.state().clipboard(), Some("untouched"));
+    assert_every_look(&app, "ringed");
+    app.shortcut("tab");
+    app.shortcut("tab");
+    app.shortcut("ctrl-a");
+    copies(&app, "the third text, whole", |text| text == BODY);
     app.close();
 }

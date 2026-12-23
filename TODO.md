@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 17:35:07.690392
++ Revised: 	2026/12/23 17:52:36.001826
 -->
 
 # TODO
@@ -12,13 +12,12 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **2** | **0** |
+| **1** | **0** |
 
 Next item number: 62
 
 ## Index
 
-- [60. Reach the map's pins and selectable texts with the keyboard](#60-reach-the-maps-pins-and-selectable-texts-with-the-keyboard)
 - [61. Free the pictures no list shows any more](#61-free-the-pictures-no-list-shows-any-more)
 
 ## Adding an item
@@ -84,45 +83,6 @@ Next item number: 62
 ```
 
 ---
-
-## 60. Reach the map's pins and selectable texts with the keyboard
-
-**Why:** two things in the app answer only the mouse. A pin of the Map tab has no focus handle, so opening its panel
-takes a click (the **Map** button on a card is a way round for one venue only). A selectable text
-(`controls/selectable.rs`) understands Shift+arrows, Ctrl+A and Ctrl+C, but nothing gives it the keyboard except a
-click.
-**Goal:** Tab reaches both, with the ring every other control has, and Enter or Space opens a pin.
-
-### Behaviour
-- The map is one tab stop, not one per pin: a region can show hundreds. With the map focused, the arrow keys move the
-  ring to the nearest pin in that direction, Enter or Space opens it, and Escape gives the ring back to the map.
-- Only pins in sight take part. Moving to a pin near the edge doesn't pan the map; the arrow past the last pin pans it by
-  a quarter of its width or height.
-- A shared pin (several venues in one place) opens as a click on it does.
-- A selectable text is a tab stop with the ring. Focusing it selects nothing.
-- The ring shows only while the keyboard is in use (`controls/keyboard.rs`, `ring_shows`), as everywhere.
-
-### Out of scope
-- Names for screen readers: gpui 0.2.2 has no UI Automation support. The user guide says so.
-
-### Implementation
-1. `crates/model/map`: a pure function from the pins' places, the current one and a direction to the next one (nearest
-   within 45 degrees either side of the direction; none: `None`).
-2. `crates/ui/map/src/draw/pins.rs` and `camera.rs`: the focused pin in the tab's state, its ring, and the keys.
-3. `crates/ui/shared/src/controls/selectable.rs`: `focus_of` and `ring` from `keyboard.rs` in place of its own handle.
-4. `docs/user-guide.md`: the Map tab's keys, and the line in Known limitations.
-
-### Tests
-- `crates/model/map`: the next pin in each direction, a tie, and none.
-- `crates/ui/map/src/tests`: Tab, arrows and Enter open the right panel; Escape gives the map the ring.
-- `crates/ui/shared/src/tests`: Tab reaches a selectable text and Ctrl+A, Ctrl+C copy it.
-
-### Docs
-- Changelog: "Added the keyboard to the map's pins and to the texts that can be copied".
-
-### Done when
-- [ ] The tests above pass and the ring is seen on a pin in light and dark.
-- [ ] `bash scripts/ci.sh rust` passes.
 
 ## 61. Free the pictures no list shows any more
 

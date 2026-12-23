@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 19:35:30.688980
-+ Revised: 	2026/12/23 04:18:08.312397
++ Revised: 	2026/12/23 17:52:36.676056
 */
 
 //! The map layout's tests: `tests/ui/test_map_clusters.py` (`clusters`, `labels`, `crowds`), the pin sizes of
@@ -21,6 +21,7 @@ mod invariants;
 mod labels;
 mod made_up;
 mod pins;
+mod steps;
 mod venues;
 
 /// Whether `actual` is `expected` as `pytest.approx` compares them: within a millionth of it, or 1e-12.
