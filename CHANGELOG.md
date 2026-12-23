@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 18:40:25.056876
++ Revised: 	2026/12/23 18:52:34.712442
 -->
 
 # Changelog
@@ -67,6 +67,7 @@ All notable changes to this project are documented here.
 - Fixed the expiry date missing from the licence screen from the second day after a licence ended
 - Fixed the logs naming settings' values, a ticket page's full address and, to mail servers, the PC's name; the diagnostics zip also hides the favourite stores, the stores and events left open and the store search, and its logs name neither a store nor an alert's text
 - Fixed a picture left empty for good by a power cut while it was saved, and an icon file made to keep the app decoding for hours
+- Fixed the `desktop-real` workflow's window drag, which now and then never began: the first move is made again until Windows is moving the window
 - Fixed the `desktop-real` workflow's Japanese IME check, which timed out on Windows Server 2022: it runs in a job of its own on windows-2025, where the IME's switch back from Japanese doesn't wait ten minutes for a user service the runner image turns off
 
 ## [1.0.0] — 2026-12-23

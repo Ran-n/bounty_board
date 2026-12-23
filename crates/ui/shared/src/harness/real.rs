@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:30.959444
-+ Revised: 	2026/12/22 10:25:33.935761
++ Revised: 	2026/12/23 18:52:33.800407
 */
 
 //! The user's real mouse and keyboard, for the few things posted messages can't show: dragging the window by its title
@@ -12,7 +12,10 @@
 //! here waits for a time: what is sent is queued in order, and a test waits for its effect on the window's state.
 
 use super::App;
-use std::time::{Duration, Instant};
+use std::{
+    cell::Cell,
+    time::{Duration, Instant},
+};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT, RECT},
     Graphics::Gdi::ClientToScreen,
@@ -97,11 +100,16 @@ impl RealInput<'_> {
         let (x, y) = (inside.0 + 200, (frame.top + inside.1) / 2);
         move_to((x, y));
         mouse(MOUSEEVENTF_LEFTDOWN, 0);
-        for step in 1..=10 {
+        // A move that Windows handles before it has begun to watch the press is lost: the first one is made anew, there
+        // and back, until the window is moving.
+        let nudged = Cell::new(false);
+        wait_until("Windows to move the window", || {
+            let step = if nudged.replace(!nudged.get()) { 2 } else { 1 };
             move_to((x + by.0 * step / 10, y + by.1 * step / 10));
-            if step == 1 {
-                wait_until("Windows to move the window", || is_moving(window));
-            }
+            is_moving(window)
+        });
+        for step in 2..=10 {
+            move_to((x + by.0 * step / 10, y + by.1 * step / 10));
         }
         mouse(MOUSEEVENTF_LEFTUP, 0);
         wait_until("Windows to stop moving the window", || !is_moving(window));
