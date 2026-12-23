@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/21 21:00:33.527699
-#+ Revised: 	2026/12/22 12:03:42.758800
+#+ Revised: 	2026/12/23 04:57:35.877020
 # ------------------------------------------------------------------------------
 
 name: desktop-real
@@ -9,9 +9,10 @@ name: desktop-real
 # The opt-in `desktop_real` tests (docs/development.md, "The Rust rewrite"), which take over the real mouse and keyboard
 # or need a window in sight, run where nobody is at the computer: a GitHub-hosted Windows runner has a console session
 # of its own, so SendInput, the tray and toasts work. The runner is set up first as the tests need it: a desktop the
-# window fits in with room to drag it, every tray icon out of the overflow area, and the Microsoft IME for Japanese
-# among the user's input languages. Each group runs in a step of its own, so one failing still lets the others run;
-# every test's output, and the `.actual.png` of a picture that differed, are uploaded.
+# window fits in with room to drag it, every tray icon out of the overflow area, and, for the IME check on a runner of
+# its own (the japanese-ime job), the Microsoft IME for Japanese among the user's input languages. Each group runs in a
+# step of its own, so one failing still lets the others run; every test's output, and the `.actual.png` of a picture
+# that differed, are uploaded.
 #
 # Started by hand (Actions, desktop-real, Run workflow) once it is on the default branch; until then, and on demand, by
 # pushing to the throwaway branch ci/desktop-real. Nothing here reaches a live service: the app runs on its
@@ -73,36 +74,6 @@ jobs:
           Start-Sleep -Seconds 5
           Write-Output "EnableAutoTray = $((Get-ItemProperty -Path $explorer).EnableAutoTray)"
 
-      # What the IME check asks of the PC before it switches anything (ui/shared, harness/language.rs): Windows' text
-      # service for Japanese, and the user's input languages holding it.
-      - name: The Microsoft IME for Japanese among the input languages
-        shell: powershell
-        run: |
-          $ime = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
-          $service = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{03B5835F-F03C-411B-9CE2-AA23E1171E36}\LanguageProfile\0x00000411\{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
-          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
-            Write-Output "no Japanese text service yet: adding Japanese"
-            Add-WindowsCapability -Online -Name 'Language.Basic~~~ja-JP~0.0.1.0' | Out-Host
-          }
-          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
-            Write-Output "::error::Windows still has no Japanese text service ($service)"
-            exit 1
-          }
-          $languages = Get-WinUserLanguageList
-          $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
-          if (-not $japanese) {
-            $languages.Add('ja-JP')
-            $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
-          }
-          if (-not ($japanese.InputMethodTips -contains $ime)) { $japanese.InputMethodTips.Add($ime) }
-          Set-WinUserLanguageList -LanguageList $languages -Force
-          Get-WinUserLanguageList | Format-List LanguageTag, InputMethodTips | Out-Host
-          $inputs = 'HKCU:\Control Panel\International\User Profile\ja'
-          if (-not (Get-ItemProperty -Path $inputs -Name $ime -ErrorAction Ignore)) {
-            Write-Output "::error::the user's input languages don't hold the IME ($ime in $inputs)"
-            exit 1
-          }
-
       - name: Build the tests
         if: ${{ !cancelled() }}
         run: |
@@ -146,19 +117,6 @@ jobs:
           cargo test --locked --offline -p bounty-board --test desktop -- --ignored --test-threads=1 \
             --skip regression_the_enter_that_ends_a_composition_picks_no_country real:: 2>&1 | tee "$LOGS/app.log"
 
-      - name: The Japanese IME check
-        if: ${{ !cancelled() }}
-        env:
-          BOUNTY_BOARD_SHOW_TEST_WINDOW: "1"
-          HTTPS_PROXY: http://127.0.0.1:9
-          HTTP_PROXY: http://127.0.0.1:9
-          ALL_PROXY: http://127.0.0.1:9
-        run: |
-          set -o pipefail
-          mkdir -p "$LOGS"
-          cargo test --locked --offline -p bounty-board --test desktop -- --ignored --test-threads=1 --exact \
-            real::regression_the_enter_that_ends_a_composition_picks_no_country 2>&1 | tee "$LOGS/ime.log"
-
       - name: Folders shown in Explorer (platform/windows)
         if: ${{ !cancelled() }}
         run: |
@@ -179,6 +137,98 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: desktop-real
+          path: |
+            desktop-real-logs/
+            crates/**/*.actual.png
+          if-no-files-found: warn
+
+  # The IME check on Windows Server 2025, not 2022: on 2022 the Japanese IME froze the app's window for ten minutes
+  # when the test switched back from Japanese. The IME's deactivation waits for IMEBroker, whose input history waits
+  # (600 s) on the Connected Devices Platform user service, which the runner images turn off (CDPUserSvc at Start 4,
+  # no instance in the session) and nothing can start before the next sign-in; a PC with the service, as Windows has
+  # it, never waits, and neither does the IME of Server 2025. Every other test stays on 2022: on 2025 the tray icon
+  # can't be brought out of the overflow area (runs 51234440767, 51238183175 and 51241120165, 2026-12-23).
+  japanese-ime:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+
+      # A runner's desktop may be as small as 1024 x 768 (the step prints it): the window (1180 wide) would not fit,
+      # nor be dragged by 80 x 30.
+      - name: A desktop of 1920 x 1080 at 100 %
+        shell: powershell
+        run: .github/scripts/desktop.ps1
+
+      # What the IME check asks of the PC before it switches anything (ui/shared, harness/language.rs): Windows' text
+      # service for Japanese, and the user's input languages holding it.
+      - name: The Microsoft IME for Japanese among the input languages
+        shell: powershell
+        run: |
+          $ime = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+          $service = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{03B5835F-F03C-411B-9CE2-AA23E1171E36}\LanguageProfile\0x00000411\{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
+            Write-Output "no Japanese text service yet: adding Japanese"
+            Add-WindowsCapability -Online -Name 'Language.Basic~~~ja-JP~0.0.1.0' | Out-Host
+          }
+          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
+            Write-Output "::error::Windows still has no Japanese text service ($service)"
+            exit 1
+          }
+          $languages = Get-WinUserLanguageList
+          $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
+          if (-not $japanese) {
+            $languages.Add('ja-JP')
+            $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
+          }
+          if (-not ($japanese.InputMethodTips -contains $ime)) { $japanese.InputMethodTips.Add($ime) }
+          Set-WinUserLanguageList -LanguageList $languages -Force
+          Get-WinUserLanguageList | Format-List LanguageTag, InputMethodTips | Out-Host
+          $inputs = 'HKCU:\Control Panel\International\User Profile\ja'
+          if (-not (Get-ItemProperty -Path $inputs -Name $ime -ErrorAction Ignore)) {
+            Write-Output "::error::the user's input languages don't hold the IME ($ime in $inputs)"
+            exit 1
+          }
+
+      - name: Build the test
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p bounty-board --test desktop --no-run
+
+      - name: The Japanese IME check
+        if: ${{ !cancelled() }}
+        env:
+          BOUNTY_BOARD_SHOW_TEST_WINDOW: "1"
+          HTTPS_PROXY: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          ALL_PROXY: http://127.0.0.1:9
+        run: |
+          set -o pipefail
+          mkdir -p "$LOGS"
+          cargo test --locked --offline -p bounty-board --test desktop -- --ignored --test-threads=1 --exact \
+            real::regression_the_enter_that_ends_a_composition_picks_no_country 2>&1 | tee "$LOGS/ime.log"
+
+      # What a failed test left: the scratch data folders still there (their logs among them) and the pictures that
+      # differed from a baseline.
+      - name: Gather what the tests left
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$LOGS"
+          if [ -d "$PUBLIC/bounty-board-tests" ]; then cp -r "$PUBLIC/bounty-board-tests" "$LOGS/scratch"; fi
+          find crates -name '*.actual.png' -print
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-real-japanese-ime
           path: |
             desktop-real-logs/
             crates/**/*.actual.png

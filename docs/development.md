@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/23 04:18:39.345468
++ Revised: 	2026/12/23 05:09:10.612298
 -->
 
 # Development
@@ -68,7 +68,10 @@ cargo test -p bounty-board --test desktop -- --ignored --test-threads=1 real::  
                                             # `bounty-board.exe sign-in` on a local fake site and a real toast. Nobody at
                                             # the PC: Actions, desktop-real, Run workflow (.github/workflows/desktop-real.yml)
                                             # runs the group, the IME check and platform/windows' Explorer test on a
-                                            # GitHub runner set up for them, and uploads the output and any .actual.png
+                                            # GitHub runner set up for them, and uploads the output and any .actual.png;
+                                            # the IME check on a windows-2025 one: on 2022 the IME froze the window for
+                                            # 10 minutes when switched back, waiting on the CDP user service the image
+                                            # turns off (the tray click still needs 2022)
 cargo test -p bounty-board-windows --lib -- --ignored --test-threads=1 desktop_real   # desktop_real of platform/windows:
                                             # a folder shown in a real Explorer window, which takes the keyboard
 $env:BOUNTY_BOARD_RELEASE_TEST_BINARY = "<dist>\bounty-board-<version>-windows-x86_64-portable.exe"

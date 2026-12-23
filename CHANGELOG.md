@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 03:56:09.906176
++ Revised: 	2026/12/23 05:09:10.576306
 -->
 
 # Changelog
@@ -15,6 +15,10 @@ All notable changes to this project are documented here.
 ### Removed
 
 - Removed the Python app (0.x) and its CI from `main`; its code stays on the `python` branch, and the golden data it computed stays as the tests' fixed reference
+
+### Fixed
+
+- Fixed the `desktop-real` workflow's Japanese IME check, which timed out on Windows Server 2022: it runs in a job of its own on windows-2025, where the IME's switch back from Japanese doesn't wait ten minutes for a user service the runner image turns off
 
 ## [1.0.0] - 2026-12-23
 
