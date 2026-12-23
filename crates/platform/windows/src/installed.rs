@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.160495
-+ Revised: 	2026/12/23 08:43:48.035766
++ Revised: 	2026/12/23 15:00:25.704267
 */
 
 //! What the app shares with its Windows installer (`adapters/windows/installed.py`, Inno Setup).
@@ -12,7 +12,7 @@
 //!
 //! [`RunningMark`] is a named mutex the running app holds: Setup and the uninstaller look for it and ask for the
 //! app to be quit first. [`record_version`] keeps the version Windows lists under Installed apps true after an
-//! update from inside the app, which the installer never sees, and [`refresh_record`] brings it up to date at
+//! update that swaps the program itself (a 0.x or 1.0.0 copy's), which the installer never sees, and [`refresh_record`] brings it up to date at
 //! start when it names another version; a copy unpacked elsewhere has no such entry and is left alone.
 
 use crate::registry::{RegKey, Registry, is_missing};

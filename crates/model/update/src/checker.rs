@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.698310
-+ Revised: 	2026/12/22 15:35:58.162991
++ Revised: 	2026/12/23 15:00:21.001952
 */
 
 //! Whether a new version of the app is out (`application/updates.py`'s `UpdateChecker`): asked of the release
@@ -146,11 +146,13 @@ impl UpdateChecker {
             return false;
         }
         let known = locked(&self.known);
+        // A last time in the future is from before the PC's clock was put back.
+        let passed = |since: Timestamp, wait| now < since || now.duration_since(since) >= wait;
         match (known.checked_at, &known.error, known.succeeded_at) {
             (None, ..) => true,
-            (Some(failed), Some(_), _) => now.duration_since(failed) >= UPDATE_RETRY_AFTER,
+            (Some(failed), Some(_), _) => passed(failed, UPDATE_RETRY_AFTER),
             (Some(_), None, worked) => {
-                worked.is_none_or(|worked| now.duration_since(worked) >= UPDATE_CHECK_EVERY)
+                worked.is_none_or(|worked| passed(worked, UPDATE_CHECK_EVERY))
             }
         }
     }

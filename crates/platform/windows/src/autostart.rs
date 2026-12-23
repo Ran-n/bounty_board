@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:51.877446
-+ Revised: 	2026/12/22 03:11:15.242283
++ Revised: 	2026/12/23 15:00:25.463577
 */
 
 //! Start at logon through the per-user Run key (no admin rights needed), under the 0.x app's value name, so an
@@ -13,6 +13,7 @@
 //! ([`is_legacy_entry`]) would start nothing: [`RegistryAutostart::carry_over`] rewrites it to this app's command.
 
 use crate::registry::{RegKey, Registry, is_missing};
+use bounty_board_core::text::casefold;
 use bounty_board_settings::Autostart;
 use std::{io, path::Path, sync::Arc};
 
@@ -94,7 +95,10 @@ impl RegistryAutostart {
 
 impl Autostart for RegistryAutostart {
     fn is_enabled(&self) -> io::Result<bool> {
-        Ok(self.saved()?.is_some_and(|saved| saved == self.command))
+        // Windows' paths take any case: the entry of the same program written otherwise still starts it.
+        Ok(self
+            .saved()?
+            .is_some_and(|saved| casefold(&saved) == casefold(&self.command)))
     }
 
     fn enable(&self) -> io::Result<()> {

@@ -7,7 +7,7 @@
 ;
 ; It installs for the current user only, with no administrator rights, so the app can update itself: an installed
 ; copy runs the new version's setup silently as it closes (platform/windows, update/setup.rs, and [Code] below:
-; /WAITFORAPP, /NOTE, /REOPEN); 1.0.0's updater replaced {app}\app\bounty-board.exe, and a 0.x copy's update
+; /WAITFORAPP, /WAITPID, /NOTE, /REOPEN); 1.0.0's updater replaced {app}\app\bounty-board.exe, and a 0.x copy's update
 ; replaced the whole {app}\app folder. That is why the app goes one level below the uninstaller,
 ; which must outlive such a swap, and why installing and uninstalling delete that folder whole instead of the
 ; list of files this installer put there.
@@ -135,7 +135,7 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}"
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
 
 [Code]
-{ An update from inside the app (platform/windows, update/setup.rs) starts this setup as the app closes, with three
+{ An update from inside the app (platform/windows, update/setup.rs) starts this setup as the app closes, with four
   parameters of its own: /WAITFORAPP=<seconds> waits that long for the closing copy's running mark to go (AppMutex is
   checked only after InitializeSetup, and a silent setup that finds it stops at once), then stops before changing
   anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
@@ -143,16 +143,20 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
   when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also waits, in the same time, for
   the closing process itself, which lets its mark go a moment before it ends. A setup run by hand has none of them. }
 var
-  AppStillRunning: Boolean;
+  AppStillRunning, Finished: Boolean;
+  { Where an update run keeps the old program until the install has finished; empty when it moved none. }
+  KeptOld: String;
+  { The copies of its shortcuts kept meanwhile. }
+  KeptLinks: String;
 
 const
   SYNCHRONIZE = $00100000;
 
-function OpenProcess(Access: Cardinal; Inherit: Boolean; Id: Cardinal): THandle;
+function OpenProcess(Access: Cardinal; Inherit: BOOL; Id: Cardinal): THandle;
   external 'OpenProcess@kernel32.dll stdcall';
 function WaitForSingleObject(Handle: THandle; Milliseconds: Cardinal): Cardinal;
   external 'WaitForSingleObject@kernel32.dll stdcall';
-function CloseHandle(Handle: THandle): Boolean;
+function CloseHandle(Handle: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
 
 { Whether process Id has ended within Milliseconds (one that can't be opened has). }
@@ -193,9 +197,63 @@ begin
   end;
 end;
 
+function InstalledProgram: String;
+begin
+  Result := ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}');
+end;
+
+{ The shortcuts, copied out (Keep) or put back where the rollback deleted them: Inno Setup replaces them before its last
+  steps, and a failure in one of those takes them along. }
+procedure CopyLinks(Keep: Boolean);
+var
+  Links: array[0..1] of String;
+  Kept: String;
+  I: Integer;
+begin
+  Links[0] := ExpandConstant('{autoprograms}\{#AppName}.lnk');
+  Links[1] := ExpandConstant('{autodesktop}\{#AppName}.lnk');
+  for I := 0 to 1 do
+  begin
+    Kept := KeptLinks + IntToStr(I) + '.lnk';
+    if Keep and FileExists(Links[I]) then
+      CopyFile(Links[I], Kept, False);
+    if not Keep and FileExists(Kept) and not FileExists(Links[I]) then
+      if CopyFile(Kept, Links[I], False) then
+        Log('put back the shortcut ' + Links[I])
+      else
+        Log('could not put back the shortcut ' + Links[I]);
+  end;
+end;
+
+{ Its entry under Installed apps, saved to a file (Keep) or put back where the rollback deleted it: Inno Setup writes it
+  anew before it saves the uninstaller's own record, and a failure there takes the entry along. Without it the copy
+  would count as a portable one. }
+procedure CopyRecord(Keep: Boolean);
+var
+  Key, Kept, Told: String;
+  Code: Integer;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#AppId}') + '_is1';
+  Kept := ExpandConstant('{tmp}\kept-record.reg');
+  if Keep then
+    Told := 'export "HKCU\' + Key + '" "' + Kept + '" /y'
+  else
+    Told := 'import "' + Kept + '"';
+  if Keep <> RegKeyExists(HKCU, Key) then
+    exit;
+  if not Keep and not FileExists(Kept) then
+    exit;
+  if Exec(ExpandConstant('{sys}\reg.exe'), Told, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Log('the entry under Installed apps: reg ' + Told)
+  else
+    Log('could not keep or put back the entry under Installed apps: reg ' + Told);
+end;
+
 { On an update run: the old program moved aside first, so a process of it that is still ending (a page or sign-in
-  window of the copy that closed) can't stop the install. Windows lets a running program be renamed; the new version
-  deletes bounty-board.exe.previous at its start (platform/windows, update/installer.rs, leftovers). }
+  window of the copy that closed) can't stop the install. Windows lets a running program be renamed. It waits beside
+  the uninstaller, outside the app folder that InstallDelete empties, because Inno Setup's rollback doesn't bring back
+  what InstallDelete took: a setup that stops part-way puts it back (PutOldBack). One that can't be moved stops the setup
+  before it changes anything. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Old, Aside: String;
@@ -203,16 +261,51 @@ begin
   Result := '';
   if ExpandConstant('{param:WAITFORAPP|0}') = '0' then
     exit;
-  Old := ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}');
-  Aside := Old + '.previous';
+  Old := InstalledProgram;
+  Aside := ExpandConstant('{app}\{#AppExe}.previous');
   if not FileExists(Old) then
     exit;
   if FileExists(Aside) then
     DeleteFile(Aside);
   if RenameFile(Old, Aside) then
-    Log('moved the old program aside to ' + Aside)
+  begin
+    KeptOld := Aside;
+    KeptLinks := ExpandConstant('{tmp}\kept-');
+    CopyLinks(True);
+    CopyRecord(True);
+    Log('moved the old program aside to ' + Aside);
+  end
   else
-    Log('could not move the old program aside: installing over it');
+    Result := 'could not move the old program aside to ' + Aside + ': nothing was changed';
+end;
+
+{ An update run that didn't finish: the old program back in its place, over whatever the setup left there. }
+procedure PutOldBack;
+var
+  Old: String;
+begin
+  if (KeptOld = '') or Finished then
+    exit;
+  CopyLinks(False);
+  CopyRecord(False);
+  Old := InstalledProgram;
+  ForceDirectories(ExtractFileDir(Old));
+  if FileExists(Old) then
+    DeleteFile(Old);
+  if RenameFile(KeptOld, Old) then
+    Log('the install did not finish: put the old program back in ' + Old)
+  else
+    Log('the install did not finish, and the old program could not be put back from ' + KeptOld);
+end;
+
+{ Once the install has finished. A process of the old program that is still ending holds the file: the new version
+  deletes it at its start (platform/windows, update/installer.rs, leftovers). }
+procedure DeleteOld;
+begin
+  Finished := True;
+  if KeptOld <> '' then
+    if not DeleteFile(KeptOld) then
+      Log('the old program is still in use: the new version deletes ' + KeptOld);
 end;
 
 procedure DeleteNote;
@@ -232,10 +325,11 @@ var
   Code: Integer;
   App: String;
 begin
+  PutOldBack;
   if (ExpandConstant('{param:REOPEN|0}') <> '1') or AppStillRunning then
     exit;
   try
-    App := ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}');
+    App := InstalledProgram;
   except
     Log('no install folder to reopen the app from: ' + GetExceptionMessage);
     exit;
@@ -250,7 +344,7 @@ end;
   starts a program in this install's folder; one unzipped elsewhere keeps its own. }
 function StartsThisCopy(Command: String): Boolean;
 begin
-  Result := Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Command)) > 0;
+  Result := Pos(AnsiLowercase(ExpandConstant('{app}\')), AnsiLowercase(Command)) > 0;
 end;
 
 { A 0.x install's value starts its pythonw.exe, which this install deletes: it now starts the app itself, hidden in
@@ -261,7 +355,10 @@ var
   Command: String;
 begin
   if CurStep = ssDone then
+  begin
+    DeleteOld;
     DeleteNote;
+  end;
   if CurStep = ssPostInstall then
     if RegQueryStringValue(HKCU, '{#RunKey}', '{#RunValue}', Command) then
       if StartsThisCopy(Command) and (Pos('\pythonw.exe"', Lowercase(Command)) > 0) then
@@ -291,10 +388,22 @@ begin
       Log('could not delete the AppUserModelID key');
 end;
 
+{ What an update kept that no start of the new version has deleted yet. }
+procedure DeleteKeptProgram;
+var
+  Kept: String;
+begin
+  Kept := ExpandConstant('{app}\{#AppExe}.previous');
+  if FileExists(Kept) then
+    if not DeleteFile(Kept) then
+      Log('could not delete ' + Kept);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
+    DeleteKeptProgram;
     DeleteStartAtLogon;
     DeleteAppUserModelId;
   end;

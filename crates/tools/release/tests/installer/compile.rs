@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:23.923093
-+ Revised: 	2026/12/22 02:54:17.365732
++ Revised: 	2026/12/23 15:00:26.472655
 */
 
 //! The installer compiled for the tests: this script around a stand-in program, and the 0.19 one around a stand-in
@@ -19,11 +19,13 @@ use std::{
     sync::OnceLock,
 };
 
-/// Inno Setup's compiler, or `None` (said on the test's output) where it isn't installed.
+/// Inno Setup's compiler, or `None` (said on the test's output) where it isn't installed; on CI, whose runner has it,
+/// that fails instead, so these tests never pass there without running.
 pub fn compiler() -> Option<PathBuf> {
     match system_compiler() {
         Ok(found) => Some(found),
         Err(why) => {
+            assert!(std::env::var_os("CI").is_none(), "{why}");
             eprintln!("skipped: {why}");
             None
         }
@@ -81,12 +83,30 @@ pub fn stand_in(version: &str) -> PathBuf {
 
 /// This script compiled around `binary` as `version`, under test-only names.
 pub fn setup_around(iscc: &Path, binary: &Path, version: &str) -> PathBuf {
+    compiled(iscc, &script(), binary, version)
+}
+
+/// This script with one more file to install, which isn't there: the install fails once the program is in place, as on
+/// a full disk, and Inno Setup rolls it back.
+pub fn setup_that_fails(iscc: &Path, binary: &Path, version: &str) -> PathBuf {
+    let real = script();
+    let folder = real.parent().expect("its folder");
+    let failing = work().join("failing.iss");
+    let text = format!(
+        "#include \"{}\"\n[Setup]\nSourceDir={}\n[Files]\nSource: \"{{app}}\\missing.bin\"; DestDir: \"{{app}}\\app\"; Flags: external\n",
+        real.display(),
+        folder.display()
+    );
+    fs::write(&failing, text).expect("the failing script");
+    compiled(iscc, &failing, binary, version)
+}
+
+fn compiled(iscc: &Path, script: &Path, binary: &Path, version: &str) -> PathBuf {
     let dist = work().join(format!("dist-{version}"));
     fs::create_dir_all(&dist).expect("the output folder");
     let icon = root().join("assets").join("icons").join("bounty-board.ico");
-    let script = script();
     let installer = Installer {
-        script: &script,
+        script,
         binary,
         icon: &icon,
         dist: &dist,

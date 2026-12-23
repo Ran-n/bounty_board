@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.320971
-+ Revised: 	2026/12/23 08:43:48.150367
++ Revised: 	2026/12/23 15:00:26.203011
 */
 
 //! [`UpdateInstaller`] for this app's release build: for a portable copy, the one-program swap of the program that
@@ -146,16 +146,21 @@ impl UpdateInstaller for WindowsUpdateInstaller {
         can_write(folder)
     }
 
-    /// What the last updates moved aside: this app's old program, and a 0.x copy's old folder (only when it
+    /// What the last updates moved aside: this app's old program, by its own swap or by the setup, and a 0.x copy's old folder (only when it
     /// holds a 0.x copy: a portable copy's folder may have a stranger's `<folder>.previous` beside it).
     fn leftovers(&self) -> Vec<PathBuf> {
         let Some(app) = self.app_folder() else {
             return Vec::new();
         };
         let program = previous_of(&self.program_in(&app));
+        // The setup keeps the old program beside the uninstaller (`bounty-board.iss`, PrepareToInstall).
+        let kept_by_setup = self
+            .location
+            .as_ref()
+            .map(|location| previous_of(&location.join(EXECUTABLE)));
         let folder = previous_of(&app);
-        let mut found: Vec<PathBuf> = [program]
-            .into_iter()
+        let mut found: Vec<PathBuf> = std::iter::once(program)
+            .chain(kept_by_setup)
             .filter(|path| path.is_file())
             .collect();
         if is_old_app_folder(&folder) {
@@ -174,13 +179,19 @@ impl UpdateInstaller for WindowsUpdateInstaller {
     }
 
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {
-        let Some(location) = self
-            .location
-            .as_ref()
-            .filter(|_| Build::of_kept(prepared) == Build::Setup)
-        else {
+        if Build::of_kept(prepared) == Build::Portable {
             return self.swap(prepared, target, old_version);
-        };
+        }
+        // A setup swapped in as if it were the program would open the installer at every start.
+        let location = self.location.as_ref().ok_or_else(|| {
+            UpdateError::new(
+                UpdateProblem::Start,
+                format!(
+                    "{} is a setup, and this copy isn't installed",
+                    prepared.display()
+                ),
+            )
+        })?;
         let job = SetupJob {
             prepared,
             location,

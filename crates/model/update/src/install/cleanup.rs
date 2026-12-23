@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/23 08:43:47.792667
++ Revised: 	2026/12/23 15:00:21.034655
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -44,6 +44,10 @@ impl UpdateInstall {
         }
         let data: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         let version = data.get("version").map(str_of).unwrap_or_default();
+        if version_or_none(&version).is_some() && !self.is_newer(&version) {
+            tracing::info!(target: TARGET, "the setup of {version} left its note, but this copy is no older: installed by hand since");
+            return None;
+        }
         let log = self.0.dir.join(SETUP_LOG);
         let last = last_line(&log).unwrap_or_else(|| "it wrote no log".to_owned());
         tracing::warn!(target: TARGET, "the setup of {version} stopped before it finished; its log ({}) ends: {last}", log.display());

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.565040
-+ Revised: 	2026/12/23 07:59:07.353835
++ Revised: 	2026/12/23 15:00:21.465421
 */
 
 //! Which release build this is, and what a release's files are called: the one definition of the naming, shared
@@ -69,7 +69,7 @@ pub fn current_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// The portable executable of `version` for `target`: what the updater downloads.
+/// The portable executable of `version` for `target`: what a portable copy's updater downloads.
 pub fn asset_name(version: impl Display, target: &str) -> String {
     format!("bounty-board-{version}-{target}-portable.exe")
 }

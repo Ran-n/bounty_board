@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.251335
-+ Revised: 	2026/12/16 00:48:14.160901
++ Revised: 	2026/12/23 15:00:26.168554
 */
 
 //! How a 0.x copy starts its update helper, and the environment a new version starts with.
@@ -30,7 +30,9 @@ pub const PATH_SEPARATOR: &str = if cfg!(windows) { ";" } else { ":" };
 pub fn clean_env(extra: Vec<(String, String)>) -> Vec<(String, String)> {
     // Python's `os.environ` on Windows holds every name upper-cased (`str.upper`), so a name is matched that way.
     let added: Vec<String> = extra.iter().map(|(key, _)| key.to_uppercase()).collect();
-    let mut env: Vec<(String, String)> = std::env::vars()
+    // A variable that isn't Unicode is left out: `std::env::vars` would panic on it, part-way through an update.
+    let mut env: Vec<(String, String)> = std::env::vars_os()
+        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
         .filter(|(key, _)| {
             let key = key.to_uppercase();
             !OWN_PYTHON.contains(&key.as_str())

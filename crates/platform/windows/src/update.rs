@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/23 08:43:48.121895
++ Revised: 	2026/12/23 15:00:26.164236
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
 //!
-//! This app is one program: `bounty-board.exe` installed, or the portable file under whatever name it was saved.
+//! This app is one program: `bounty-board.exe` installed, or the portable file under whatever name it was saved. An
+//! installed copy updates by running the new version's setup as it closes ([`setup`]); the rest is the portable copy's.
 //! [`WindowsUpdateInstaller::start`] moves the running program aside to `<its name>.previous` (Windows lets a
 //! running program be renamed, not overwritten), copies the new version in under the same name, starts it with the
 //! version it replaced ([`UPDATED_ENV`]) and this process's id ([`WAIT_PID_ENV`]), which it waits for, and only

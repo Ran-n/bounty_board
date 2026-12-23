@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:25:05.554039
-+ Revised: 	2026/12/22 02:54:17.458243
++ Revised: 	2026/12/23 15:00:26.408997
 */
 
 //! A real 0.19 copy updating itself to this app through the bridge (docs/rust-rewrite.md, "Bridge from the Python
@@ -36,8 +36,8 @@ use std::{
 };
 
 /// The version the fake feed offers: 0.19 reads only `major.minor.patch`.
-const OFFERED: &str = "1.0.0";
-const ZIP: &str = "bounty-board-1.0.0-windows.zip";
+const OFFERED: &str = env!("CARGO_PKG_VERSION");
+const ZIP: &str = concat!("bounty-board-", env!("CARGO_PKG_VERSION"), "-windows.zip");
 /// What this app's first start after the update logs once it deleted the 0.19 folder kept aside.
 const CLEANED_UP: &str = "app.previous, left by an earlier update";
 /// The public half of `test_keys`, as the 0.19 build under test trusts it (`TRUSTED_RELEASE_KEYS`, base64url).
@@ -191,10 +191,14 @@ fn release_of_1_0(feed: &Feed) {
 
 /// What the 0.19 copy, the helper and this app logged in `log` and asked of `feed` on the way through the bridge.
 fn went_through_the_bridge(log: &str, feed: &Feed) {
+    let (restarting, updated) = (
+        format!("restarting to update to {OFFERED}"),
+        format!("updated to {OFFERED}; started"),
+    );
     for line in [
-        "restarting to update to 1.0.0",
+        restarting.as_str(),
         "update helper started from",
-        "updated to 1.0.0; started",
+        updated.as_str(),
         "database taken over",
     ] {
         assert!(log.contains(line), "{line:?} missing:\n{log}");

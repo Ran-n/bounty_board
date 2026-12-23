@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:41:58.921129
-+ Revised: 	2026/12/22 03:11:15.385253
++ Revised: 	2026/12/23 15:00:26.750865
 */
 
 //! A person's run of an installed program on folders of its own: a scratch data folder and profile, every proxy
@@ -36,10 +36,14 @@ struct Person {
 
 impl Person {
     fn start(program: &Path, pc: &ScratchPc) -> Self {
+        Self::run(Command::new(program), pc)
+    }
+
+    /// `command` on the person's folders, which whatever it starts inherits.
+    fn run(mut command: Command, pc: &ScratchPc) -> Self {
         let home = tempfile::tempdir().expect("a scratch home");
         let profile = home.path().join("profile");
         std::fs::create_dir_all(&profile).expect("a profile");
-        let mut command = Command::new(program);
         command
             .env("BOUNTY_BOARD_HOME", home.path().join("data"))
             .env("LOCALAPPDATA", &profile)
@@ -67,10 +71,11 @@ impl Person {
         }
     }
 
-    fn window(&self) -> HWND {
+    /// The window of `process` in sight.
+    fn window(process: u32) -> HWND {
         let since = Instant::now();
         loop {
-            if let Some(window) = shown_window_of(self.child.id()) {
+            if let Some(window) = shown_window_of(process) {
                 return window;
             }
             assert!(since.elapsed() < WAIT, "no window in sight");
@@ -135,7 +140,7 @@ pub fn runs_and_quits_cleanly(program: &Path) {
     let mut person = Person::start(program, &pc);
     person.wait_for_log(LICENCE_SCREEN);
     // SAFETY: a window of the process this test started.
-    let posted = unsafe { PostMessageW(person.window(), WM_CLOSE, 0, 0) };
+    let posted = unsafe { PostMessageW(Person::window(person.child.id()), WM_CLOSE, 0, 0) };
     assert_ne!(posted, 0, "the close was posted");
     let status = person.exit();
     let log = person.file("bounty_board.log");
@@ -150,6 +155,30 @@ pub fn runs_and_quits_cleanly(program: &Path) {
         "{log}"
     );
     only_the_network_failed(&person.file("bounty_board-errors.log"), &log);
+}
+
+/// Runs `setup` as a person's app starts it while it closes, and holds it to opening the installed app again: a window in
+/// sight, which then quits through every shutdown step with no error.
+pub fn reopens_the_app(setup: Command) {
+    let pc = ScratchPc::new();
+    let mut person = Person::run(setup, &pc);
+    person.wait_for_log(LICENCE_SCREEN);
+    let status = person.exit();
+    assert!(status.success(), "the setup: {status}");
+    let log = person.file("bounty_board.log");
+    let app = process_in(&log);
+    // SAFETY: a window of the process the setup this test ran has started.
+    let posted = unsafe { PostMessageW(Person::window(app), WM_CLOSE, 0, 0) };
+    assert_ne!(posted, 0, "the close was posted");
+    person.wait_for_log("Bounty Board stopped after ");
+    only_the_network_failed(&person.file("bounty_board-errors.log"), &log);
+}
+
+/// The process the run header in `log` names (`pid 1234`).
+fn process_in(log: &str) -> u32 {
+    let (_, after) = log.split_once("pid ").expect("the run header's process");
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().expect("a process id")
 }
 
 /// The log of warnings and errors `errors` holds nothing but requests the proxy refused, each a warning, as Python logs

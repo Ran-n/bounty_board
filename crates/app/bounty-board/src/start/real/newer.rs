@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:28.974274
-+ Revised: 	2026/12/22 20:17:59.609708
++ Revised: 	2026/12/23 15:00:12.898789
 */
 
 //! Data a newer version wrote (`OpenError::TooNew`): the use cases can't be built, but the app can still be updated
@@ -78,7 +78,13 @@ impl Offering<'_> {
         let version = release.version.to_string();
         let asked =
             bounty_board_i18n::t_with("startup.database_newer_update", &[("version", &version)]);
-        match self.question.ask(&format!("{}\n\n{asked}", self.newer)) {
+        let told = self
+            .last_failure()
+            .map_or_else(String::new, |why| why + "\n\n");
+        match self
+            .question
+            .ask(&format!("{told}{}\n\n{asked}", self.newer))
+        {
             Ok(true) => self.install(&release, quit),
             Ok(false) => {
                 tracing::info!(target: TARGET, "the update to {version} was declined");
@@ -89,6 +95,13 @@ impl Offering<'_> {
                 Offer::None
             }
         }
+    }
+
+    /// Why the update started at an earlier start didn't finish, translated: no window opens on newer data to say it, and
+    /// the same question again without it would look as if Yes did nothing. Read once, as the window does.
+    fn last_failure(&self) -> Option<String> {
+        let failed = self.updater.installs.last_result()?;
+        Some(UpdateWords::new(bounty_board_i18n::shared()).failed_update(&failed))
     }
 
     /// The release the feeds name when it is newer and has a signed build this copy can install; the skipped version

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:10.245111
-+ Revised: 	2026/12/20 16:16:04.032622
++ Revised: 	2026/12/23 15:00:21.672366
 */
 
 //! What the window says of updates: the result line, the main button, the line under it and the header's notice.
@@ -73,11 +73,11 @@ fn unit_a_failed_check_says_why_without_the_errors_own_words() {
     let errors = [
         (
             SourceError::Unreachable("x: ConnectError".to_owned()),
-            "Couldn't check for updates: Couldn't reach GitHub. Check the internet connection",
+            "Couldn't check for updates: Couldn't reach GitHub / GitLab. Check the internet connection",
         ),
         (
             SourceError::Layout("x: unexpected answer".to_owned()),
-            "Couldn't check for updates: GitHub sent an answer the app doesn't understand",
+            "Couldn't check for updates: GitHub / GitLab sent an answer the app doesn't understand",
         ),
     ];
     for (error, words) in errors {

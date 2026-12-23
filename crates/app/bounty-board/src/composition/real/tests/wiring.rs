@@ -1,22 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.659537
-+ Revised: 	2026/12/22 17:14:18.264828
++ Revised: 	2026/12/23 15:00:12.210561
 */
 
 //! The real composition's wiring: what each adapter is given and where it keeps its files.
 
 use super::{built_on, nowhere, scratch, variables};
-use crate::composition::{self, Adapters, Reach, real::web};
+use crate::composition::{
+    self, Adapters, Reach,
+    real::{Ground, pc, web},
+};
 use crate::{one_language::Scratch, paths::DataFolder};
-use bounty_board_http::{Route, testing::Reply, testing::Server};
+use bounty_board_http::{Client, Route, testing::Reply, testing::Server};
 use bounty_board_official_site::Browser;
 use bounty_board_products::TicketPages;
 use bounty_board_releases::{GITHUB_URL, GITLAB_RELEASES_ENV, GITLAB_URL, RELEASES_ENV};
 use bounty_board_sign_in::child::READ_PAGE;
-use bounty_board_windows::app_version;
+use bounty_board_update::names::{Build, TARGET};
+use bounty_board_windows::{
+    Packaged, RegKey, Registry, app_version, installed, packaged::EXECUTABLE,
+};
 use rusqlite::{Connection, OpenFlags};
-use std::{collections::BTreeSet, sync::Arc};
+use std::{collections::BTreeSet, io, path::PathBuf, sync::Arc};
 
 /// The tables `schema.sql` creates: the schema the database crate migrates to, as Python's `Base.metadata`.
 fn schema_tables() -> BTreeSet<String> {
@@ -112,6 +118,59 @@ fn test_the_update_check_reads_github_and_is_run_by_the_scheduler() {
     assert_eq!(feed.count("/latest.json"), 0, "{:?}", feed.requests());
     built.services.updates.check();
     assert_eq!(feed.count("/latest.json"), 1, "{:?}", feed.requests());
+}
+
+/// A registry holding only the installer's record, for an install in the folder it names.
+struct InstalledIn(PathBuf);
+
+impl Registry for InstalledIn {
+    fn read(&self, key: RegKey<'_>, name: &str) -> io::Result<String> {
+        if key.path == installed::UNINSTALL_KEY && name == "InstallLocation" {
+            return Ok(format!("{}\\", self.0.display()));
+        }
+        Err(io::ErrorKind::NotFound.into())
+    }
+    fn write(&self, _: RegKey<'_>, _: &str, _: &str) -> io::Result<()> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+    fn delete(&self, _: RegKey<'_>, _: &str) -> io::Result<()> {
+        Err(io::ErrorKind::NotFound.into())
+    }
+    fn subkeys(&self, _: RegKey<'_>) -> io::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn test_the_installers_copy_is_wired_to_take_the_setup_and_any_other_the_portable_program() {
+    let (_scratch, folder) = scratch();
+    let install = folder.root().join("Bounty Board");
+    let copy_in = |app: PathBuf| {
+        let program = app.join(EXECUTABLE);
+        std::fs::create_dir_all(&app).expect("its folder");
+        std::fs::write(&program, "MZ").expect("its program");
+        Reach {
+            registry: Arc::new(InstalledIn(install.clone())),
+            packaged: Packaged::new(Some(TARGET), Some(program)),
+            ..nowhere()
+        }
+    };
+    let installed = copy_in(install.join(installed::APP_SUBFOLDER));
+    assert_eq!(installed.install_location(), Some(install.join("")));
+    let elsewhere = copy_in(folder.root().join("Downloads"));
+    for (reach, build) in [
+        (&installed, Build::Setup),
+        (&elsewhere, Build::Portable),
+        (&nowhere(), Build::Portable),
+    ] {
+        assert_eq!(reach.build(), build);
+        let ground = Ground {
+            folder: &folder,
+            client: Client::new(&reach.route).expect("a client"),
+            reach,
+        };
+        assert_eq!(pc::system(&ground).installer.build(), build);
+    }
 }
 
 #[test]

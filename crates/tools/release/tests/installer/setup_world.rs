@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:52:59.706357
-+ Revised: 	2026/12/23 08:52:59.706357
++ Revised: 	2026/12/23 15:00:26.879289
 */
 
 //! What the setup update tests run on (`setup_updates.rs`): the newer setup kept as the app keeps it, a real process of
@@ -9,7 +9,7 @@
 //! world that names it as the closing copy, and the setup's finished log.
 
 use super::{
-    compile::{compiler, setup_around, stand_in},
+    compile::{compiler, setup_around, setup_that_fails, stand_in},
     support::{TEST_KEY, uninstall_values},
 };
 use bounty_board_update::{
@@ -32,11 +32,23 @@ use std::{
 };
 
 pub const NEWER: &str = "9.8.8";
+/// The version of the setup whose install fails.
+const FAILS: &str = "9.8.9";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The newer setup kept as the app keeps a prepared one: `<updates>/<version>/bounty-board-setup.exe`.
 pub fn kept_setup(updates: &Path) -> PathBuf {
     let setup = setup_around(&compiler().expect("Inno Setup"), &stand_in(NEWER), NEWER);
+    keep(&setup, updates)
+}
+
+/// The same for a setup whose install fails part-way ([`setup_that_fails`]).
+pub fn kept_failing_setup(updates: &Path) -> PathBuf {
+    let setup = setup_that_fails(&compiler().expect("Inno Setup"), &stand_in(FAILS), FAILS);
+    keep(&setup, updates)
+}
+
+fn keep(setup: &Path, updates: &Path) -> PathBuf {
     let folder = updates.join(NEWER);
     fs::create_dir_all(&folder).unwrap();
     let kept = folder.join(SETUP_KEPT);

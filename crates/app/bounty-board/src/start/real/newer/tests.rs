@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:53:29.011174
-+ Revised: 	2026/12/22 20:17:59.985732
++ Revised: 	2026/12/23 15:00:13.027078
 */
 
 //! The newer-data offer: the Yes/No box it asks Windows for, and what it does with each answer, each release the feeds
@@ -21,6 +21,7 @@ use bounty_board_core::SourceError;
 use bounty_board_settings::{SettingsRepository, testing::FakeSettings};
 use bounty_board_update::{
     UpdateError, UpdateProblem,
+    install::{SETUP_LOG, SETUP_NOTE},
     testing::{Files, Outcome, release, release_with},
 };
 use std::{
@@ -100,6 +101,32 @@ fn regression_a_skipped_version_is_offered_for_newer_data_with_the_automatic_che
         (started[0].1.clone(), started[0].2.as_str()),
         (app, RUNNING)
     );
+}
+
+#[test]
+fn regression_a_setup_that_stopped_is_told_in_the_next_question() {
+    // No window opens on newer data, so the question came back without a word on why the last Yes changed nothing.
+    let (_scratch, app, updates) = scratch();
+    let fakes = Fakes::new(
+        Ok(release(OUT)),
+        skipping_and_not_checking(),
+        Some(app),
+        &updates,
+    );
+    std::fs::create_dir_all(&updates).expect("the updates folder");
+    std::fs::write(
+        updates.join(SETUP_NOTE),
+        format!(r#"{{"version":"{OUT}"}}"#),
+    )
+    .expect("a note");
+    let question = Answering::with(Ok(false));
+    offer(&fakes, &question);
+    offer(&fakes, &question);
+    let [first, second] = question.asked().try_into().expect("asked at each start");
+    let log = updates.join(SETUP_LOG).display().to_string();
+    let (why, rest) = first.split_once("\n\n").expect("the failure first");
+    assert!(why.contains(OUT) && why.contains(&log), "{why}");
+    assert_eq!(rest, second, "told once");
 }
 
 #[test]

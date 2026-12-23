@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:08:15.743674
-+ Revised: 	2026/12/23 08:43:48.417311
++ Revised: 	2026/12/23 15:00:21.382136
 */
 
 //! An installed copy, which takes the setup: only a prepared setup is ready at the next start, and a setup that
@@ -73,6 +73,20 @@ fn test_a_setup_that_stopped_part_way_is_told_once_with_its_log() {
         Some(UpdateProblem::Busy)
     );
     assert_eq!(w.install.last_result(), None);
+}
+
+/// Told to run the setup by hand, the user did: the version it installed said its own update had failed.
+#[test]
+fn regression_a_note_of_the_version_now_running_is_no_failure() {
+    let w = installs();
+    fs::create_dir_all(&w.updates).unwrap();
+    fs::write(
+        w.updates.join(SETUP_NOTE),
+        r#"{"version": "0.16.1", "from": "0.16.0"}"#,
+    )
+    .unwrap();
+    assert_eq!(w.install.last_result(), None);
+    assert!(!w.updates.join(SETUP_NOTE).exists());
 }
 
 #[test]

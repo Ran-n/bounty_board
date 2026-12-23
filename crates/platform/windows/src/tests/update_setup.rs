@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:19:00.018645
-+ Revised: 	2026/12/23 08:52:50.496960
++ Revised: 	2026/12/23 15:00:26.071392
 */
 
 //! An installed copy's update through its setup (`update/setup.rs`): the copy found by the installer's record, the
@@ -71,7 +71,7 @@ fn unit_the_setup_is_told_to_install_silently_where_the_copy_is() {
             r"/DIR=C:\Apps\Bounty Board",
             r"/LOG=D:\data\updates\setup.log",
             r"/NOTE=D:\data\updates\setup-note.json",
-            "/WAITFORAPP=60",
+            "/WAITFORAPP=120",
             "/WAITPID=4242",
             "/REOPEN=1",
         ]
@@ -215,4 +215,31 @@ fn unit_a_portable_copy_takes_the_portable_build() {
         Arc::new(TestWorld::new(RecordingSpawner::new())),
     );
     assert_eq!(installer.build(), Build::Portable);
+}
+
+/// Inno Setup stops before anything of ours runs when it can't open its log, and the app never came back.
+#[test]
+fn regression_a_log_that_cant_be_deleted_is_not_asked_for_again() {
+    let installed = Installed::new(RecordingSpawner::new());
+    fs::create_dir_all(installed.updates().join(SETUP_LOG)).unwrap(); // a folder where the log goes
+    installed.start().unwrap();
+    let [launch] = &installed.spawner.starts()[..] else {
+        panic!("one start")
+    };
+    let given = |start: &str| {
+        launch
+            .args
+            .iter()
+            .any(|arg| arg.to_string_lossy().starts_with(start))
+    };
+    assert!(!given("/LOG=") && given("/NOTE="), "{:?}", launch.args);
+}
+
+#[test]
+fn regression_an_earlier_setups_log_is_deleted_first() {
+    let installed = Installed::new(RecordingSpawner::new());
+    let log = installed.updates().join(SETUP_LOG);
+    fs::write(&log, "an earlier setup's").unwrap();
+    installed.start().unwrap();
+    assert!(!log.exists());
 }

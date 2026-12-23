@@ -1,24 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:41:58.953091
-+ Revised: 	2026/12/22 03:11:15.532774
++ Revised: 	2026/12/23 15:00:26.621922
 */
 
 //! The release build itself, installed under the test-only names: over a 0.19 install, started from its install
-//! folder as a person starts it, installed again over itself, and uninstalled. The start is on a scratch data folder
+//! folder as a person starts it, installed again over itself, updated by its silent setup, which opens it again, and
+//! uninstalled. The start is on a scratch data folder
 //! and profile, every proxy variable pointing at 127.0.0.1:9 where nothing listens, so no request leaves this PC; with
 //! no licence the window opens on the licence screen, in sight, and its cross quits it through every shutdown step
 //! with no error in its log (its only warnings: requests the dead proxy refused).
 
 use super::{
     compile::{compiler, old_setup_exe, setup_around},
-    person::runs_and_quits_cleanly,
+    person::{reopens_the_app, runs_and_quits_cleanly},
     support::{fresh, install, start_menu_entry, uninstall, uninstall_values},
 };
 use bounty_board_core::SCRATCH_PC_ENV;
-use bounty_board_update::names::current_version;
-use bounty_board_windows::ScratchPc;
-use bounty_board_windows::packaged::EXECUTABLE;
+use bounty_board_update::{install::SETUP_NOTE, names::current_version};
+use bounty_board_windows::{
+    ScratchPc,
+    packaged::EXECUTABLE,
+    update::setup::{SETUP_WAIT, setup_arguments},
+};
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -71,6 +75,19 @@ fn entry_point_the_release_upgrades_a_0_19_install_starts_as_a_person_and_uninst
     );
     answers_its_version(&app);
     runs_and_quits_cleanly(&app.join(EXECUTABLE));
+    let updates = tempfile::tempdir().expect("a scratch updates folder");
+    let note = updates.path().join(SETUP_NOTE);
+    std::fs::write(&note, "{}").expect("the note");
+    let mut update = Command::new(&setup);
+    update.args(setup_arguments(
+        &installed.folder,
+        updates.path(),
+        SETUP_WAIT,
+        0,
+    ));
+    reopens_the_app(update);
+    assert!(!note.exists(), "the update finished");
+    answers_its_version(&app);
     uninstall(&installed.folder);
     assert!(uninstall_values().is_none() && !start_menu_entry().exists());
 }

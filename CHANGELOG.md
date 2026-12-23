@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 08:53:22.866558
++ Revised: 	2026/12/23 15:00:10.632739
 -->
 
 # Changelog
@@ -12,10 +12,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+
 ### Changed
 
-- Changed installed copies to update through their own installer, run without a window once the app has closed, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way is told at the next start, naming its log
-- Changed the README's Map screenshot to the Rust app's, with real map tiles
+- Changed installed copies to update through their own installer, run without a window once the app has closed, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way puts the old version back and opens it, and it says so, naming the setup's log; this starts with the update after 1.1.0, since 1.0.0 still swaps only the program
 
 ### Removed
 
@@ -23,6 +25,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Fixed an update failing part-way on a computer with an environment variable that isn't valid text
+- Fixed **Start at logon** showing as off when Windows holds the same command in other capitals
 - Fixed the `desktop-real` workflow's Japanese IME check, which timed out on Windows Server 2022: it runs in a job of its own on windows-2025, where the IME's switch back from Japanese doesn't wait ten minutes for a user service the runner image turns off
 
 ## [1.0.0] — 2026-12-23

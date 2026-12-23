@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:09:27.823349
-+ Revised: 	2026/12/23 08:52:50.461349
++ Revised: 	2026/12/23 15:00:26.326242
 */
 
 //! An installed copy's update: the release's setup, run without a window as the app closes, so the copy ends as a
@@ -24,8 +24,9 @@ use std::{
     time::Duration,
 };
 
-/// How long the setup waits for the closing copy to end before it stops, changing nothing.
-pub const SETUP_WAIT: Duration = Duration::from_secs(60);
+/// How long the setup waits for the closing copy to end before it stops, changing nothing: longer than the shutdown
+/// steps' own limits put together (about 90 s when every one of them hangs), so a slow quit still gets its update.
+pub const SETUP_WAIT: Duration = Duration::from_secs(120);
 
 /// What the setup is told: no window and no question, the install's own folder (without the `\` the record ends it
 /// with: Inno Setup reads its command line by its own rules, and a quoted folder ending in one isn't sure to survive
@@ -70,14 +71,14 @@ pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), Upda
             format!("writing {}: {error}", note_file.display()),
         )
     })?;
+    let mut arguments = setup_arguments(job.location, &updates, job.wait, world.pid());
+    if !clear_log(&updates.join(SETUP_LOG)) {
+        arguments.retain(|argument| !argument.starts_with("/LOG="));
+    }
     let launch = Launch {
         cwd: Some(updates.clone()),
         env: Some(new_version_env(job.old_version, None)),
-        ..Launch::new(
-            job.prepared,
-            setup_arguments(job.location, &updates, job.wait, world.pid()),
-            DETACHED,
-        )
+        ..Launch::new(job.prepared, arguments, DETACHED)
     };
     if let Err(error) = world.spawn(&launch) {
         tracing::error!(target: TARGET, "could not start the setup {}: {error}", job.prepared.display());
@@ -91,6 +92,18 @@ pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), Upda
     }
     tracing::info!(target: TARGET, "the setup of {} started over {}; it waits for this copy to close", job.version, job.location.display());
     Ok(())
+}
+
+/// Deletes an earlier setup's log, so it is never read as this one's; whether the setup can write its own. One that
+/// can't open its log stops before anything of ours runs, and the app would never come back.
+fn clear_log(log: &Path) -> bool {
+    match std::fs::remove_file(log) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            tracing::warn!(target: TARGET, "could not delete {}, so the setup writes no log: {error}", log.display());
+            false
+        }
+        _ => true,
+    }
 }
 
 /// One setup to run.
