@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:20.446542
-+ Revised: 	2026/12/21 02:55:58.974300
++ Revised: 	2026/12/23 17:04:53.259044
 */
 
 //! A write that fails, tiles that don't come, and the theme the tiles follow
@@ -14,7 +14,7 @@ use super::{
 };
 use crate::actions::Chips;
 use bounty_board_core::log_capture::logs;
-use bounty_board_map::{Ident, Shade, TileLayer};
+use bounty_board_map::{Ident, Shade, TileError, TileLayer};
 use bounty_board_ui_shared::{
     messages::{Kind, messages},
     theme::{Brightness, activate},
@@ -165,4 +165,17 @@ fn test_map_tiles_follow_the_theme_and_credits_hide_behind_a_button(cx: &mut Tes
         "no light tile asked since"
     );
     theme("gruvbox", cx);
+}
+
+/// Tiles asked for before panning back failed late, and the note stayed over a map drawn whole.
+#[gpui::test]
+fn regression_a_tile_out_of_sight_that_fails_shows_no_note(cx: &mut TestAppContext) {
+    let world = World::new(located(seeded()), Vec::new());
+    let (tab, cx) = tab(&world, cx);
+    tiles_read(&tab, cx);
+    let mut away = world.tiles.asked()[0];
+    away.x += 1000;
+    let gone = || Err(TileError::Unavailable("made-up outage".to_owned()));
+    act(&tab, cx, |tab, cx| tab.tiles.arrived(away, gone(), cx));
+    assert_eq!(told(&tab, cx)["tiles_note"], false);
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 02:49:21.664329
-+ Revised: 	2026/12/23 15:00:27.377249
++ Revised: 	2026/12/23 17:04:53.360491
 */
 
 //! The basemap's tiles as the tab draws them: asked of the tile source off the window's thread, a few at a time,
@@ -132,6 +132,10 @@ impl Tiles {
     /// Reads those of `keys`, the tiles in sight now, that aren't there yet.
     pub(crate) fn ask(&mut self, keys: Vec<TileKey>, cx: &mut Context<MapTab>) {
         self.wanted = keys.iter().copied().collect();
+        let blank = self.wanted.iter().any(|key| self.failed.contains_key(key));
+        if blank {
+            self.outage.failed(); // it failed while out of sight
+        }
         if self.down() {
             self.note_recovery();
             cx.notify();
@@ -153,7 +157,7 @@ impl Tiles {
         }
     }
 
-    fn arrived(
+    pub(crate) fn arrived(
         &mut self,
         key: TileKey,
         read: Result<Option<Drawn>, TileError>,
@@ -196,7 +200,9 @@ impl Tiles {
     fn failed(&mut self, key: TileKey, error: &TileError) {
         tracing::debug!(target: crate::TARGET, "tile {key} not drawn: {error}");
         self.failed.insert(key, Instant::now());
-        self.outage.failed();
+        if self.wanted.contains(&key) {
+            self.outage.failed(); // one left behind by a pan says nothing of the map in sight
+        }
     }
 
     fn keep(&mut self, key: TileKey, drawn: Drawn, cx: &mut Context<MapTab>) {

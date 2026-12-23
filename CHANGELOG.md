@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 15:26:10.898824
++ Revised: 	2026/12/23 17:05:09.621057
 -->
 
 # Changelog
@@ -54,7 +54,7 @@ All notable changes to this project are documented here.
 - Fixed a home looked up slowly replacing one set meanwhile
 - Fixed the scroll bar taking clicks meant for a menu above it, and a slider, scroll bar or map that kept following the pointer after the button was let go outside the window
 - Fixed the keyboard's place being lost when the pressed control switches itself off while it works
-- Fixed map tiles that failed once staying blank until the theme changed: they are asked for again after a minute, and the note goes once the map is drawn
+- Fixed map tiles that failed once staying blank until the theme changed: they are asked for again after a minute, and the note shows only for tiles in view and goes once the map is drawn
 - Fixed the Stores tab starting a thread for every event listed; the reads wait in line
 - Fixed the filter by type hiding every store event when **All** was clicked before any was listed
 - Fixed German calling the prizes a price list, and two Japanese email errors naming fields by other names than Settings
