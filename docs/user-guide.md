@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/23 17:23:11.851783
++ Revised: 	2026/12/23 17:35:16.534910
 -->
 
 # User guide
@@ -119,6 +119,7 @@ When a new version is out, the top of the window shows **Install X.Y.Z**, also a
 3. The button becomes **Restart to update**. Nothing restarts by itself, so a registration in progress is never cut off; if you close the app instead, the next start offers **Restart to update** straight away, without downloading again.
 4. **Restart to update** closes Bounty Board the usual way and puts the new version in place, then the new version starts and says **Updated to X.Y.Z** once.
    - **Installed with the setup:** Bounty Board downloads the new version's setup rather than the program and runs it without a window as it closes. The setup waits for Bounty Board to close, installs over it exactly as installing the new version by hand would (shortcuts, the uninstaller and the entry under **Installed apps** included), then opens Bounty Board again. If the setup stops before it has finished, the old version is put back and opened, says so and names the setup's log (`updates\setup.log` in the data folder); download the setup from the release page and run it. If Bounty Board doesn't close within two minutes, the setup changes nothing and Bounty Board keeps running.
+     An installed copy that version 1.0.0 updated had only its program replaced. Bounty Board downloads its own setup in the background and runs it once at the start after that, so that start takes a few seconds longer.
    - **Portable copy:** the new program replaces the old one in its folder. The old one is kept aside until the new one starts, and deleted afterwards. If the swap fails (most often an antivirus holding the new program, or a folder that can no longer be written), the old version is put back and started, and says why; **Restart to update** is offered again.
    - **In a folder only an administrator can write:** Windows asks once whether Bounty Board may make changes. **Yes** replaces the program, after checking the new one's signature once more, and Bounty Board opens again without those rights; the old program is deleted at Windows' next restart. **No** changes nothing: the old version stays and **Install** is offered again.
 

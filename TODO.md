@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/09 15:08:55.992964
-+ Revised: 	2026/12/23 17:22:56.526417
++ Revised: 	2026/12/23 17:35:07.690392
 -->
 
 # TODO
@@ -12,13 +12,12 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **3** | **0** |
+| **2** | **0** |
 
 Next item number: 62
 
 ## Index
 
-- [59. Catch up installed copies that 1.0.0's swap updated](#59-catch-up-installed-copies-that-100s-swap-updated)
 - [60. Reach the map's pins and selectable texts with the keyboard](#60-reach-the-maps-pins-and-selectable-texts-with-the-keyboard)
 - [61. Free the pictures no list shows any more](#61-free-the-pictures-no-list-shows-any-more)
 
@@ -85,50 +84,6 @@ Next item number: 62
 ```
 
 ---
-
-## 59. Catch up installed copies that 1.0.0's swap updated
-
-**Why:** 1.0.0's updater swaps only `bounty-board.exe`, even in an installed copy, so the first version with the
-setup route reaches installed copies by that swap. The in-app updater standard asks that version to run its own setup once at its first start, so the copy ends
-as a fresh install leaves it. It matters only once a release changes what the setup writes: 1.0.0 and later install
-the same shortcut name, icon and uninstaller, so nothing is wrong yet.
-**Goal:** an installed copy that a binary swap updated runs its own version's setup once, and ends as a fresh install.
-
-### Behaviour
-- At start, an installed copy (`Reach::install_location`) whose record's `DisplayVersion` names another version than
-  the running one fetches this version's setup (from the latest release, when that is this version), proves it like
-  any download, and runs it with the switches of `update/setup.rs`. The setup closes the running copy as any
-  reinstall does and opens it again.
-- A file in the updates folder records the version tried, so a failing setup isn't run again at every start.
-- Never under the UI test driver, and never for a build from source.
-- Today the record can't tell: 1.0.0's swap and every start rewrite `DisplayVersion` to the running version
-  (`installed::record_version`, `refresh_record`). Change that first: only the setup writes the record for an
-  installed copy, and the catch-up keys on the record naming another version.
-- The setup also renames a shortcut whose name differs from the current one only in case (Windows keeps the old
-  spelling when a file is written over).
-
-### Out of scope
-- Portable copies, which have no record.
-
-### Implementation
-1. `crates/platform/windows/src/installed.rs`: stop `refresh_record` and `record_version` for installed copies once
-   the setup route is the only one that writes them; keep them for the bridge's 0.x path.
-2. `crates/model/update`: the catch-up decision (record behind, not tried yet), and the tried-version file.
-3. `crates/app/bounty-board/src/start/`: run it after the window opens, on the update thread.
-4. `installer/bounty-board.iss`: the case-only shortcut rename in `[Code]` (`ssPostInstall`).
-
-### Tests
-- `crates/model/update`: the decision for a record behind, equal or ahead, and a version already tried.
-- `crates/tools/release/tests/installer`: a test install swapped to a newer stand-in, then the catch-up setup: one
-  record at the new version, the shortcut's spelling renewed.
-
-### Docs
-- `docs/design-decisions.md` (the installed copies entry). Changelog: "Fixed installed copies that an older updater
-  swapped, by running their own version's setup once".
-
-### Done when
-- [ ] The installer test shows a swapped copy caught up by its setup, once.
-- [ ] `bash scripts/ci.sh rust` passes.
 
 ## 60. Reach the map's pins and selectable texts with the keyboard
 

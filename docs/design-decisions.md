@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 17:23:10.348680
++ Revised: 	2026/12/23 17:35:15.324374
 -->
 
 # Design decisions
@@ -1284,10 +1284,36 @@ says it. The log's last line goes to the app's own log, not into the message. `D
 copy never closed. The setup inherits `BOUNTY_BOARD_UPDATED_FROM`, so a finished update says **Updated to** once.
 
 The app comes back as a window. Both callers ask a person who is looking at it: **Restart to update** in the window,
-and the box that offers an update when the data is a newer version's. Left for later
-(TODO.md): the first-start catch-up of a copy that 1.0.0's swap updated, whose shortcuts
-are already right because 1.0.0 and later install the same ones; and renaming a shortcut whose name changes only in
-case, since no name has changed.
+and the box that offers an update when the data is a newer version's.
+
+## A copy an older updater swapped runs its own setup once (2026-12-23)
+
+1.0.0's updater replaces only the program, even in an installed copy, so the first version with the setup route reaches
+installed copies by that swap. Such a copy runs its own version's setup once, so it ends as a fresh install leaves it.
+
+How it is told: the entry under Installed apps can't say, because 1.0.0's swap writes `DisplayVersion` itself and every
+start corrects it (`refresh_record`). So the setup writes a value of its own there, `BountyBoardSetup`, with the version it
+installed (`WriteSetupVersion` in `bounty-board.iss`, `installed::SETUP_VERSION`); no updater ever writes it. An
+installed copy whose value is missing or names another version was swapped (`installed::swapped`). `DisplayVersion` is
+still brought up to date at every start, since a catch-up may not be able to run.
+
+It takes two starts, so nothing the user is doing is cut off (the user guide promises that nothing restarts by itself):
+
+1. Behind the window, the app asks the release feeds and, when the latest release is this very version, downloads and
+   proves its setup into `updates\<version>\` (`UpdateInstall::keep_own_setup`, thread `bounty-board-update-setup`). Not when
+   **Check for new versions** is off: it is the same question to the same sites. The clean-up leaves that folder alone
+   until the setup was tried.
+2. The next start runs it before the use cases start or a window opens (`start/real/catch_up.rs`), and ends. The setup
+   opens the app again as that start was to open it: in its window, or in the tray (`/REOPEN=tray`) for a start at logon.
+   It hands over no "updated from", so the app doesn't say **Updated to** a second time.
+
+`updates\caught-up.txt` names the version tried, written before the setup runs: one that fails puts the old program back
+as for any update and isn't run again. A version that can't be written down isn't tried. A newer version already
+prepared goes first, since its own setup does the same. Portable copies, builds from source and copies in protected
+folders never do any of it, and a test-driven run never does.
+
+The setup also renames its shortcuts when their name differs only in case (`RenewSpelling`): Windows keeps the old
+spelling when a file is written over.
 
 ## Updates in protected folders go through one prompt (2026-12-23)
 

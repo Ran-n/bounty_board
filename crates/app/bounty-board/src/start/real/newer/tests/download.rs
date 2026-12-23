@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 20:18:13.184692
-+ Revised: 	2026/12/22 20:36:03.945562
++ Revised: 	2026/12/23 17:35:08.842396
 */
 
 //! The newer-data update's download: its progress shown while it runs, Cancel on it, a quit asked meanwhile, and a
@@ -68,6 +68,7 @@ fn once_shown(
 #[test]
 fn regression_the_download_shows_how_far_it_is_then_the_new_version_starts() {
     // Yes started a download on the start's thread with nothing on screen until the new version opened.
+    let _alone = crate::one_language::language_alone();
     let (_scratch, app, updates) = scratch();
     let (fakes, gate) = held_at_40(app, &updates);
     let progress = Watching::default();

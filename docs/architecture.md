@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/23 17:23:09.660415
++ Revised: 	2026/12/23 17:35:15.125292
 -->
 
 # Architecture
@@ -249,6 +249,7 @@ worker opens its own transaction; SQLite serialises the writes (WAL, 30 s busy t
 | `bounty-board-update-check`, `bounty-board-update-<forge>` | **Check now** in Settings; each forge (GitHub, GitLab) read on a thread of its own |
 | `bounty-board-update-download` | `model/update`'s install while it downloads and checks a new version; tells the window how far it got; stopped at shutdown, the partial file deleted |
 | `bounty-board-update-cleanup` | at every start: deletes the program an update moved aside and prepared versions no newer than the running one |
+| `bounty-board-update-setup` | in an installed copy an older updater swapped: downloads this version's own setup for the next start to run (design-decisions.md, "A copy an older updater swapped runs its own setup once") |
 | `bounty-board-progress` | at a start on data a newer version wrote, while the update downloads: drives Windows' progress dialog (its own COM apartment) and hears its Cancel |
 | `bounty-board-update-restart`, `bounty-board-update-result` | **Restart to update** (the swap or the setup, below), and reading how the last update went at start |
 | `bounty-board-sign-in-window`, `bounty-board-sign-in-close` | `ui/players` while a TCG+ sign-in window is open, and while **Cancel** closes it (ending its process can take seconds) |

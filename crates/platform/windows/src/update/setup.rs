@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:09:27.823349
-+ Revised: 	2026/12/23 15:00:26.326242
++ Revised: 	2026/12/23 17:35:13.587507
 */
 
 //! An installed copy's update: the release's setup, run without a window as the app closes, so the copy ends as a
@@ -13,10 +13,10 @@
 //! changing anything), moves the old program aside, and opens the app again when it ends, finished or not:
 //! `installer/bounty-board.iss`, `[Code]`. The portable copy's swap is in `installer.rs`.
 
-use super::{DETACHED, TARGET, UpdateWorld, new_version_env};
+use super::{DETACHED, TARGET, UpdateWorld, clean_env, new_version_env};
 use crate::process::Launch;
 use bounty_board_update::{
-    UpdateError, UpdateProblem,
+    Reopen, UpdateError, UpdateProblem,
     install::{SETUP_LOG, SETUP_NOTE},
 };
 use std::{
@@ -31,8 +31,13 @@ pub const SETUP_WAIT: Duration = Duration::from_secs(120);
 /// What the setup is told: no window and no question, the install's own folder (without the `\` the record ends it
 /// with: Inno Setup reads its command line by its own rules, and a quoted folder ending in one isn't sure to survive
 /// them), its log and note in the updates folder, how long to wait for the closing copy and which process that is, and
-/// to open the app again when it ends.
-pub fn setup_arguments(location: &Path, updates: &Path, wait: Duration, pid: u32) -> Vec<String> {
+/// to open the app again when it ends, in its window or in the tray.
+pub fn setup_arguments(
+    location: &Path,
+    updates: &Path,
+    (wait, pid): (Duration, u32),
+    reopen: Reopen,
+) -> Vec<String> {
     let folder = location.display().to_string();
     vec![
         "/VERYSILENT".to_owned(),
@@ -43,7 +48,11 @@ pub fn setup_arguments(location: &Path, updates: &Path, wait: Duration, pid: u32
         format!("/NOTE={}", updates.join(SETUP_NOTE).display()),
         format!("/WAITFORAPP={}", wait.as_secs()),
         format!("/WAITPID={pid}"),
-        "/REOPEN=1".to_owned(),
+        match reopen {
+            Reopen::Window => "/REOPEN=1",
+            Reopen::Tray => "/REOPEN=tray",
+        }
+        .to_owned(),
     ]
 }
 
@@ -71,13 +80,19 @@ pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), Upda
             format!("writing {}: {error}", note_file.display()),
         )
     })?;
-    let mut arguments = setup_arguments(job.location, &updates, job.wait, world.pid());
+    let mut arguments =
+        setup_arguments(job.location, &updates, (job.wait, world.pid()), job.reopen);
     if !clear_log(&updates.join(SETUP_LOG)) {
         arguments.retain(|argument| !argument.starts_with("/LOG="));
     }
     let launch = Launch {
         cwd: Some(updates.clone()),
-        env: Some(new_version_env(job.old_version, None)),
+        // The same version again is no update for the reopened app to tell of.
+        env: Some(if job.old_version == job.version {
+            clean_env(Vec::new())
+        } else {
+            new_version_env(job.old_version, None)
+        }),
         ..Launch::new(job.prepared, arguments, DETACHED)
     };
     if let Err(error) = world.spawn(&launch) {
@@ -116,4 +131,6 @@ pub struct SetupJob<'a> {
     pub old_version: &'a str,
     /// How long the setup waits for this copy to close ([`SETUP_WAIT`]).
     pub wait: Duration,
+    /// How the app opens again when the setup ends.
+    pub reopen: Reopen,
 }

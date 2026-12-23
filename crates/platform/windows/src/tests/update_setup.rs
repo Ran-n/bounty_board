@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:19:00.018645
-+ Revised: 	2026/12/23 15:00:26.071392
++ Revised: 	2026/12/23 17:35:12.558042
 */
 
 //! An installed copy's update through its setup (`update/setup.rs`): the copy found by the installer's record, the
@@ -21,7 +21,7 @@ use crate::{
     },
 };
 use bounty_board_update::{
-    UpdateInstaller, UpdateProblem,
+    Reopen, UpdateInstaller, UpdateProblem,
     install::{SETUP_LOG, SETUP_NOTE},
     names::{Build, SETUP_KEPT, TARGET},
 };
@@ -59,8 +59,8 @@ fn unit_the_setup_is_told_to_install_silently_where_the_copy_is() {
     let arguments = setup_arguments(
         Path::new(r"C:\Apps\Bounty Board\"),
         Path::new(r"D:\data\updates"),
-        SETUP_WAIT,
-        4242,
+        (SETUP_WAIT, 4242),
+        Reopen::Window,
     );
     assert_eq!(
         arguments,
@@ -150,8 +150,8 @@ fn test_an_installed_copy_starts_its_setup_after_writing_the_note() {
         setup_arguments(
             &location,
             &installed.updates(),
-            Duration::from_secs(5),
-            4242
+            (Duration::from_secs(5), 4242),
+            Reopen::Window
         )
     );
     let env = launch.env.clone().unwrap_or_default();
@@ -242,4 +242,38 @@ fn regression_an_earlier_setups_log_is_deleted_first() {
     fs::write(&log, "an earlier setup's").unwrap();
     installed.start().unwrap();
     assert!(!log.exists());
+}
+
+/// The running version's own setup, run once for a copy an older updater swapped: no update for the app to tell of.
+#[test]
+fn test_a_swapped_copys_own_setup_opens_it_as_it_was_and_tells_of_no_update() {
+    for (reopen, told) in [
+        (Reopen::Window, "/REOPEN=1"),
+        (Reopen::Tray, "/REOPEN=tray"),
+    ] {
+        let installed = Installed::new(RecordingSpawner::new());
+        let setup = installed.updates().join("1.0.1").join(SETUP_KEPT);
+        installed
+            .installer
+            .catch_up(&setup, "1.0.1", reopen)
+            .unwrap();
+        let [launch] = &installed.spawner.starts()[..] else {
+            panic!("one start")
+        };
+        assert_eq!(launch.args.last().unwrap(), told);
+        assert_eq!(launch.env_value(UPDATED_ENV), None);
+    }
+}
+
+#[test]
+fn unit_a_portable_copy_has_no_setup_to_catch_up_with() {
+    let installer = WindowsUpdateInstaller::new(
+        Packaged::new(Some(TARGET), None),
+        Arc::new(TestWorld::new(RecordingSpawner::new())),
+    );
+    assert!(!installer.swapped("1.0.1"));
+    let error = installer
+        .catch_up(Path::new("setup.exe"), "1.0.1", Reopen::Window)
+        .unwrap_err();
+    assert_eq!(error.problem, UpdateProblem::Start);
 }

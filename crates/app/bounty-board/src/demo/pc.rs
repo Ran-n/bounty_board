@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:20.199713
-+ Revised: 	2026/12/23 17:22:56.873344
++ Revised: 	2026/12/23 17:35:08.016482
 */
 
 //! The made-up PC: where alerts arrive, the start-at-logon entry, the browsers, the tray and the updates' files.
@@ -305,6 +305,11 @@ impl UpdateInstaller for Noted<FakeUpdateInstaller> {
 
     fn settle(&self, version: &str) {
         self.inner.settle(version);
+    }
+
+    /// No demo copy was swapped by an older updater.
+    fn swapped(&self, version: &str) -> bool {
+        self.inner.swapped(version)
     }
 
     /// The folders as places in the data folder: its own path is this PC's.

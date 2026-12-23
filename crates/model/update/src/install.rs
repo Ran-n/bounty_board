@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.405008
-+ Revised: 	2026/12/23 17:23:00.321703
++ Revised: 	2026/12/23 17:35:10.036396
 */
 
 //! Installing a new version from inside the app (`application/updates.py`'s `UpdateInstall`).
@@ -12,11 +12,13 @@
 //! new version waits for this one to end). The restart is the user's to pick: one in the middle of a
 //! registration would lose it. A version prepared but not yet installed is found again at the next start.
 
+mod catch_up;
 mod cleanup;
 mod lifecycle;
 mod report;
 mod state;
 
+pub use catch_up::CAUGHT_UP_FILE;
 pub use state::{FailedUpdate, InstallPhase, InstallState, MB};
 
 use crate::{

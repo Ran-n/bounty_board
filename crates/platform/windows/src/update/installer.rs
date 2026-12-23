@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.320971
-+ Revised: 	2026/12/23 17:23:07.556884
++ Revised: 	2026/12/23 17:35:12.839889
 */
 
 //! [`UpdateInstaller`] for this app's release build: for a portable copy, the one-program swap of the program that
@@ -20,7 +20,7 @@ use crate::{
     process::Launch,
 };
 use bounty_board_update::{
-    FolderAccess, UpdateError, UpdateInstaller, UpdateProblem, names::Build,
+    FolderAccess, Reopen, UpdateError, UpdateInstaller, UpdateProblem, names::Build,
 };
 use std::{
     path::{Path, PathBuf},
@@ -221,6 +221,28 @@ impl UpdateInstaller for WindowsUpdateInstaller {
             version: &version_of(prepared),
             old_version,
             wait: self.setup_wait,
+            reopen: Reopen::Window,
+        };
+        run_setup(self.world.as_ref(), &job)
+    }
+
+    fn swapped(&self, version: &str) -> bool {
+        self.app_folder()
+            .is_some_and(|app| self.world.swapped(&app, version))
+    }
+
+    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
+        let location = self
+            .location
+            .as_ref()
+            .ok_or_else(|| UpdateError::new(UpdateProblem::Start, "this copy isn't installed"))?;
+        let job = SetupJob {
+            prepared: setup,
+            location,
+            version,
+            old_version: version,
+            wait: self.setup_wait,
+            reopen,
         };
         run_setup(self.world.as_ref(), &job)
     }

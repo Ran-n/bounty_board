@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:52:59.706357
-+ Revised: 	2026/12/23 15:00:26.879289
++ Revised: 	2026/12/23 17:35:14.885642
 */
 
 //! What the setup update tests run on (`setup_updates.rs`): the newer setup kept as the app keeps it, a real process of
@@ -107,6 +107,9 @@ impl UpdateWorld for Closing {
     }
     fn record(&self, folder: &Path, version: &str) {
         self.real.record(folder, version);
+    }
+    fn swapped(&self, folder: &Path, version: &str) -> bool {
+        self.real.swapped(folder, version)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.real.rename(from, to)

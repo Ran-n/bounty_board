@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.642740
-+ Revised: 	2026/12/23 17:22:58.088237
++ Revised: 	2026/12/23 17:35:09.228918
 */
 
 //! The entry points (`tests/test_main.py`): the start-up order and clean-up of the app, the web windows' starts, the
 //! uptime line, on a [`World`] that writes down each step.
 
+mod catch_up;
 mod newer;
 mod person;
 mod pieces;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/23 17:23:00.686539
++ Revised: 	2026/12/23 17:35:10.594085
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -113,12 +113,17 @@ impl UpdateInstall {
             self.0.installer.settle(&self.0.current_version);
         }
         let mut stale = self.0.installer.leftovers();
+        // Its own setup, kept for the next start to run (`catch_up`), stays until it has been tried.
+        let own = self
+            .behind_its_setup()
+            .then(|| self.0.dir.join(&self.0.current_version));
         if self.0.dir.is_dir() {
             match listed(&self.0.dir) {
                 Ok(paths) => stale.extend(
                     paths
                         .into_iter()
-                        .filter(|path| path.is_dir() && self.is_spent(path)),
+                        .filter(|path| path.is_dir() && self.is_spent(path))
+                        .filter(|path| own.as_ref() != Some(path)),
                 ),
                 Err(error) => {
                     tracing::warn!(target: TARGET, "could not list {}: {error}", self.0.dir.display());

@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/23 17:22:57.592238
++ Revised: 	2026/12/23 17:35:08.214386
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
 
+pub mod catch_up;
 mod hold;
 pub mod newer;
 pub mod pc;
@@ -327,7 +328,11 @@ impl World for Real {
     }
 
     fn build(&mut self) -> Result<(), Failure> {
-        self.services = self.services(self.data()?)?;
+        let services = self.services(self.data()?)?;
+        self.services = services.filter(|services| {
+            self.options.runner != Runner::Person
+                || !catch_up::caught_up(services, self.options.start, self.quit.as_ref())
+        });
         self.configured = self.services.is_some();
         Ok(())
     }
@@ -358,7 +363,15 @@ impl World for Real {
             .services
             .as_ref()
             .ok_or_else(|| Failure::start("Bounty Board has nothing to start"))?;
-        composition::start(services).map_err(|error| cannot_start(&error))
+        composition::start(services).map_err(|error| cannot_start(&error))?;
+        if self.options.runner == Runner::Person {
+            catch_up::keep_own_setup(
+                &services.updates,
+                &services.installs,
+                services.settings.as_ref(),
+            );
+        }
+        Ok(())
     }
 
     fn window(&mut self, wires: Wires, tray: Tray) -> Result<(), Failure> {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.645804
-+ Revised: 	2026/12/23 17:23:02.075604
++ Revised: 	2026/12/23 17:35:10.782888
 */
 
 //! Ports: where the app learns about its own new versions, and how it downloads one and swaps it in
@@ -182,6 +182,15 @@ pub enum FolderAccess {
     Refused,
 }
 
+/// How a setup opens the app again once it has ended.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Reopen {
+    #[default]
+    Window,
+    /// Hidden in the tray, as a start at logon is.
+    Tray,
+}
+
 /// Port: replacing the running program with a prepared one.
 pub trait UpdateInstaller: Send + Sync {
     /// The folder of the release build that is running; `None` for a build from source (nothing to replace).
@@ -202,6 +211,21 @@ pub trait UpdateInstaller: Send + Sync {
     /// `version` (Windows' list of installed apps). Nothing to do by default.
     fn settle(&self, version: &str) {
         let _ = version;
+    }
+
+    /// Whether this is the installer's copy and its setup never ran for `version`, the one running: an older updater
+    /// swapped the program alone. Never by default.
+    fn swapped(&self, version: &str) -> bool {
+        let _ = version;
+        false
+    }
+
+    /// Runs the running `version`'s own prepared `setup` over this copy, to finish once this process has quit and then
+    /// open the app as `reopen` says. By default a copy has none.
+    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
+        let _ = reopen;
+        let detail = format!("{}: no setup of {version} to run here", setup.display());
+        Err(UpdateError::new(UpdateProblem::Start, detail))
     }
 
     /// Puts the `prepared` program in place of the one in the app folder `target` and starts it, to take over

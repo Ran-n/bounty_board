@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:12:17.844323
-+ Revised: 	2026/12/23 15:00:26.941616
++ Revised: 	2026/12/23 17:35:14.459351
 */
 
 //! An installed copy updated through the new version's setup, as the app starts it while it closes
@@ -13,11 +13,17 @@
 use super::{
     setup_world::{NEWER, Running, finished_log, kept_failing_setup, kept_setup, updater},
     support::{
-        TEST_MUTEX, VERSION, files, fresh_install, start_menu_entry, tree, uninstall_values,
+        TEST_KEY, TEST_MUTEX, VERSION, files, fresh_install, start_menu_entry, tree,
+        uninstall_values,
     },
 };
-use bounty_board_update::{UpdateInstaller, install::SETUP_NOTE, names::Build};
-use bounty_board_windows::{installed::RunningMark, packaged::EXECUTABLE, update::previous_of};
+use bounty_board_update::{Reopen, UpdateInstaller, install::SETUP_NOTE, names::Build};
+use bounty_board_windows::{
+    installed::{RunningMark, SETUP_VERSION, record_version},
+    packaged::EXECUTABLE,
+    registry::{RegKey, Registry, WinRegistry},
+    update::previous_of,
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -172,4 +178,45 @@ fn test_a_copy_that_never_closes_stops_the_setup_before_it_changes_anything() {
         updates.join(SETUP_NOTE).is_file(),
         "the next start tells of it"
     );
+}
+
+/// The names in the test entry's folder that are the entry's, whatever their case.
+fn spelling_of(link: &Path) -> Vec<String> {
+    let wanted = link.file_name().unwrap().to_string_lossy().to_lowercase();
+    fs::read_dir(link.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.to_lowercase() == wanted)
+        .collect()
+}
+
+/// 1.0.0's updater replaces the program and writes the new version in the record itself.
+#[test]
+fn test_a_copy_an_older_updater_swapped_is_caught_up_by_its_own_versions_setup() {
+    let Some(fresh) = fresh_install() else { return };
+    let (installed, app) = (&fresh.installed, fresh.installed.app());
+    let updates = installed
+        .folder
+        .parent()
+        .unwrap()
+        .join("data")
+        .join("updates");
+    let updater = updater(&app, 0, Duration::from_secs(10));
+    assert!(!updater.swapped(VERSION), "the setup left its mark");
+    fs::write(app.join(EXECUTABLE), format!("MZ {NEWER}")).unwrap();
+    assert!(record_version(&WinRegistry::new(), TEST_KEY, &app, NEWER));
+    assert!(updater.swapped(NEWER));
+    let link = start_menu_entry();
+    let name = link.file_name().unwrap().to_string_lossy().into_owned();
+    fs::rename(&link, link.with_file_name(name.to_uppercase())).unwrap();
+
+    let kept = kept_setup(&updates);
+    updater.catch_up(&kept, NEWER, Reopen::Tray).unwrap();
+    let log = finished_log(&updates);
+    assert_updated(&installed.folder, &app, &updates, &log);
+    assert!(log.contains("--minimized"), "opened in the tray: {log}");
+    let mark = WinRegistry::new().read(RegKey::user(TEST_KEY), SETUP_VERSION);
+    assert_eq!(mark.unwrap(), NEWER);
+    assert!(!updater.swapped(NEWER), "never again");
+    assert_eq!(spelling_of(&link), [name], "{log}");
 }

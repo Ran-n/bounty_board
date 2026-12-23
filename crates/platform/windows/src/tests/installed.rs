@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/23 08:43:48.091455
++ Revised: 	2026/12/23 17:35:12.312477
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -10,7 +10,10 @@
 
 use super::fakes::MemoryRegistry;
 use crate::{
-    installed::{RUNNING_MUTEX, RunningMark, UNINSTALL_KEY, record_version, refresh_record},
+    installed::{
+        RUNNING_MUTEX, RunningMark, SETUP_VERSION, UNINSTALL_KEY, record_version, refresh_record,
+        swapped,
+    },
     registry::{Hive, RegKey},
 };
 use bounty_board_core::log_capture::logs_at;
@@ -327,4 +330,20 @@ fn test_the_default_mark_is_the_one_the_installer_looks_for() {
     let mut mark = RunningMark::default();
     assert!(mark.hold() && mutex_exists(RUNNING_MUTEX));
     mark.release();
+}
+
+#[test]
+fn test_only_the_setups_own_mark_says_whether_a_copy_was_swapped() {
+    let app = Path::new(r"C:\Apps\Bounty Board\app");
+    let registry = installed_in(r"C:\Apps\Bounty Board\");
+    let is_swapped = |folder: &Path| swapped(registry.as_ref(), UNINSTALL_KEY, folder, "1.1.0");
+    // 1.0.0's swap writes `DisplayVersion` itself, so that says nothing.
+    registry.set(entry(), "DisplayVersion", "1.1.0");
+    assert!(is_swapped(app), "installed by a setup older than the mark");
+    registry.set(entry(), SETUP_VERSION, "1.0.5");
+    assert!(is_swapped(app));
+    registry.set(entry(), SETUP_VERSION, "1.1.0");
+    assert!(!is_swapped(app), "this version's setup ran");
+    registry.set(entry(), SETUP_VERSION, "1.0.5");
+    assert!(!is_swapped(Path::new(r"D:\portable")), "no installed copy");
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.160495
-+ Revised: 	2026/12/23 15:00:25.704267
++ Revised: 	2026/12/23 17:35:12.089042
 */
 
 //! What the app shares with its Windows installer (`adapters/windows/installed.py`, Inno Setup).
@@ -27,6 +27,9 @@ pub const APP_ID: &str = "{63188584-314C-4F03-89E1-750595EFA7AE}";
 /// Where Inno Setup registers a per-user install (under `HKEY_CURRENT_USER`).
 pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{63188584-314C-4F03-89E1-750595EFA7AE}_is1";
 pub const APP_SUBFOLDER: &str = "app";
+/// The value in the installer's entry that only its setup writes: the version it installed (`bounty-board.iss`). An
+/// update that swaps the program alone brings `DisplayVersion` up to date, never this one.
+pub const SETUP_VERSION: &str = "BountyBoardSetup";
 pub const RUNNING_MUTEX: &str = "BountyBoard.Running";
 
 /// Writes `version` as the installed one when `app_folder` is the installer's, under `key`; whether it was
@@ -94,6 +97,22 @@ pub fn install_location(registry: &dyn Registry, key: &str, app_folder: &Path) -
         return None;
     }
     Some(location)
+}
+
+/// Whether the installer's copy in `app_folder` runs `version` without that version's setup having run: an older
+/// updater swapped the program alone. A record that can't be read says nothing (logged).
+pub fn swapped(registry: &dyn Registry, key: &str, app_folder: &Path, version: &str) -> bool {
+    if !is_installed_copy(registry, key, app_folder, version) {
+        return false;
+    }
+    match registry.read(RegKey::user(key), SETUP_VERSION) {
+        Ok(installed) => installed != version,
+        Err(error) if is_missing(&error) => true,
+        Err(error) => {
+            tracing::warn!(target: TARGET, "which version's setup ran last can't be read: {error}");
+            false
+        }
+    }
 }
 
 /// Writes `version` in the record as the installer does: its major and minor numbers (`VersionMajor` and

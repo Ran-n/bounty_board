@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:41:58.953091
-+ Revised: 	2026/12/23 15:00:26.621922
++ Revised: 	2026/12/23 17:35:14.134610
 */
 
 //! The release build itself, installed under the test-only names: over a 0.19 install, started from its install
@@ -17,7 +17,7 @@ use super::{
     support::{fresh, install, start_menu_entry, uninstall, uninstall_values},
 };
 use bounty_board_core::SCRATCH_PC_ENV;
-use bounty_board_update::{install::SETUP_NOTE, names::current_version};
+use bounty_board_update::{Reopen, install::SETUP_NOTE, names::current_version};
 use bounty_board_windows::{
     ScratchPc,
     packaged::EXECUTABLE,
@@ -82,8 +82,8 @@ fn entry_point_the_release_upgrades_a_0_19_install_starts_as_a_person_and_uninst
     update.args(setup_arguments(
         &installed.folder,
         updates.path(),
-        SETUP_WAIT,
-        0,
+        (SETUP_WAIT, 0),
+        Reopen::Window,
     ));
     reopens_the_app(update);
     assert!(!note.exists(), "the update finished");

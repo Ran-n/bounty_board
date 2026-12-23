@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.124159
-+ Revised: 	2026/12/23 17:23:02.673893
++ Revised: 	2026/12/23 17:35:11.220444
 */
 
 //! Fakes of the install's ports: the downloader and the installer.
@@ -9,7 +9,9 @@
 use super::locked;
 use crate::{
     names::Build,
-    ports::{FolderAccess, UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch},
+    ports::{
+        FolderAccess, Reopen, UpdateDownloader, UpdateError, UpdateInstaller, UpdateProblem, Watch,
+    },
     release::Release,
 };
 use std::{
@@ -162,6 +164,9 @@ pub struct FakeUpdateInstaller {
     pub order: Arc<Mutex<Vec<&'static str>>>,
     /// The versions [`UpdateInstaller::settle`] was told, in order.
     pub settled: Mutex<Vec<String>>,
+    /// Whether an older updater swapped this copy, and the setups run to catch it up.
+    pub swapped: Mutex<bool>,
+    pub caught_up: Mutex<Vec<(PathBuf, String, Reopen)>>,
     /// The build this copy takes: the portable one unless a test makes it an installed copy.
     pub build: Mutex<Build>,
 }
@@ -176,6 +181,8 @@ impl FakeUpdateInstaller {
             left: Mutex::new(None),
             order: Arc::new(Mutex::new(Vec::new())),
             settled: Mutex::new(Vec::new()),
+            swapped: Mutex::new(false),
+            caught_up: Mutex::new(Vec::new()),
             build: Mutex::new(Build::Portable),
         }
     }
@@ -212,6 +219,19 @@ impl UpdateInstaller for FakeUpdateInstaller {
 
     fn settle(&self, version: &str) {
         locked(&self.settled).push(version.to_owned());
+    }
+
+    fn swapped(&self, _version: &str) -> bool {
+        *locked(&self.swapped)
+    }
+
+    fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
+        if let Some(error) = locked(&self.error).clone() {
+            return Err(error);
+        }
+        let run = (setup.to_path_buf(), version.to_owned(), reopen);
+        locked(&self.caught_up).push(run);
+        Ok(())
     }
 
     fn start(&self, prepared: &Path, target: &Path, old_version: &str) -> Result<(), UpdateError> {

@@ -140,7 +140,7 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
   checked only after InitializeSetup, and a silent setup that finds it stops at once), then stops before changing
   anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
   the install has finished, so the next start can tell a setup that stopped part-way; /REOPEN=1 opens the app again
-  when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also waits, in the same time, for
+  (/REOPEN=tray in the tray) when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also waits, in the same time, for
   the closing process itself, which lets its mark go a moment before it ends. A setup run by hand has none of them. }
 var
   AppStillRunning, Finished: Boolean;
@@ -225,6 +225,11 @@ begin
   end;
 end;
 
+function UninstallEntry: String;
+begin
+  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#AppId}') + '_is1';
+end;
+
 { Its entry under Installed apps, saved to a file (Keep) or put back where the rollback deleted it: Inno Setup writes it
   anew before it saves the uninstaller's own record, and a failure there takes the entry along. Without it the copy
   would count as a portable one. }
@@ -233,7 +238,7 @@ var
   Key, Kept, Told: String;
   Code: Integer;
 begin
-  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#AppId}') + '_is1';
+  Key := UninstallEntry;
   Kept := ExpandConstant('{tmp}\kept-record.reg');
   if Keep then
     Told := 'export "HKCU\' + Key + '" "' + Kept + '" /y'
@@ -323,21 +328,25 @@ end;
 procedure DeinitializeSetup();
 var
   Code: Integer;
-  App: String;
+  App, How, Told: String;
 begin
   PutOldBack;
-  if (ExpandConstant('{param:REOPEN|0}') <> '1') or AppStillRunning then
+  How := ExpandConstant('{param:REOPEN|0}');
+  if ((How <> '1') and (How <> 'tray')) or AppStillRunning then
     exit;
+  Told := '';
+  if How = 'tray' then
+    Told := '--minimized';
   try
     App := InstalledProgram;
   except
     Log('no install folder to reopen the app from: ' + GetExceptionMessage);
     exit;
   end;
-  if Exec(App, '', ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code) then
-    Log('reopened ' + App)
+  if Exec(App, Told, ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code) then
+    Log('reopened ' + App + ' ' + Told)
   else
-    Log('could not reopen ' + App + ': ' + SysErrorMessage(Code));
+    Log('could not reopen ' + App + ' ' + Told + ': ' + SysErrorMessage(Code));
 end;
 
 { Start at logon is the app's own Run value (platform/windows, autostart.rs). It belongs to this copy when it
@@ -345,6 +354,31 @@ end;
 function StartsThisCopy(Command: String): Boolean;
 begin
   Result := Pos(AnsiLowercase(ExpandConstant('{app}\')), AnsiLowercase(Command)) > 0;
+end;
+
+{ The version this setup installed, in a value only a setup writes (platform/windows, installed.rs, SETUP_VERSION): a
+  copy whose program an older updater swapped runs its own version's setup once. }
+procedure WriteSetupVersion;
+begin
+  if not RegWriteStringValue(HKCU, UninstallEntry, 'BountyBoardSetup', '{#AppVersion}') then
+    Log('could not record which version this setup installed');
+end;
+
+{ Windows keeps a file's old spelling when it is written over: a shortcut called otherwise only in case is renamed. }
+procedure RenewSpelling(Link: String);
+var
+  Found: TFindRec;
+  Old: String;
+begin
+  if not FindFirst(Link, Found) then
+    exit;
+  Old := Found.Name;
+  FindClose(Found);
+  if Old <> ExtractFileName(Link) then
+    if RenameFile(ExtractFilePath(Link) + Old, Link) then
+      Log('renamed the shortcut ' + Old + ' to ' + ExtractFileName(Link))
+    else
+      Log('could not rename the shortcut ' + Old);
 end;
 
 { A 0.x install's value starts its pythonw.exe, which this install deletes: it now starts the app itself, hidden in
@@ -360,11 +394,16 @@ begin
     DeleteNote;
   end;
   if CurStep = ssPostInstall then
+  begin
+    WriteSetupVersion;
+    RenewSpelling(ExpandConstant('{autoprograms}\{#AppName}.lnk'));
+    RenewSpelling(ExpandConstant('{autodesktop}\{#AppName}.lnk'));
     if RegQueryStringValue(HKCU, '{#RunKey}', '{#RunValue}', Command) then
       if StartsThisCopy(Command) and (Pos('\pythonw.exe"', Lowercase(Command)) > 0) then
         if not RegWriteStringValue(HKCU, '{#RunKey}', '{#RunValue}',
             '"' + ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}') + '" --minimized') then
           Log('could not carry the 0.x start-at-logon value over');
+  end;
 end;
 
 { It goes with the app, but only when it starts this copy. The user's data folder is never touched. }

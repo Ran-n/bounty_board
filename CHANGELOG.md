@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 17:22:56.394511
++ Revised: 	2026/12/23 17:35:07.351259
 -->
 
 # Changelog
@@ -20,7 +20,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- Changed installed copies to update through their own installer, run without a window once the app has closed, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way puts the old version back and opens it, and it says so, naming the setup's log; this starts with the update after 1.1.0, since 1.0.0 still swaps only the program
+- Changed installed copies to update through their own installer, run without a window once the app has closed, so shortcuts and the Installed apps entry stay as a fresh install leaves them; a setup that stops part-way puts the old version back and opens it, and it says so, naming the setup's log (1.0.0 itself still swaps only the program)
 - Changed a start with a proxy variable (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`) that holds no usable address: the app doesn't start and its log names the variable, instead of reaching every site straight from your own address
 - Changed the README: every screenshot follows the reader's light or dark mode on every forge, the fixed badges are files of the repository, and it links the contributors, the design decisions and what is planned; its Map picture is the Rust app's, with real map tiles
 - Changed the Galician texts that mixed in other wordings (**Correo** for email, **Agochar** and **Amosar** throughout, **Recordatorio** for a reminder) and made the French ones spell **événement** one way
@@ -33,6 +33,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Fixed installed copies that an older updater swapped, by running their own version's setup once, at the start after it was downloaded; a shortcut whose name differs only in capitals is renamed
 - Fixed cancelling a store event in the TCG+ window: signed in there as someone else, that account no longer becomes the player's
 - Fixed the logs and the diagnostics zip naming the Windows user when the name has a letter such as `İ`: the home folder is written as `~` for every name
 - Fixed lost log lines while another program holds an old log file: they are written and the rotation is tried again
