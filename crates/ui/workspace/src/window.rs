@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.797755
-+ Revised: 	2026/12/22 12:14:02.681765
++ Revised: 	2026/12/23 19:14:01.277803
 */
 
 //! Opening the window: where it was left, while that is still on a screen ([`placing`](crate::placing)), and the
@@ -167,14 +167,15 @@ fn areas(screens: &[Screen]) -> Vec<Frame> {
     screens.iter().map(|screen| screen.area).collect()
 }
 
-/// The remembered place, or the middle of the main screen when there is none or gpui can't take it.
+/// The remembered place, or the middle of the main screen when there is none or gpui can't take it, made to fit there.
 fn opening_bounds(
     placement: &WindowPlacement,
     opening: &placing::Opening,
     screens: &[Screen],
     cx: &App,
 ) -> WindowBounds {
-    let bounds = match opening.inside {
+    let inside = opening.inside;
+    let bounds = match inside.or_else(|| placing::fitted(placement, screens)) {
         Some(inside) => Bounds::new(
             point(pixels(inside.left), pixels(inside.top)),
             size(pixels(inside.width), pixels(inside.height)),

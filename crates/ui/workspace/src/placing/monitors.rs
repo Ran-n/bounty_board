@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 12:00:42.769415
-+ Revised: 	2026/12/22 12:00:42.769415
++ Revised: 	2026/12/23 19:14:01.184578
 */
 
 //! The screens and window frames as Windows tells them: what gpui keeps to itself.
@@ -95,14 +95,15 @@ fn screen(handle: HMONITOR) -> Option<Screen> {
         return None;
     }
     let scale = f64::from(dpi) / BASE_DPI;
-    let whole = info.rcMonitor;
+    let scaled = |rect: &RECT| Frame {
+        left: f64::from(rect.left) / scale,
+        top: f64::from(rect.top) / scale,
+        width: f64::from(rect.right - rect.left) / scale,
+        height: f64::from(rect.bottom - rect.top) / scale,
+    };
     Some(Screen {
-        area: Frame {
-            left: f64::from(whole.left) / scale,
-            top: f64::from(whole.top) / scale,
-            width: f64::from(whole.right - whole.left) / scale,
-            height: f64::from(whole.bottom - whole.top) / scale,
-        },
+        area: scaled(&info.rcMonitor),
+        work: scaled(&info.rcWork),
         scale,
         border: border_at(scale),
         main: info.dwFlags & MONITORINFOF_PRIMARY != 0,

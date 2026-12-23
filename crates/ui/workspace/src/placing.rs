@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 12:00:42.734736
-+ Revised: 	2026/12/22 12:26:29.103792
++ Revised: 	2026/12/23 19:14:01.141654
 */
 
 //! Where the window opens and what is remembered of its place, in the 0.x app's terms: the whole window, its frame
@@ -26,6 +26,8 @@ const TARGET: &str = "bounty_board::window";
 pub struct Screen {
     /// Its whole area, in its own scale's pixels (as gpui and the 0.x app measure it).
     pub area: Frame,
+    /// What of it the taskbar leaves free.
+    pub work: Frame,
     pub scale: f64,
     /// The frame of a window on it.
     pub border: Border,
@@ -34,7 +36,7 @@ pub struct Screen {
     pub display: Option<DisplayId>,
 }
 
-/// The inside the window opens with, and the screen to open it on; none: gpui centres it on the main screen.
+/// The inside the window opens with, and the screen to open it on; none: it goes in the middle of the main screen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Opening {
     pub inside: Option<Frame>,
@@ -75,9 +77,53 @@ pub fn opening(placement: &WindowPlacement, screens: &[Screen]) -> Opening {
         tracing::info!(target: TARGET, "the window's place is on a screen at {from}x, the main one is at {to}x: centred");
         return centred;
     }
+    // Its title bar over the top edge couldn't be reached to drag it back; Windows never leaves one there itself.
+    let whole = Frame {
+        top: whole.top.max(screen.work.top),
+        ..whole
+    };
     Opening {
         inside: Some(whole.inside(&screen.border)),
         display: screen.display,
+    }
+}
+
+/// The inside of a window that opens in the middle of the main screen but wouldn't lie whole on what the taskbar
+/// leaves free there: made to fit, in the middle of that. `None` when it fits: gpui centres it.
+pub fn fitted(placement: &WindowPlacement, screens: &[Screen]) -> Option<Frame> {
+    let main = screens.iter().find(|screen| screen.main)?;
+    let (across, down) = (
+        main.border.left + main.border.right,
+        main.border.top + main.border.bottom,
+    );
+    let (width, height) = inside_size(placement, screens);
+    let whole = middle_of(&main.area, (width + across, height + down));
+    let work = &main.work;
+    let fits = whole.left >= work.left
+        && whole.top >= work.top
+        && whole.left + whole.width <= work.left + work.width
+        && whole.top + whole.height <= work.top + work.height;
+    if fits {
+        return None;
+    }
+    let size = (
+        whole.width.min(work.width.max(LEAST_WIDTH)),
+        whole.height.min(work.height.max(LEAST_HEIGHT)),
+    );
+    let mut fitted = middle_of(work, size);
+    fitted.top = fitted.top.max(work.top);
+    tracing::info!(target: TARGET, "the window is larger than the main screen has free: opened at {} x {}", size.0, size.1);
+    Some(fitted.inside(&main.border))
+}
+
+/// What is `width` by `height` in the middle of `area`.
+fn middle_of(area: &Frame, (width, height): (f64, f64)) -> Frame {
+    let (x, y) = area.centre();
+    Frame {
+        left: x - width / 2.0,
+        top: y - height / 2.0,
+        width,
+        height,
     }
 }
 
@@ -157,6 +203,7 @@ pub fn screens(cx: &App) -> Vec<Screen> {
     let displays = cx.displays();
     let screens = displays.iter().enumerate().map(|(at, display)| Screen {
         area: frame(display.bounds()),
+        work: frame(display.bounds()),
         scale: 1.0,
         border: Border::default(),
         main: at == 0,

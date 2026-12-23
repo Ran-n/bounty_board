@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/23 19:11:55.644732
++ Revised: 	2026/12/23 19:14:01.074974
 -->
 
 # Changelog
@@ -36,6 +36,7 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - Fixed installed copies that an older updater swapped, by running their own version's setup once, at the start after it was downloaded; a shortcut whose name differs only in capitals is renamed
+- Fixed the first window opening with its title bar above the top of a low screen (1366 × 768, or 1920 × 1080 at 150 %), where it couldn't be dragged or closed: it is made to fit
 - Fixed cancelling a store event in the TCG+ window: signed in there as someone else, that account no longer becomes the player's
 - Fixed the logs and the diagnostics zip naming the Windows user when the name has a letter such as `İ`: the home folder is written as `~` for every name
 - Fixed lost log lines while another program holds an old log file: they are written and the rotation is tried again

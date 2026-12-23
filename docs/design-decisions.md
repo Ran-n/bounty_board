@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/23 18:39:16.973310
++ Revised: 	2026/12/23 19:14:01.320738
 -->
 
 # Design decisions
@@ -1139,6 +1139,10 @@ moved or resized, or maximized or restored, nothing is remembered: what was save
 The least size is 0.x's too: 760 × 520 for the whole window, so its inside may go down to 744 × 481 at 100 % (it was 760
 × 520 inside). A placement no window ever gave (no position: the defaults, or a 0.x window never moved) opens with an
 inside of 1180 × 820, as the Rust app always did, where 0.x's first window was 1180 × 820 whole.
+
+A first window is 859 px high whole, more than a 1366 × 768 screen or a 1920 × 1080 one at 150 % has: in the middle of it,
+the title bar lay over the top edge, out of reach (1.0.0). One that doesn't lie whole on what the taskbar leaves free is
+made to fit there (`placing::fitted`), and a remembered place whose title bar is over the top edge comes down to it.
 
 Not handled: gpui works out a new window's place in the main screen's scale, whatever screen it goes to, so a place on a
 screen whose scale differs from the main screen's opens in the middle of the main screen (logged), and the saved place is

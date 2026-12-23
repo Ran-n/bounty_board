@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 12:00:42.802654
-+ Revised: 	2026/12/22 12:26:28.444381
++ Revised: 	2026/12/23 19:14:01.235216
 */
 
 //! Where the window opens, from the 0.x app's whole window to gpui's inside, on made-up screens.
 
-use super::{Opening, Screen, inside_size, least_inside, listed, opening, whole_of};
+use super::{Opening, Screen, fitted, inside_size, least_inside, listed, opening, whole_of};
 use bounty_board_core::log_capture::logs_at;
 use bounty_board_settings::{
     Border, Frame,
@@ -34,6 +34,7 @@ const fn frame(left: f64, top: f64, width: f64, height: f64) -> Frame {
 fn screen(area: Frame, scale: f64) -> Screen {
     Screen {
         area,
+        work: area,
         scale,
         border: AT_100,
         main: false,
@@ -146,4 +147,46 @@ fn test_windows_listing_no_monitor_is_a_warning_and_an_empty_list() {
     let (kept, quiet) = logs_at(tracing::Level::WARN, || listed(self::screens()));
     assert_eq!(kept.len(), 4);
     assert!(quiet.is_empty(), "{quiet}");
+}
+
+/// A laptop's only screen of `width` by `height`, its taskbar 48 px high at the bottom.
+fn laptop(width: f64, height: f64) -> Vec<Screen> {
+    vec![Screen {
+        work: frame(0.0, 0.0, width, height - 48.0),
+        main: true,
+        ..screen(frame(0.0, 0.0, width, height), 1.0)
+    }]
+}
+
+/// The first window was 859 px high in the middle of any screen: on a low one its title bar lay over the top edge, out
+/// of reach.
+#[test]
+fn regression_a_first_window_larger_than_the_screen_has_free_is_made_to_fit() {
+    let first = WindowPlacement::default();
+    // 1366 x 768 at 100 %, and 1920 x 1080 at 150 %.
+    let low = fitted(&first, &laptop(1366.0, 768.0));
+    assert_eq!(low, Some(frame(93.0, 19.0, 1180.0, 681.0)));
+    let lower = fitted(&first, &laptop(1280.0, 720.0));
+    assert_eq!(lower, Some(frame(50.0, 19.0, 1180.0, 633.0)));
+    let narrow = fitted(&first, &laptop(1024.0, 768.0));
+    assert_eq!(narrow, Some(frame(8.0, 19.0, 1008.0, 681.0)));
+    // It fits, but for the taskbar it would lie under in the middle of the whole screen.
+    let under = fitted(&first, &laptop(1920.0, 920.0));
+    assert_eq!(under, Some(frame(370.0, 25.5, 1180.0, 820.0)));
+    // Never less than the least window, its title bar in sight.
+    let least = fitted(&first, &laptop(640.0, 480.0));
+    assert_eq!(least, Some(frame(-52.0, 19.0, 744.0, 481.0)));
+}
+
+#[test]
+fn unit_a_first_window_that_fits_is_left_to_gpui() {
+    let first = WindowPlacement::default();
+    assert_eq!(fitted(&first, &laptop(1920.0, 1080.0)), None);
+    assert_eq!(fitted(&first, &[]), None, "no screen to measure");
+}
+
+#[test]
+fn regression_a_place_whose_title_bar_is_over_the_top_edge_comes_down() {
+    let opened = opening(&left_at(85.0, -45.5, 1196.0, 859.0), &laptop(1366.0, 768.0));
+    assert_eq!(opened.inside, Some(frame(93.0, 19.0, 1180.0, 820.0)));
 }
