@@ -4,6 +4,9 @@
     "yes": "si",
     "no": "non",
     "close": "Pechar",
+    "clear": "Borrar",
+    "show": "Amosar",
+    "hide": "Agochar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "open_in_browser": "Abrir no navegador",
@@ -191,7 +194,7 @@
       "unreachable": "Non se puido conectar co servidor de correo: revisa o servidor e o porto SMTP en Axustes → Correo, e a conexión.",
       "refused": "O servidor de correo rexeitou a mensaxe. Os detalles están no rexistro.",
       "bad_message": "Non se puido crear a mensaxe: un enderezo de correo ou o asunto ten caracteres que un correo non admite. Revisa os enderezos en Axustes → Correo.",
-      "no_account": "non hai conta de email configurada (Axustes → Email: De e servidor SMTP)"
+      "no_account": "non hai conta de email configurada (Axustes → Correo: De e servidor SMTP)"
     },
     "photo": {
       "unavailable": "Non se puido descargar a imaxe. Os detalles están no rexistro.",
@@ -296,7 +299,12 @@
   },
   "startup": {
     "database_newer": "Os teus datos abriunos por última vez unha versión máis nova de Bounty Board, que esta versión non pode ler. Instala a versión máis recente desde a páxina de versións de Bounty Board para abrilos de novo.",
-    "failed": "Bounty Board non puido iniciarse. O motivo está no rexistro, en {log}."
+    "database_newer_update": "Xa está dispoñible Bounty Board {version}, que pode abrir os teus datos. Instalala agora? Descárgase en segundo plano e ábrese soa cando está lista.",
+    "database_older": "Os teus datos abriunos por última vez unha versión máis antiga de Bounty Board. Instala Bounty Board 0.19.0 desde https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 e ábreo unha vez: pon os teus datos ao día e despois actualízase só a esta versión.",
+    "failed": "Bounty Board non puido iniciarse. O motivo está no rexistro, en {log}.",
+    "no_data_folder": "Bounty Board non pode iniciarse: non se pode usar o seu cartafol de datos ({reason}).",
+    "update_no_data_folder": "Bounty Board non puido rematar a súa actualización: non se pode usar o seu cartafol de datos ({reason}).",
+    "update_unlogged": "O asistente de actualización de Bounty Board non puido abrir o seu rexistro, así que os detalles desta actualización non se rexistraron ({reason})."
   },
   "badge": {
     "today": "HOXE",
@@ -512,6 +520,7 @@
     "located": {"one": "{count} torneo próximo no mapa", "other": "{count} torneos próximos no mapa"},
     "missing": {"one": "{count} aínda sen localizar (búscase en segundo plano)", "other": "{count} aínda sen localizar (búscanse en segundo plano)"},
     "store_summary": "{events} en {stores}",
+    "credits": "Créditos",
     "osm_contributors": "colaboradores de OpenStreetMap",
     "zoom_in": "Achegar",
     "zoom_out": "Afastar",
@@ -531,13 +540,14 @@
       "birth_date": "AAAA-MM-DD",
       "bandai_id": "só cifras",
       "phone": "600 000 000",
-      "alert_email": "onde envialos (non hai Email gardado)",
+      "alert_email": "onde envialos (non hai Correo gardado)",
       "telegram_chat_id": "escribe ao bot da app e preme buscar"
     },
     "phone_country": "País do teléfono",
     "pick_from_list": "Escolle da lista",
     "pick_country": "Escolle o país",
     "search_country": "Buscar país ou prefixo",
+    "no_country": "Ningún país coincide.",
     "empty_field": "{field} está baleiro",
     "confirm_delete": "Eliminar a {name}?",
     "keep": "Conservar",
@@ -709,8 +719,30 @@
       "browser_missing": "O navegador que escolliches xa non está instalado. As ligazóns ábrense no navegador predeterminado de Windows.",
       "note": "Coa opción da bandexa desactivada, pechar a xanela pecha Bounty Board e os avisos detéñense ata que o volvas abrir. Con ela activada, usa Saír no menú da bandexa. Ao premer nunha notificación ábrese sempre o navegador predeterminado de Windows."
     },
+    "about": {
+      "title": "Acerca de",
+      "what": "Vixía os torneos, os eventos de tenda e os produtos de ONE PIECE CARD GAME e avísate do novo.",
+      "release": "Versión {version} · compilación para {target}",
+      "from_source": "Versión {version} · compilada desde o código",
+      "company": "Feito por Breren",
+      "source": "Código fonte",
+      "releases": "Versións",
+      "changelog": "Cambios",
+      "report": "Informar dun problema",
+      "independent": "Un proxecto independente, non feito nin avalado por Bandai."
+    },
+    "licences": {
+      "read": "Ler a licenza",
+      "third_party": "Licenzas de terceiros",
+      "icons": "Material Icons, de Google · Apache License 2.0",
+      "flags": "Bandeiras dos países: flagcdn.com, dominio público",
+      "places": "Lugares: © colaboradores de OpenStreetMap, Open Database License",
+      "maps": "Mapas: {source}",
+      "libraries": "Bibliotecas ({count})"
+    },
     "updates": {
       "title": "Actualizacións",
+      "from_source": "Esta copia compilouse desde o código. Actualízaa con git pull e unha nova compilación.",
       "check": "Buscar versións novas",
       "check_now": "Buscar agora",
       "version": "Versión {version}",
@@ -719,12 +751,12 @@
       "up_to_date": "Bounty Board {version} está ao día (comprobado {ago})",
       "out": "Xa está a versión {version}",
       "out_skipped": "Xa está a versión {version} (omitida)",
-      "no_build": "Xa está a versión {version}, pero aínda non ten versión para este sistema",
+      "no_build": "Xa está a versión {version}, pero aínda non hai descarga para este sistema",
       "skip": "Omitir esta versión",
       "unskip": "Non omitir",
       "notes": "Notas da versión",
       "failed": "Non se puido buscar actualizacións: {error}",
-      "note": "Bounty Board busca unha versión nova en GitHub ao arrancar e unha vez ao día. Unha versión omitida non se volve ofrecer ata que saia outra máis nova.",
+      "note": "Bounty Board busca unha versión nova en GitHub e GitLab ao arrancar e unha vez ao día. Unha versión omitida non se volve ofrecer ata que saia outra máis nova.",
       "install": "Instalar {version}",
       "preparing": "Preparando {version}…",
       "downloading": "Descargando {version}… {percent} %",
@@ -887,6 +919,8 @@
     "key": "Clave de licenza",
     "activate": "Activar",
     "check_now": "Comprobar agora",
+    "get_key": "Como conseguir unha clave",
+    "back": "Volver á licenza",
     "support": "Precisas unha clave ou axuda coa túa? Escribe a {email}.",
     "save_failed": "Non se puido gardar a licenza neste ordenador. Téntao de novo; se segue fallando, escribe a {email}.",
     "check_failed": "Non se puido confirmar a licenza: non se pode contactar co servidor de licenzas. Comproba a túa conexión a internet e téntao de novo.",

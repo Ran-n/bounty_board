@@ -4,6 +4,9 @@
     "yes": "yes",
     "no": "no",
     "close": "Close",
+    "clear": "Clear",
+    "show": "Show",
+    "hide": "Hide",
     "cancel": "Cancel",
     "delete": "Delete",
     "open_in_browser": "Open in browser",
@@ -296,7 +299,12 @@
   },
   "startup": {
     "database_newer": "Your data was last opened by a newer version of Bounty Board, which this version can't read. Install the newest version from the Bounty Board releases page to open it again.",
-    "failed": "Bounty Board couldn't start. The reason is in the log, in {log}."
+    "database_newer_update": "Bounty Board {version} is out and can open your data. Install it now? It downloads in the background and opens by itself when it is ready.",
+    "database_older": "Your data was last opened by an older version of Bounty Board. Install Bounty Board 0.19.0 from https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 and open it once: it brings your data up to date, then updates itself to this version.",
+    "failed": "Bounty Board couldn't start. The reason is in the log, in {log}.",
+    "no_data_folder": "Bounty Board can't start: its data folder can't be used ({reason}).",
+    "update_no_data_folder": "Bounty Board couldn't finish its update: its data folder can't be used ({reason}).",
+    "update_unlogged": "Bounty Board's update helper couldn't open its log, so this update's details weren't logged ({reason})."
   },
   "badge": {
     "today": "TODAY",
@@ -512,6 +520,7 @@
     "located": {"one": "{count} upcoming tournament on the map", "other": "{count} upcoming tournaments on the map"},
     "missing": {"one": "{count} not located yet (looked up in the background)", "other": "{count} not located yet (looked up in the background)"},
     "store_summary": "{events} at {stores}",
+    "credits": "Credits",
     "osm_contributors": "OpenStreetMap contributors",
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
@@ -538,6 +547,7 @@
     "pick_from_list": "Pick from the list",
     "pick_country": "Pick the country",
     "search_country": "Search country or code",
+    "no_country": "No country matches.",
     "empty_field": "{field} is empty",
     "confirm_delete": "Delete {name}?",
     "keep": "Keep",
@@ -709,8 +719,30 @@
       "browser_missing": "The browser you picked isn't installed any more. Links open in the Windows default browser.",
       "note": "With the tray option off, closing the window quits Bounty Board and alerts stop until you start it again. With it on, use Quit in the tray menu to exit. Notification clicks always open in the Windows default browser."
     },
+    "about": {
+      "title": "About",
+      "what": "Watches the ONE PIECE CARD GAME's tournaments, store events and products, and tells you what is new.",
+      "release": "Version {version} · release for {target}",
+      "from_source": "Version {version} · built from source",
+      "company": "Made by Breren",
+      "source": "Source code",
+      "releases": "Releases",
+      "changelog": "Changes",
+      "report": "Report a problem",
+      "independent": "An independent project, not made or endorsed by Bandai."
+    },
+    "licences": {
+      "read": "Read the licence",
+      "third_party": "Third-party licences",
+      "icons": "Material Icons, by Google · Apache License 2.0",
+      "flags": "Country flags: flagcdn.com, public domain",
+      "places": "Places: © OpenStreetMap contributors, Open Database License",
+      "maps": "Maps: {source}",
+      "libraries": "Libraries ({count})"
+    },
     "updates": {
       "title": "Updates",
+      "from_source": "This copy was built from source. Update it with git pull and a new build.",
       "check": "Check for new versions",
       "check_now": "Check now",
       "version": "Version {version}",
@@ -724,7 +756,7 @@
       "unskip": "Don't skip",
       "notes": "Release notes",
       "failed": "Couldn't check for updates: {error}",
-      "note": "Bounty Board looks for a new version on GitHub when it starts and once a day. A skipped version isn't offered again until a newer one comes out.",
+      "note": "Bounty Board looks for a new version on GitHub and GitLab when it starts and once a day. A skipped version isn't offered again until a newer one comes out.",
       "install": "Install {version}",
       "preparing": "Preparing {version}…",
       "downloading": "Downloading {version}… {percent}%",
@@ -887,6 +919,8 @@
     "key": "Licence key",
     "activate": "Activate",
     "check_now": "Check now",
+    "get_key": "How to get a key",
+    "back": "Back to the licence",
     "support": "Need a key, or help with yours? Write to {email}.",
     "save_failed": "The licence couldn't be saved on this computer. Try again; if it keeps failing, write to {email}.",
     "check_failed": "The licence couldn't be confirmed: the licence server can't be reached. Check your internet connection and try again.",

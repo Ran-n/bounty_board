@@ -1,0 +1,150 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:01.751889
+#+ Revised: 	2026/12/23 01:04:19.431062
+# ------------------------------------------------------------------------------
+
+# The Rust + gpui rewrite (docs/rust-rewrite.md). The Python app beside it (src/, tests/) stays until 1.0 ships:
+# the differential goldens, the ported-test list and the bridge test read it.
+
+[workspace]
+resolver = "3"
+members = ["crates/*/*"]
+
+[workspace.package]
+description = "Watches One Piece Card Game events, store tournaments and products, and alerts you"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license-file = "LICENSE"
+repository = "https://github.com/Ran-n/bounty_board"
+
+[workspace.dependencies]
+# Bounty Board's own crates, by group (docs/rust-port-map.md says which batch builds each). A builder adds
+# `bounty-board-<name>.workspace = true` to its own crate's manifest; nothing here needs editing.
+bounty-board = { path = "crates/app/bounty-board" }
+bounty-board-alerts = { path = "crates/model/alerts" }
+bounty-board-check = { path = "crates/model/check" }
+bounty-board-core = { path = "crates/model/core" }
+bounty-board-entries = { path = "crates/model/entries" }
+bounty-board-events = { path = "crates/model/events" }
+bounty-board-i18n = { path = "crates/model/i18n" }
+bounty-board-licence = { path = "crates/model/licence" }
+bounty-board-map = { path = "crates/model/map" }
+bounty-board-players = { path = "crates/model/players" }
+bounty-board-products = { path = "crates/model/products" }
+bounty-board-settings = { path = "crates/model/settings" }
+bounty-board-stores = { path = "crates/model/stores" }
+bounty-board-update = { path = "crates/model/update" }
+bounty-board-clavren = { path = "crates/platform/clavren" }
+bounty-board-database = { path = "crates/platform/database" }
+bounty-board-geocode = { path = "crates/platform/geocode" }
+bounty-board-http = { path = "crates/platform/http" }
+bounty-board-map-tiles = { path = "crates/platform/map-tiles" }
+bounty-board-notify = { path = "crates/platform/notify" }
+bounty-board-official-site = { path = "crates/platform/official-site" }
+bounty-board-pictures = { path = "crates/platform/pictures" }
+bounty-board-releases = { path = "crates/platform/releases" }
+bounty-board-sign-in = { path = "crates/platform/sign-in" }
+bounty-board-tcg-plus = { path = "crates/platform/tcg-plus" }
+bounty-board-vault = { path = "crates/platform/vault" }
+bounty-board-windows = { path = "crates/platform/windows" }
+bounty-board-release = { path = "crates/tools/release" }
+bounty-board-ui-alerts = { path = "crates/ui/alerts" }
+bounty-board-ui-events = { path = "crates/ui/events" }
+bounty-board-ui-licence = { path = "crates/ui/licence" }
+bounty-board-ui-map = { path = "crates/ui/map" }
+bounty-board-ui-players = { path = "crates/ui/players" }
+bounty-board-ui-products = { path = "crates/ui/products" }
+bounty-board-ui-settings = { path = "crates/ui/settings" }
+bounty-board-ui-shared = { path = "crates/ui/shared" }
+bounty-board-ui-stores = { path = "crates/ui/stores" }
+bounty-board-ui-tournaments = { path = "crates/ui/tournaments" }
+bounty-board-ui-workspace = { path = "crates/ui/workspace" }
+
+# Third-party crates. Versions as Orin's where it has them; the others checked to resolve and build together on the
+# pinned toolchain on 2026-12-15. `windows` is 0.62 because wry and tray-icon (webview2-com) use it: one copy.
+async-channel = "2"
+base64 = "0.23"
+# Minisign's prehashed signatures are BLAKE2b-512 (tools/release signs them, as Orin's updater).
+blake2 = "0.11"
+blake3 = "1"
+directories = "6"
+ed25519-dalek = "3"
+# Answers in the charset their Content-Type declares, as httpx's `.text` reads them (UTF-8 when none is).
+encoding_rs = "0.8"
+getrandom = "0.4"
+gpui = "=0.2.2"
+# HTML entities as Python's html.unescape reads them (the site's links, the ticket pages).
+htmlize = { version = "1", features = ["unescape"] }
+# The formats both PIL and the crate read (platform/pictures judges a prize picture as PIL did); AVIF, PCX, SGI and the
+# rarer ones PIL knows have no pure-Rust decoder here.
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp", "gif", "bmp", "tiff", "pnm", "qoi"] }
+jiff = "1"
+# rustls on the same provider as ureq (aws-lc-rs); the system's certificates, as Python's ssl default context.
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls", "aws-lc-rs", "rustls-platform-verifier"] }
+minisign-verify = "0.3.2"
+proptest = "1"
+raw-window-handle = "0.6"
+# Tests: a run-made certificate for the local TLS mail server.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
+regex = "1"
+rpassword = "7"
+# Lettre's own rustls, on the same provider as ureq.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+scraper = "0.29"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+# Objects keep their order, as Python's dicts do.
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+# Tests: font metrics of the map labels.
+ttf-parser = "0.25"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tray-icon = "0.28"
+unicode-normalization = "0.1"
+# Where a letter ends in a text field: accents and emoji of several code points are one.
+unicode-segmentation = "1"
+# Telegram's photos are multipart; gzip as httpx asks for it.
+ureq = { version = "3", default-features = false, features = ["rustls", "json", "socks-proxy", "multipart", "gzip"] }
+url = "2"
+windows = { version = "0.62", features = ["Foundation", "Data_Xml_Dom", "UI_Notifications"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+winresource = "0.1"
+wry = "0.58"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+# The clean-code limits; their numbers are in clippy.toml. CI runs clippy with `-D warnings`, so each fails it.
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+mod_module_files = "warn"
+# An exception is `#[expect(..., reason = "...")]`: `#[allow]` and any lint attribute without a reason are refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# Releases are built only by the release workflow: fat LTO and one codegen unit. `panic = "abort"` is not set:
+# gpui and the worker threads rely on unwinding to report a failed thread.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+debug = false
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.test.package."*"]
+debug = false

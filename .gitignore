@@ -19,7 +19,11 @@ old/watch.log
 *.db-wal
 *.db-shm
 *.sqlite
+# ...except committed test fixtures: the Python app's database for the hand-over test (docs/rust-port-map.md, C1)
+!crates/**/fixtures/*.db
 *.log
+# ...except the log folder of the last 0.x the hand-over tests open (scripts/goldens/h_fixture.py writes it)
+!crates/app/bounty-board/tests/handover/data/logs/*.log
 .env
 .env.*
 *.pem
@@ -30,3 +34,8 @@ old/watch.log
 .idea/
 Thumbs.db
 desktop.ini
+
+# Rust build output
+/target/
+# A rendered test's capture that differed from its baseline
+*.actual.png

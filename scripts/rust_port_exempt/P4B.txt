@@ -1,0 +1,11 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/21 14:15:34.624124
+#+ Revised: 	2026/12/21 14:15:34.624124
+# ------------------------------------------------------------------------------
+
+test_the_flet_build_entry_point_runs_the_app  # `flet build` runs src/main.py; the Rust app is one program whose main is the entry point, tested by every desktop test
+test_a_platform_without_sigbreak_still_handles_sigterm  # Python's signal module off Windows; the Rust app runs on Windows only, where every console way out is handled (lifecycle_every_console_way_out_is_a_quit)
+test_keyboard_interrupt_is_not_logged_as_a_crash  # Python's KeyboardInterrupt and SystemExit reach its excepthook as exceptions; in Rust Ctrl+C is a console event (console.rs) and an exit is no panic, so neither reaches the panic hook
+test_unraisable_is_logged_as_warning  # Python's exceptions in finalisers; in Rust a failure in a destructor is a panic, logged by the same hook (test_a_thread_crash_is_logged_with_its_traceback)
+test_asyncio_handler_logs_a_failed_task  # Python's asyncio loop of the Flet window; a gpui task that fails panics on its thread, logged by the panic hook (test_a_thread_crash_is_logged_with_its_traceback)

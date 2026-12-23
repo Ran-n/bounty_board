@@ -1,0 +1,10 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 19:35:29.804154
+#+ Revised: 	2026/12/16 00:57:02.035995
+# ------------------------------------------------------------------------------
+
+# Batch B3 exempts no Python test: each of its cases has a Rust test of its name in model/map or platform/map-tiles.
+# Left for phase 3's map tab (ui/map), which draws the pins and the tab: test_map_dots.py's test_a_tap_calls_on_tap,
+# test_the_fill_and_outline_follow_the_palette and test_the_tooltip_lists_the_venues, and every test_map_fixes.py
+# case but the three pure ones ported here.

@@ -1,0 +1,14 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:19.761906
+#+ Revised: 	2026/12/20 11:52:11.393892
+# ------------------------------------------------------------------------------
+
+test_card_cache_reuses_cards_with_the_same_key  # Flet sent every rebuilt control to the window, so views kept them; gpui draws each frame from state and has no controls to keep
+test_a_thread_whose_awareness_cannot_be_changed_is_left_alone  # Python changed its thread's DPI awareness to read the monitors; gpui lists them (App::displays) and the app is per-monitor aware from its manifest
+test_a_system_without_user32_is_a_warning_and_an_empty_list  # Python loaded user32 by hand; the window itself can't open without it
+test_a_monitor_whose_scale_cannot_be_read_is_measured_unscaled  # the app no longer reads a monitor's scale: gpui hands out each display measured already (App::displays)
+test_each_monitor_is_measured_in_its_own_scale  # gpui's own measuring (WindowsDisplay divides each monitor by its own scale); the window only compares the rectangles (model/settings, placement)
+test_logical_divides_by_the_monitors_scale  # gpui's own measuring, as above: the app has no pixel arithmetic of its own
+test_a_refresh_before_the_window_exists_does_nothing  # the shell is made with its window (Workspace::new takes it), so there is nothing to refresh before
+test_the_window_page_is_refused_until_the_window_opens  # Flet's page arrived after the app object; a gpui view is only ever made in an open window

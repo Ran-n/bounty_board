@@ -1,0 +1,125 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:01.821259
+#+ Revised: 	2026/12/21 20:48:06.851087
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board"
+description.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+default-run = "bounty-board"
+
+[[bin]]
+name = "bounty-board"
+path = "src/main.rs"
+
+# The bridge zip's stand-in for a 0.x copy's pythonw.exe, which finishes its update to this app (src/bridge_helper.rs).
+[[bin]]
+name = "pythonw"
+path = "src/bin/pythonw.rs"
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-check.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-licence.workspace = true
+bounty-board-map.workspace = true
+bounty-board-players.workspace = true
+bounty-board-products.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
+bounty-board-update.workspace = true
+bounty-board-database.workspace = true
+bounty-board-clavren.workspace = true
+bounty-board-geocode.workspace = true
+bounty-board-http.workspace = true
+bounty-board-map-tiles.workspace = true
+bounty-board-notify.workspace = true
+bounty-board-official-site.workspace = true
+bounty-board-pictures.workspace = true
+bounty-board-releases.workspace = true
+bounty-board-tcg-plus.workspace = true
+bounty-board-vault.workspace = true
+bounty-board-ui-alerts.workspace = true
+bounty-board-ui-events.workspace = true
+bounty-board-ui-licence.workspace = true
+bounty-board-ui-map.workspace = true
+bounty-board-ui-players.workspace = true
+bounty-board-ui-products.workspace = true
+bounty-board-ui-settings.workspace = true
+bounty-board-ui-shared.workspace = true
+bounty-board-ui-stores.workspace = true
+bounty-board-ui-tournaments.workspace = true
+bounty-board-ui-workspace.workspace = true
+bounty-board-windows.workspace = true
+bounty-board-sign-in.workspace = true
+async-channel.workspace = true
+gpui.workspace = true
+jiff.workspace = true
+serde_json = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
+
+[features]
+# The demo world the UI tests drive (`--test-driver`): on through the dev-dependency on itself below, so the tests'
+# build has it and a build for the user doesn't.
+test-driver = [
+    "dep:image",
+    "dep:serde_json",
+    "bounty-board-alerts/test-support",
+    "bounty-board-core/test-support",
+    "bounty-board-entries/test-support",
+    "bounty-board-events/test-support",
+    "bounty-board-licence/test-support",
+    "bounty-board-players/test-support",
+    "bounty-board-products/test-support",
+    "bounty-board-settings/test-support",
+    "bounty-board-stores/test-support",
+    "bounty-board-update/test-support",
+    "bounty-board-ui-alerts/test-driver",
+    "bounty-board-ui-events/test-driver",
+    "bounty-board-ui-licence/test-driver",
+    "bounty-board-ui-map/test-driver",
+    "bounty-board-ui-players/test-driver",
+    "bounty-board-ui-products/test-driver",
+    "bounty-board-ui-settings/test-driver",
+    "bounty-board-ui-stores/test-driver",
+    "bounty-board-ui-tournaments/test-driver",
+    "bounty-board-ui-workspace/test-driver",
+]
+
+[dev-dependencies]
+bounty-board = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+bounty-board-http = { workspace = true, features = ["test-support"] }
+# The local fake TCG+ site the desktop_real run of `bounty-board.exe sign-in` signs in on.
+bounty-board-sign-in = { workspace = true, features = ["test-support"] }
+rusqlite.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_NetworkManagement_IpHelper"] }
+# The notification history the desktop_real toast is looked for in.
+windows = { workspace = true, features = ["Foundation_Collections"] }
+
+[lints]
+workspace = true

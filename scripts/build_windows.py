@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.356753
-Revised: 2026/11/15 00:17:31.900041
+Revised: 2026/12/21 16:33:47.773789
 
 Build the Windows release: ``flet build windows``, the build group taken back
 out of ``.venv``, then ``dist/bounty-board-<version>-windows.zip`` (the build
 folder plus the interpreter the app's second windows and start at logon need
 beside the executable) and ``dist/bounty-board-<version>-windows-setup.exe``
 (the installer: the same files, compiled by Inno Setup from
-``installer/bounty-board.iss``), each with its BLAKE3 checksum (``.b3``, the
+``installer/bounty-board-0.x.iss``), each with its BLAKE3 checksum (``.b3``, the
 ``b3sum`` format) and that checksum's Ed25519 signature (``.sig``), made with the
 release key in ``BOUNTY_BOARD_SIGNING_KEY``. The build refuses to start without
 that key, and checks every signature against the public key pinned in the app
@@ -70,7 +70,8 @@ LICENCE_FILE = "LICENSE"
 """The release's Ed25519 private key: raw 32 bytes, URL-safe base64 without padding. Only the build reads it; it is
 never logged, printed or written to disk."""
 LAUNCHER = "pythonw.exe"
-INSTALLER_SCRIPT = Path("installer", "bounty-board.iss")
+INSTALLER_SCRIPT = Path("installer", "bounty-board-0.x.iss")
+"""The 0.x script: ``installer/bounty-board.iss`` is the Rust app's on this branch."""
 ISCC = "ISCC.exe"
 INNO_FOLDER = "Inno Setup 6"
 INNO_HOMES = ("LOCALAPPDATA", "ProgramFiles(x86)", "ProgramFiles")

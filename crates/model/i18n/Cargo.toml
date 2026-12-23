@@ -1,0 +1,27 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:02.947098
+#+ Revised: 	2026/12/15 10:34:29.086929
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-i18n"
+description = "Bounty Board's translations: the 7 catalogs, plurals, dates and numbers in the language in use"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

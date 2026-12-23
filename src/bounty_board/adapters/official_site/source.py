@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/10/04 16:54:25.304165
-Revised: 2026/11/15 00:17:36.021429
+Revised: 2026/12/22 23:57:29.544668
 
 ``EventSource`` and ``ProductSource`` for the official English site: download
 with ``SiteClient``, parse with ``parser`` (events) and ``products``.
@@ -10,7 +10,7 @@ with ``SiteClient``, parse with ``parser`` (events) and ``products``.
 
 import logging
 
-from bounty_board.adapters.official_site.client import SiteClient
+from bounty_board.adapters.official_site.client import PageFetcher
 from bounty_board.adapters.official_site.parser import (
     EVENTS_URL,
     is_tournament_page,
@@ -42,7 +42,7 @@ PRODUCT_PAGES_AT_ONCE = 6
 
 
 class OfficialSite:
-    def __init__(self, client: SiteClient) -> None:
+    def __init__(self, client: PageFetcher) -> None:
         self._client = client
 
     @property

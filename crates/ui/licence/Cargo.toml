@@ -1,0 +1,41 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:18.524175
+#+ Revised: 	2026/12/20 15:59:45.393997
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-ui-licence"
+description = "Bounty Board's licence screen, shown in place of the tabs until the app is licensed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-i18n.workspace = true
+bounty-board-licence.workspace = true
+bounty-board-ui-shared.workspace = true
+async-channel.workspace = true
+gpui.workspace = true
+serde_json = { workspace = true, optional = true }
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-licence = { workspace = true, features = ["test-support"] }
+bounty-board-ui-licence = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+gpui = { workspace = true, features = ["test-support"] }
+jiff.workspace = true
+serde_json.workspace = true
+
+[features]
+# What the screen says of itself to the UI tests (`driver::Inspect`): on in the tests' build alone, through the
+# dev-dependency on itself above and the window's own `test-driver`.
+test-driver = ["bounty-board-ui-shared/test-driver", "dep:serde_json"]
+
+[lints]
+workspace = true

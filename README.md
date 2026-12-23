@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.170707
-+ Revised: 	2026/12/22 16:12:15.541322
++ Revised: 	2026/12/23 01:04:19.537319
 -->
 
 <div align="center">
@@ -20,7 +20,7 @@ A Windows tray app for players and the people who register them: it watches the 
 [![GitLab releases](https://img.shields.io/badge/GitLab-releases-3a1e10?style=flat-square&logo=gitlab)](https://gitlab.com/Ran-n/bounty_board/-/releases)
 [![Codeberg releases](https://img.shields.io/badge/Codeberg-releases-3a1e10?style=flat-square&logo=codeberg)](https://codeberg.org/ran-n/bounty_board/releases)
 
-![Version 0.19.0](https://img.shields.io/badge/version-0.19.0-3a1e10?style=for-the-badge&labelColor=d6b67a)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![Windows](https://img.shields.io/badge/windows-10%20%7C%2011-b81e28?style=for-the-badge&logo=windows&logoColor=f6e6be)
 ![7 languages](https://img.shields.io/badge/languages-7-3a1e10?style=for-the-badge&labelColor=d6b67a)
 ![License: PBL v2.0](https://img.shields.io/badge/license-PBL_v2.0-d6b67a?style=for-the-badge&labelColor=3a1e10)
@@ -87,14 +87,27 @@ Bounty Board runs on Windows 10 and 11. Download the installer from the [latest 
 
 | File | What it is |
 |---|---|
-| `bounty-board-X.Y.Z-windows-setup.exe` | **The installer.** Pick this one. |
-| `bounty-board-X.Y.Z-windows.zip` | The same app with no installer: unzip it anywhere you can write to, for example in your Documents, and run `bounty-board.exe` inside |
+| `bounty-board-X.Y.Z-windows-x86_64-setup.exe` | **The installer.** Pick this one. Run over a 0.x install, it upgrades it in place |
+| `bounty-board-X.Y.Z-windows-x86_64-portable.exe` | The same app with no installer: one program, put it anywhere you can write to, for example in your Documents, and run it |
+| `bounty-board-X.Y.Z-windows.zip` | For Bounty Board 0.x only, which updates itself from it: you don't need it |
 | `….b3` | Each file's checksum, to check the download with [b3sum](https://github.com/BLAKE3-team/BLAKE3) (`b3sum -c`) |
-| `….sig` | Each file's signature: Bounty Board's Ed25519 signature of its checksum. The app checks it before it installs an update, so an update not made by Bounty Board is refused |
-| `bounty_board-X.Y.Z-py3-none-any.whl`, `bounty_board-X.Y.Z.tar.gz` | The Python package and the source, for developers |
+| `….minisig` | Each file's signature, made with Bounty Board's release key, which anyone can check with [minisign](https://jedisct1.github.io/minisign/). The app checks it before it installs an update, so an update not made by Bounty Board is refused (the zip's `.sig` is the one 0.x copies check) |
 
 > [!NOTE]
-> The app isn't signed, so the first time you run the installer (or the app from the zip) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the zip, unzip it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
+> The app isn't signed, so the first time you run the installer (or the portable program) Windows may say **Windows protected your PC**. Click **More info**, then **Run anyway**. Bounty Board tells you when a new version is out (at the top of the window and in **Settings → Updates**): **Install** downloads and checks it, and **Restart to update** swaps it in and starts it, so you only need the installer once. If you use the portable program, keep it in a folder you can write to (your Documents, not Program Files) so it can update itself. Your events, players and settings live elsewhere and stay, also when you uninstall.
+
+<details>
+<summary>Check a download yourself</summary>
+
+From 1.0.0 on, each file also has a `.minisig`, a signature [minisign](https://jedisct1.github.io/minisign/) can check with Bounty Board's public key:
+
+```
+minisign -Vm <file> -P RWS1enIP2184n0rLkEJOBSY74S5tvHCcPZ09xYEZdjdKLojkAoG1XXhp
+```
+
+If a release ever says it was signed with the backup key, use this one instead: `RWTTfmYt5UkfvdRvJjOa6+JJGXPRdaFBcl1l0w/BtfDdXlv3BLaWSxLg`.
+
+</details>
 
 ## Get started
 
@@ -169,27 +182,29 @@ No. Bounty Board is an independent project, not made or endorsed by Bandai.
 
 ## Run from source
 
-You need Windows 10 or 11, [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it fetches the right Python, 3.12 or newer, for you).
+You need Windows 10 or 11, [Git](https://git-scm.com/), [rustup](https://rustup.rs/) with the Visual Studio C++ build tools it asks for (the first `cargo` command fetches the Rust version `rust-toolchain.toml` pins), and the Windows SDK, `winget install Microsoft.WindowsSDK.10.0.26100`, whose shader compiler a release build uses.
 
 ```powershell
 git clone https://github.com/Ran-n/bounty_board.git
 cd bounty_board
-uv sync
 ```
 
 **Run it:**
 
 ```powershell
-uv run bounty-board              # open the window
-uv run bounty-board --minimized  # start hidden in the tray
+cargo run --release -p bounty-board                  # open the window
+cargo run --release -p bounty-board -- --minimized   # start hidden in the tray
 ```
 
-**Build it** into the Windows installer and zip a release ships (the installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
+It uses your real data folder: set `BOUNTY_BOARD_HOME` to another folder to try it on fresh data ([Development](docs/development.md#setup)).
+
+**Build it** into the files a release ships (also needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), `winget install JRSoftware.InnoSetup`):
 
 ```powershell
-$env:BOUNTY_BOARD_SIGNING_KEY = '…'     # the release key: the build stops without it
-uv run python scripts/build_windows.py   # → dist\bounty-board-X.Y.Z-windows-setup.exe, …-windows.zip and their .b3 and .sig
+cargo run --locked -p bounty-board-release --bin bounty-board-package -- build   # → dist\bounty-board-X.Y.Z-windows-x86_64-portable.exe, …-setup.exe, …-windows.zip and their .b3
 ```
+
+The release key signs them afterwards, on the maintainer's machine only.
 
 See [Packaging](docs/development.md#packaging) for what to check in the built app.
 
@@ -203,7 +218,7 @@ See [Packaging](docs/development.md#packaging) for what to check in the built ap
 | [Contributing](CONTRIBUTING.md) | How to report problems and send changes |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
-**Built with** Python, [Flet](https://flet.dev/), SQLAlchemy and Alembic on SQLite, httpx, and pywebview for the TCG+ sign-in.
+**Built with** [Rust](https://www.rust-lang.org/) and [gpui](https://www.gpui.rs/) for the window, [rusqlite](https://github.com/rusqlite/rusqlite) on SQLite, [ureq](https://github.com/algesten/ureq) with rustls for HTTP, [scraper](https://github.com/rust-scraper/scraper) for the official site, [lettre](https://lettre.rs/) for email, and [wry](https://github.com/tauri-apps/wry) on WebView2 for the TCG+ sign-in. Bounty Board 0.x was a Python app; its code is kept on the `python` branch.
 
 ## License
 

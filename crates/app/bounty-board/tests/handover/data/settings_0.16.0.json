@@ -1,0 +1,146 @@
+{
+  "regions": [
+    "Europe",
+    "Asia"
+  ],
+  "event_keywords": [],
+  "remind_days_before": 5,
+  "release_remind_days_before": 1,
+  "check_interval_hours": 12,
+  "registration_lead_minutes": 30,
+  "toast_enabled": true,
+  "alerts": {
+    "new_events": true,
+    "new_regionals": true,
+    "changes": true,
+    "removals": true,
+    "ended": false,
+    "reminders": true,
+    "reminders_entered_only": false,
+    "registration_opening": true,
+    "tournament_types": [
+      "Regional"
+    ],
+    "new_store_events": true,
+    "new_products": true,
+    "product_releases": true
+  },
+  "email": {
+    "enabled": false,
+    "sender": "demo@example.test",
+    "recipient": "inbox@example.test",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 465
+  },
+  "telegram": {
+    "enabled": false,
+    "chat_id": "123456"
+  },
+  "home": {
+    "label": "Vigo \u2014 Galicia",
+    "latitude": 42.2406,
+    "longitude": -8.7207
+  },
+  "stores": {
+    "enabled": true,
+    "radius_km": 40,
+    "alert_radius_km": 10,
+    "favourite_stores": [
+      7,
+      11
+    ],
+    "remind_days_before": 1,
+    "alert_kinds": [
+      "Store Tournament",
+      "Store Championship",
+      "Pre-release",
+      "Release Event",
+      "Pirates Party",
+      "Extra Grand Battle",
+      "Treasure Cup",
+      "Other"
+    ]
+  },
+  "start_at_logon": false,
+  "close_to_tray": true,
+  "theme": "nord",
+  "language": "es",
+  "browser": "",
+  "debug_log": false,
+  "view": {
+    "tab": "stores",
+    "regionals": {
+      "query": "",
+      "regions": null,
+      "show_past": false,
+      "show_removed": false,
+      "max_distance_km": 0,
+      "types": null,
+      "going": "",
+      "expanded": [
+        3
+      ],
+      "prizes_open": [],
+      "players_open": []
+    },
+    "events": {
+      "query": "",
+      "show_removed": false,
+      "order": "soon",
+      "levels": null
+    },
+    "stores": {
+      "query": "",
+      "favourites_only": false,
+      "show_past": false,
+      "types": null,
+      "open_store": null,
+      "registered": "",
+      "open_details": [
+        101
+      ],
+      "more_details": [],
+      "radius_km": null,
+      "history_open": [
+        101
+      ]
+    },
+    "products": {
+      "query": "",
+      "categories": null,
+      "upcoming_only": false,
+      "order": "coming_soon",
+      "open_product": null,
+      "picked_picture": "https://example.test/img/op18.webp"
+    },
+    "map": {
+      "regions": null,
+      "types": null,
+      "stores": false,
+      "center_latitude": 42.24,
+      "center_longitude": -8.72,
+      "zoom": 9.5,
+      "selected": null,
+      "selected_store": null,
+      "prizes_open": [],
+      "players_open": [],
+      "shared_events": [
+        1,
+        2
+      ],
+      "shared_stores": []
+    },
+    "alerts": {
+      "open": [
+        3
+      ]
+    },
+    "window": {
+      "width": 1180,
+      "height": 820,
+      "left": null,
+      "top": null,
+      "maximized": false
+    }
+  }
+}

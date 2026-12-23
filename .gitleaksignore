@@ -18,3 +18,17 @@ tests/fixtures/regional.html:generic-api-key:390
 67c63a5e154b0667323f77bdce7a19219d6827b4:tests/licence_fakes.py:generic-api-key:173
 67c63a5e154b0667323f77bdce7a19219d6827b4:tests/adapters/test_clavren.py:generic-api-key:19
 87f410d5354c2f1497f158f25a4acca35fa25b2a:tests/fixtures/regional.html:generic-api-key:390
+
+# the rust tests: Clavren's published test-vector key, tokens whose signature is the word "signature", and the
+# registration link of the saved public page above
+crates/model/licence/src/tests/fakes.rs:generic-api-key:34
+crates/platform/tcg-plus/goldens/account.json:generic-api-key:820
+crates/platform/tcg-plus/goldens/account.json:generic-api-key:840
+crates/platform/tcg-plus/goldens/account.json:generic-api-key:844
+crates/platform/tcg-plus/goldens/account.json:generic-api-key:848
+crates/platform/tcg-plus/goldens/account.json:jwt:816
+crates/platform/tcg-plus/goldens/account.json:jwt:824
+crates/platform/tcg-plus/goldens/account.json:jwt:828
+crates/platform/tcg-plus/goldens/account.json:jwt:832
+crates/platform/tcg-plus/goldens/account.json:jwt:836
+crates/platform/official-site/goldens/site.json:generic-api-key:1657

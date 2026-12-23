@@ -1,0 +1,15 @@
+{
+  "fold": {
+    "SUMMARY:Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega ": "SUMMARY:Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega A\r\n lfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfândeg\r\n a Alfândega Alfândega Alfândega Alfândega Alfândega Alfândega Alfân\r\n dega ",
+    "X:€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€": "X:€€€€€€€€€€€€€€€€€€€€€€€€\r\n €€€€€€€€€€€€€€€€",
+    "Y:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "Y:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r\n a",
+    "Z:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé": "Z:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r\n é",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\r\n 😀😀😀😀😀😀😀😀😀😀😀😀"
+  },
+  "ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//bounty_board//events//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:regional-1@bounty_board\r\nDTSTAMP:20261004T120000Z\r\nDTSTART;VALUE=DATE:20261128\r\nDTEND;VALUE=DATE:20261130\r\nSUMMARY:Regional - Elx\\, Spain\r\nLOCATION:IFA\\, N-340\\, Elx\\, Spain\r\nDESCRIPTION:Organizer: Victory Road\\nRegistration: https://x.test\r\nURL:https://x.test\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:regional-2@bounty_board\r\nDTSTAMP:20261004T120000Z\r\nDTSTART;VALUE=DATE:20270109\r\nDTEND;VALUE=DATE:20270110\r\nSUMMARY:Treasure Cup - Alfândega do Porto\\; Centro de Congressos\\, Porto\\,\r\n  Portugal (second weekend)\r\nLOCATION:Rua Nova da Alfândega\\, 4050-430 Porto\r\nDESCRIPTION:\r\nURL:https://x.test/a%20b\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "uri": {
+    "\u0000\r\n é": "%00%0D%0A%20é",
+    "a b\tc": "a%20b%09c%7F",
+    "https://x.test/p?q=1&r=é": "https://x.test/p?q=1&r=é"
+  }
+}

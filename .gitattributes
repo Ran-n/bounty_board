@@ -1,4 +1,15 @@
+# Every text file is LF in every checkout, as it is written here: tests compare files byte for byte, and a Windows CI
+# runner's default (CRLF) would make them differ.
+* text=auto eol=lf
 # Shell scripts keep LF everywhere: bash on a Windows CI runner fails on CRLF line endings.
 *.sh text eol=lf
 # Golden calendar files are compared byte for byte: their CRLF line ends are part of the format.
 *.ics -text
+
+# The Rust translation catalogs are the Python app's bytes, compared byte for byte while both live.
+crates/model/i18n/locales/*.json -text
+src/bounty_board/i18n/locales/*.json -text
+# The TCG+ refusal catalogs are compared with what scripts/tcg_plus_messages.py writes, byte for byte.
+crates/platform/tcg-plus/messages/*.json text eol=lf
+# The 0.x data folder the hand-over tests open is compared byte for byte: its log keeps the CRLF the Python app wrote.
+crates/app/bounty-board/tests/handover/data/** -text

@@ -1,0 +1,523 @@
+[
+  {
+    "body": "[]",
+    "body_hex": "5b5d",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "{}",
+    "body_hex": "7b7d",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "\"\"",
+    "body_hex": "2222",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "0",
+    "body_hex": "30",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "null",
+    "body_hex": "6e756c6c",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "false",
+    "body_hex": "66616c7365",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "{\"error\": {\"code\": 400, \"message\": \"bad\"}}",
+    "body_hex": "7b226572726f72223a207b22636f6465223a203430302c20226d657373616765223a2022626164227d7d",
+    "error": "unreadable answer from Nominatim (KeyError: 0)",
+    "logged": [
+      "geocoding gave an unreadable answer: KeyError: 0"
+    ]
+  },
+  {
+    "body": "[{\"lon\": \"1\"}]",
+    "body_hex": "5b7b226c6f6e223a202231227d5d",
+    "error": "unreadable answer from Nominatim (KeyError: 'lat')",
+    "logged": [
+      "geocoding gave an unreadable answer: KeyError: 'lat'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\"}]",
+    "body_hex": "5b7b226c6174223a202231227d5d",
+    "error": "unreadable answer from Nominatim (KeyError: 'lon')",
+    "logged": [
+      "geocoding gave an unreadable answer: KeyError: 'lon'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"north\", \"lon\": \"1\"}]",
+    "body_hex": "5b7b226c6174223a20226e6f727468222c20226c6f6e223a202231227d5d",
+    "error": "unreadable answer from Nominatim (ValueError: could not convert string to float: 'north')",
+    "logged": [
+      "geocoding gave an unreadable answer: ValueError: could not convert string to float: 'north'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": null, \"lon\": \"1\"}]",
+    "body_hex": "5b7b226c6174223a206e756c6c2c20226c6f6e223a202231227d5d",
+    "error": "unreadable answer from Nominatim (TypeError: float() argument must be a string or a real number, not 'NoneType')",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: float() argument must be a string or a real number, not 'NoneType'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": true, \"lon\": false}]",
+    "body_hex": "5b7b226c6174223a20747275652c20226c6f6e223a2066616c73657d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "0.0",
+      ""
+    ]
+  },
+  {
+    "body": "[{\"lat\": [], \"lon\": 1}]",
+    "body_hex": "5b7b226c6174223a205b5d2c20226c6f6e223a20317d5d",
+    "error": "unreadable answer from Nominatim (TypeError: float() argument must be a string or a real number, not 'list')",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: float() argument must be a string or a real number, not 'list'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": {}, \"lon\": 1}]",
+    "body_hex": "5b7b226c6174223a207b7d2c20226c6f6e223a20317d5d",
+    "error": "unreadable answer from Nominatim (TypeError: float() argument must be a string or a real number, not 'dict')",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: float() argument must be a string or a real number, not 'dict'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \" 2.5 \", \"lon\": \"1e400\"}]",
+    "body_hex": "5b7b226c6174223a202220322e3520222c20226c6f6e223a20223165343030227d5d",
+    "logged": [],
+    "place": [
+      "2.5",
+      "inf",
+      ""
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"nan\", \"lon\": \"-Infinity\"}]",
+    "body_hex": "5b7b226c6174223a20226e616e222c20226c6f6e223a20222d496e66696e697479227d5d",
+    "logged": [],
+    "place": [
+      "nan",
+      "-inf",
+      ""
+    ]
+  },
+  {
+    "body": "[\"not an object\"]",
+    "body_hex": "5b226e6f7420616e206f626a656374225d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'str' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'str' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "\"a text\"",
+    "body_hex": "2261207465787422",
+    "error": "unreadable answer from Nominatim (AttributeError: 'str' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'str' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "5",
+    "body_hex": "35",
+    "error": "unreadable answer from Nominatim (TypeError: 'int' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'int' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "5.5",
+    "body_hex": "352e35",
+    "error": "unreadable answer from Nominatim (TypeError: 'float' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'float' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "true",
+    "body_hex": "74727565",
+    "error": "unreadable answer from Nominatim (TypeError: 'bool' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'bool' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "[[1]]",
+    "body_hex": "5b5b315d5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'list' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'list' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[1]",
+    "body_hex": "5b315d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'int' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'int' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[null]",
+    "body_hex": "5b6e756c6c5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'NoneType' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'NoneType' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[true]",
+    "body_hex": "5b747275655d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'bool' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'bool' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[NaN]",
+    "body_hex": "5b4e614e5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'float' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'float' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "NaN",
+    "body_hex": "4e614e",
+    "error": "unreadable answer from Nominatim (TypeError: 'float' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'float' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "-Infinity",
+    "body_hex": "2d496e66696e697479",
+    "error": "unreadable answer from Nominatim (TypeError: 'float' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'float' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "111111111111111111111111111111",
+    "body_hex": "313131313131313131313131313131313131313131313131313131313131",
+    "error": "unreadable answer from Nominatim (TypeError: 'int' object is not subscriptable)",
+    "logged": [
+      "geocoding gave an unreadable answer: TypeError: 'int' object is not subscriptable"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": \"Spain\"}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a2022537061696e227d5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'str' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'str' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": [1]}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a205b315d7d5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'list' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'list' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": 5}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a20357d5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'int' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'int' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": NaN}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a204e614e7d5d",
+    "error": "unreadable answer from Nominatim (AttributeError: 'float' object has no attribute 'get')",
+    "logged": [
+      "geocoding gave an unreadable answer: AttributeError: 'float' object has no attribute 'get'"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": {\"country_code\": null}}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a207b22636f756e7472795f636f6465223a206e756c6c7d7d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      "NONE"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": {\"country_code\": 5}}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a207b22636f756e7472795f636f6465223a20357d7d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      "5"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": {}}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a207b7d7d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      ""
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": \"\"}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a2022227d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      ""
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": {\"country_code\": \"es\"}}, 5]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a207b22636f756e7472795f636f6465223a20226573227d7d2c20355d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      "ES"
+    ]
+  },
+  {
+    "body": "[{\"lat\": \"1\", \"lon\": \"2\", \"address\": {\"country_code\": \"ß\"}}]",
+    "body_hex": "5b7b226c6174223a202231222c20226c6f6e223a202232222c202261646472657373223a207b22636f756e7472795f636f6465223a2022c39f227d7d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      "SS"
+    ]
+  },
+  {
+    "body": "[{\"lat\": NaN, \"lon\": Infinity, \"address\": {\"country_code\": \"es\"}}]",
+    "body_hex": "5b7b226c6174223a204e614e2c20226c6f6e223a20496e66696e6974792c202261646472657373223a207b22636f756e7472795f636f6465223a20226573227d7d5d",
+    "logged": [],
+    "place": [
+      "nan",
+      "inf",
+      "ES"
+    ]
+  },
+  {
+    "body": "[{\"lat\": 1, \"lon\": 1e400}]",
+    "body_hex": "5b7b226c6174223a20312c20226c6f6e223a2031653430307d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "inf",
+      ""
+    ]
+  },
+  {
+    "body": "[{\"lat\": 1, \"lon\": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}]",
+    "body_hex": "5b7b226c6174223a20312c20226c6f6e223a2031303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030307d5d",
+    "escaped": "OverflowError: int too large to convert to float",
+    "logged": []
+  },
+  {
+    "body": "not json",
+    "body_hex": "6e6f74206a736f6e",
+    "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+    ]
+  },
+  {
+    "body": "",
+    "body_hex": "",
+    "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+    ]
+  },
+  {
+    "body": "[",
+    "body_hex": "5b",
+    "error": "JSONDecodeError: Expecting value: line 1 column 2 (char 1)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 2 (char 1)"
+    ]
+  },
+  {
+    "body": "[1,]",
+    "body_hex": "5b312c5d",
+    "error": "JSONDecodeError: Expecting value: line 1 column 4 (char 3)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 4 (char 3)"
+    ]
+  },
+  {
+    "body": "{\"a\": 1} x",
+    "body_hex": "7b2261223a20317d2078",
+    "error": "JSONDecodeError: Extra data: line 1 column 10 (char 9)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Extra data: line 1 column 10 (char 9)"
+    ]
+  },
+  {
+    "body": "﻿[]",
+    "body_hex": "efbbbf5b5d",
+    "logged": [],
+    "place": null
+  },
+  {
+    "body": "﻿[{\"lat\": \"1\", \"lon\": \"2\"}]",
+    "body_hex": "efbbbf5b7b226c6174223a202231222c20226c6f6e223a202232227d5d",
+    "logged": [],
+    "place": [
+      "1.0",
+      "2.0",
+      ""
+    ]
+  },
+  {
+    "body": "﻿not json",
+    "body_hex": "efbbbf6e6f74206a736f6e",
+    "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+    ]
+  },
+  {
+    "body": "﻿﻿[]",
+    "body_hex": "efbbbfefbbbf5b5d",
+    "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+    ]
+  },
+  {
+    "body_hex": "5bff5d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte"
+    ]
+  },
+  {
+    "body_hex": "efbbbf5bff5d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte"
+    ]
+  },
+  {
+    "body_hex": "5be2825d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-2: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-2: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "5be25d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 1: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 1: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "5be228a15d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 1: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 1: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "5bf090285d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-2: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-2: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "5b315de282",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 3-4: unexpected end of data",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 3-4: unexpected end of data"
+    ]
+  },
+  {
+    "body_hex": "5b315de2",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 3: unexpected end of data",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 3: unexpected end of data"
+    ]
+  },
+  {
+    "body_hex": "5bc0805d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc0 in position 1: invalid start byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc0 in position 1: invalid start byte"
+    ]
+  },
+  {
+    "body_hex": "5bf49080805d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xf4 in position 1: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xf4 in position 1: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "22e08022",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe0 in position 1: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe0 in position 1: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "e282",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 0-1: unexpected end of data",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 0-1: unexpected end of data"
+    ]
+  },
+  {
+    "body_hex": "5bf09f985d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-3: invalid continuation byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-3: invalid continuation byte"
+    ]
+  },
+  {
+    "body_hex": "5b805d",
+    "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0x80 in position 1: invalid start byte",
+    "logged": [
+      "geocoding failed: UnicodeDecodeError: 'utf-8' codec can't decode byte 0x80 in position 1: invalid start byte"
+    ]
+  },
+  {
+    "body_hex": "efbbbf",
+    "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "logged": [
+      "geocoding failed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+    ]
+  }
+]

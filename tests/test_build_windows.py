@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/11 16:59:13.261363
-Revised: 2026/11/15 00:18:25.485278
+Revised: 2026/12/21 16:33:49.724725
 
 ``scripts/build_windows.py``: the shipped interpreter matches the bundled
 Python, the zip holds the build folder with forward-slash names and a b3sum
@@ -270,7 +270,7 @@ def test_the_compiler_gets_the_build_the_launcher_a_drawn_icon_and_the_version(t
         f"/DLauncher={tmp_path / 'py' / 'pythonw.exe'}",
         f"/DIconFile={icon}",
         f"/O{tmp_path / 'dist'}",
-        str(tmp_path / "installer" / "bounty-board.iss"),
+        str(tmp_path / "installer" / "bounty-board-0.x.iss"),
     ]
     assert cwd == tmp_path and check is True
     assert icon.read_bytes()[:4] == b"\x00\x00\x01\x00", "a real .ico, drawn by the app's own icon code"

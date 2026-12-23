@@ -1,3 +1,12 @@
+# GitLab's free CI minutes are scarce (December 2026 ran out), so GitLab runs a pipeline only for main, tags,
+# merge requests and a pipeline started by hand (Build > Pipelines > Run pipeline); GitHub checks every push.
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
 # GitLab's shared runners are Linux, and the app is Windows-only: format and lint here, the tests run on GitHub.
 check:
   image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
@@ -7,4 +16,47 @@ check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
   script:
-    - bash scripts/ci.sh lint
+    - bash scripts/ci.sh python-lint
+
+# The Rust app: Linux runners can't build the window (gpui needs a desktop's libraries), so format, and lint and
+# test the crates without a window; GitHub's Windows job runs everything. On main too, which 1.0 ships from once rust
+# merges.
+rust:
+  image: rust:1.95-slim-bookworm
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "rust"
+  script:
+    - rustup show active-toolchain
+    - bash scripts/ci.sh rust-lint
+
+# A pushed v* tag: an upcoming release (GitLab has no drafts: a release dated in the future is shown as upcoming, and
+# the app's GitLab feed refuses one GitLab marks upcoming_release, crates/platform/releases/src/forge.rs) named and
+# noted as GitHub's draft. GitHub's release workflow builds and checks the
+# files; the maintainer signs them, attaches the same full set here and sets the date when publishing
+# (docs/development.md, "Packaging"). The tag must be v<the workspace version>, and CHANGELOG.md must have its
+# section, as `bounty-board-package notes` holds GitHub's (crates/tools/release/src/package/checks.rs).
+release:
+  image: rust:1.95-slim-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+  script:
+    - apt-get update && apt-get install --yes --no-install-recommends curl jq
+    - version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "bounty-board") | .version')"
+    - >-
+      if [ "$CI_COMMIT_TAG" != "v$version" ]; then
+      echo "the tag $CI_COMMIT_TAG doesn't match the version in Cargo.toml ($version)"; exit 1; fi
+    - >-
+      awk -v heading="## [$version]" '
+      index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1; next }
+      found && /^## \[/ { exit }
+      found && $0 != "---" { print }
+      ' CHANGELOG.md > release-notes.md
+    - >-
+      if ! grep -q '[^[:space:]]' release-notes.md; then
+      echo "CHANGELOG.md has no section for $version"; exit 1; fi
+    - >-
+      jq -n --arg tag "$CI_COMMIT_TAG" --arg name "Bounty Board $version" --rawfile notes release-notes.md
+      '{tag_name: $tag, name: $name, description: $notes, released_at: "2099-12-31T00:00:00Z"}'
+      | curl --fail-with-body --silent --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN"
+      --header "Content-Type: application/json" --data @- "$CI_API_V4_URL/projects/$CI_PROJECT_ID/releases"

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/22 16:12:30.921946
++ Revised: 	2026/12/23 01:04:28.342836
 -->
 
 # Changelog
@@ -12,9 +12,63 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
+### Added
+
+- Added **Cancel** beside a new version's download progress (an ✕ at the top of the window, a button in Settings › Updates): it stops the download, deletes what it saved and offers **Install** again
+- Added a GitHub workflow (`desktop-real`, started by hand) that runs the tests needing the real mouse, keyboard, tray, a TCG+ window in sight and a real notification on a runner nobody uses, so they no longer wait for the maintainer to leave the PC
+- Added the notice of a new version (with **Install** and **Restart to update**) and a **Settings** button above the licence screen, and **Back to the licence** in the Settings opened from it, so a copy that isn't licensed can still update itself, change its language and theme and confirm its licence; the key field is ready to type in when the licence screen comes back
+- Added a **How to get a key** link to the licence screen, which opens the licence server's page for Bounty Board (`https://clavren.breren.com/apply?product=bounty-board`)
+- Added **Check now** to Settings › Licence of a copy with an activation to confirm: it asks the licence server in the background, is dimmed while it asks, says why when the server can't be reached, and the window follows its answer (the licence screen comes back, saying why, when the licence no longer holds)
+
+### Changed
+
+- Changed the app to a Rust rewrite that does everything 0.x does and keeps your data, settings and TCG+ sign-ins
+- Changed how your data moves to 1.0.0: the app saves a backup beside it, then takes it over, whether 0.19 or 0.14 to 0.18 left it (0.17 and 0.18 update themselves straight to 1.0; 0.14 to 0.18 leave revision 0013); data from a version older than 0.14 is left untouched with a message asking to install and open Bounty Board 0.19.0 first, with the address of its release page
+- Changed a start on data a newer version wrote: the app checks for a new version at once, even with that version skipped or the automatic check off, and offers it in a Yes/No box under the newer-data message; Yes downloads it with Windows' progress dialog (whose **Cancel** stops it), checks it and opens it, and the message alone, as before, only comes when nothing can be offered; a build from source never asks the forges and shows the message alone
+- Changed the window to one the app draws itself: the same ten themes and seven languages, with every control reachable by keyboard and the one in use outlined
+- Changed the release signature to one anyone can check with minisign, made with a new release key whose public half is in the README; 0.x copies still update with the old one
+- Changed the Windows downloads to a single portable program (`bounty-board-<version>-windows-x86_64-portable.exe`) and a per-user installer (`…-windows-x86_64-setup.exe`) that upgrades a 0.x install in place, keeping its entry under Installed apps and its start at logon; 0.x copies still update from `bounty-board-<version>-windows.zip`
+- Changed the installer to need Windows 10 version 1809 or later, and to put the app's Start menu entry under its own name, which Windows shows its notifications with
+- Changed the installer to name Breren as the publisher, with `https://breren.com` as its link, so Installed apps says the same as the program's own properties (it said Ran#)
+- Changed uninstalling to also remove the name and icon the app registered for its notifications (`HKCU\Software\Classes\AppUserModelId\com.breren.BountyBoard`)
+- Changed Back on a store page to bring the Stores list back to where it was scrolled, instead of to its top
+- Changed a theme change to repaint the window in place, keeping what is typed, opened and scrolled
+- Changed the TCG+ sign-in window and the hidden page reader to go through the proxy that `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` names (minding `NO_PROXY`), as the rest of the app does, instead of always taking Windows' own proxy settings
+- Changed the Rust checks on GitHub to run side by side in cached jobs on Windows Server 2022, on a desktop of 1920 x 1080 at 100 %, so a run takes 12 to 13 minutes with a warm cache instead of over an hour
+- Changed About in Settings to fit its window, with the version under the app's name, and to hold the licence in a **Read the licence** fold that opens in place, with the third-party licences (icons, flags, places, maps and libraries) at its bottom under **Third-party licences**
+- Changed the checks CI runs into one script, `scripts/ci.sh` (jobs `python`, `python-lint`, `lint`, `domain`, `ui-1` to `ui-4`, `app`, `goldens`, `rust`, `rust-lint`), which the workflows call: `bash scripts/ci.sh` before a push runs the same checks as CI on this PC
+- Changed GitLab to run its pipeline only for main, tags, merge requests and by hand, not for every push, to save its scarce free CI minutes; GitHub still checks every push
+- Changed the Rust checks to run on pushes to `main` too, on GitHub and GitLab (and on GitLab merge requests), so a change to the 1.0 app on `main` is checked before the next tag
+- Changed the README's **Run from source** to build and run the Rust app with `cargo run --release -p bounty-board` (and `-- --minimized`), its **Built with** to the Rust stack, and its SmartScreen note to the portable program instead of the 0.x-only zip
+- Changed the developer docs (`docs/architecture.md`, `docs/development.md`) to describe the Rust app's crates, ports, adapters, use cases and database, the two release feeds a test run must replace (`BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL`) and every variable the tests and the app read
+- Changed the automatic update check to try again an hour after a check that failed (offline, both forges refusing), instead of waiting a whole day; a check that worked still waits 24 hours
+- Changed a version downloaded in an earlier run to be checked again against its release's signature and checksum, kept beside it, before it is offered and again just before **Restart to update** puts it in place; one that changed, or has no signature beside it, is deleted and never run
+- Changed the map's saved tiles to stay within 200 MB: at the first tile saved in a run and every 2000 after, tiles not saved again for 90 days, and then the oldest past 200 MB, are deleted
+- Changed the Spanish, French and Galician wording of a version with no download for this system ("… pero aún no hay descarga para este sistema", "… mais n'a pas encore de téléchargement pour ce système", "… pero aínda non hai descarga para este sistema"), which used "version" twice for two things
+- Changed the Updates note in Settings, in every language, to say the app looks for new versions on GitHub and GitLab, as it does
+- Changed Settings › Licence to show where the licence stands as soon as a check ends, the daily one included, instead of only when the tab is opened again
+- Changed Settings › Updates in a build from source to show only the version and "This copy was built from source. Update it with git pull and a new build.", with no switch, **Check now**, **Release notes** or **Skip this version**, the header to offer no new version in such a build, and the app to look for none there
+
 ### Fixed
 
-- The README's version badge says 0.19.0 again; it was left at 0.18.0 by the bump, which turned CI red on main (2026-12-22)
+- Fixed an update whose new version Windows wouldn't start leaving Installed apps showing the new version while the old one ran on: the version is recorded only once the new one runs, every start brings a record that names another version up to date, and the major and minor numbers are written with it
+- Fixed half-written picture and map tile files left by a run that was killed or crashed while saving staying for good: they are deleted, once ten minutes old, at the next run that saves a picture or map tile
+- Fixed the Spanish, French and Galician email messages pointing to a Settings section called "Email" that doesn't exist: they name it as Settings shows it ("Correo", "E-mail")
+- Fixed a password, token or player detail typed just before quitting being lost: the app now finishes saving it before it closes, also when Windows signs out or shuts down
+- Fixed the README's version badge, which still showed 0.18.0 after 0.19.0 shipped
+- Fixed a start on a data folder that can't be used (or whose log can't be opened) ending without a word when started from a shortcut: a box now says so, in your system's language, with the reason
+- Fixed an update from 0.x through the bridge ending without a word when its data folder or log can't be used: a box now says so, in your system's language, with the reason; the update itself never waits for it
+- Fixed the log's first lines (and `about.txt` in Save diagnostics…) not naming the Windows version the app runs on, as 0.x did
+- Fixed a click on the header's new-version notice right after the window opened landing on the status line beside it: the notice now sits beside **Check now**, so it no longer moves as the status line's words change
+- Fixed the map now and then showing home's tooltip instead of a venue's when the venue's dot lies over the home pin
+- Fixed the saved product pictures growing by one copy of every picture at each check (thousands of files over time): a copy no product shows any more is now deleted after the check, so `product_pictures\` shrinks to what the Products tab shows
+- Fixed Settings, About writing a warning to the error log on a light theme, from Breren's logo, each time the app was started
+
+### Removed
+
+- Removed the Codeberg CI workflow (`.forgejo/workflows/ci.yml`), which never ran: Codeberg Actions stay off, as decided
 
 ## [0.19.0] - 2026-11-30
 

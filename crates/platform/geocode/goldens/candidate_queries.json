@@ -1,0 +1,523 @@
+[
+  {
+    "queries": [
+      "Hall, Street 1, Elx, Spain",
+      "Street 1, Elx, Spain",
+      "Elx, Spain"
+    ],
+    "venue": "Hall, Street 1, Elx, Spain"
+  },
+  {
+    "queries": [
+      "Vigo, Spain"
+    ],
+    "venue": "Vigo, Spain"
+  },
+  {
+    "queries": [],
+    "venue": ""
+  },
+  {
+    "queries": [],
+    "venue": " , ,"
+  },
+  {
+    "queries": [
+      "Niagara Falls Convention Centre - Peller Estates Ballroom ABCD",
+      "Niagara Falls Convention Centre"
+    ],
+    "venue": "Niagara Falls Convention Centre - Peller Estates Ballroom ABCD"
+  },
+  {
+    "queries": [
+      "Oklahoma City Convention Center Exhibit Hall D",
+      "Oklahoma City Convention Center"
+    ],
+    "venue": "Oklahoma City Convention Center Exhibit Hall D"
+  },
+  {
+    "queries": [
+      "Hilton Ballroom 3, Leeds, UK",
+      "Hilton, Leeds, UK",
+      "Leeds, UK"
+    ],
+    "venue": "Hilton Ballroom 3, Leeds, UK"
+  },
+  {
+    "queries": [
+      "Grand Hotel Salon B",
+      "Grand Hotel"
+    ],
+    "venue": "Grand Hotel Salon B"
+  },
+  {
+    "queries": [
+      "Hallmark Centre, Leeds, UK",
+      "Leeds, UK"
+    ],
+    "venue": "Hallmark Centre, Leeds, UK"
+  },
+  {
+    "queries": [
+      "IFA. Feria Alicante, Elx, Spain",
+      "Elx, Spain"
+    ],
+    "venue": "IFA. Feria Alicante., Elx., Spain."
+  },
+  {
+    "queries": [
+      "Exhibition Hall 4, Messe, Essen, Germany",
+      "Exhibition, Messe, Essen, Germany",
+      "Messe, Essen, Germany",
+      "Essen, Germany"
+    ],
+    "venue": "Exhibition Hall 4, Messe, Essen, Germany"
+  },
+  {
+    "queries": [
+      "Suite 200 - Floor 2, A Street, Town, Country",
+      "Suite 200, A Street, Town, Country",
+      "A Street, Town, Country",
+      "Town, Country"
+    ],
+    "venue": "Suite 200 - Floor 2, A Street, Town, Country"
+  },
+  {
+    "queries": [
+      "Hotel ROOM 5, Paris, France",
+      "Hotel, Paris, France",
+      "Paris, France"
+    ],
+    "venue": "Hotel ROOM 5, Paris, France"
+  },
+  {
+    "queries": [
+      "Big Salon, Room 3, Hall A, City, Land",
+      "Big, Room 3, Hall A, City, Land",
+      "Hall A, City, Land",
+      "City, Land"
+    ],
+    "venue": "Big Salon, Room 3, Hall A, City, Land"
+  },
+  {
+    "queries": [
+      "A　Hall, B, C",
+      "A, B, C",
+      "B, C"
+    ],
+    "venue": "A　Hall, B, C"
+  },
+  {
+    "queries": [
+      "Expo Exhibit Hall",
+      "Expo"
+    ],
+    "venue": "Expo Exhibit Hall"
+  },
+  {
+    "queries": [
+      "X -  Y - Z, Rome, Italy",
+      "X, Rome, Italy",
+      "Rome, Italy"
+    ],
+    "venue": "X -  Y - Z, Rome, Italy"
+  },
+  {
+    "queries": [
+      "Salon"
+    ],
+    "venue": "Salon"
+  },
+  {
+    "queries": [
+      "The Hall",
+      "The"
+    ],
+    "venue": "The Hall"
+  },
+  {
+    "queries": [
+      "Exhibition"
+    ],
+    "venue": "Exhibition, "
+  },
+  {
+    "queries": [
+      "Hall, Elx   Suite"
+    ],
+    "venue": "Hall, Elx   Suite "
+  },
+  {
+    "queries": [
+      ". Suite, Elxsalon, salon  Expo",
+      "., Elxsalon, salon  Expo",
+      "Elxsalon, salon  Expo"
+    ],
+    "venue": ". Suite, Elxsalon, salon  Expo, "
+  },
+  {
+    "queries": [
+      "Hall, Centre Room 2, Exhibition",
+      "Centre Room 2, Exhibition"
+    ],
+    "venue": "Hall, Centre Room 2, Exhibition"
+  },
+  {
+    "queries": [
+      "ExpoCentre Expo, Centresalon"
+    ],
+    "venue": "ExpoCentre Expo,  Centresalon "
+  },
+  {
+    "queries": [
+      "-, Hall, Expo, Exhibition",
+      "Hall, Expo, Exhibition",
+      "Expo, Exhibition"
+    ],
+    "venue": "-, Hall, Expo,Exhibition , "
+  },
+  {
+    "queries": [
+      "Hall, Elx, Elx",
+      "Elx, Elx"
+    ],
+    "venue": " ,  Hall, Elx, Elx"
+  },
+  {
+    "queries": [
+      "Hall, Centre, salon",
+      "Centre, salon"
+    ],
+    "venue": "Hall, Centre,  , salon,  "
+  },
+  {
+    "queries": [
+      "Suite, Centre"
+    ],
+    "venue": " , Suite, Centre"
+  },
+  {
+    "queries": [
+      "Room 2"
+    ],
+    "venue": "Room 2, "
+  },
+  {
+    "queries": [
+      "Expo ",
+      "Expo"
+    ],
+    "venue": ",Expo ."
+  },
+  {
+    "queries": [
+      "Spain ExpoHall Exhibition Hall Exhibition",
+      "Spain ExpoHall"
+    ],
+    "venue": "Spain ExpoHall Exhibition Hall Exhibition "
+  },
+  {
+    "queries": [
+      "Elx, Room 2Room 2"
+    ],
+    "venue": "Elx, ,, Room 2Room 2"
+  },
+  {
+    "queries": [
+      "-- Spain"
+    ],
+    "venue": "-- Spain, "
+  },
+  {
+    "queries": [
+      ", -, Exhibition",
+      "-, Exhibition"
+    ],
+    "venue": "., -, Exhibition, ,"
+  },
+  {
+    "queries": [
+      "Room 2, Centre, ExpoExpo-",
+      "Centre, ExpoExpo-"
+    ],
+    "venue": "Room 2, Centre, ExpoExpo- "
+  },
+  {
+    "queries": [],
+    "venue": ",, "
+  },
+  {
+    "queries": [
+      "ExpoExpo Elx, salon, salon, -",
+      "salon, salon, -",
+      "salon, -"
+    ],
+    "venue": "ExpoExpo Elx, salon, salon, -, "
+  },
+  {
+    "queries": [
+      "Room 2 Suite, Elx, Elx",
+      "Room 2, Elx, Elx",
+      "Elx, Elx"
+    ],
+    "venue": ",Room 2 Suite,   Elx, Elx "
+  },
+  {
+    "queries": [
+      "ExhibitionElx, Suite, Room 2, - salon salon",
+      "Suite, Room 2, - salon salon",
+      "Room 2, - salon salon"
+    ],
+    "venue": "ExhibitionElx, Suite, Room 2, - salon salon "
+  },
+  {
+    "queries": [
+      ". Elx"
+    ],
+    "venue": ". Elx"
+  },
+  {
+    "queries": [
+      "salon"
+    ],
+    "venue": "salon"
+  },
+  {
+    "queries": [
+      "CentreSpainCentre"
+    ],
+    "venue": "CentreSpainCentre "
+  },
+  {
+    "queries": [
+      "Spain"
+    ],
+    "venue": "Spain, "
+  },
+  {
+    "queries": [
+      "Exhibitionsalon HallExpo Suite",
+      "Exhibitionsalon HallExpo"
+    ],
+    "venue": "Exhibitionsalon HallExpo Suite, "
+  },
+  {
+    "queries": [
+      "salon Elx Spain, Suite, ",
+      "Suite, "
+    ],
+    "venue": "salon Elx Spain, Suite ,,   ., "
+  },
+  {
+    "queries": [
+      "Elx Spain, Suite"
+    ],
+    "venue": "Elx Spain, Suite, "
+  },
+  {
+    "queries": [
+      "Room 2, -"
+    ],
+    "venue": "Room 2 ,- "
+  },
+  {
+    "queries": [
+      ". ",
+      "."
+    ],
+    "venue": ". ., "
+  },
+  {
+    "queries": [
+      ", Suite.Expo, Elx",
+      "Suite.Expo, Elx"
+    ],
+    "venue": "., Suite.Expo, Elx, "
+  },
+  {
+    "queries": [
+      "-salonSuite .Centre"
+    ],
+    "venue": "-salonSuite .Centre"
+  },
+  {
+    "queries": [
+      "-salon"
+    ],
+    "venue": "-salon"
+  },
+  {
+    "queries": [
+      "Elx - Suite, Elx , Centre",
+      "Elx, Elx , Centre",
+      "Elx , Centre"
+    ],
+    "venue": "Elx - Suite,Elx ., Centre, "
+  },
+  {
+    "queries": [
+      "Room 2 Centre HallCentre"
+    ],
+    "venue": "Room 2 Centre HallCentre "
+  },
+  {
+    "queries": [
+      "SpainElxHall, CentreSuite"
+    ],
+    "venue": ",SpainElxHall, ,CentreSuite "
+  },
+  {
+    "queries": [
+      "ElxElx Room 2Elx salon",
+      "ElxElx"
+    ],
+    "venue": "ElxElx Room 2Elx salon "
+  },
+  {
+    "queries": [],
+    "venue": ". ,  , "
+  },
+  {
+    "queries": [
+      "Suite, Centre"
+    ],
+    "venue": "Suite, Centre"
+  },
+  {
+    "queries": [
+      "Centre, . Suite, Room 2",
+      ". Suite, Room 2"
+    ],
+    "venue": "Centre, . Suite,  Room 2"
+  },
+  {
+    "queries": [
+      "Suite"
+    ],
+    "venue": "Suite"
+  },
+  {
+    "queries": [
+      "Elx .Room 2"
+    ],
+    "venue": "Elx .Room 2, "
+  },
+  {
+    "queries": [
+      "Exhibition"
+    ],
+    "venue": "Exhibition"
+  },
+  {
+    "queries": [
+      "Elx"
+    ],
+    "venue": "Elx, "
+  },
+  {
+    "queries": [
+      "ExhibitionSpain, Exhibition-, Hall",
+      "Exhibition-, Hall"
+    ],
+    "venue": "ExhibitionSpain, Exhibition-, Hall"
+  },
+  {
+    "queries": [],
+    "venue": ", .,  ,  "
+  },
+  {
+    "queries": [],
+    "venue": ",, "
+  },
+  {
+    "queries": [
+      "Hall"
+    ],
+    "venue": "Hall, "
+  },
+  {
+    "queries": [
+      "Hall Elx Room 2, Centre, - Elx",
+      "Hall Elx, Centre, - Elx",
+      "Centre, - Elx"
+    ],
+    "venue": "Hall Elx Room 2 ,, Centre, - Elx, "
+  },
+  {
+    "queries": [
+      "salon, ExpoElxsalon"
+    ],
+    "venue": "salon, ExpoElxsalon "
+  },
+  {
+    "queries": [
+      "Room 2"
+    ],
+    "venue": "Room 2, "
+  },
+  {
+    "queries": [
+      "CentreSuite, Spain"
+    ],
+    "venue": ",CentreSuite, Spain"
+  },
+  {
+    "queries": [
+      "salon- ",
+      "salon-"
+    ],
+    "venue": "salon- . "
+  },
+  {
+    "queries": [
+      "Elx, ElxExhibition ElxExpoHall"
+    ],
+    "venue": ",, Elx, ElxExhibition ElxExpoHall, "
+  },
+  {
+    "queries": [
+      "Spain, Room 2"
+    ],
+    "venue": "Spain  , Room 2 "
+  },
+  {
+    "queries": [
+      "Exhibition, salon "
+    ],
+    "venue": "Exhibition ,salon .,,  "
+  },
+  {
+    "queries": [
+      "Room 2"
+    ],
+    "venue": "Room 2, "
+  },
+  {
+    "queries": [
+      "salon Spain, Hall, Room 2 Hall",
+      "Hall, Room 2 Hall"
+    ],
+    "venue": "salon Spain, Hall, Room 2 Hall, "
+  },
+  {
+    "queries": [
+      "Room 2 Exhibition Spain- Room 2 salon",
+      "Room 2 Exhibition Spain-"
+    ],
+    "venue": "Room 2 Exhibition Spain- Room 2 salon  "
+  },
+  {
+    "queries": [
+      "Spain Room 2 Suite-",
+      "Spain"
+    ],
+    "venue": ", Spain Room 2 Suite- "
+  },
+  {
+    "queries": [
+      "Expo salon, Exhibition",
+      "Expo, Exhibition"
+    ],
+    "venue": "Expo salon, Exhibition "
+  }
+]

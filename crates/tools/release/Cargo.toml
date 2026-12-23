@@ -1,0 +1,57 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:52.501403
+#+ Revised: 	2026/12/21 22:02:18.229788
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-release"
+description = "Bounty Board's release tools: signing assets and naming them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "bounty-board-sign"
+path = "src/bin/bounty-board-sign.rs"
+
+[[bin]]
+name = "bounty-board-asset-name"
+path = "src/bin/bounty-board-asset-name.rs"
+
+[[bin]]
+name = "bounty-board-package"
+path = "src/bin/bounty-board-package.rs"
+
+[dependencies]
+bounty-board-clavren.workspace = true
+bounty-board-core.workspace = true
+bounty-board-licence.workspace = true
+bounty-board-update.workspace = true
+ed25519-dalek.workspace = true
+rpassword.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+blake3.workspace = true
+bounty-board-update = { workspace = true, features = ["test-support"] }
+minisign-verify.workspace = true
+# The 0.19 tests compare the data folder a run of the app took over with what the Python app read (tests/installer.rs).
+rusqlite.workspace = true
+serde_json.workspace = true
+
+# The installer tests install, update and uninstall for real, under test-only names (tests/installer.rs).
+[target.'cfg(windows)'.dev-dependencies]
+bounty-board-windows.workspace = true
+# The installed release build's window, found by its process and closed with a posted message (tests/installer/person.rs).
+windows-sys.workspace = true
+
+[lints]
+workspace = true

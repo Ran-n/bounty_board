@@ -1,0 +1,47 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:18.702440
+#+ Revised: 	2026/12/20 15:32:16.130418
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-ui-products"
+description = "Bounty Board's Products tab: the official product list as tiles, and each product's page"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-check.workspace = true
+bounty-board-core.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-products.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-ui-shared.workspace = true
+gpui.workspace = true
+jiff.workspace = true
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+async-channel.workspace = true
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-products = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+bounty-board-ui-products = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+gpui = { workspace = true, features = ["test-support"] }
+image.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[features]
+# What the tab says of itself to the UI tests (`driver::Inspect`): on in the tests' build alone, through the
+# dev-dependency on itself above and the window's own `test-driver`.
+test-driver = ["bounty-board-ui-shared/test-driver", "dep:serde_json"]
+
+[lints]
+workspace = true

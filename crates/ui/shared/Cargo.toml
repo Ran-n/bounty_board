@@ -1,0 +1,68 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:03.366816
+#+ Revised: 	2026/12/20 15:29:46.733049
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-ui-shared"
+description = "Bounty Board's shared interface base: the themes and what every tab draws with"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-check.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-players.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
+async-channel.workspace = true
+gpui.workspace = true
+image = { workspace = true, optional = true }
+jiff.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle.workspace = true
+windows-sys.workspace = true
+
+[dev-dependencies]
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-entries = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+bounty-board-stores = { workspace = true, features = ["test-support"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+# Views in a window of gpui's own making, for what needs no real one.
+gpui = { workspace = true, features = ["test-support"] }
+image.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+ttf-parser.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys.workspace = true
+
+[features]
+# Both are for tests only: every crate that has a window turns them on in its dev-dependencies, so a build for the
+# user holds neither (docs/rust-port-map.md, "Phase 3: the window").
+# The app's half of the UI tests: the window cloaked, its state told on stdout, commands read from stdin.
+test-driver = ["dep:serde", "dep:serde_json", "dep:tracing-subscriber"]
+# The tests' half: starting the window, posting input to it, capturing it and comparing the captures.
+test-harness = ["test-driver", "dep:image", "dep:tempfile"]
+
+[lints]
+workspace = true

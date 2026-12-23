@@ -1,0 +1,159 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 10:23:01.698698
+#+ Revised: 	2026/12/22 15:32:24.515895
+# ------------------------------------------------------------------------------
+
+name: rust
+
+# The Rust rewrite (docs/rust-rewrite.md): format, lint at the clean-code limits, every test (the desktop and
+# rendered ones drive the real window, cloaked, on the runner's desktop), the domain coverage gate and the
+# differential goldens kept equal to what the Python app computes. The jobs run side by side, each on a runner of its
+# own with its build cache: the lint; the model, platform and tools tests under the coverage gate; the interface
+# crates in four shards; the app on its own; the goldens and the ported-tests report. Every check is a job of
+# scripts/ci.sh, the same one run locally before a push; only the runner's setup is here.
+
+on:
+  push:
+    # main: the branch 1.0 ships from once rust merges, so a push there runs every check before a tag does. ci/*: the
+    # throwaway branches a CI-only change is tried on before it lands in one commit.
+    branches: [main, rust, 'ci/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  # The release workflow (release.yml) runs these checks first: nothing is built for a release they refuse.
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # As the user-wide settings on the development PC (docs/development.md): line numbers in backtraces only, which
+  # keeps the build, and so the cache, small.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  lint:
+    # Windows only, as the app; on Windows Server 2022, whose fonts are Windows 10's, as the rendered baselines' (Windows
+    # Server 2025's colour emoji are Windows 11's, and a picture with one differs), and the image desktop-real runs on.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Format, lint, every interface crate in a ui shard (scripts/ci.sh lint)
+        shell: bash
+        run: bash scripts/ci.sh lint
+
+  # The model, platform and tools crates: their tests, once, under the coverage gate (99 % of their lines).
+  domain:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - name: A desktop of 1920 x 1080 at 100 %
+        shell: powershell
+        run: .github/scripts/desktop.ps1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Install the coverage tool
+        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
+      - name: Test, with the coverage gate (scripts/ci.sh domain)
+        shell: bash
+        run: bash scripts/ci.sh domain
+
+  # The interface crates, whose rendered tests open the real window, cloaked: a desktop of 1920 x 1080 at 96 dpi, the
+  # size and scale the baselines were drawn at, rather than the runner's 1024 x 768, where the window can't grow to the
+  # sizes the tests ask for.
+  ui:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The shards' crates are listed in scripts/ci.sh (UI_SHARDS).
+        shard: [1, 2, 3, 4]
+    name: ui (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: A desktop of 1920 x 1080 at 100 %
+        shell: powershell
+        run: .github/scripts/desktop.ps1
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ui-${{ matrix.shard }}
+          cache-on-failure: true
+      - name: Test (scripts/ci.sh ui-${{ matrix.shard }})
+        shell: bash
+        run: bash scripts/ci.sh ui-${{ matrix.shard }}
+      # A picture that differed from its baseline, saved beside it, to be looked at.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ failure() }}
+        with:
+          name: differed-ui-${{ matrix.shard }}
+          path: crates/**/*.actual.png
+          if-no-files-found: ignore
+
+  # On its own: built with the other crates' tests, the app's executable gets gpui's test support (docs/development.md).
+  app:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: A desktop of 1920 x 1080 at 100 %
+        shell: powershell
+        run: .github/scripts/desktop.ps1
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Test the app and its desktop tests (scripts/ci.sh app)
+        shell: bash
+        run: bash scripts/ci.sh app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ failure() }}
+        with:
+          name: differed-app
+          path: crates/**/*.actual.png
+          if-no-files-found: ignore
+
+  goldens:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2  # exact: setup-uv publishes no floating major tag
+        with:
+          version: "0.10.9"
+          python-version: "3.12"
+      - name: Goldens match the Python app, and the ported-tests report (scripts/ci.sh goldens)
+        shell: bash
+        run: bash scripts/ci.sh goldens
+      - name: What the Python app computes now, where a golden differs
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          uv run python scripts/rust_goldens.py > /dev/null
+          git diff --stat -- crates
+          git diff -U1 -- crates | head -300

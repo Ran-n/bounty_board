@@ -1,0 +1,281 @@
+{
+  "city_of": {
+    "": "",
+    "  Rua ², Porto , PT ": "Porto, PT",
+    "Hall 3, Messe Essen, 45131 Essen, Germany": "Essen, Germany",
+    "Indiana Convention Center, 200 South Capitol Avenue, Suite 300, Indianapolis, IN 46225, USA.": "Indianapolis, USA",
+    "Lee Valley Athletics Centre, Meridian Way, London, UK": "London, UK",
+    "PVA EXPO PRAHA, Beranových 667, 199 00 Praha 9, Czechia": "Praha, Czechia",
+    "Somewhere": "Somewhere",
+    "Westin, Krsnjavoga, Zagreb, Croatia": "Zagreb, Croatia"
+  },
+  "event_level": [
+    {
+      "kind": "Tournament",
+      "level": "regional",
+      "title": "Championship 26-27 Regionals Season 2"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Championship 26-27 Regionals Season 2"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Championship 26-27 Regionals Season 2"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "regional",
+      "title": "Championship 26-27 Regionals Season 2"
+    },
+    {
+      "kind": "",
+      "level": "regional",
+      "title": "Championship 26-27 Regionals Season 2"
+    },
+    {
+      "kind": "Tournament",
+      "level": "regional",
+      "title": "Treasure Cup December 2026"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Treasure Cup December 2026"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Treasure Cup December 2026"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "regional",
+      "title": "Treasure Cup December 2026"
+    },
+    {
+      "kind": "",
+      "level": "regional",
+      "title": "Treasure Cup December 2026"
+    },
+    {
+      "kind": "Tournament",
+      "level": "regional",
+      "title": "Large Scale Extra Grand Battle 2026"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Large Scale Extra Grand Battle 2026"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Large Scale Extra Grand Battle 2026"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "regional",
+      "title": "Large Scale Extra Grand Battle 2026"
+    },
+    {
+      "kind": "",
+      "level": "regional",
+      "title": "Large Scale Extra Grand Battle 2026"
+    },
+    {
+      "kind": "Tournament",
+      "level": "store",
+      "title": "CS26-27 Store Championship October (Season 2)"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "CS26-27 Store Championship October (Season 2)"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "store",
+      "title": "CS26-27 Store Championship October (Season 2)"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "store",
+      "title": "CS26-27 Store Championship October (Season 2)"
+    },
+    {
+      "kind": "",
+      "level": "store",
+      "title": "CS26-27 Store Championship October (Season 2)"
+    },
+    {
+      "kind": "Tournament",
+      "level": "official_shop",
+      "title": "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "official_shop",
+      "title": "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "official_shop",
+      "title": "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026"
+    },
+    {
+      "kind": "",
+      "level": "official_shop",
+      "title": "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026"
+    },
+    {
+      "kind": "Tournament",
+      "level": "major",
+      "title": "BANDAI CARD GAMES Fest 26-27 in LONDON"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "BANDAI CARD GAMES Fest 26-27 in LONDON"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "BANDAI CARD GAMES Fest 26-27 in LONDON"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "major",
+      "title": "BANDAI CARD GAMES Fest 26-27 in LONDON"
+    },
+    {
+      "kind": "",
+      "level": "major",
+      "title": "BANDAI CARD GAMES Fest 26-27 in LONDON"
+    },
+    {
+      "kind": "Tournament",
+      "level": "other",
+      "title": "Spiel Essen 2026"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Spiel Essen 2026"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Spiel Essen 2026"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "other",
+      "title": "Spiel Essen 2026"
+    },
+    {
+      "kind": "",
+      "level": "other",
+      "title": "Spiel Essen 2026"
+    },
+    {
+      "kind": "Tournament",
+      "level": "other",
+      "title": "Something new"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Something new"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Something new"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "other",
+      "title": "Something new"
+    },
+    {
+      "kind": "",
+      "level": "other",
+      "title": "Something new"
+    },
+    {
+      "kind": "Tournament",
+      "level": "regional",
+      "title": "TREASURE CUP"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "TREASURE CUP"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "TREASURE CUP"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "regional",
+      "title": "TREASURE CUP"
+    },
+    {
+      "kind": "",
+      "level": "regional",
+      "title": "TREASURE CUP"
+    },
+    {
+      "kind": "Tournament",
+      "level": "regional",
+      "title": "Straße Regional"
+    },
+    {
+      "kind": "Regularly Held, Beginner",
+      "level": "store",
+      "title": "Straße Regional"
+    },
+    {
+      "kind": "Convention Event, Demo",
+      "level": "convention",
+      "title": "Straße Regional"
+    },
+    {
+      "kind": "OFFICIAL EVENTS, Tournament",
+      "level": "regional",
+      "title": "Straße Regional"
+    },
+    {
+      "kind": "",
+      "level": "regional",
+      "title": "Straße Regional"
+    }
+  ],
+  "normalize": {
+    "\u001cA　B": "a b",
+    "  PPG  Event\tManagement ": "ppg event management",
+    "Straße Ⅻ": "strasse ⅻ"
+  },
+  "tournament_type": {
+    "BANDAI CARD GAMES Fest 26-27 in LONDON": "Tournament",
+    "CS26-27 Store Championship October (Season 2)": "Tournament",
+    "Championship 26-27 Regionals Season 2": "Regional",
+    "Large Scale Extra Grand Battle 2026": "Extra Grand Battle",
+    "Pirates League: ONE PIECE CARD GAME Official Shop Edition 2026": "Tournament",
+    "Something new": "Tournament",
+    "Spiel Essen 2026": "Tournament",
+    "Straße Regional": "Regional",
+    "TREASURE CUP": "Treasure Cup",
+    "Treasure Cup December 2026": "Treasure Cup"
+  }
+}

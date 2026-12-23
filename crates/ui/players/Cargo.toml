@@ -1,0 +1,54 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/20 01:20:18.641811
+#+ Revised: 	2026/12/20 15:21:39.048185
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-ui-players"
+description = "Bounty Board's Players tab: the people you register, their TCG+ account, alerts and entry rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+bounty-board-alerts.workspace = true
+bounty-board-core.workspace = true
+bounty-board-entries.workspace = true
+bounty-board-events.workspace = true
+bounty-board-i18n.workspace = true
+bounty-board-players.workspace = true
+bounty-board-settings.workspace = true
+bounty-board-stores.workspace = true
+bounty-board-ui-shared.workspace = true
+gpui.workspace = true
+serde_json = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+bounty-board-alerts = { workspace = true, features = ["test-support"] }
+bounty-board-core = { workspace = true, features = ["test-support"] }
+bounty-board-entries = { workspace = true, features = ["test-support"] }
+bounty-board-players = { workspace = true, features = ["test-support"] }
+bounty-board-settings = { workspace = true, features = ["test-support"] }
+bounty-board-stores = { workspace = true, features = ["test-support"] }
+bounty-board-ui-players = { workspace = true, features = ["test-driver"] }
+bounty-board-ui-shared = { workspace = true, features = ["test-harness"] }
+# Views in a window of gpui's own making, for what needs no real one.
+gpui = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys.workspace = true
+
+[features]
+# What the tab says of itself to the UI tests (`driver::Inspect`): on in the tests' build alone, through the
+# dev-dependency on itself above and the window's own `test-driver`.
+test-driver = ["bounty-board-ui-shared/test-driver", "dep:serde_json"]
+
+[lints]
+workspace = true

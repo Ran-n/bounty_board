@@ -4,6 +4,9 @@
     "yes": "ja",
     "no": "nein",
     "close": "Schließen",
+    "clear": "Leeren",
+    "show": "Anzeigen",
+    "hide": "Verbergen",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "open_in_browser": "Im Browser öffnen",
@@ -296,7 +299,12 @@
   },
   "startup": {
     "database_newer": "Deine Daten wurden zuletzt von einer neueren Version von Bounty Board geöffnet, die diese Version nicht lesen kann. Installiere die neueste Version von der Release-Seite von Bounty Board, um sie wieder zu öffnen.",
-    "failed": "Bounty Board konnte nicht starten. Der Grund steht im Protokoll, in {log}."
+    "database_newer_update": "Bounty Board {version} ist erschienen und kann deine Daten öffnen. Jetzt installieren? Die Version wird im Hintergrund heruntergeladen und öffnet sich von selbst, sobald sie bereit ist.",
+    "database_older": "Deine Daten wurden zuletzt von einer älteren Version von Bounty Board geöffnet. Installiere Bounty Board 0.19.0 von https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 und öffne es einmal: Es bringt deine Daten auf den neuesten Stand und aktualisiert sich dann selbst auf diese Version.",
+    "failed": "Bounty Board konnte nicht starten. Der Grund steht im Protokoll, in {log}.",
+    "no_data_folder": "Bounty Board kann nicht starten: Sein Datenordner kann nicht verwendet werden ({reason}).",
+    "update_no_data_folder": "Bounty Board konnte sein Update nicht abschließen: Sein Datenordner kann nicht verwendet werden ({reason}).",
+    "update_unlogged": "Das Update-Programm von Bounty Board konnte sein Protokoll nicht öffnen, daher wurden die Details dieses Updates nicht protokolliert ({reason})."
   },
   "badge": {
     "today": "HEUTE",
@@ -512,6 +520,7 @@
     "located": {"one": "{count} kommendes Turnier auf der Karte", "other": "{count} kommende Turniere auf der Karte"},
     "missing": {"one": "{count} noch nicht verortet (wird im Hintergrund gesucht)", "other": "{count} noch nicht verortet (werden im Hintergrund gesucht)"},
     "store_summary": "{events} in {stores}",
+    "credits": "Mitwirkende",
     "osm_contributors": "OpenStreetMap-Mitwirkende",
     "zoom_in": "Vergrößern",
     "zoom_out": "Verkleinern",
@@ -538,6 +547,7 @@
     "pick_from_list": "Aus der Liste wählen",
     "pick_country": "Land wählen",
     "search_country": "Land oder Vorwahl suchen",
+    "no_country": "Kein Land passt dazu.",
     "empty_field": "{field} ist leer",
     "confirm_delete": "{name} löschen?",
     "keep": "Behalten",
@@ -709,8 +719,30 @@
       "browser_missing": "Der gewählte Browser ist nicht mehr installiert. Links öffnen sich im Windows-Standardbrowser.",
       "note": "Ist die Option aus, beendet das Schließen des Fensters Bounty Board und Meldungen stoppen bis zum nächsten Start. Ist sie an, beende über Beenden im Menü des Infobereichs. Klicks auf Benachrichtigungen öffnen immer den Windows-Standardbrowser."
     },
+    "about": {
+      "title": "Über",
+      "what": "Behält die Turniere, Laden-Events und Produkte des ONE PIECE CARD GAME im Blick und meldet dir, was neu ist.",
+      "release": "Version {version} · Build für {target}",
+      "from_source": "Version {version} · aus dem Quellcode gebaut",
+      "company": "Von Breren",
+      "source": "Quellcode",
+      "releases": "Versionen",
+      "changelog": "Änderungen",
+      "report": "Problem melden",
+      "independent": "Ein unabhängiges Projekt, nicht von Bandai erstellt oder unterstützt."
+    },
+    "licences": {
+      "read": "Lizenz lesen",
+      "third_party": "Lizenzen Dritter",
+      "icons": "Material Icons, von Google · Apache License 2.0",
+      "flags": "Länderflaggen: flagcdn.com, gemeinfrei",
+      "places": "Orte: © OpenStreetMap-Mitwirkende, Open Database License",
+      "maps": "Karten: {source}",
+      "libraries": "Bibliotheken ({count})"
+    },
     "updates": {
       "title": "Updates",
+      "from_source": "Diese Kopie wurde aus dem Quellcode gebaut. Aktualisiere sie mit git pull und einem neuen Build.",
       "check": "Nach neuen Versionen suchen",
       "check_now": "Jetzt suchen",
       "version": "Version {version}",
@@ -724,7 +756,7 @@
       "unskip": "Nicht überspringen",
       "notes": "Versionshinweise",
       "failed": "Konnte nicht nach Updates suchen: {error}",
-      "note": "Bounty Board sucht beim Start und einmal am Tag auf GitHub nach einer neuen Version. Eine übersprungene Version wird erst wieder angeboten, wenn eine neuere erscheint.",
+      "note": "Bounty Board sucht beim Start und einmal am Tag auf GitHub und GitLab nach einer neuen Version. Eine übersprungene Version wird erst wieder angeboten, wenn eine neuere erscheint.",
       "install": "{version} installieren",
       "preparing": "{version} wird vorbereitet…",
       "downloading": "{version} wird geladen… {percent} %",
@@ -887,6 +919,8 @@
     "key": "Lizenzschlüssel",
     "activate": "Aktivieren",
     "check_now": "Jetzt prüfen",
+    "get_key": "So bekommst du einen Schlüssel",
+    "back": "Zurück zur Lizenz",
     "support": "Brauchst du einen Schlüssel oder Hilfe mit deinem? Schreib an {email}.",
     "save_failed": "Die Lizenz konnte auf diesem Computer nicht gespeichert werden. Versuch es noch einmal; wenn es weiter fehlschlägt, schreib an {email}.",
     "check_failed": "Die Lizenz konnte nicht bestätigt werden: Der Lizenzserver ist nicht erreichbar. Prüfe deine Internetverbindung und versuch es noch einmal.",

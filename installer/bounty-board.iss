@@ -1,19 +1,30 @@
 ; Authors: Ran# <ran.hash@proton.me>
 ;
-; The Windows installer (Inno Setup 6), compiled by scripts/build_windows.py, which passes
-; AppVersion, BuildDir (the Flet build folder), Launcher (the pythonw.exe shipped beside the
-; executable), IconFile and the output folder.
+; The Windows installer (Inno Setup 6), compiled by `bounty-board-package build` (crates/tools/release,
+; src/package/inno.rs), which passes AppVersion, AppNumericVersion (Windows' version fields take numbers only),
+; AppBinary (the release build's bounty-board.exe), IconFile, OutputName (bounty-board-asset-name --setup's
+; name) and the output folder.
 ;
-; It installs for the current user only, with no administrator rights, so the app can update
-; itself: an update from inside the app replaces the whole {app}\app folder
-; (adapters/windows/update_install.py). That is why the app's files go one level below the
-; uninstaller, which must outlive that swap, and why uninstalling deletes the folder whole
-; instead of the list of files this installer put there.
+; It installs for the current user only, with no administrator rights, so the app can update itself: an update
+; from inside the app replaces {app}\app\bounty-board.exe (platform/windows, update/installer.rs), and a 0.x
+; copy's update replaced the whole {app}\app folder. That is why the app goes one level below the uninstaller,
+; which must outlive such a swap, and why installing and uninstalling delete that folder whole instead of the
+; list of files this installer put there.
 ;
-; AppId, AppMutex and the app subfolder are also in src/bounty_board/adapters/windows/installed.py,
-; and RunValue in adapters/windows/autostart.py; tests/test_installer.py holds them together.
-; The tests compile this script with other values so they never touch a real install.
+; AppId is the 0.x installer's: this one upgrades a 0.x install in place and keeps its entry under Installed
+; apps. AppId, AppMutex and the app subfolder are also in crates/platform/windows/src/installed.rs, RunKey and
+; RunValue in autostart.rs, AppUserModelId in crates/model/core/src/identity.rs;
+; crates/tools/release/tests/installer.rs holds them together. The tests compile this script with other values
+; (AppName, AppId, AppMutex, RunKey, RunValue; a test's AppId brings a test AppUserModelId) so they never touch a
+; real install, the real Run key or the real AppUserModelID's key.
 
+; A build that names an AppId of its own (the tests) also gets an AppUserModelID of its own, unless it names one: its
+; uninstall deletes that id's key, never the real app's.
+#ifdef AppId
+  #ifndef AppUserModelId
+    #define AppUserModelId "com.breren.BountyBoard.test"
+  #endif
+#endif
 #ifndef AppName
   #define AppName "Bounty Board"
 #endif
@@ -24,21 +35,33 @@
   #define AppMutex "BountyBoard.Running"
 #endif
 #ifndef AppVersion
-  #error AppVersion is not set: build with scripts/build_windows.py
+  #error AppVersion is not set: build with bounty-board-package build
 #endif
-#ifndef BuildDir
-  #error BuildDir is not set: build with scripts/build_windows.py
+#ifndef AppNumericVersion
+  #error AppNumericVersion is not set: build with bounty-board-package build
 #endif
-#ifndef Launcher
-  #error Launcher is not set: build with scripts/build_windows.py
+#ifndef AppBinary
+  #error AppBinary is not set: build with bounty-board-package build
 #endif
 #ifndef IconFile
-  #error IconFile is not set: build with scripts/build_windows.py
+  #error IconFile is not set: build with bounty-board-package build
+#endif
+#ifndef OutputName
+  #error OutputName is not set: build with bounty-board-package build
 #endif
 #define AppExe "bounty-board.exe"
 #define AppSubfolder "app"
+#ifndef AppUserModelId
+  #define AppUserModelId "com.breren.BountyBoard"
+#endif
+#ifndef AppUserModelIdRoot
+  #define AppUserModelIdRoot "Software\Classes\AppUserModelId"
+#endif
+#define AppUserModelIdKey AppUserModelIdRoot + "\" + AppUserModelId
 #define AppUrl "https://github.com/Ran-n/bounty_board"
-#define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
+#ifndef RunKey
+  #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
+#endif
 #ifndef RunValue
   #define RunValue "BountyBoard"
 #endif
@@ -48,21 +71,23 @@ AppId={#AppId}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Ran#
-AppPublisherURL={#AppUrl}
+AppPublisher=Breren
+AppPublisherURL=https://breren.com
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 AppCopyright=Copyright (C) 2026 Ran#
 AppMutex={#AppMutex}
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppNumericVersion}
 VersionInfoProductName={#AppName}
+VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription={#AppName} Setup
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0
+; Windows 10 1809: the oldest Windows every Breren app ships for
+MinVersion=10.0.17763
 LicenseFile=..\LICENSE
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\{#AppSubfolder}\{#AppExe}
@@ -71,7 +96,7 @@ WizardStyle=modern
 ShowLanguageDialog=auto
 Compression=lzma2/max
 SolidCompression=yes
-OutputBaseFilename=bounty-board-{#AppVersion}-windows-setup
+OutputBaseFilename={#OutputName}
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -86,17 +111,19 @@ Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [InstallDelete]
-; a clean folder for every install: a file an older version had and this one doesn't must not stay
+; a clean folder for every install: a file an older version had and this one doesn't must not stay (a 0.x
+; install's Python and Flet files, the program an update moved aside)
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}"
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
 
 [Files]
-Source: "{#BuildDir}\*"; DestDir: "{app}\{#AppSubfolder}"; Flags: recursesubdirs createallsubdirs ignoreversion
-Source: "{#Launcher}"; DestDir: "{app}\{#AppSubfolder}"; Flags: ignoreversion
+Source: "{#AppBinary}"; DestDir: "{app}\{#AppSubfolder}"; DestName: "{#AppExe}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; Tasks: desktopicon
+; The AppUserModelID on the Start menu entry is the one the app's window and toasts carry: Windows groups them
+; under this entry and shows toasts in its name.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
@@ -107,15 +134,54 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}"
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
 
 [Code]
-{ Start at logon is the app's own Run value (adapters/windows/autostart.py). It goes with the app, but only
-  when it starts this copy: one unzipped elsewhere keeps its own. The user's data folder is never touched. }
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+{ Start at logon is the app's own Run value (platform/windows, autostart.rs). It belongs to this copy when it
+  starts a program in this install's folder; one unzipped elsewhere keeps its own. }
+function StartsThisCopy(Command: String): Boolean;
+begin
+  Result := Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Command)) > 0;
+end;
+
+{ A 0.x install's value starts its pythonw.exe, which this install deletes: it now starts the app itself, hidden in
+  the tray, as the app writes it (autostart.rs, launch_command). Without this, start at logon would start nothing
+  until the app's next start rewrote it. }
+procedure CurStepChanged(CurStep: TSetupStep);
 var
   Command: String;
 begin
-  if CurUninstallStep = usUninstall then
+  if CurStep = ssPostInstall then
     if RegQueryStringValue(HKCU, '{#RunKey}', '{#RunValue}', Command) then
-      if Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Command)) > 0 then
-        if not RegDeleteValue(HKCU, '{#RunKey}', '{#RunValue}') then
-          Log('could not delete the start-at-logon value');
+      if StartsThisCopy(Command) and (Pos('\pythonw.exe"', Lowercase(Command)) > 0) then
+        if not RegWriteStringValue(HKCU, '{#RunKey}', '{#RunValue}',
+            '"' + ExpandConstant('{app}\{#AppSubfolder}\{#AppExe}') + '" --minimized') then
+          Log('could not carry the 0.x start-at-logon value over');
+end;
+
+{ It goes with the app, but only when it starts this copy. The user's data folder is never touched. }
+procedure DeleteStartAtLogon;
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKCU, '{#RunKey}', '{#RunValue}', Command) then
+    if StartsThisCopy(Command) then
+      if not RegDeleteValue(HKCU, '{#RunKey}', '{#RunValue}') then
+        Log('could not delete the start-at-logon value');
+end;
+
+{ Each start of the app registers its AppUserModelID for its toasts (crates/app/bounty-board, start/app_id.rs, under
+  HKCU\Software\Classes\AppUserModelId): it goes with the app. A portable copy still on the PC writes it again at its
+  next start. }
+procedure DeleteAppUserModelId;
+begin
+  if RegKeyExists(HKCU, '{#AppUserModelIdKey}') then
+    if not RegDeleteKeyIncludingSubkeys(HKCU, '{#AppUserModelIdKey}') then
+      Log('could not delete the AppUserModelID key');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    DeleteStartAtLogon;
+    DeleteAppUserModelId;
+  end;
 end;

@@ -4,6 +4,9 @@
     "yes": "はい",
     "no": "いいえ",
     "close": "閉じる",
+    "clear": "消去",
+    "show": "表示",
+    "hide": "隠す",
     "cancel": "キャンセル",
     "delete": "削除",
     "open_in_browser": "ブラウザで開く",
@@ -296,7 +299,12 @@
   },
   "startup": {
     "database_newer": "データは新しいバージョンの Bounty Board で最後に開かれたため、このバージョンでは読み込めません。Bounty Board のリリースページから最新バージョンをインストールすると、もう一度開けます。",
-    "failed": "Bounty Board を起動できませんでした。理由はログ ({log}) に記録されています。"
+    "database_newer_update": "Bounty Board {version} が公開されており、データを開けます。今すぐインストールしますか？バックグラウンドでダウンロードされ、準備ができると自動的に開きます。",
+    "database_older": "データは古いバージョンの Bounty Board で最後に開かれました。https://github.com/Ran-n/bounty_board/releases/tag/v0.19.0 から Bounty Board 0.19.0 をインストールして一度開いてください。データが最新の形式になり、その後このバージョンへ自動的に更新されます。",
+    "failed": "Bounty Board を起動できませんでした。理由はログ ({log}) に記録されています。",
+    "no_data_folder": "Bounty Board を起動できません。データフォルダーを使用できません ({reason})。",
+    "update_no_data_folder": "Bounty Board の更新を完了できませんでした。データフォルダーを使用できません ({reason})。",
+    "update_unlogged": "Bounty Board の更新プログラムがログを開けなかったため、この更新の詳細はログに記録されていません ({reason})。"
   },
   "badge": {
     "today": "今日",
@@ -512,6 +520,7 @@
     "located": {"one": "地図上の今後の大会 {count}件", "other": "地図上の今後の大会 {count}件"},
     "missing": {"one": "{count}件はまだ位置未確定 (バックグラウンドで検索中)", "other": "{count}件はまだ位置未確定 (バックグラウンドで検索中)"},
     "store_summary": "{stores}で{events}",
+    "credits": "クレジット",
     "osm_contributors": "OpenStreetMap 協力者",
     "zoom_in": "拡大",
     "zoom_out": "縮小",
@@ -538,6 +547,7 @@
     "pick_from_list": "一覧から選択",
     "pick_country": "国を選択",
     "search_country": "国または国番号を検索",
+    "no_country": "一致する国がありません。",
     "empty_field": "{field}が空です",
     "confirm_delete": "{name} を削除しますか?",
     "keep": "残す",
@@ -709,8 +719,30 @@
       "browser_missing": "選択したブラウザーはインストールされていません。リンクは Windows の既定のブラウザーで開きます。",
       "note": "トレイのオプションがオフの場合、ウィンドウを閉じると Bounty Board は終了し、再起動するまで通知は止まります。オンの場合は、トレイメニューの「終了」で終了します。 通知をクリックすると常に Windows の既定のブラウザーで開きます。"
     },
+    "about": {
+      "title": "このアプリについて",
+      "what": "ONE PIECE CARD GAMEの大会、店舗イベント、商品を見守り、新しい情報をお知らせします。",
+      "release": "バージョン {version} · {target} 向けリリース",
+      "from_source": "バージョン {version} · ソースからビルド",
+      "company": "制作: Breren",
+      "source": "ソースコード",
+      "releases": "リリース",
+      "changelog": "変更履歴",
+      "report": "問題を報告",
+      "independent": "独立したプロジェクトです。バンダイが制作または承認したものではありません。"
+    },
+    "licences": {
+      "read": "ライセンスを読む",
+      "third_party": "サードパーティのライセンス",
+      "icons": "Material Icons（Google） · Apache License 2.0",
+      "flags": "国旗: flagcdn.com（パブリックドメイン）",
+      "places": "場所: © OpenStreetMap contributors, Open Database License",
+      "maps": "地図: {source}",
+      "libraries": "ライブラリ（{count}）"
+    },
     "updates": {
       "title": "アップデート",
+      "from_source": "このコピーはソースからビルドされました。git pull と新しいビルドで更新してください。",
       "check": "新しいバージョンを確認する",
       "check_now": "今すぐ確認",
       "version": "バージョン {version}",
@@ -724,7 +756,7 @@
       "unskip": "スキップを取り消す",
       "notes": "リリースノート",
       "failed": "アップデートを確認できませんでした: {error}",
-      "note": "Bounty Board は起動時と1日1回、GitHub で新しいバージョンを確認します。スキップしたバージョンは、より新しいバージョンが出るまで表示されません。",
+      "note": "Bounty Board は起動時と1日1回、GitHub と GitLab で新しいバージョンを確認します。スキップしたバージョンは、より新しいバージョンが出るまで表示されません。",
       "install": "{version} をインストール",
       "preparing": "{version} を準備中…",
       "downloading": "{version} をダウンロード中… {percent}%",
@@ -887,6 +919,8 @@
     "key": "ライセンスキー",
     "activate": "有効化",
     "check_now": "今すぐ確認",
+    "get_key": "キーの入手方法",
+    "back": "ライセンスに戻る",
     "support": "キーが必要な場合や、お持ちのキーについてのご相談は {email} までご連絡ください。",
     "save_failed": "このコンピューターにライセンスを保存できませんでした。もう一度お試しください。解決しない場合は {email} までご連絡ください。",
     "check_failed": "ライセンスを確認できませんでした。ライセンスサーバーに接続できません。インターネット接続を確認して、もう一度お試しください。",

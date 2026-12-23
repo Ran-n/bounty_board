@@ -1,0 +1,185 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/21 21:00:33.527699
+#+ Revised: 	2026/12/22 12:03:42.758800
+# ------------------------------------------------------------------------------
+
+name: desktop-real
+
+# The opt-in `desktop_real` tests (docs/development.md, "The Rust rewrite"), which take over the real mouse and keyboard
+# or need a window in sight, run where nobody is at the computer: a GitHub-hosted Windows runner has a console session
+# of its own, so SendInput, the tray and toasts work. The runner is set up first as the tests need it: a desktop the
+# window fits in with room to drag it, every tray icon out of the overflow area, and the Microsoft IME for Japanese
+# among the user's input languages. Each group runs in a step of its own, so one failing still lets the others run;
+# every test's output, and the `.actual.png` of a picture that differed, are uploaded.
+#
+# Started by hand (Actions, desktop-real, Run workflow) once it is on the default branch; until then, and on demand, by
+# pushing to the throwaway branch ci/desktop-real. Nothing here reaches a live service: the app runs on its
+# demo world (`--test-driver`), the TCG+ window on a fake site on 127.0.0.1, and every proxy variable points at
+# 127.0.0.1:9 while the tests run.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/desktop-real]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # Line numbers in backtraces only, as rust.yml: a smaller build and cache.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  LOGS: desktop-real-logs
+
+jobs:
+  desktop-real:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+
+      # A runner's desktop may be as small as 1024 x 768 (the step prints it): the window (1180 wide) would not fit,
+      # nor be dragged by 80 x 30.
+      - name: A desktop of 1920 x 1080 at 100 %
+        shell: powershell
+        run: .github/scripts/desktop.ps1
+
+      # The tray click needs the icon's place, which Windows tells only of an icon out of the overflow area.
+      - name: Every tray icon in sight
+        shell: powershell
+        run: |
+          $explorer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
+          Set-ItemProperty -Path $explorer -Name EnableAutoTray -Value 0 -Type DWord
+          # Explorer reads it when it starts: start it again, and wait for its taskbar.
+          Stop-Process -Name explorer -Force -ErrorAction Ignore
+          Start-Sleep -Seconds 3
+          if (-not (Get-Process explorer -ErrorAction Ignore)) { Start-Process explorer.exe }
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not (Get-Process explorer -ErrorAction Ignore)) {
+            if ((Get-Date) -gt $deadline) { Write-Output "::error::Explorer didn't start again"; exit 1 }
+            Start-Sleep -Milliseconds 500
+          }
+          Start-Sleep -Seconds 5
+          Write-Output "EnableAutoTray = $((Get-ItemProperty -Path $explorer).EnableAutoTray)"
+
+      # What the IME check asks of the PC before it switches anything (ui/shared, harness/language.rs): Windows' text
+      # service for Japanese, and the user's input languages holding it.
+      - name: The Microsoft IME for Japanese among the input languages
+        shell: powershell
+        run: |
+          $ime = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+          $service = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{03B5835F-F03C-411B-9CE2-AA23E1171E36}\LanguageProfile\0x00000411\{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
+            Write-Output "no Japanese text service yet: adding Japanese"
+            Add-WindowsCapability -Online -Name 'Language.Basic~~~ja-JP~0.0.1.0' | Out-Host
+          }
+          if (-not (Get-ItemProperty -Path $service -Name Description -ErrorAction Ignore)) {
+            Write-Output "::error::Windows still has no Japanese text service ($service)"
+            exit 1
+          }
+          $languages = Get-WinUserLanguageList
+          $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
+          if (-not $japanese) {
+            $languages.Add('ja-JP')
+            $japanese = $languages | Where-Object { $_.LanguageTag -in 'ja', 'ja-JP' }
+          }
+          if (-not ($japanese.InputMethodTips -contains $ime)) { $japanese.InputMethodTips.Add($ime) }
+          Set-WinUserLanguageList -LanguageList $languages -Force
+          Get-WinUserLanguageList | Format-List LanguageTag, InputMethodTips | Out-Host
+          $inputs = 'HKCU:\Control Panel\International\User Profile\ja'
+          if (-not (Get-ItemProperty -Path $inputs -Name $ime -ErrorAction Ignore)) {
+            Write-Output "::error::the user's input languages don't hold the IME ($ime in $inputs)"
+            exit 1
+          }
+
+      - name: Build the tests
+        if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked -p bounty-board --test desktop --no-run
+          cargo test --locked -p bounty-board-windows --lib --no-run
+
+      # A desktop_real test outside what the steps below run would never run: each group's tests are counted against
+      # the tests marked `desktop_real` in its files, and any such test elsewhere fails this step.
+      - name: Every desktop_real test of the workspace is run here
+        if: ${{ !cancelled() }}
+        run: |
+          marked() { grep -rhoE '#\[ignore = "desktop_real' "$@" --include=*.rs | wc -l; }
+          listed() { cargo test --locked --offline "$@" --list 2>/dev/null | grep -c ': test$' || true; }
+          app_marked="$(marked crates/app/bounty-board/tests/desktop/real)"
+          app_listed="$(listed -p bounty-board --test desktop -- --ignored real::)"
+          pc_marked="$(marked crates/platform/windows)"
+          pc_listed="$(listed -p bounty-board-windows --lib -- --ignored desktop_real)"
+          echo "the app: $app_marked marked, $app_listed run; platform/windows: $pc_marked marked, $pc_listed run"
+          elsewhere="$(grep -rlE '#\[ignore = "desktop_real' crates --include=*.rs \
+            | grep -vE '^crates/(app/bounty-board/tests/desktop/real|platform/windows)/' || true)"
+          if [ -n "$elsewhere" ]; then
+            echo "::error::desktop_real tests this workflow doesn't run, in: $elsewhere (add a step for their crate)"
+            exit 1
+          fi
+          if [ "$app_marked" -ne "$app_listed" ] || [ "$pc_marked" -ne "$pc_listed" ]; then
+            echo "::error::a desktop_real test is outside its group's filter (real:: for the app, a desktop_real name in platform/windows)"
+            exit 1
+          fi
+
+      # The tray click, the title-bar drag, the wheel, Ctrl+A, `bounty-board.exe sign-in` in sight and a real toast.
+      - name: The app's desktop_real group
+        if: ${{ !cancelled() }}
+        env:
+          BOUNTY_BOARD_SHOW_TEST_WINDOW: "1"
+          HTTPS_PROXY: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          ALL_PROXY: http://127.0.0.1:9
+        run: |
+          set -o pipefail
+          mkdir -p "$LOGS"
+          cargo test --locked --offline -p bounty-board --test desktop -- --ignored --test-threads=1 \
+            --skip regression_the_enter_that_ends_a_composition_picks_no_country real:: 2>&1 | tee "$LOGS/app.log"
+
+      - name: The Japanese IME check
+        if: ${{ !cancelled() }}
+        env:
+          BOUNTY_BOARD_SHOW_TEST_WINDOW: "1"
+          HTTPS_PROXY: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          ALL_PROXY: http://127.0.0.1:9
+        run: |
+          set -o pipefail
+          mkdir -p "$LOGS"
+          cargo test --locked --offline -p bounty-board --test desktop -- --ignored --test-threads=1 --exact \
+            real::regression_the_enter_that_ends_a_composition_picks_no_country 2>&1 | tee "$LOGS/ime.log"
+
+      - name: Folders shown in Explorer (platform/windows)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p "$LOGS"
+          cargo test --locked --offline -p bounty-board-windows --lib -- --ignored --test-threads=1 desktop_real \
+            2>&1 | tee "$LOGS/windows.log"
+
+      # What a failed test left: the scratch data folders still there (their logs among them) and the pictures that
+      # differed from a baseline.
+      - name: Gather what the tests left
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$LOGS"
+          if [ -d "$PUBLIC/bounty-board-tests" ]; then cp -r "$PUBLIC/bounty-board-tests" "$LOGS/scratch"; fi
+          find crates -name '*.actual.png' -print
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-real
+          path: |
+            desktop-real-logs/
+            crates/**/*.actual.png
+          if-no-files-found: warn

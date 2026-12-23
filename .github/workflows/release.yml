@@ -1,0 +1,163 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/21 14:32:22.282927
+#+ Revised: 	2026/12/22 00:07:08.275860
+# ------------------------------------------------------------------------------
+
+name: release
+
+# Pushing a vX.Y.Z tag builds the Windows release with `bounty-board-package build` (crates/tools/release): the
+# portable executable, the per-user installer and the bridge zip 0.x copies update from, each with its BLAKE3 `.b3`,
+# named by the same rule the updater uses (bounty-board-update's `names`). It checks them, tests the installer,
+# attests where each file came from and attaches everything to a draft GitHub release with the version's CHANGELOG
+# section. Nothing is signed here: the release keys never reach CI. The maintainer signs the draft's files on their
+# own machine and publishes it (docs/development.md, "Packaging").
+
+on:
+  push:
+    tags: ['v*']
+
+# Read-only by default; only the build job may write attestations and only the publish job the release.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tag matches Cargo.toml
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      # Fails at once when the tag isn't v<the workspace version> or CHANGELOG.md has no section for it.
+      - name: Check the tag and cut the release notes
+        shell: bash
+        run: cargo run --locked -p bounty-board-release --bin bounty-board-package -- notes "$GITHUB_REF_NAME" > notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+
+  # Nothing is built for a release the checks refuse.
+  checks:
+    name: Checks
+    needs: verify
+    uses: ./.github/workflows/rust.yml
+
+  build:
+    name: Build / windows-x86_64
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    # The attestation is signed with this job's identity and stored with the repository.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - name: Install Inno Setup 6 when the runner has none
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      # cargo build --locked --release with BOUNTY_BOARD_RELEASE_TARGET=windows-x86_64 (the tool sets it), then the
+      # three files and their .b3 in dist; it stops before cargo when Inno Setup or the Windows SDK's fxc.exe is missing.
+      - name: Build the release
+        run: cargo run --locked -p bounty-board-release --bin bounty-board-package -- build --dist dist
+      - name: The portable program runs alone from an empty folder
+        run: |
+          portable="$(cargo run --locked --quiet -p bounty-board-release --bin bounty-board-asset-name -- windows-x86_64)"
+          mkdir "$RUNNER_TEMP/portable"
+          cp "dist/$portable" "$RUNNER_TEMP/portable/"
+          answer="$("$RUNNER_TEMP/portable/$portable" --version)"
+          version="${GITHUB_REF_NAME#v}"  # the verify job held the tag to the workspace version
+          if [ "$answer" != "Bounty Board $version" ]; then
+            echo "::error::$portable answers '$answer' to --version, not 'Bounty Board $version'"
+            exit 1
+          fi
+      - name: Check every checksum with a pinned b3sum
+        run: |
+          # Pinned, so a new b3sum release can't change what checksums the updater verifies.
+          cargo install b3sum --locked --version 1.8.7
+          cd dist
+          for checksum in *.b3; do b3sum --check "$checksum"; done
+      - name: The folder holds exactly the release's files
+        run: cargo run --locked -p bounty-board-release --bin bounty-board-package -- check --dist dist
+      # The release build as a person's run, on scratch folders with every request sent to 127.0.0.1:9: the licence
+      # screen, a second launch, and every way out through the shutdown steps with no error logged; then on the data
+      # folder the last 0.x left (`handover::`): taken over row for row for each 0.x since 0.15, opened as its own the
+      # next time, and an older revision refused in a box.
+      - name: Run the release build as a person
+        env:
+          BOUNTY_BOARD_RELEASE_TEST_BINARY: ${{ github.workspace }}\target\release\bounty-board.exe
+        run: cargo test --locked -p bounty-board --test desktop -- --ignored --test-threads=1 "release::" "handover::"
+      # Installs, updates, upgrades a 0.19 install and uninstalls under test-only names (never a real install), then
+      # installs this release build itself: over a 0.19 install, checks it answers the version its Installed apps entry
+      # shows, starts it as a person on the licence screen and closes it, installs it again and uninstalls it. The two
+      # tests of a real 0.19 copy (`zero_nineteen::`, `bridge::`) need a 0.19 built to trust the test key, which the
+      # maintainer makes on their own machine (docs/development.md, "Packaging"): they are skipped here.
+      - name: Test the installer
+        env:
+          BOUNTY_BOARD_INSTALLER_TEST_BINARY: ${{ github.workspace }}\target\release\bounty-board.exe
+        run: >-
+          cargo test --locked -p bounty-board-release --test installer -- --include-ignored --test-threads=1
+          --skip zero_nineteen:: --skip bridge::
+      # Records which workflow run, at which commit, produced each file. The maintainer checks it
+      # (gh attestation verify) before signing, so a file swapped into the draft afterwards is never signed.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bounty-board-windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Draft GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bounty-board-windows-x86_64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: notes
+          path: .
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          # The portable executable, the installer and the bridge zip, each with its .b3: `check` held the build to them.
+          count="$(find dist -maxdepth 1 -type f | wc -l)"
+          if [ "$count" -ne 6 ]; then
+            echo "::error::dist holds $count files, not the 6 of a release"
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          prerelease=()
+          if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${prerelease[@]}" \
+            --title "Bounty Board $version" --notes-file notes.md dist/*

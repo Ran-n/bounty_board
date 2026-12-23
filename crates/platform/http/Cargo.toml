@@ -1,0 +1,35 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/15 12:07:51.746328
+#+ Revised: 	2026/12/20 01:11:34.844461
+# ------------------------------------------------------------------------------
+
+[package]
+name = "bounty-board-http"
+description = "Bounty Board's one HTTP client: identity, timeouts, retries of reads, size limits and the proxy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The one local server on 127.0.0.1 (`testing`) the tests of the platform crates ask instead of the real services.
+test-support = ["dep:serde_json"]
+
+[dependencies]
+encoding_rs.workspace = true
+serde_json = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

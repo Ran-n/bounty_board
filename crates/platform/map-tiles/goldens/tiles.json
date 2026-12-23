@@ -1,0 +1,14 @@
+{
+  "attribution": "Esri, HERE, Garmin and the GIS user community",
+  "dark": [
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+  ],
+  "light": [
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+  ],
+  "max_zoom": 16,
+  "osm_copyright": "https://www.openstreetmap.org/copyright",
+  "terms": "https://www.esri.com/en-us/legal/terms/full-master-agreement"
+}
