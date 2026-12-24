@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:18:54.522229
-+ Revised: 	2026/12/23 15:00:13.191535
++ Revised: 	2026/12/24 03:12:11.889972
 */
 
 //! The pictures of the app in `docs/screenshots` (the README's), taken of the demo world at 100 % scale as the baselines
 //! are, and written over the old ones: one SVG each, holding the light and the dark picture and showing the one of the
-//! reader's own mode (GitLab and Codeberg drop `<picture>`). Run by hand after a change of look, alone, with
+//! reader's own mode (GitLab drops `<picture>`). Run by hand after a change of look, alone, with
 //! `BOUNTY_BOARD_WRITE_SCREENSHOTS=1` (an `--ignored` run without it writes nothing), then look at every picture before
 //! keeping it. The demo's map tiles are made up, so the Map's picture has a run of its own,
 //! [`docs_screenshot_of_the_map_with_real_tiles`]: the demo with the `real-tiles` twist, which fetches Esri's tiles

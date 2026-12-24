@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.170707
-+ Revised: 	2026/12/23 15:00:11.942165
++ Revised: 	2026/12/24 03:12:11.803008
 -->
 
 <div align="center">
@@ -18,7 +18,6 @@ A Windows tray app for players and the people who register them: it watches the 
 
 [![GitHub releases](assets/badges/github.svg)](https://github.com/Ran-n/bounty_board/releases)
 [![GitLab releases](assets/badges/gitlab.svg)](https://gitlab.com/Ran-n/bounty_board/-/releases)
-[![Codeberg releases](assets/badges/codeberg.svg)](https://codeberg.org/ran-n/bounty_board/releases)
 
 [![Version](https://img.shields.io/github/v/release/Ran-n/bounty_board?style=for-the-badge&label=version&color=3a1e10&labelColor=d6b67a)](CHANGELOG.md)
 [![Windows 10 and 11](assets/badges/windows.svg)](#download-and-install)
@@ -83,7 +82,7 @@ A Windows tray app for players and the people who register them: it watches the 
 
 ## Download and install
 
-Bounty Board runs on Windows 10 and 11. Download the installer from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases) and [Codeberg](https://codeberg.org/ran-n/bounty_board/releases)) and run it: it installs for your Windows account only, asks for no administrator password, and adds Bounty Board to the Start menu. To remove it, use **Settings → Apps → Installed apps** in Windows.
+Bounty Board runs on Windows 10 and 11. Download the installer from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases)) and run it: it installs for your Windows account only, asks for no administrator password, and adds Bounty Board to the Start menu. To remove it, use **Settings → Apps → Installed apps** in Windows.
 
 | File | What it is |
 |---|---|

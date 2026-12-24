@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.774894
-+ Revised: 	2026/12/23 21:55:15.555754
++ Revised: 	2026/12/24 03:12:11.861340
 -->
 
 # User guide
@@ -269,4 +269,4 @@ Messages about something that went wrong say what kind of problem it was and wha
 
 ## Help
 
-Save a diagnostics zip ([Reporting a problem](#reporting-a-problem)) and open an issue on [GitHub](https://github.com/Ran-n/bounty_board/issues), [GitLab](https://gitlab.com/Ran-n/bounty_board/-/issues) or [Codeberg](https://codeberg.org/ran-n/bounty_board/issues), or write to ran.hash@proton.me for anything about your licence key.
+Save a diagnostics zip ([Reporting a problem](#reporting-a-problem)) and open an issue on [GitHub](https://github.com/Ran-n/bounty_board/issues) or [GitLab](https://gitlab.com/Ran-n/bounty_board/-/issues), or write to ran.hash@proton.me for anything about your licence key.

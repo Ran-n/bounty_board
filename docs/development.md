@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/24 00:56:30.212131
++ Revised: 	2026/12/24 03:12:11.833535
 -->
 
 # Development
@@ -173,7 +173,7 @@ python scripts/rust_credits.py              # after a change of dependencies: th
   side, each in a job of its own with its build cache, on pushes to `ci/**`, on pull requests
   into `main` and by hand, not on pushes to `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
   desktop of 1920 x 1080 at 100 %) in its YAML; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
-  started by hand, for the `desktop_real` group on a runner nobody sits at. GitLab and Codeberg run
+  started by hand, for the `desktop_real` group on a runner nobody sits at. GitLab runs
   nothing (design-decisions.md, "CI on GitHub and GitLab only").
 
 ### A rendered test
@@ -324,7 +324,7 @@ they can be, and their dependencies in their own `# /// script` block.
 clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards and the
 app's tests, the golden tests among them. `bash scripts/ci.sh` with no argument runs every job the PC can run: `rust` on
 Windows, which takes a while; `rust-lint` on Linux. The PC runs it before every push to `main`; GitHub runs everything on Windows for
-pull requests and by hand. GitLab and Codeberg run nothing (design-decisions.md, "CI on GitHub and GitLab only").
+pull requests and by hand. GitLab runs nothing (design-decisions.md, "CI on GitHub and GitLab only").
 
 ## Translations
 
