@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 20:15:17.401559
++ Revised: 	2026/12/24 23:01:44.515053
 -->
 
 # Changelog
@@ -26,6 +26,7 @@ All notable changes to this project are documented here.
 - GitLab's pipeline: it repeated the lint, and its upcoming release is now made by hand when the release is published
 
 ### Fixed
+- The administrator step of an update wrote its failure note in the user's own folder, which another program could have pointed elsewhere: it writes it beside the program
 - The rendered test of Settings' System section, which on a busy PC could turn the wheel once too often: turning the wheel waits until every notch is drawn
 - Tests of a server that is unreachable or down for a moment, which failed now and then when another program or test was given its port: they hold the port
 - The test of a background check that finds a new version while Settings is open, which failed now and then: it waits for the header too

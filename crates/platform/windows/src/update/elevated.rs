@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:10:45.513397
-+ Revised: 	2026/12/24 19:21:27.519402
++ Revised: 	2026/12/24 23:01:44.253006
 */
 
 //! Replacing the program in a folder only an administrator can write (`C:\Program Files\…`): the app runs its own
@@ -17,8 +17,9 @@
 //! administrator: the app does, once the helper has ended.
 //!
 //! It answers with its exit code ([`DONE`], [`FAILED`]; never 2, a command line's usual code for wrong arguments), and
-//! says why it failed in [`REASON`] beside the download, which the app reads, words for the user and deletes. It has no
-//! window, log file or lock: it may run as another account.
+//! says why it failed in [`REASON`] beside the program, which the app reads and words for the user. It writes nothing in
+//! the user's folders: any program of theirs could make one a link and so choose where an administrator writes. It has
+//! no window, log file or lock: it may run as another account.
 
 use super::{
     DETACHED, TARGET, UpdateWorld,
@@ -47,7 +48,8 @@ pub const REPLACE_FLAG: &str = "--replace-installed";
 pub const DONE: u8 = 0;
 /// Nothing was replaced (or the old program was put back): [`REASON`] says why.
 pub const FAILED: u8 = 1;
-/// What the note beside the download adds to its name: `bounty-board.exe.reason`.
+/// What the note beside the program adds to its name: `bounty-board.exe.reason`. The next run of the helper deletes it, as
+/// does the setup.
 pub const REASON: &str = ".reason";
 /// What the checked copy is called beside the program until it takes its place.
 pub const STAGED: &str = ".new";
@@ -97,9 +99,6 @@ pub(super) fn ask_helper(
     prepared: &Path,
     more: &[OsString],
 ) -> Result<(), UpdateError> {
-    let note = with_suffix(prepared, REASON);
-    // An earlier run's: the helper writes a new file or none.
-    forget(world, &note);
     tracing::info!(target: TARGET, "asking Windows for administrator rights to replace {}", program.display());
     let mut arguments = vec![OsString::from(REPLACE_FLAG), prepared.into()];
     arguments.extend_from_slice(more);
@@ -112,9 +111,9 @@ pub(super) fn ask_helper(
         }
     })?;
     if code != u32::from(DONE) {
-        let why = reason_in(&note);
-        forget(world, &note);
-        return Err(why.unwrap_or_else(|| {
+        // Any other code is a helper that ended before it could say why: a note there is an earlier run's.
+        let said = (code == u32::from(FAILED)).then(|| with_suffix(program, REASON));
+        return Err(said.and_then(|note| reason_in(&note)).unwrap_or_else(|| {
             error(
                 UpdateProblem::Copy,
                 format!("the administrator helper ended with code {code} and no reason"),
@@ -124,7 +123,7 @@ pub(super) fn ask_helper(
     Ok(())
 }
 
-/// Deletes the note at `path`, if there is one.
+/// Deletes the file at `path`, if there is one.
 pub(super) fn forget(world: &dyn UpdateWorld, path: &Path) {
     match world.remove(path) {
         Err(failure) if failure.kind() != io::ErrorKind::NotFound => {
@@ -161,6 +160,9 @@ pub struct Replace<'a> {
 
 /// The helper's whole run on the `arguments` after [`REPLACE_FLAG`]: its exit code.
 pub fn run(job: &Replace<'_>, arguments: &[OsString], world: &dyn UpdateWorld) -> u8 {
+    let note = with_suffix(job.program, REASON);
+    // An earlier run's: this one leaves a new file or none.
+    forget(world, &note);
     let (download, closing) = match arguments {
         [download] => (Path::new(download), None),
         [setup, closing] => (Path::new(setup), Some(closing)),
@@ -179,12 +181,7 @@ pub fn run(job: &Replace<'_>, arguments: &[OsString], world: &dyn UpdateWorld) -
         Ok(()) => DONE,
         Err(failure) => {
             say(&failure.to_string());
-            // Beside anything else this process would be writing wherever its caller likes.
-            let build = closing.map_or(Build::Portable, |_| Build::Setup);
-            if !named_as_download(download, build) {
-                return FAILED;
-            }
-            if let Err(unwritten) = write_reason(&with_suffix(download, REASON), &failure) {
+            if let Err(unwritten) = write_reason(&note, &failure) {
                 say(&format!("the reason could not be written: {unwritten}"));
             }
             FAILED
@@ -199,13 +196,10 @@ pub(super) fn say(text: &str) {
     let _unread = writeln!(io::stderr(), "{text}");
 }
 
-/// Writes why it failed as a new file. One already there, a link included, is never written through: the folder is the
-/// user's, and this process may write anywhere.
+/// Writes why it failed as a new file. One already there, a link included, is never written through: a folder of the
+/// user's choosing may let others write in it.
 fn write_reason(note: &Path, failure: &UpdateError) -> io::Result<()> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    unfollowed(&mut options)
-        .open(note)?
+    File::create_new(note)?
         .write_all(format!("{} {}", failure.problem.name(), failure.detail).as_bytes())
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 18:36:30.161978
-+ Revised: 	2026/12/24 19:21:26.975017
++ Revised: 	2026/12/24 23:01:44.372767
 */
 
 //! A copy installed for all users: its setup run through the administrator helper (`update/all_users.rs`), here without
@@ -72,10 +72,7 @@ fn staged(scratch: &Scratch) -> PathBuf {
 }
 
 fn reason(scratch: &Scratch) -> String {
-    let note = scratch
-        .download
-        .with_file_name(format!("{SETUP_KEPT}{REASON}"));
-    fs::read_to_string(note).expect("the reason")
+    fs::read_to_string(scratch.note()).expect("the reason")
 }
 
 /// The app's updater of a copy for all users in `scratch`.
@@ -158,8 +155,9 @@ fn test_the_helper_starts_no_unproven_older_or_other_file() {
         (setup_of(RUNNING), UpdateProblem::Unsigned),
         (portable, UpdateProblem::Unsigned),
     ] {
-        let world = shared();
+        let (world, kept) = (shared(), scratch.kept());
         assert_eq!(helper(&scratch, CLOSING, &world), FAILED);
+        assert_eq!(scratch.kept(), kept, "nothing written in the user's folder");
         assert!(world.spawner.starts().is_empty());
         assert!(!staged(&scratch).exists(), "the copy is gone");
         let said = reason(&scratch);
@@ -179,22 +177,12 @@ fn test_the_helper_refuses_a_portable_copy_and_what_is_no_process() {
         running: RUNNING,
         keys: &scratch.keys,
     };
-    fs::remove_file(
-        scratch
-            .download
-            .with_file_name(format!("{SETUP_KEPT}{REASON}")),
-    )
-    .unwrap();
     let arguments = [scratch.download.clone().into(), CLOSING.into()];
     assert_eq!(run(&job, &arguments, &world), FAILED);
-    assert!(reason(&scratch).contains("isn't installed for all users"));
+    let beside = loose.with_file_name(format!("{EXECUTABLE}{REASON}"));
+    let said = fs::read_to_string(beside).unwrap();
+    assert!(said.contains("isn't installed for all users"), "{said}");
     // Nor a copy installed for one user, whose folder looks the same.
-    fs::remove_file(
-        scratch
-            .download
-            .with_file_name(format!("{SETUP_KEPT}{REASON}")),
-    )
-    .unwrap();
     let mut own = shared();
     own.all_users = false;
     assert_eq!(helper(&scratch, CLOSING, &own), FAILED);

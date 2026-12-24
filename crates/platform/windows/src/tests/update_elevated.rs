@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:13:18.721939
-+ Revised: 	2026/12/24 19:21:27.100404
++ Revised: 	2026/12/24 23:33:13.148226
 */
 
 //! Updating in a folder only an administrator can write: the helper, run without those rights on scratch files, takes
@@ -89,9 +89,15 @@ impl Scratch {
         self.root.path().join("app").join(EXECUTABLE)
     }
 
-    fn note(&self) -> PathBuf {
-        self.download
+    /// Where the helper says why it failed: beside the program, where only an administrator can write.
+    pub fn note(&self) -> PathBuf {
+        self.program()
             .with_file_name(format!("{EXECUTABLE}{REASON}"))
+    }
+
+    /// The names in the user's folder, which the helper may never write or delete in.
+    pub fn kept(&self) -> Vec<OsString> {
+        names_in(self.download.parent().unwrap())
     }
 
     fn run(&self, arguments: &[&Path], world: &dyn UpdateWorld) -> u8 {
@@ -107,18 +113,17 @@ impl Scratch {
 
     /// The helper refuses `download`, saying `problem` in its note: nothing replaced, nothing left beside the program.
     fn assert_refused(&self, download: &Path, problem: UpdateProblem) {
+        let kept = self.kept();
         assert_eq!(self.run(&[download], &quiet()), FAILED);
         self.assert_untouched();
-        let note = download.with_file_name(format!("{EXECUTABLE}{REASON}"));
-        let said = fs::read_to_string(note).unwrap();
+        assert_eq!(self.kept(), kept, "nothing written in the user's folder");
+        let said = fs::read_to_string(self.note()).unwrap();
         assert!(said.starts_with(&format!("{problem} ")), "{said}");
     }
 
     fn assert_untouched(&self) {
-        let names: Vec<_> = fs::read_dir(self.root.path().join("app"))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .collect();
+        let mut names = names_in(&self.root.path().join("app"));
+        names.retain(|name| Some(name.as_os_str()) != self.note().file_name());
         assert_eq!(names, [EXECUTABLE], "only the old program");
         assert_eq!(fs::read(self.program()).unwrap(), b"MZ old");
     }
@@ -142,6 +147,16 @@ impl Scratch {
         icacls(&app, &["/remove:d", &user]);
         done
     }
+}
+
+/// The names in `folder`, in order.
+fn names_in(folder: &Path) -> Vec<OsString> {
+    let mut names: Vec<_> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    names
 }
 
 pub(super) fn quiet() -> TestWorld {
@@ -236,15 +251,9 @@ fn test_the_helper_refuses_another_name_a_folder_and_a_missing_file() {
     let scratch = Scratch::new("1.2.0");
     let renamed = scratch.download.with_file_name("other.exe");
     fs::copy(&scratch.download, &renamed).unwrap();
-    assert_eq!(scratch.run(&[&renamed], &quiet()), FAILED);
-    scratch.assert_untouched();
-    assert!(
-        !renamed.with_file_name("other.exe.reason").exists(),
-        "an administrator's note goes beside a download, nowhere else"
-    );
+    scratch.assert_refused(&renamed, UpdateProblem::Unsigned);
     fs::remove_file(&scratch.download).unwrap();
     scratch.assert_refused(&scratch.download, UpdateProblem::Damaged);
-    fs::remove_file(scratch.note()).unwrap();
     fs::create_dir(&scratch.download).unwrap();
     assert_eq!(scratch.run(&[&scratch.download], &quiet()), FAILED);
     scratch.assert_untouched();
@@ -284,13 +293,26 @@ fn test_the_helper_refuses_wrong_arguments() {
 }
 
 #[test]
-fn regression_the_helper_never_writes_its_note_over_a_file() {
+fn regression_the_helper_never_writes_its_note_over_what_it_cant_delete() {
     let scratch = Scratch::new("1.0.0");
-    fs::write(scratch.note(), "the user's").unwrap();
+    fs::write(scratch.note(), "someone's").unwrap();
+    let holding = held(&scratch.note());
     let (code, logs) = logs_at(Level::ERROR, || scratch.run(&[&scratch.download], &quiet()));
+    drop(holding);
     assert_eq!(code, FAILED);
-    assert_eq!(fs::read_to_string(scratch.note()).unwrap(), "the user's");
+    assert_eq!(fs::read_to_string(scratch.note()).unwrap(), "someone's");
     assert!(logs.contains("the reason could not be written"), "{logs}");
+}
+
+#[test]
+fn test_the_helper_leaves_no_earlier_runs_reason() {
+    let failing = Scratch::new("1.0.0");
+    fs::write(failing.note(), "copy an earlier try's").unwrap();
+    failing.assert_refused(&failing.download, UpdateProblem::Unsigned);
+    let working = Scratch::new("1.2.0");
+    fs::write(working.note(), "copy an earlier try's").unwrap();
+    assert_eq!(working.run(&[&working.download], &quiet()), DONE);
+    assert!(!working.note().exists());
 }
 
 #[test]
@@ -329,7 +351,6 @@ fn test_the_helper_leaves_a_program_that_cant_be_moved() {
 #[test]
 fn test_a_copy_in_a_protected_folder_updates_through_the_helper_and_starts_without_its_rights() {
     let scratch = Scratch::new("1.2.0");
-    fs::write(scratch.note(), "copy an earlier try's").unwrap();
     let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = asked.clone();
     let world = elevating(RecordingSpawner::new(), move |program, arguments| {
@@ -344,7 +365,6 @@ fn test_a_copy_in_a_protected_folder_updates_through_the_helper_and_starts_witho
             vec![REPLACE_FLAG.into(), scratch.download.clone().into()]
         )]
     );
-    assert!(!scratch.note().exists(), "never read as this run's");
     let [start] = world.spawner.starts().try_into().unwrap();
     assert_eq!(start.argv(), [scratch.program().display().to_string()]);
     assert_eq!(start.env_value(UPDATED_ENV), Some(RUNNING));
@@ -373,28 +393,27 @@ fn test_a_no_at_the_prompt_is_no_permission() {
 }
 
 #[test]
-fn test_the_helpers_reason_is_told_and_deleted() {
+fn test_the_helpers_reason_is_told() {
     let long = format!("unsigned {}", "x".repeat(10_000));
     let cases = [
-        (Some("busy moving it aside: in use"), UpdateProblem::Busy),
-        (Some(long.as_str()), UpdateProblem::Unsigned),
-        (Some("nonsense here"), UpdateProblem::Copy),
-        (Some("busy"), UpdateProblem::Copy),
-        (None, UpdateProblem::Copy),
+        (Some("busy moving it aside: in use"), 1, UpdateProblem::Busy),
+        (Some(long.as_str()), 1, UpdateProblem::Unsigned),
+        (Some("nonsense here"), 1, UpdateProblem::Copy),
+        (Some("busy"), 1, UpdateProblem::Copy),
+        (None, 1, UpdateProblem::Copy),
+        // One that crashed: the note is an earlier run's.
+        (Some("busy an earlier try's"), 101, UpdateProblem::Copy),
     ];
-    for (said, problem) in cases {
+    for (said, code, problem) in cases {
         let scratch = Scratch::new("1.2.0");
-        let (note, said) = (scratch.note(), said.map(str::to_owned));
-        let world = elevating(RecordingSpawner::new(), move |_, _| {
-            if let Some(said) = &said {
-                fs::write(&note, said).unwrap();
-            }
-            Ok(1)
-        });
+        // Written first: this user may not once the folder denies them.
+        if let Some(said) = said {
+            fs::write(scratch.note(), said).unwrap();
+        }
+        let world = elevating(RecordingSpawner::new(), move |_, _| Ok(code));
         let error = scratch.update_denied(&world).unwrap_err();
         assert_eq!(error.problem, problem, "{error}");
         assert!(error.detail.len() <= 4096, "read no further than a note");
-        assert!(!scratch.note().exists());
         assert!(world.spawner.starts().is_empty() && locked(&world.recorded).is_empty());
     }
 }

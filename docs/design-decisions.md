@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/24 19:21:29.188657
++ Revised: 	2026/12/24 23:10:21.972250
 -->
 
 # Design decisions
@@ -1380,9 +1380,11 @@ given, because any program of the user's can start it:
   is what is proven (`download::prove_copy`): the kept `.minisig` must be a built-in key's, its trusted comment must name
   that version's portable build and hash, and hash and signature must match the copy's bytes. Checking the user's own
   file would leave a moment to change it. A failure deletes the copy.
-- The reason of a failure goes in `<download>.reason` (the problem's name and a detail), made only as a new file and
-  only beside something named as a download: a process that may write anywhere must not write through a link the user's
-  folder holds. The app reads at most 4 KB of it, words it and deletes it.
+- The reason of a failure goes in `bounty-board.exe.reason` beside the program (the problem's name and a detail), made
+  only as a new file. Until 1.1.1 it went beside the download, where any program of the user's could turn the folder
+  into a link after the check and so choose where an administrator's file is written. The app reads at most 4 KB of it
+  and words it; it can't delete it there, so the helper's next run or the next setup does, and it is read only when the
+  helper ended with 1.
 - It never starts the new version, which would run as an administrator from then on. The app does, once the helper has
   ended. If that start fails, the old program can't be put back without a second prompt, so the user is told to open the
   app again (`reopen`).
@@ -1422,9 +1424,10 @@ with its own setup. Its update (`update/all_users.rs`):
 - **The helper checks the entry too**: it runs a setup only for a copy installed for all users, and never swaps such a
   copy's program, whatever it is asked.
 - **It touches nothing in the user's folders**, where a link could send an administrator's write or deletion anywhere.
-  The log is `setup.log` in the install folder, and there is no `/NOTE`: the note stays, names that log, and the next
-  start reads it. When it names the running version the update finished (`UpdateInstall::updated_by_setup`, **Updated
-  to**); otherwise the setup stopped part-way, as for any installed copy.
+  Why the helper failed is told beside the program, the log is `setup.log` in the install folder, and there is no
+  `/NOTE`: the note stays, names that log, and the next start reads it. When it names the running version the update
+  finished (`UpdateInstall::updated_by_setup`, **Updated to**); otherwise the setup stopped part-way, as for any
+  installed copy.
 - **The user's own process opens the app again**, not the setup, which runs as whoever answered the prompt: possibly
   another account, whose Explorer or data folder would be the wrong one. Before it closes, the app starts a copy of its
   own program from the updates folder (`--reopen-after-setup`), which waits for the setup's log to end ("Log closed.",
