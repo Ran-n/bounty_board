@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:20:19.229394
-+ Revised: 	2026/12/23 00:43:39.933362
++ Revised: 	2026/12/24 11:17:48.901833
 */
 
 //! Input posted to the window: the messages Windows sends for a mouse or keyboard, without touching either.
@@ -191,7 +191,8 @@ impl App {
         post(self.window(), WM_KEYUP, key as WPARAM, UP);
     }
 
-    /// Turn the wheel over the element called `name`.
+    /// Turn the wheel over the element called `name`, and wait until the window has handled every notch and drawn
+    /// where they end: a test that looked after the first of two would turn it again, and stop too far.
     pub fn wheel(&self, name: &str, notches: Notches) {
         let window = self.window();
         let (x, y) = self.centre_of(name);
@@ -210,6 +211,7 @@ impl App {
             let turn = (turn << 16) as u32 as WPARAM;
             post(window, WM_MOUSEWHEEL, turn, pair(point.x, point.y));
         }
+        self.handled();
     }
 
     /// Ask the window to close, as its cross does.
