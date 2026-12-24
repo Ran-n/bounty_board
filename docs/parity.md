@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:30:42.109599
-+ Revised: 	2026/12/23 21:55:15.503415
++ Revised: 	2026/12/24 19:21:29.276197
 -->
 
 # Parity sign-off
@@ -40,8 +40,8 @@ sign-off by `scripts/rust_port.py checklist` (at tag `v1.0.0`, gone from `main` 
 now: a paragraph added to the user guide later gets its line here by hand, ticked with its evidence.
 
 <!-- generated: checklist -->
-- [x] Running it: **Windows protected your PC**, **More info**, **Run anyway**, **Bounty Board** — Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](https://github.com/Ra… ⇒ `test_it_installs_for_the_current_user_so_the_app_can_update_itself`, `test_an_install_puts_the_app_below_its_uninstaller_and_registers_it` (Windows' SmartScreen words are Windows', not the app's)
-- [x] Running it: **The installer**, **Quit** — The installer speaks the app's languages, installs for your Windows account only (no administrato… ⇒ `test_the_installer_speaks_every_language_the_app_does`, `test_it_installs_for_the_current_user_so_the_app_can_update_itself`, `test_setup_refuses_while_the_app_is_running`
+- [x] Running it: **Windows protected your PC**, **More info**, **Run anyway**, **Bounty Board** — Run `bounty-board-X.Y.Z-windows-x86_64-setup.exe` from the [latest release](https://github.com/Ra… ⇒ `test_it_installs_for_all_users_unless_told_and_an_update_keeps_the_mode`, `test_an_install_puts_the_app_below_its_uninstaller_and_registers_it` (Windows' SmartScreen words are Windows', not the app's)
+- [x] Running it: **The installer**, **Quit** — The installer speaks the app's languages, asks first whether to install for all users (the recommended c… ⇒ `test_the_installer_speaks_every_language_the_app_does`, `test_it_installs_for_all_users_unless_told_and_an_update_keeps_the_mode`, `test_setup_refuses_while_the_app_is_running`
 - [x] Running it: **A newer installer** — A newer installer run over an installed app replaces it, a 0.x one included, keeping its place un… ⇒ `unit_installing_over_a_0_19_install_upgrades_it_in_place_and_keeps_its_start_at_logon`, `test_installing_again_replaces_an_updated_app_with_a_clean_folder`, `test_an_update_from_inside_the_app_keeps_the_uninstaller_and_shows_the_new_version`
 - [x] Running it: **To uninstall**, **Settings → Apps → Installed apps** — To uninstall, use Settings → Apps → Installed apps in Windows. It removes the app, its shortcuts,… ⇒ `test_uninstalling_removes_the_updated_app_its_entry_and_its_start_at_logon`, `test_uninstalling_deletes_its_app_user_model_id_key_and_never_the_real_apps`, `test_uninstalling_keeps_the_start_at_logon_of_a_copy_elsewhere`
 - [x] Running it: **Without the installer:**, **Start at logon** — Without the installer: put `bounty-board-X.Y.Z-windows-x86_64-portable.exe` anywhere you can writ… ⇒ `entry_point_the_program_runs_alone_from_an_empty_folder`, `test_start_at_logon_when_packaged_starts_the_executable_minimized_without_arguments`, `unit_an_update_from_a_0x_copy_through_the_bridge_keeps_the_uninstaller_and_shows_the_new_version`

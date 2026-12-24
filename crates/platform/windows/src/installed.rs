@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:52.160495
-+ Revised: 	2026/12/23 17:35:12.089042
++ Revised: 	2026/12/24 19:21:26.284207
 */
 
 //! What the app shares with its Windows installer (`adapters/windows/installed.py`, Inno Setup).
@@ -13,9 +13,10 @@
 //! [`RunningMark`] is a named mutex the running app holds: Setup and the uninstaller look for it and ask for the
 //! app to be quit first. [`record_version`] keeps the version Windows lists under Installed apps true after an
 //! update that swaps the program itself (a 0.x or 1.0.0 copy's), which the installer never sees, and [`refresh_record`] brings it up to date at
-//! start when it names another version; a copy unpacked elsewhere has no such entry and is left alone.
+//! start when it names another version; a copy unpacked elsewhere has no such entry and is left alone. The record of a
+//! copy for all users is an administrator's: only its setup writes it, at every update, and the app only reads it.
 
-use crate::registry::{RegKey, Registry, is_missing};
+use crate::registry::{Hive, RegKey, Registry, is_missing};
 use bounty_board_core::text::casefold;
 use bounty_board_update::version_or_none;
 use std::path::{Path, PathBuf};
@@ -24,7 +25,7 @@ const TARGET: &str = "bounty_board::installed";
 
 /// The installer's `AppId`: the same for every version, so a new one installs over the old.
 pub const APP_ID: &str = "{63188584-314C-4F03-89E1-750595EFA7AE}";
-/// Where Inno Setup registers a per-user install (under `HKEY_CURRENT_USER`).
+/// Where Inno Setup registers an install: under `HKEY_LOCAL_MACHINE` for all users, `HKEY_CURRENT_USER` for one.
 pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{63188584-314C-4F03-89E1-750595EFA7AE}_is1";
 pub const APP_SUBFOLDER: &str = "app";
 /// The value in the installer's entry that only its setup writes: the version it installed (`bounty-board.iss`). An
@@ -68,26 +69,46 @@ pub fn refresh_record(
     write_version(registry, key, version)
 }
 
-/// Whether `app_folder` is the copy the installer put in its `InstallLocation` (an unreadable record is logged).
+/// Whether `app_folder` is the copy the installer put in its `InstallLocation` for this user, whose record the app may
+/// write (an unreadable record is logged).
 fn is_installed_copy(registry: &dyn Registry, key: &str, app_folder: &Path, version: &str) -> bool {
-    let found = install_location(registry, key, app_folder).is_some();
+    let found = found(registry, key, app_folder).is_some_and(|install| !install.all_users);
     if !found {
-        tracing::debug!(target: TARGET, "{} is not the installed copy: its version {version} is left alone", app_folder.display());
+        tracing::debug!(target: TARGET, "{} is not this user's installed copy: its version {version} is left alone", app_folder.display());
     }
     found
 }
 
-/// The folder the installer put this copy in (the record's `InstallLocation`, the uninstaller's folder), when
-/// `app_folder` is its `app` folder; `None` for a copy elsewhere, or when the record can't be read (logged).
-pub fn install_location(registry: &dyn Registry, key: &str, app_folder: &Path) -> Option<PathBuf> {
-    let location = match registry.read(RegKey::user(key), "InstallLocation") {
+/// The installer's copy: its folder (the record's `InstallLocation`, the uninstaller's folder), and whether it is for
+/// all users (`C:\Program Files`, administrator rights to change it) or only for this one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Install {
+    pub location: PathBuf,
+    pub all_users: bool,
+}
+
+/// The install `app_folder` is the `app` folder of; `None` for a copy elsewhere, or when no record can be read (logged).
+pub fn found(registry: &dyn Registry, key: &str, app_folder: &Path) -> Option<Install> {
+    [Hive::CurrentUser, Hive::LocalMachine]
+        .into_iter()
+        .find_map(|hive| {
+            Some(Install {
+                location: location_in(registry, RegKey::new(hive, key), app_folder)?,
+                all_users: hive == Hive::LocalMachine,
+            })
+        })
+}
+
+fn location_in(registry: &dyn Registry, entry: RegKey<'_>, app_folder: &Path) -> Option<PathBuf> {
+    let who = entry.hive.label();
+    let location = match registry.read(entry, "InstallLocation") {
         Ok(location) => location,
         Err(error) if is_missing(&error) => {
-            tracing::debug!(target: TARGET, "not installed by the installer");
+            tracing::debug!(target: TARGET, "no record of an install in {who}");
             return None;
         }
         Err(error) => {
-            tracing::warn!(target: TARGET, "the installed-app record can't be read: {error}");
+            tracing::warn!(target: TARGET, "the installed-app record in {who} can't be read: {error}");
             return None;
         }
     };

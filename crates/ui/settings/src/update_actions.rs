@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:25.695316
-+ Revised: 	2026/12/23 08:43:48.251017
++ Revised: 	2026/12/24 19:21:29.089116
 */
 
 //! What can be done about a new version, shared by the header's notice and the Updates section so that both always say
@@ -216,29 +216,31 @@ impl UpdateActions {
         background::run(
             Job::new(LAST_RESULT_THREAD).label("reading how the last update went"),
             cx,
-            move || Ok::<_, Infallible>(installs.last_result()),
-            move |this: &mut Self, failed, cx| this.announced(failed, updated_from.as_deref(), cx),
+            move || {
+                let updated_from = updated_from.or_else(|| installs.updated_by_setup());
+                Ok::<_, Infallible>((installs.last_result(), updated_from))
+            },
+            Self::announced,
         );
     }
 
     fn announced(
         &mut self,
-        failed: Result<Option<FailedUpdate>, JobError<Infallible>>,
-        updated_from: Option<&str>,
+        read: Result<(Option<FailedUpdate>, Option<String>), JobError<Infallible>>,
         cx: &mut Context<Self>,
     ) {
         let running = self.updates.current_version();
-        match (failed, updated_from) {
-            (Ok(Some(failed)), _) if failed.problem == UpdateProblem::Setup => {
+        match read {
+            Ok((Some(failed), _)) if failed.problem == UpdateProblem::Setup => {
                 messages::error(words().failed_update(&failed), cx);
             }
-            (Ok(_), Some(before)) => {
+            Ok((_, Some(before))) => {
                 tracing::info!(target: TARGET, "updated from {before} to {running}");
                 messages::show(words().updated(running), cx);
             }
-            (Ok(Some(failed)), None) => messages::error(words().failed_update(&failed), cx),
-            (Ok(None), None) => {}
-            (Err(_), _) => messages::error(t("failure.bug"), cx),
+            Ok((Some(failed), None)) => messages::error(words().failed_update(&failed), cx),
+            Ok((None, None)) => {}
+            Err(_) => messages::error(t("failure.bug"), cx),
         }
         if let Err(error) = self.installs.clean_up() {
             tracing::error!(target: TARGET, "could not start deleting what earlier updates left: {error}");

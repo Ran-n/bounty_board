@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.875360
-+ Revised: 	2026/12/23 18:39:14.867082
++ Revised: 	2026/12/24 19:21:27.311676
 */
 
 //! The update's system calls on real folders, with the steps a test changes, as the Python tests monkeypatched
@@ -43,6 +43,8 @@ pub(super) struct TestWorld {
     pub at_restart: Mutex<Vec<PathBuf>>,
     /// Windows refuses to leave a deletion to its next restart.
     pub keeps_at_restart: bool,
+    /// The installer put the app there for all users.
+    pub all_users: bool,
 }
 
 impl TestWorld {
@@ -60,6 +62,7 @@ impl TestWorld {
             elevate: None,
             at_restart: Mutex::new(Vec::new()),
             keeps_at_restart: false,
+            all_users: false,
         }
     }
 
@@ -89,6 +92,10 @@ impl UpdateWorld for TestWorld {
 
     fn refresh(&self, folder: &Path, version: &str) {
         locked(&self.refreshed).push((folder.to_path_buf(), version.to_owned()));
+    }
+
+    fn for_all_users(&self, _: &Path) -> bool {
+        self.all_users
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -178,7 +185,7 @@ impl UpdateWorld for Bare {
 fn unit_a_world_that_knows_no_installer_or_administrator_says_so() {
     let path = Path::new("app");
     Bare.refresh(path, "1.1.0");
-    assert!(!Bare.swapped(path, "1.1.0"));
+    assert!(!Bare.swapped(path, "1.1.0") && !Bare.for_all_users(path));
     let refused = [
         Bare.elevate(path, &[]).map(drop),
         Bare.delete_at_restart(path),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 02:46:24.376721
-+ Revised: 	2026/12/23 17:22:56.637737
++ Revised: 	2026/12/24 19:21:24.200132
 */
 
 //! How a run reaches what is outside the app: the route of its client, its registry, its credential store, its variables
@@ -11,7 +11,11 @@ use super::{Names, Variables, scratch};
 use bounty_board_http::Route;
 use bounty_board_update::FolderAccess;
 use bounty_board_vault::KeyringBackend;
-use bounty_board_windows::{Packaged, Registry, update};
+use bounty_board_windows::{
+    Packaged, Registry,
+    installed::{self, Install},
+    update,
+};
 use std::sync::Arc;
 
 /// How a run reaches what is outside the app.
@@ -33,25 +37,20 @@ pub struct Reach {
 }
 
 impl Reach {
-    /// The folder the installer put this copy in, when it is the installer's copy (it updates through the setup);
-    /// `None` for a portable copy or a build from source, and for a copy installed where only an administrator can
-    /// write: the setup installs for one user and never runs as an administrator, so that one is swapped as a portable
-    /// copy is (docs/design-decisions.md, "Updates in protected folders go through one prompt"). Read from the registry this reach writes to.
-    pub fn install_location(&self) -> Option<std::path::PathBuf> {
-        let app = self
-            .packaged
-            .app_folder()
-            .filter(|app| update::access(app) != FolderAccess::NeedsAdmin)?;
-        bounty_board_windows::installed::install_location(
-            self.registry.as_ref(),
-            bounty_board_windows::installed::UNINSTALL_KEY,
-            &app,
-        )
+    /// Where and for whom the installer put this copy, when it is the installer's copy (it updates through the setup);
+    /// `None` for a portable copy or a build from source, and for a copy installed for this user alone in a folder only
+    /// an administrator can write: that setup never runs as an administrator, so the copy is swapped as a portable one
+    /// is (docs/design-decisions.md, "Updates in protected folders go through one prompt"). Read from the registry this
+    /// reach writes to.
+    pub fn install(&self) -> Option<Install> {
+        let app = self.packaged.app_folder()?;
+        installed::found(self.registry.as_ref(), installed::UNINSTALL_KEY, &app)
+            .filter(|install| install.all_users || update::access(&app) != FolderAccess::NeedsAdmin)
     }
 
     /// Which build of a release this copy takes: the setup when the installer put it in place.
     pub fn build(&self) -> bounty_board_update::names::Build {
-        if self.install_location().is_some() {
+        if self.install().is_some() {
             bounty_board_update::names::Build::Setup
         } else {
             bounty_board_update::names::Build::Portable

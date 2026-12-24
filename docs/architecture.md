@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/23 17:35:15.125292
++ Revised: 	2026/12/24 19:21:29.135064
 -->
 
 # Architecture
@@ -311,7 +311,8 @@ being typed in is saved.
 prepared build again against the `.b3` line and `.minisig` kept beside it
 (`UpdateDownloader::recheck`; one that fails is deleted and nothing starts). An installed copy then starts the new
 version's setup, which waits for it to close, installs and opens the app again (design-decisions.md, "Installed copies
-update through their own setup"). A portable copy swaps the program: it moves the running one aside under
+update through their own setup"); for a copy installed for all users the administrator helper below starts that setup,
+before the app closes ("The installer installs for all users"). A portable copy swaps the program: it moves the running one aside under
 its own name (`bounty-board.exe`, or the portable download's `bounty-board-<version>-windows-x86_64-portable.exe`) to
 `<name>.previous` (Windows lets a running program be renamed, not overwritten), copies the new version in and starts it
 with `BOUNTY_BOARD_UPDATED_FROM` and `BOUNTY_BOARD_WAIT_PID` set. Only once it has started is the new version recorded
@@ -319,7 +320,7 @@ under Installed apps, when the installer put the app there (`installed::record_v
 record that names another version than the running one (`installed::refresh_record`, through `UpdateInstaller::settle`).
 The new version takes the two variables out of its environment first thing, waits for the old process to end before it takes the instance lock, says **Updated to X.Y.Z**,
 and deletes what was moved aside. In a folder only an administrator can write, the app runs its own program again as an
-administrator (`bounty-board.exe --replace-installed <download>`, `update/elevated.rs`), which only proves and swaps;
+administrator (`bounty-board.exe --replace-installed <download>`, `update/elevated.rs`), which only proves and swaps (or starts a setup);
 the app then starts the new version itself (design-decisions.md, "Updates in protected folders go through one prompt").
 Any failure puts the old program back where it was, and the app says why. A 0.x copy
 updates through the bridge zip instead, whose `pythonw.exe` (a Rust program of the app crate) does the 0.x helper's folder

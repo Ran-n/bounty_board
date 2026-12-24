@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.614666
-+ Revised: 	2026/12/23 17:22:57.897864
++ Revised: 	2026/12/24 19:21:25.112233
 */
 
 //! What a start asks of Windows itself: the installer's mark, the wait for the version an update replaced, the web
@@ -23,7 +23,7 @@ use bounty_board_windows::{
     process::SystemSpawner,
     registry::WinRegistry,
     system_locale::{self, system_locale_tag},
-    update::{self, Kernel, SystemKernel, SystemWorld, elevated, wait_for_exit},
+    update::{self, Kernel, SystemKernel, SystemWorld, all_users, elevated, wait_for_exit},
 };
 use std::{ffi::OsString, io, sync::Arc};
 
@@ -76,13 +76,22 @@ pub fn replace(arguments: &[OsString]) -> u8 {
         failure::report_to(said, None, Reading::Read, &failure::WindowsBox);
         return elevated::FAILED;
     };
-    let world = SystemWorld::new(Arc::new(SystemSpawner), Arc::new(WinRegistry::new()));
+    let world = system_world();
     let job = elevated::Replace {
         program: &program,
         running: app_version(),
         keys: &release_keys(),
     };
     elevated::run(&job, arguments, &world)
+}
+
+/// What opens the app again once the setup of a copy for all users has ended. Its exit code.
+pub fn reopen(arguments: &[OsString]) -> u8 {
+    all_users::reopen(arguments, &system_world())
+}
+
+fn system_world() -> SystemWorld {
+    SystemWorld::new(Arc::new(SystemSpawner), Arc::new(WinRegistry::new()))
 }
 
 /// A web window's process: its log lines go to its error output, which the app writes to the window's log file.

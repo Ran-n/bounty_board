@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.558795
-+ Revised: 	2026/12/23 17:35:08.214386
++ Revised: 	2026/12/24 19:21:24.975916
 */
 
 //! The app's own [`World`]: the real data folder, log, lock, mark, use cases, tray and window.
@@ -289,6 +289,10 @@ impl World for Real {
 
     fn replace(&mut self, arguments: &[OsString]) -> u8 {
         pc::replace(arguments)
+    }
+
+    fn reopen(&mut self, arguments: &[OsString]) -> u8 {
+        pc::reopen(arguments)
     }
 
     fn wait_for_old(&mut self, pid: u32) {

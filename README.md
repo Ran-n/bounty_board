@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.170707
-+ Revised: 	2026/12/24 03:12:11.803008
++ Revised: 	2026/12/24 19:21:23.854013
 -->
 
 <div align="center">
@@ -82,7 +82,7 @@ A Windows tray app for players and the people who register them: it watches the 
 
 ## Download and install
 
-Bounty Board runs on Windows 10 and 11. Download the installer from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases)) and run it: it installs for your Windows account only, asks for no administrator password, and adds Bounty Board to the Start menu. To remove it, use **Settings → Apps → Installed apps** in Windows.
+Bounty Board runs on Windows 10 and 11. Download the installer from the [latest release](https://github.com/Ran-n/bounty_board/releases/latest) (also on [GitLab](https://gitlab.com/Ran-n/bounty_board/-/releases)) and run it: it installs for everyone who uses the PC, which needs an administrator's permission, and adds Bounty Board to the Start menu. Without that permission, choose to install it only for you. To remove it, use **Settings → Apps → Installed apps** in Windows.
 
 | File | What it is |
 |---|---|

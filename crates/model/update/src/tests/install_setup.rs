@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:08:15.743674
-+ Revised: 	2026/12/23 15:00:21.382136
++ Revised: 	2026/12/24 19:21:26.122260
 */
 
 //! An installed copy, which takes the setup: only a prepared setup is ready at the next start, and a setup that
@@ -87,6 +87,43 @@ fn regression_a_note_of_the_version_now_running_is_no_failure() {
     .unwrap();
     assert_eq!(w.install.last_result(), None);
     assert!(!w.updates.join(SETUP_NOTE).exists());
+}
+
+/// The setup of a copy for all users can't tell the app it opens, nor delete the note.
+#[test]
+fn test_the_note_of_a_setup_for_all_users_tells_of_the_update_once() {
+    let w = installs();
+    fs::create_dir_all(&w.updates).unwrap();
+    let note = w.updates.join(SETUP_NOTE);
+    let left = |version: &str, more: &str| {
+        let text = format!(r#"{{"version": "{version}", "from": "0.16.0"{more}}}"#);
+        fs::write(&note, text).unwrap();
+    };
+    assert_eq!(w.install.updated_by_setup(), None, "no note");
+    left("0.16.1", r#", "all_users": true"#);
+    assert_eq!(w.install.updated_by_setup().as_deref(), Some("0.16.0"));
+    assert!(!note.exists());
+    assert_eq!(w.install.updated_by_setup(), None);
+    // One for this user alone tells the app itself, and one for another version didn't install it.
+    for (version, more) in [("0.16.1", ""), ("0.17.0", r#", "all_users": true"#)] {
+        left(version, more);
+        assert_eq!(w.install.updated_by_setup(), None);
+        assert!(note.exists());
+    }
+}
+
+#[test]
+fn test_a_setup_for_all_users_that_stopped_names_the_log_its_note_does() {
+    let w = installs();
+    fs::create_dir_all(&w.updates).unwrap();
+    let log = w.updates.with_file_name("shared.log");
+    fs::write(&log, "Error: the disk is full").unwrap();
+    let note =
+        serde_json::json!({"version": "0.17.0", "from": "0.16.1", "log": log, "all_users": true});
+    fs::write(w.updates.join(SETUP_NOTE), note.to_string()).unwrap();
+    let (failed, logs) = logs_at(Level::WARN, || w.install.last_result());
+    assert_eq!(failed.expect("told").detail, log.display().to_string());
+    assert!(logs.contains("the disk is full"), "{logs}");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:48.086444
-+ Revised: 	2026/12/23 17:35:10.594085
++ Revised: 	2026/12/24 19:21:25.948253
 */
 
 //! What earlier runs left in the updates folder: a version prepared but not installed (ready again), what an
@@ -32,6 +32,24 @@ impl UpdateInstall {
         self.unfinished_setup().or_else(|| self.helper_result())
     }
 
+    /// The version a setup run for all users replaced, once that setup has installed the running one; read once (its
+    /// note is deleted). Such a setup can't tell the app it opens, and leaves its note (`update/all_users.rs`).
+    pub fn updated_by_setup(&self) -> Option<String> {
+        let note = self.0.dir.join(SETUP_NOTE);
+        let data: Value = serde_json::from_str(&fs::read_to_string(&note).ok()?).ok()?;
+        let version = version_or_none(data.get("version")?.as_str()?)?;
+        let from = data.get("from")?.as_str()?.to_owned();
+        if data.get("all_users") != Some(&Value::Bool(true))
+            || self.0.current.as_ref() != Some(&version)
+        {
+            return None;
+        }
+        if let Err(error) = fs::remove_file(&note) {
+            tracing::warn!(target: TARGET, "could not delete {}: {error}", note.display());
+        }
+        Some(from)
+    }
+
     /// The setup that left its note: the version it was installing, and its log's path for the user.
     fn unfinished_setup(&self) -> Option<FailedUpdate> {
         let note = self.0.dir.join(SETUP_NOTE);
@@ -52,7 +70,10 @@ impl UpdateInstall {
             tracing::info!(target: TARGET, "the setup of {version} left its note, but this copy is no older: installed by hand since");
             return None;
         }
-        let log = self.0.dir.join(SETUP_LOG);
+        let log = data
+            .get("log")
+            .and_then(Value::as_str)
+            .map_or_else(|| self.0.dir.join(SETUP_LOG), PathBuf::from);
         let last = last_line(&log).unwrap_or_else(|| "it wrote no log".to_owned());
         tracing::warn!(target: TARGET, "the setup of {version} stopped before it finished; its log ({}) ends: {last}", log.display());
         Some(FailedUpdate {

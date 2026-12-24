@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/24 00:56:30.122998
++ Revised: 	2026/12/24 19:21:29.188657
 -->
 
 # Design decisions
@@ -1297,7 +1297,7 @@ This swap is the portable copy's alone.
 An update must leave an installed copy as a fresh install of the new version would: program, shortcuts, uninstaller
 and Installed apps entry (the in-app updater standard, 2026-12-21). A copy is installed when the record's
 `InstallLocation` plus `\app` is the running program's folder, compared as `same_folder` does
-(`installed::install_location`, read once at start by `Reach::install_location`). Such a copy is offered the
+(`installed::found`, read once at start by `Reach::install`). Such a copy is offered the
 release's setup instead of the portable program (`names::Build::Setup`: the feeds pick its `.b3` and `.minisig`). It
 is proven as any download is, kept as `updates\<version>\bounty-board-setup.exe`, and proven again before it runs. A
 kept file is proven against the signed name of its own build, so a portable program can't pass for a setup or the
@@ -1305,7 +1305,7 @@ other way round.
 
 **Restart to update** writes `updates\setup-note.json` (the version and the one it replaces) and starts the setup
 detached (`update/setup.rs`) with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<location> /LOG=<updates>\setup.log
-/NOTE=<note> /WAITFORAPP=120 /WAITPID=<its process> /REOPEN=1`. The folder goes without the `\` the record ends it
+/NOTE=<note> /WAITFORAPP=120 /WAITPID=<its process> /CURRENTUSER /REOPEN=1`. The folder goes without the `\` the record ends it
 with, because Inno Setup parses its command line by its own rules. The app then quits the usual way. The waiting is the setup's own
 (`InitializeSetup` in `bounty-board.iss`): a silent setup that finds `AppMutex` held stops at once, and Inno Setup
 checks `AppMutex` only after `InitializeSetup`. Both were tried on Inno Setup 6 on 2026-12-23; its help says neither.
@@ -1389,11 +1389,51 @@ given, because any program of the user's can start it:
 - The old program is still running, so Windows is asked to delete it at its next restart
   (`MOVEFILE_DELAY_UNTIL_REBOOT`). The app's own clean-up tries at every start and logs "access denied" at info.
 
-An installed copy in such a folder takes the same swap, not its setup (`Reach::install_location` counts it as none).
-Bounty Board's setup installs for one user (`PrivilegesRequired=lowest`) and has no all-users mode, so there is no
-all-users install to run a setup for. Run as an administrator, it would write its shortcuts and its entry under the
-administrator's account, which may be another person's, and `/REOPEN` would leave the app running with those rights.
-The entry under Installed apps is this user's own, so the app updates it itself (`record_version`).
+A copy installed for one user in such a folder takes the same swap, not its setup (`Reach::install` counts it as none):
+run as an administrator, a setup for one user would write its shortcuts and its entry under the administrator's account,
+which may be another person's. The entry under Installed apps is this user's own, so the app updates it itself
+(`record_version`). A copy installed for all users takes its setup (next section).
+
+## The installer installs for all users (2026-12-24)
+
+Until 1.1.1 the setup installed for the current user only. The user decided that every app's installer is for all users
+by default: `PrivilegesRequired=admin`, into `C:\Program Files\Bounty Board`. "Only for me" stays in the dialog, and an
+existing copy keeps its mode, so nobody ends with two: Setup looks for the earlier install in both places
+(`UsePreviousPrivileges`, which it ignores unless `PrivilegesRequiredOverridesAllowed` has `dialog`). The app also
+passes `/CURRENTUSER` when it updates such a copy, so the mode never rests on that search alone. A 1.1.x copy doesn't,
+and is kept by the search, unless the PC also has a copy for all users: with both, a silent Setup takes the
+script's default (`HandlePrivilegesRequiredOverrides` in Inno Setup 6.7.1). It would then move the install for all users
+into that person's folder, so the script stops before changing anything when it runs for all users and was given a
+`/NOTE`, which only the update of a copy for one user has, and opens the old copy again. That copy says the update
+failed; the setup run by hand asks for whom, and **only for me** updates it. If the prompt gets a no there, Setup ends
+before the script runs, and the old copy stays closed until the user opens it.
+
+The app tells the two apart by where the entry under Installed apps is (`installed::found`: `HKCU` or `HKLM`). A copy
+for all users only its setup changes: the app never writes that entry, never swaps the program, and never catches up
+with its own setup. Its update (`update/all_users.rs`):
+
+- **The prompt comes before the app closes.** The app runs its own program as an administrator, `--replace-installed
+  <setup> <its process>`. A "no" leaves the app open as it was, so nothing has to open it again.
+- **The setup that runs is a copy the user can't change.** The helper copies the download into the install folder,
+  proves that copy and starts it, under the same rules as the swap above. Running the file in the user's folder would let
+  any program of theirs put another in its place between the check and the start. Windows deletes the copy at its next
+  restart; the next update writes over it and uninstalling deletes it. In a folder of the user's choosing that others can
+  write, this protects nothing, but there the program that asks for the rights could be replaced as easily.
+- **The helper checks the entry too**: it runs a setup only for a copy installed for all users, and never swaps such a
+  copy's program, whatever it is asked.
+- **It touches nothing in the user's folders**, where a link could send an administrator's write or deletion anywhere.
+  The log is `setup.log` in the install folder, and there is no `/NOTE`: the note stays, names that log, and the next
+  start reads it. When it names the running version the update finished (`UpdateInstall::updated_by_setup`, **Updated
+  to**); otherwise the setup stopped part-way, as for any installed copy.
+- **The user's own process opens the app again**, not the setup, which runs as whoever answered the prompt: possibly
+  another account, whose Explorer or data folder would be the wrong one. Before it closes, the app starts a copy of its
+  own program from the updates folder (`--reopen-after-setup`), which waits for the setup's log to end ("Log closed.",
+  ten minutes at most, or half a minute without a log) and opens the program, whichever version is there by then. A copy,
+  because a process of the installed program would hold the file the setup replaces. The version replaced reaches the
+  opened app in the note.
+
+Start at logon and the app's AppUserModelID stay each user's own (`HKCU`): uninstalling removes those of the person who
+uninstalls. Another user's start-at-logon value is left naming a program that is gone, which Windows passes over.
 
 ## The map's tile cache is held to 200 MB (2026-12-22)
 

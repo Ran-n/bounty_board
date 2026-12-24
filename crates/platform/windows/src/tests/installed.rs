@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:53.120041
-+ Revised: 	2026/12/23 18:39:12.844422
++ Revised: 	2026/12/24 19:21:26.540054
 */
 
 //! What the app shares with its installer (`tests/adapters/windows/test_installed.py`): the mutex Setup looks for
@@ -62,6 +62,32 @@ fn test_an_update_of_the_installed_copy_records_its_version() {
         vec![(Hive::CurrentUser, UNINSTALL_KEY.to_owned()); 6],
         "{touched:?}"
     );
+}
+
+/// Only an administrator may write it, and only its setup ever changes that copy.
+#[test]
+fn test_the_record_of_a_copy_for_all_users_is_only_read() {
+    let registry = MemoryRegistry::new();
+    let shared = RegKey::new(Hive::LocalMachine, UNINSTALL_KEY);
+    registry
+        .set(shared, "InstallLocation", r"C:\Program Files\Bounty Board\")
+        .set(shared, "DisplayVersion", "0.17.0");
+    let app = Path::new(r"C:\Program Files\Bounty Board\app");
+    assert!(!refresh_record(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "0.18.0"
+    ));
+    assert!(!record_version(
+        registry.as_ref(),
+        UNINSTALL_KEY,
+        app,
+        "0.18.0"
+    ));
+    assert!(!swapped(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0"));
+    let kept = registry.value(shared, "DisplayVersion");
+    assert_eq!(kept.as_deref(), Some("0.17.0"));
 }
 
 #[test]
@@ -213,7 +239,7 @@ fn test_without_an_install_nothing_is_recorded() {
         record_version(registry.as_ref(), UNINSTALL_KEY, app, "0.18.0")
     });
     assert!(!recorded);
-    assert!(logs.contains("not installed by the installer"), "{logs}");
+    assert!(logs.contains("no record of an install in HKCU"), "{logs}");
 }
 
 #[test]
@@ -254,7 +280,7 @@ fn unit_an_entry_that_cant_be_read_is_logged_not_raised() {
     });
     assert!(!recorded);
     assert!(
-        logs.contains("the installed-app record can't be read: access denied"),
+        logs.contains("the installed-app record in HKCU can't be read: access denied"),
         "{logs}"
     );
 }

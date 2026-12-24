@@ -5,7 +5,8 @@
 ; AppBinary (the release build's bounty-board.exe), IconFile, OutputName (bounty-board-asset-name --setup's
 ; name) and the output folder.
 ;
-; It installs for the current user only, with no administrator rights, so the app can update itself: an installed
+; It installs for all users, into C:\Program Files with administrator rights, unless the dialog (or /CURRENTUSER) says
+; only for this one, into %LOCALAPPDATA%\Programs. An update keeps the mode the copy has: an installed
 ; copy runs the new version's setup silently as it closes (platform/windows, update/setup.rs, and [Code] below:
 ; /WAITFORAPP, /WAITPID, /NOTE, /REOPEN); 1.0.0's updater replaced {app}\app\bounty-board.exe, and a 0.x copy's update
 ; replaced the whole {app}\app folder. That is why the app goes one level below the uninstaller,
@@ -82,7 +83,11 @@ VersionInfoVersion={#AppNumericVersion}
 VersionInfoProductName={#AppName}
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription={#AppName} Setup
-PrivilegesRequired=lowest
+; "dialog" has to stay: without it Setup ignores UsePreviousPrivileges, and a copy installed for one user that updates
+; itself would leave a second one, for all users, beside it.
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+UsePreviousPrivileges=yes
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
@@ -127,12 +132,16 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; 
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; runasoriginaluser: the app must not inherit the administrator rights of an install for all users
+Filename: "{app}\{#AppSubfolder}\{#AppExe}"; WorkingDir: "{app}\{#AppSubfolder}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallDelete]
 ; after an update from inside the app these are no longer the files this installer listed
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}"
 Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
+; an update for all users ran from the first and logged to the second (platform/windows, update/all_users.rs)
+Type: files; Name: "{app}\bounty-board-setup.exe"
+Type: files; Name: "{app}\setup.log"
 
 [Code]
 { An update from inside the app (platform/windows, update/setup.rs) starts this setup as the app closes, with four
@@ -141,10 +150,11 @@ Type: filesandordirs; Name: "{app}\{#AppSubfolder}.previous"
   anything, leaving the copy running and the note there; /NOTE=<file> names the note the app wrote, deleted only once
   the install has finished, so the next start can tell a setup that stopped part-way; /REOPEN=1 opens the app again
   (/REOPEN=tray in the tray) when the setup ends, finished or not, unless the copy never closed. /WAITPID=<id> also
-  waits, in the same time, for the closing process itself, which lets its mark go a moment before it ends. A setup run
-  by hand has none of them. }
+  waits, in the same time, for the closing process itself, which lets its mark go a moment before it ends. An update for
+  all users has no /NOTE, since with administrator rights it touches nothing in the user's folders, and no /REOPEN: the
+  app leaves a process of the user's own to open it again. A setup run by hand has none of them. }
 var
-  AppStillRunning, Finished: Boolean;
+  AppStillRunning, WrongMode, Finished: Boolean;
   { Where an update run keeps the old program until the install has finished; empty when it moved none. }
   KeptOld: String;
   { The copies of its shortcuts kept meanwhile. }
@@ -195,6 +205,15 @@ begin
     Log('the closing copy is still running: stopping before changing anything');
     AppStillRunning := True;
     Result := False;
+  end
+  { Only the update of a copy for one user gives a note. A 1.1 copy doesn't say its mode, and where the PC has a copy for
+    all users too Setup picks that one: it would move that install into this user's folder. The note stays, so the
+    copy opened again tells of it. }
+  else if IsAdminInstallMode and (ExpandConstant('{param:NOTE|}') <> '') then
+  begin
+    Log('the update of a copy for one user, on a PC with one for all users: stopping before changing anything');
+    WrongMode := True;
+    Result := False;
   end;
 end;
 
@@ -236,16 +255,19 @@ end;
   would count as a portable one. }
 procedure CopyRecord(Keep: Boolean);
 var
-  Key, Kept, Told: String;
+  Key, Root, Kept, Told: String;
   Code: Integer;
 begin
   Key := UninstallEntry;
+  Root := 'HKCU';
+  if IsAdminInstallMode then
+    Root := 'HKLM';
   Kept := ExpandConstant('{tmp}\kept-record.reg');
   if Keep then
-    Told := 'export "HKCU\' + Key + '" "' + Kept + '" /y'
+    Told := 'export "' + Root + '\' + Key + '" "' + Kept + '" /y'
   else
     Told := 'import "' + Kept + '"';
-  if Keep <> RegKeyExists(HKCU, Key) then
+  if Keep <> RegKeyExists(HKA, Key) then
     exit;
   if not Keep and not FileExists(Kept) then
     exit;
@@ -305,13 +327,18 @@ begin
 end;
 
 { Once the install has finished. A process of the old program that is still ending holds the file: the new version
-  deletes it at its start (platform/windows, update/installer.rs, leftovers). }
+  deletes it at its start (platform/windows, update/installer.rs, leftovers), or Windows at its next one when only an
+  administrator can. }
 procedure DeleteOld;
 begin
   Finished := True;
   if KeptOld <> '' then
     if not DeleteFile(KeptOld) then
-      Log('the old program is still in use: the new version deletes ' + KeptOld);
+    begin
+      Log('the old program is still in use: deleted later: ' + KeptOld);
+      if IsAdminInstallMode then
+        RestartReplace(KeptOld, '');
+    end;
 end;
 
 procedure DeleteNote;
@@ -339,19 +366,25 @@ begin
   if How = 'tray' then
     Told := '--minimized';
   try
-    App := InstalledProgram;
+    { The install folder isn't known yet when the setup stopped at once. }
+    if WrongMode then
+      App := AddBackslash(ExpandConstant('{param:DIR|}')) + '{#AppSubfolder}\{#AppExe}'
+    else
+      App := InstalledProgram;
   except
     Log('no install folder to reopen the app from: ' + GetExceptionMessage);
     exit;
   end;
-  if Exec(App, Told, ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code) then
+  { Never with administrator rights, which only the wrong mode has here. }
+  if ExecAsOriginalUser(App, Told, ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code) then
     Log('reopened ' + App + ' ' + Told)
   else
     Log('could not reopen ' + App + ' ' + Told + ': ' + SysErrorMessage(Code));
 end;
 
 { Start at logon is the app's own Run value (platform/windows, autostart.rs). It belongs to this copy when it
-  starts a program in this install's folder; one unzipped elsewhere keeps its own. }
+  starts a program in this install's folder; one unzipped elsewhere keeps its own. It is each user's own, so removing a
+  copy for all users takes only the value of the person who removes it. }
 function StartsThisCopy(Command: String): Boolean;
 begin
   Result := Pos(AnsiLowercase(ExpandConstant('{app}\')), AnsiLowercase(Command)) > 0;
@@ -361,7 +394,7 @@ end;
   copy whose program an older updater swapped runs its own version's setup once. }
 procedure WriteSetupVersion;
 begin
-  if not RegWriteStringValue(HKCU, UninstallEntry, 'BountyBoardSetup', '{#AppVersion}') then
+  if not RegWriteStringValue(HKA, UninstallEntry, 'BountyBoardSetup', '{#AppVersion}') then
     Log('could not record which version this setup installed');
 end;
 

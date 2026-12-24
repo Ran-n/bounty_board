@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.390359
-+ Revised: 	2026/12/22 15:53:29.442445
++ Revised: 	2026/12/24 19:21:28.992873
 */
 
 //! The 1.0 installer over a 0.19 install (the same AppId), and the installed release build itself.
@@ -9,7 +9,7 @@
 use super::{
     compile::{compiler, old_setup_exe, setup_around},
     support::{
-        PUBLISHER, VERSION, files, fresh, install, start_menu_entry, tree, uninstall,
+        ONLY_ME, PUBLISHER, VERSION, files, fresh, install, start_menu_entry, tree, uninstall,
         uninstall_values,
     },
 };
@@ -79,7 +79,7 @@ fn unit_installing_keeps_the_0x_start_at_logon_of_a_copy_elsewhere() {
     let unzipped = installed.folder.parent().unwrap().join("unzipped");
     let elsewhere = legacy_logon(&unzipped);
     installed.set_run_value(&elsewhere);
-    assert_eq!(install(&fresh.setup, &installed.folder, &[]), 0);
+    assert_eq!(install(&fresh.setup, &installed.folder, &[ONLY_ME]), 0);
     assert_eq!(installed.run_value(), Some(elsewhere));
 }
 
@@ -98,7 +98,7 @@ fn entry_point_the_installed_release_answers_the_version_its_entry_shows() {
     for _ in 0..2 {
         // Installing again over itself works too.
         assert_eq!(
-            install(&setup, &installed.folder, &["/TASKS=desktopicon"]),
+            install(&setup, &installed.folder, &[ONLY_ME, "/TASKS=desktopicon"]),
             0
         );
         let pc = ScratchPc::new();

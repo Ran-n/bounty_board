@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:59:24.935421
-+ Revised: 	2026/12/23 08:43:48.217646
++ Revised: 	2026/12/24 19:21:29.046318
 */
 
 //! What the app says of an update at its first start after one, and that what it reads of it is read off the window's
@@ -79,6 +79,23 @@ fn test_the_first_start_after_an_update_says_so_once(cx: &mut TestAppContext) {
     assert_eq!(shown.message(), said);
     until_cleaned(&mut shown);
     assert_eq!(shown.messages(), [said]);
+}
+
+#[gpui::test]
+fn test_the_first_start_after_an_update_for_all_users_says_so_too(cx: &mut TestAppContext) {
+    let world = with_leftovers(World::new());
+    let updates = world.scratch.path().join("updates");
+    std::fs::create_dir_all(&updates).expect("the updates' folder");
+    let note = updates.join(bounty_board_update::install::SETUP_NOTE);
+    let said = r#"{"version": "0.16.1", "from": "0.16.0", "all_users": true}"#;
+    std::fs::write(&note, said).expect("the note its setup leaves");
+    let mut shown = show(world, cx);
+    start(&mut shown, None);
+    let said = (Kind::Done, "Updated to 0.16.1".to_owned());
+    assert_eq!(shown.message(), said);
+    until_cleaned(&mut shown);
+    assert_eq!(shown.messages(), [said]);
+    assert!(!note.exists());
 }
 
 /// What the 0.x helper wrote of a failed update, where it writes it.

@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.092311
-+ Revised: 	2026/12/22 15:53:29.488704
++ Revised: 	2026/12/24 19:21:28.824074
 */
 
-//! The script itself: the app's names, its languages, a per-user install named as `bounty-board-asset-name` says.
+//! The script itself: the app's names, its languages, an install for all users named as `bounty-board-asset-name` says.
 
 use super::support::{PUBLISHER, script};
 use bounty_board_core::APP_USER_MODEL_ID;
@@ -121,9 +121,17 @@ fn test_the_installer_speaks_every_language_the_app_does() {
 }
 
 #[test]
-fn test_it_installs_for_the_current_user_so_the_app_can_update_itself() {
+fn test_it_installs_for_all_users_unless_told_and_an_update_keeps_the_mode() {
     let text = text();
-    assert!(text.contains("PrivilegesRequired=lowest"));
+    for setting in [
+        "PrivilegesRequired=admin",
+        // Without `dialog` Setup ignores the next one, and an update would install a second copy.
+        "PrivilegesRequiredOverridesAllowed=dialog",
+        "UsePreviousPrivileges=yes",
+        r"DefaultDirName={autopf}\{#AppName}",
+    ] {
+        assert!(text.lines().any(|line| line == setting), "{setting}");
+    }
     assert!(text.contains("OutputBaseFilename={#OutputName}"));
     let script = script();
     let (binary, icon, dist) = (

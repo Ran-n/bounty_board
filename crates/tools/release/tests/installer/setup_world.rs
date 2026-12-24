@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:52:59.706357
-+ Revised: 	2026/12/23 17:35:14.885642
++ Revised: 	2026/12/24 19:21:28.901107
 */
 
 //! What the setup update tests run on (`setup_updates.rs`): the newer setup kept as the app keeps it, a real process of
@@ -17,6 +17,7 @@ use bounty_board_update::{
     names::{SETUP_KEPT, TARGET},
 };
 use bounty_board_windows::{
+    installed::Install,
     packaged::{EXECUTABLE, Packaged},
     process::{Launch, SystemSpawner},
     registry::WinRegistry,
@@ -146,7 +147,10 @@ pub fn updater(app: &Path, closing: u32, wait: Duration) -> WindowsUpdateInstall
     };
     let packaged = Packaged::new(Some(TARGET), Some(app.join(EXECUTABLE)));
     WindowsUpdateInstaller::new(packaged, Arc::new(world))
-        .with_install_location(Some(location))
+        .with_install(Some(Install {
+            location,
+            all_users: false,
+        }))
         .with_setup_wait(wait)
 }
 

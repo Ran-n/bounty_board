@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.012059
-+ Revised: 	2026/12/22 15:53:29.402705
++ Revised: 	2026/12/24 21:17:49.895630
 */
 
 //! Installing, refusing to while the app runs, installing again and uninstalling.
@@ -10,19 +10,39 @@ use super::app_id::{
     TestAppIdKey, app_id_key, app_id_key_listing, scratch_app_id_key, scratch_app_id_key_exists,
 };
 use super::support::{
-    PUBLISHER, TEST_APP_USER_MODEL_ID, TEST_MUTEX, TEST_NAME, VERSION, desktop_entry, files, fresh,
-    fresh_install, install, shortcut, start_menu_entry, tree, uninstall, uninstall_values,
+    ONLY_ME, PUBLISHER, TEST_APP_USER_MODEL_ID, TEST_MUTEX, TEST_NAME, VERSION, desktop_entry,
+    files, fresh, fresh_install, install, shortcut, start_menu_entry, tree, uninstall,
+    uninstall_values,
 };
 use bounty_board_core::APP_USER_MODEL_ID;
 use bounty_board_windows::{installed::RunningMark, packaged::EXECUTABLE, update::previous_of};
-use std::{collections::BTreeMap, fs};
+use std::{collections::BTreeMap, fs, path::Path};
+
+/// What Windows lists of the copy in `folder`.
+fn entry_of(folder: &Path) -> BTreeMap<String, String> {
+    let location = format!("{}\\", folder.display());
+    let expected = [
+        ("DisplayName", TEST_NAME),
+        ("DisplayVersion", VERSION),
+        ("InstallLocation", location.as_str()),
+        ("Publisher", PUBLISHER),
+    ];
+    expected
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
 
 #[test]
 fn test_an_install_puts_the_app_below_its_uninstaller_and_registers_it() {
     let Some(fresh) = fresh() else { return };
     let installed = &fresh.installed;
     assert_eq!(
-        install(&fresh.setup, &installed.folder, &["/TASKS=desktopicon"]),
+        install(
+            &fresh.setup,
+            &installed.folder,
+            &[ONLY_ME, "/TASKS=desktopicon"]
+        ),
         0
     );
     assert_eq!(
@@ -33,18 +53,7 @@ fn test_an_install_puts_the_app_below_its_uninstaller_and_registers_it() {
         installed.folder.join("unins000.exe").is_file()
             && !installed.app().join("unins000.exe").exists()
     );
-    let location = format!("{}\\", installed.folder.display());
-    let expected = [
-        ("DisplayName", TEST_NAME),
-        ("DisplayVersion", VERSION),
-        ("InstallLocation", location.as_str()),
-        ("Publisher", PUBLISHER),
-    ];
-    let expected: BTreeMap<String, String> = expected
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-        .collect();
-    assert_eq!(uninstall_values(), Some(expected));
+    assert_eq!(uninstall_values(), Some(entry_of(&installed.folder)));
     let program = installed.app().join(EXECUTABLE).display().to_string();
     let desktop = desktop_entry();
     for entry in [start_menu_entry(), desktop.clone()] {
@@ -103,7 +112,7 @@ fn test_setup_refuses_while_the_app_is_running() {
     let Some(fresh) = fresh() else { return };
     let mut mark = RunningMark::named(TEST_MUTEX);
     assert!(mark.hold());
-    let code = install(&fresh.setup, &fresh.installed.folder, &[]);
+    let code = install(&fresh.setup, &fresh.installed.folder, &[ONLY_ME]);
     mark.release();
     assert_ne!(code, 0);
     assert!(!fresh.installed.app().exists() && uninstall_values().is_none());

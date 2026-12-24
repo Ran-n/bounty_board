@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.736000
-+ Revised: 	2026/12/23 17:22:58.453437
++ Revised: 	2026/12/24 19:21:25.849143
 */
 
 //! A [`World`] that writes down each step a start takes, and the shutdown steps it adds, with the twists a test asks
@@ -154,6 +154,11 @@ impl World for Recorder {
 
     fn replace(&mut self, arguments: &[OsString]) -> u8 {
         self.call("replace");
+        u8::try_from(arguments.len()).unwrap_or(u8::MAX)
+    }
+
+    fn reopen(&mut self, arguments: &[OsString]) -> u8 {
+        self.call("reopen");
         u8::try_from(arguments.len()).unwrap_or(u8::MAX)
     }
 

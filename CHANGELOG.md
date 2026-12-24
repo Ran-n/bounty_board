@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 11:17:48.935081
++ Revised: 	2026/12/24 20:15:17.401559
 -->
 
 # Changelog
@@ -16,6 +16,8 @@ All notable changes to this project are documented here.
 - A check for known vulnerabilities in the dependencies (`cargo audit`) in `scripts/ci.sh lint`
 
 ### Changed
+- **The installer installs for all users by default**, into `C:\Program Files\Bounty Board` with an administrator's permission; "only for me" is the second choice. A copy already installed for one user stays that way when it updates
+- A copy installed for all users updates through the new version's setup after one Windows prompt, shown before the app closes; the setup is proven from a copy in the install folder, and a process with the user's own rights opens the app again
 - The checks run on the PC before each push; GitHub runs them only for pull requests, `ci/**` branches and by hand
 - The rewrite plan marks the live tests as passed: the two of Tixr's page, refused through Tor, passed over a direct connection
 

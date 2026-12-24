@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.491265
-+ Revised: 	2026/12/23 17:35:13.805453
++ Revised: 	2026/12/24 19:21:28.310358
 */
 
 //! What installing an update does to the system, behind a trait: files and folders, processes, the pause between
 //! tries and the installer's registry entry.
 
 use crate::{
-    installed::{UNINSTALL_KEY, record_version, refresh_record, swapped},
+    installed::{UNINSTALL_KEY, found, record_version, refresh_record, swapped},
     process::{Launch, Spawner},
     registry::Registry,
 };
@@ -29,6 +29,11 @@ pub trait UpdateWorld: Send + Sync {
     /// Whether the installer's copy in `folder` runs `version` though that version's setup never ran.
     fn swapped(&self, folder: &Path, version: &str) -> bool {
         let _ = (folder, version);
+        false
+    }
+    /// Whether the installer put the app in `folder` for all users.
+    fn for_all_users(&self, folder: &Path) -> bool {
+        let _ = folder;
         false
     }
     /// Renames `from` to `to`, replacing a file there.
@@ -99,6 +104,11 @@ impl UpdateWorld for SystemWorld {
 
     fn swapped(&self, folder: &Path, version: &str) -> bool {
         swapped(self.registry.as_ref(), &self.uninstall_key, folder, version)
+    }
+
+    fn for_all_users(&self, folder: &Path) -> bool {
+        found(self.registry.as_ref(), &self.uninstall_key, folder)
+            .is_some_and(|install| install.all_users)
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {

@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:10:45.513397
-+ Revised: 	2026/12/23 17:10:45.513397
++ Revised: 	2026/12/24 19:21:27.519402
 */
 
 //! Replacing the program in a folder only an administrator can write (`C:\Program Files\…`): the app runs its own
 //! program again with administrator rights ([`replace_elevated`]), Windows asking the user once, and that copy
-//! ([`run`], [`replace`]) does the swap and nothing else.
+//! ([`run`], [`replace`]) does the swap and nothing else. For a copy installed for all users it starts the new version's
+//! setup instead (`all_users.rs`), under the same checks.
 //!
 //! The helper trusts nothing it is given, since any program of the user's may start it. The program it replaces is its
 //! own file. The download must be a plain file named as the app keeps one, directly in a folder that isn't a link and
@@ -21,14 +22,16 @@
 
 use super::{
     DETACHED, TARGET, UpdateWorld,
+    all_users::hand_over,
     finish::{move_aside, restore},
     new_version_env, previous_of,
+    setup::SETUP_WAIT,
 };
 use crate::process::Launch;
 use bounty_board_update::{
     UpdateError, UpdateProblem,
     download::{MAX_DOWNLOAD, MAX_SMALL_BYTES, prove_copy},
-    names::EXECUTABLE,
+    names::Build,
     version_or_none,
 };
 use std::{
@@ -59,7 +62,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-fn error(problem: UpdateProblem, detail: impl Into<String>) -> UpdateError {
+pub(super) fn error(problem: UpdateProblem, detail: impl Into<String>) -> UpdateError {
     UpdateError::new(problem, detail)
 }
 
@@ -72,11 +75,34 @@ pub(super) fn replace_elevated(
     prepared: &Path,
     old_version: &str,
 ) -> Result<(), UpdateError> {
+    ask_helper(world, program, prepared, &[])?;
+    let launch = Launch {
+        cwd: program.parent().map(Path::to_path_buf),
+        env: Some(new_version_env(old_version, Some(world.pid()))),
+        ..Launch::new(program, Vec::<String>::new(), DETACHED)
+    };
+    world.spawn(&launch).map_err(|failure| {
+        error(
+            UpdateProblem::Reopen,
+            format!("starting {}: {failure}", program.display()),
+        )
+    })
+}
+
+/// Has `program` run as an administrator, once the user allows it, on the `prepared` download and what follows it
+/// (`more`), and waits for it; an [`UpdateError`] says why it did nothing.
+pub(super) fn ask_helper(
+    world: &dyn UpdateWorld,
+    program: &Path,
+    prepared: &Path,
+    more: &[OsString],
+) -> Result<(), UpdateError> {
     let note = with_suffix(prepared, REASON);
     // An earlier run's: the helper writes a new file or none.
     forget(world, &note);
     tracing::info!(target: TARGET, "asking Windows for administrator rights to replace {}", program.display());
-    let arguments = [OsString::from(REPLACE_FLAG), prepared.into()];
+    let mut arguments = vec![OsString::from(REPLACE_FLAG), prepared.into()];
+    arguments.extend_from_slice(more);
     let code = world.elevate(program, &arguments).map_err(|failure| {
         let problem = UpdateProblem::NoPermission;
         if failure.raw_os_error() == Some(PROMPT_REFUSED) {
@@ -95,21 +121,11 @@ pub(super) fn replace_elevated(
             )
         }));
     }
-    let launch = Launch {
-        cwd: program.parent().map(Path::to_path_buf),
-        env: Some(new_version_env(old_version, Some(world.pid()))),
-        ..Launch::new(program, Vec::<String>::new(), DETACHED)
-    };
-    world.spawn(&launch).map_err(|failure| {
-        error(
-            UpdateProblem::Reopen,
-            format!("starting {}: {failure}", program.display()),
-        )
-    })
+    Ok(())
 }
 
 /// Deletes the note at `path`, if there is one.
-fn forget(world: &dyn UpdateWorld, path: &Path) {
+pub(super) fn forget(world: &dyn UpdateWorld, path: &Path) {
     match world.remove(path) {
         Err(failure) if failure.kind() != io::ErrorKind::NotFound => {
             tracing::warn!(target: TARGET, "could not delete {}: {failure}", path.display());
@@ -145,17 +161,27 @@ pub struct Replace<'a> {
 
 /// The helper's whole run on the `arguments` after [`REPLACE_FLAG`]: its exit code.
 pub fn run(job: &Replace<'_>, arguments: &[OsString], world: &dyn UpdateWorld) -> u8 {
-    let [download] = arguments else {
-        say(&format!("{REPLACE_FLAG} takes one download"));
-        return FAILED;
+    let (download, closing) = match arguments {
+        [download] => (Path::new(download), None),
+        [setup, closing] => (Path::new(setup), Some(closing)),
+        _ => {
+            say(&format!(
+                "{REPLACE_FLAG} takes one download, and the closing process after a setup"
+            ));
+            return FAILED;
+        }
     };
-    let download = Path::new(download);
-    match replace(job, download, world) {
+    let done = match closing {
+        None => replace(job, download, world),
+        Some(closing) => hand_over(job, (download, closing), SETUP_WAIT, world),
+    };
+    match done {
         Ok(()) => DONE,
         Err(failure) => {
             say(&failure.to_string());
             // Beside anything else this process would be writing wherever its caller likes.
-            if !named_as_download(download) {
+            let build = closing.map_or(Build::Portable, |_| Build::Setup);
+            if !named_as_download(download, build) {
                 return FAILED;
             }
             if let Err(unwritten) = write_reason(&with_suffix(download, REASON), &failure) {
@@ -167,7 +193,7 @@ pub fn run(job: &Replace<'_>, arguments: &[OsString], world: &dyn UpdateWorld) -
 }
 
 /// The helper's only log: the terminal it was started from, when there is one.
-fn say(text: &str) {
+pub(super) fn say(text: &str) {
     tracing::error!(target: TARGET, "{text}");
     // Nobody reads it when the app started the helper: the exit code and the note say it.
     let _unread = writeln!(io::stderr(), "{text}");
@@ -214,7 +240,16 @@ pub fn replace(
     download: &Path,
     world: &dyn UpdateWorld,
 ) -> Result<(), UpdateError> {
-    let (source, version) = accepted(job, download)?;
+    if job
+        .program
+        .parent()
+        .is_some_and(|app| world.for_all_users(app))
+    {
+        // Its version under Installed apps, shortcuts and uninstaller are its setup's to renew.
+        let detail = format!("{} takes its setup", job.program.display());
+        return Err(error(UpdateProblem::Start, detail));
+    }
+    let (source, version) = accepted(job, download, Build::Portable)?;
     let staged = with_suffix(job.program, STAGED);
     let swapped = stage(source, &staged, world)
         .and_then(|()| prove_copy(job.keys, &version, download, &staged))
@@ -225,14 +260,18 @@ pub fn replace(
     swapped
 }
 
-/// Whether `download` is a whole path to a file called what the app keeps a portable build as.
-fn named_as_download(download: &Path) -> bool {
-    download.is_absolute() && download.file_name() == Some(EXECUTABLE.as_ref())
+/// Whether `download` is a whole path to a file called what the app keeps a release's `build` as.
+fn named_as_download(download: &Path, build: Build) -> bool {
+    download.is_absolute() && download.file_name() == Some(build.kept().as_ref())
 }
 
-/// The open `download` and the version its folder names, when it is a plain file kept as the app keeps a portable
-/// build of a version newer than the running one.
-fn accepted(job: &Replace<'_>, download: &Path) -> Result<(File, String), UpdateError> {
+/// The open `download` and the version its folder names, when it is a plain file kept as the app keeps the `build` of
+/// a version newer than the running one.
+pub(super) fn accepted(
+    job: &Replace<'_>,
+    download: &Path,
+    build: Build,
+) -> Result<(File, String), UpdateError> {
     let refused = |why: &str| {
         let detail = format!("{}: {why}", download.display());
         error(UpdateProblem::Unsigned, detail)
@@ -241,7 +280,7 @@ fn accepted(job: &Replace<'_>, download: &Path) -> Result<(File, String), Update
         let detail = format!("{}: {failure}", download.display());
         error(UpdateProblem::Damaged, detail)
     };
-    if !named_as_download(download) {
+    if !named_as_download(download, build) {
         return Err(refused("it isn't named as a download"));
     }
     let folder = download
@@ -266,7 +305,11 @@ fn accepted(job: &Replace<'_>, download: &Path) -> Result<(File, String), Update
 }
 
 /// Copies what `source` holds to the new file `staged`, no more than a download may be.
-fn stage(source: File, staged: &Path, world: &dyn UpdateWorld) -> Result<(), UpdateError> {
+pub(super) fn stage(
+    source: File,
+    staged: &Path,
+    world: &dyn UpdateWorld,
+) -> Result<(), UpdateError> {
     forget(world, staged);
     let copied = OpenOptions::new()
         .write(true)

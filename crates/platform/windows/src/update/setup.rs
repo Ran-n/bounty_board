@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:09:27.823349
-+ Revised: 	2026/12/23 17:35:13.587507
++ Revised: 	2026/12/24 19:21:28.254864
 */
 
 //! An installed copy's update: the release's setup, run without a window as the app closes, so the copy ends as a
@@ -11,7 +11,7 @@
 //! finished, so a note still there at the next start says it stopped part-way (`UpdateInstall::last_result`). The
 //! setup waits for this copy's running mark and then its process to go ([`SETUP_WAIT`] at most, then it stops before
 //! changing anything), moves the old program aside, and opens the app again when it ends, finished or not:
-//! `installer/bounty-board.iss`, `[Code]`. The portable copy's swap is in `installer.rs`.
+//! `installer/bounty-board.iss`, `[Code]`. A copy installed for all users goes through `all_users.rs`. The portable copy's swap is in `installer.rs`.
 
 use super::{DETACHED, TARGET, UpdateWorld, clean_env, new_version_env};
 use crate::process::Launch;
@@ -38,48 +38,63 @@ pub fn setup_arguments(
     (wait, pid): (Duration, u32),
     reopen: Reopen,
 ) -> Vec<String> {
+    let mut arguments = silent_arguments(location, (wait, pid));
+    arguments.extend([
+        // The mode the copy has: the setup installs for all users unless told.
+        "/CURRENTUSER".to_owned(),
+        format!("/LOG={}", updates.join(SETUP_LOG).display()),
+        format!("/NOTE={}", updates.join(SETUP_NOTE).display()),
+        match reopen {
+            Reopen::Window => "/REOPEN=1",
+            Reopen::Tray => "/REOPEN=tray",
+        }
+        .to_owned(),
+    ]);
+    arguments
+}
+
+/// What every update's setup is told, whoever it installs for: to ask nothing, where the copy is and what to wait for.
+pub(super) fn silent_arguments(location: &Path, (wait, pid): (Duration, u32)) -> Vec<String> {
     let folder = location.display().to_string();
     vec![
         "/VERYSILENT".to_owned(),
         "/SUPPRESSMSGBOXES".to_owned(),
         "/NORESTART".to_owned(),
         format!("/DIR={}", folder.trim_end_matches(['\\', '/'])),
-        format!("/LOG={}", updates.join(SETUP_LOG).display()),
-        format!("/NOTE={}", updates.join(SETUP_NOTE).display()),
         format!("/WAITFORAPP={}", wait.as_secs()),
         format!("/WAITPID={pid}"),
-        match reopen {
-            Reopen::Window => "/REOPEN=1",
-            Reopen::Tray => "/REOPEN=tray",
-        }
-        .to_owned(),
     ]
 }
 
 /// The updates folder a prepared setup is in: `<updates>/<version>/bounty-board-setup.exe`.
-fn updates_of(prepared: &Path) -> PathBuf {
+pub(super) fn updates_of(prepared: &Path) -> PathBuf {
     prepared
         .parent()
         .and_then(Path::parent)
         .map_or_else(PathBuf::new, Path::to_path_buf)
 }
 
-/// What the note says: the version being installed and the one it replaces.
-fn note(version: &str, old_version: &str) -> String {
-    serde_json::json!({ "version": version, "from": old_version }).to_string()
+/// Writes the note a setup's start leaves in `updates`: at least the version being installed and the one it replaces.
+/// Where it is.
+pub(super) fn write_note(updates: &Path, said: &serde_json::Value) -> Result<PathBuf, UpdateError> {
+    let note = updates.join(SETUP_NOTE);
+    std::fs::write(&note, said.to_string()).map_err(|error| {
+        UpdateError::new(
+            UpdateProblem::Disk,
+            format!("writing {}: {error}", note.display()),
+        )
+    })?;
+    Ok(note)
 }
 
 /// Writes the note and starts the `prepared` setup of `version` over the install in `location`, to finish once
 /// this process has quit; [`UpdateError`] (no note left, nothing changed) when it can't start.
 pub fn run_setup(world: &dyn UpdateWorld, job: &SetupJob<'_>) -> Result<(), UpdateError> {
     let updates = updates_of(job.prepared);
-    let note_file = updates.join(SETUP_NOTE);
-    std::fs::write(&note_file, note(job.version, job.old_version)).map_err(|error| {
-        UpdateError::new(
-            UpdateProblem::Disk,
-            format!("writing {}: {error}", note_file.display()),
-        )
-    })?;
+    let note_file = write_note(
+        &updates,
+        &serde_json::json!({ "version": job.version, "from": job.old_version }),
+    )?;
     let mut arguments =
         setup_arguments(job.location, &updates, (job.wait, world.pid()), job.reopen);
     if !clear_log(&updates.join(SETUP_LOG)) {

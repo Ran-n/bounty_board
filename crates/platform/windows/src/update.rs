@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.576520
-+ Revised: 	2026/12/23 17:23:06.996761
++ Revised: 	2026/12/24 19:21:27.389791
 */
 
 //! Installing an update on Windows (`adapters/windows/update_install.py`).
@@ -30,6 +30,7 @@
 //! Everything that touches files, processes or the registry goes through an [`UpdateWorld`], so the tests can
 //! fail each step on real folders.
 
+pub mod all_users;
 pub mod elevated;
 pub mod finish;
 pub mod helper;

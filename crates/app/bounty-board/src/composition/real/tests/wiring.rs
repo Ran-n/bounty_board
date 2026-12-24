@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.659537
-+ Revised: 	2026/12/23 17:22:56.731397
++ Revised: 	2026/12/24 19:21:24.283641
 */
 
 //! The real composition's wiring: what each adapter is given and where it keeps its files.
@@ -19,7 +19,7 @@ use bounty_board_releases::{GITHUB_URL, GITLAB_RELEASES_ENV, GITLAB_URL, RELEASE
 use bounty_board_sign_in::child::READ_PAGE;
 use bounty_board_update::names::{Build, TARGET};
 use bounty_board_windows::{
-    Packaged, RegKey, Registry, app_version, installed, packaged::EXECUTABLE,
+    Packaged, RegKey, Registry, app_version, installed, packaged::EXECUTABLE, registry::Hive,
 };
 use rusqlite::{Connection, OpenFlags};
 use std::{collections::BTreeSet, io, path::PathBuf, sync::Arc};
@@ -121,12 +121,12 @@ fn test_the_update_check_reads_github_and_is_run_by_the_scheduler() {
 }
 
 /// A registry holding only the installer's record, for an install in the folder it names.
-struct InstalledIn(PathBuf);
+struct InstalledIn(Hive, PathBuf);
 
 impl Registry for InstalledIn {
     fn read(&self, key: RegKey<'_>, name: &str) -> io::Result<String> {
-        if key.path == installed::UNINSTALL_KEY && name == "InstallLocation" {
-            return Ok(format!("{}\\", self.0.display()));
+        if key == RegKey::new(self.0, installed::UNINSTALL_KEY) && name == "InstallLocation" {
+            return Ok(format!("{}\\", self.1.display()));
         }
         Err(io::ErrorKind::NotFound.into())
     }
@@ -145,21 +145,30 @@ impl Registry for InstalledIn {
 fn test_the_installers_copy_is_wired_to_take_the_setup_and_any_other_the_portable_program() {
     let (_scratch, folder) = scratch();
     let install = folder.root().join("Bounty Board");
-    let copy_in = |app: PathBuf| {
+    let copy_in = |hive: Hive, app: PathBuf| {
         let program = app.join(EXECUTABLE);
         std::fs::create_dir_all(&app).expect("its folder");
         std::fs::write(&program, "MZ").expect("its program");
         Reach {
-            registry: Arc::new(InstalledIn(install.clone())),
+            registry: Arc::new(InstalledIn(hive, install.clone())),
             packaged: Packaged::new(Some(TARGET), Some(program)),
             ..nowhere()
         }
     };
-    let installed = copy_in(install.join(installed::APP_SUBFOLDER));
-    assert_eq!(installed.install_location(), Some(install.join("")));
-    let elsewhere = copy_in(folder.root().join("Downloads"));
+    let found = |all_users| {
+        Some(installed::Install {
+            location: install.join(""),
+            all_users,
+        })
+    };
+    let installed = copy_in(Hive::CurrentUser, install.join(installed::APP_SUBFOLDER));
+    assert_eq!(installed.install(), found(false));
+    let shared = copy_in(Hive::LocalMachine, install.join(installed::APP_SUBFOLDER));
+    assert_eq!(shared.install(), found(true));
+    let elsewhere = copy_in(Hive::CurrentUser, folder.root().join("Downloads"));
     for (reach, build) in [
         (&installed, Build::Setup),
+        (&shared, Build::Setup),
         (&elsewhere, Build::Portable),
         (&nowhere(), Build::Portable),
     ] {
@@ -173,7 +182,7 @@ fn test_the_installers_copy_is_wired_to_take_the_setup_and_any_other_the_portabl
     }
 }
 
-/// The setup installs for one user and never runs as an administrator: a copy where only one can write is swapped.
+/// The setup of a copy for one user never runs as an administrator: such a copy where only one can write is swapped.
 #[test]
 fn test_the_installers_copy_in_a_protected_folder_takes_the_portable_program() {
     let (_scratch, folder) = scratch();
@@ -182,7 +191,7 @@ fn test_the_installers_copy_in_a_protected_folder_takes_the_portable_program() {
     std::fs::create_dir_all(&app).expect("its folder");
     std::fs::write(app.join(EXECUTABLE), "MZ").expect("its program");
     let reach = Reach {
-        registry: Arc::new(InstalledIn(install)),
+        registry: Arc::new(InstalledIn(Hive::CurrentUser, install)),
         packaged: Packaged::new(Some(TARGET), Some(app.join(EXECUTABLE))),
         ..nowhere()
     };

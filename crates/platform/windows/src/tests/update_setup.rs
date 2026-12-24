@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 08:19:00.018645
-+ Revised: 	2026/12/23 18:39:14.512146
++ Revised: 	2026/12/24 19:21:27.207841
 */
 
 //! An installed copy's update through its setup (`update/setup.rs`): the copy found by the installer's record, the
@@ -12,9 +12,9 @@ use super::{
     update_world::TestWorld,
 };
 use crate::{
-    installed::{UNINSTALL_KEY, install_location},
+    installed::{Install, UNINSTALL_KEY, found},
     packaged::{EXECUTABLE, Packaged, UPDATED_ENV},
-    registry::RegKey,
+    registry::{Hive, RegKey},
     update::{
         WindowsUpdateInstaller,
         setup::{SETUP_WAIT, setup_arguments},
@@ -28,28 +28,43 @@ use bounty_board_update::{
 use std::{fs, io, path::Path, sync::Arc, time::Duration};
 
 #[test]
-fn unit_only_the_installers_copy_has_an_install_location() {
+fn unit_only_the_installers_copy_is_found_and_for_whom_it_is() {
     let registry = MemoryRegistry::new();
     let place = r"C:\Users\ana\AppData\Local\Programs\Bounty Board\";
     let app = Path::new(place).join("app");
     assert_eq!(
-        install_location(registry.as_ref(), UNINSTALL_KEY, &app),
+        found(registry.as_ref(), UNINSTALL_KEY, &app),
         None,
         "no record"
     );
     registry.set(RegKey::user(UNINSTALL_KEY), "InstallLocation", place);
     assert_eq!(
-        install_location(
+        found(
             registry.as_ref(),
             UNINSTALL_KEY,
             Path::new(r"c:\users\ANA\appdata\local\programs\bounty board\APP\")
         ),
-        Some(Path::new(place).to_path_buf()),
+        Some(Install {
+            location: Path::new(place).to_path_buf(),
+            all_users: false
+        }),
         "the same folder in other letters"
     );
     assert_eq!(
-        install_location(registry.as_ref(), UNINSTALL_KEY, Path::new(r"D:\portable")),
+        found(registry.as_ref(), UNINSTALL_KEY, Path::new(r"D:\portable")),
         None
+    );
+    // A second copy, for all users, beside this user's own: each is told by its folder.
+    let shared = r"C:\Program Files\Bounty Board\";
+    let entry = RegKey::new(Hive::LocalMachine, UNINSTALL_KEY);
+    registry.set(entry, "InstallLocation", shared);
+    let shared = Path::new(shared);
+    assert_eq!(
+        found(registry.as_ref(), UNINSTALL_KEY, &shared.join("app")),
+        Some(Install {
+            location: shared.to_path_buf(),
+            all_users: true
+        })
     );
 }
 
@@ -69,10 +84,11 @@ fn unit_the_setup_is_told_to_install_silently_where_the_copy_is() {
             "/SUPPRESSMSGBOXES",
             "/NORESTART",
             r"/DIR=C:\Apps\Bounty Board",
-            r"/LOG=D:\data\updates\setup.log",
-            r"/NOTE=D:\data\updates\setup-note.json",
             "/WAITFORAPP=120",
             "/WAITPID=4242",
+            "/CURRENTUSER",
+            r"/LOG=D:\data\updates\setup.log",
+            r"/NOTE=D:\data\updates\setup-note.json",
             "/REOPEN=1",
         ]
     );
@@ -97,7 +113,10 @@ impl Installed {
         let packaged = Packaged::new(Some(TARGET), Some(app.join(EXECUTABLE)));
         let installer =
             WindowsUpdateInstaller::new(packaged, Arc::new(TestWorld::new(spawner.clone())))
-                .with_install_location(Some(root.path().join("Bounty Board")))
+                .with_install(Some(Install {
+                    location: root.path().join("Bounty Board"),
+                    all_users: false,
+                }))
                 .with_setup_wait(Duration::from_secs(5));
         Self {
             root,

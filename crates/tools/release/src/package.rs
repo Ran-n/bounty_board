@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:22.366949
-+ Revised: 	2026/12/21 14:32:22.366949
++ Revised: 	2026/12/24 19:21:28.353894
 */
 
 //! `bounty-board-package`: the Windows release build, the Rust app's successor of the 0.x `scripts/build_windows.py`.
 //!
 //! - `build` compiles the release (`cargo build --release` with [`RELEASE_TARGET_ENV`] set, the app and the bridge's
 //!   `pythonw.exe`), checks the program answers `--version` with this checkout's version, and writes to `dist`: the
-//!   portable executable, the per-user installer (Inno Setup, `installer/bounty-board.iss`) and the bridge zip 0.x
+//!   portable executable, the installer (Inno Setup, `installer/bounty-board.iss`) and the bridge zip 0.x
 //!   copies update from, each with its `.b3`. All three names come from [`bounty_board_update::names`], the one
 //!   definition `bounty-board-asset-name` prints too. `--no-build` packs the release build already there.
 //! - `sign` is the maintainer's step, never CI's: it signs the three files with the release keys read from

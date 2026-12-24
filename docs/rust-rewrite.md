@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/24 08:51:56.311789
++ Revised: 	2026/12/24 19:21:30.311958
 -->
 
 # Rust + gpui rewrite: plan
@@ -210,7 +210,7 @@ BLAKE3 hex (`adapters/release_signing.py`), swapping the whole folder and starti
   one Rust `bounty-board.exe`), its `.b3` and the old-format `.sig` signed with the 0.x key, next to the new
   `bounty-board-<v>-windows-x86_64-portable.exe`, `…-setup.exe`, `.b3` and `.minisig` files.
   `bounty-board-asset-name` names both sets; a test checks both are attached before a release is published.
-- Installed copies (Inno Setup, per-user): the 1.0 installer keeps the same `AppId`, so it upgrades in place and
+- Installed copies (Inno Setup, per-user until 1.1.1): the 1.0 installer keeps the same `AppId`, so it upgrades in place and
   keeps the uninstall entry.
 - A desktop test installs 0.19 into a scratch folder, points its feed at a local fake serving 1.0's bridge files,
   updates, and checks that the Rust app starts on the same data.

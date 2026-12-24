@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:13:18.721939
-+ Revised: 	2026/12/23 18:39:13.984382
++ Revised: 	2026/12/24 19:21:27.100404
 */
 
 //! Updating in a folder only an administrator can write: the helper, run without those rights on scratch files, takes
@@ -36,14 +36,14 @@ use std::{
 };
 use tracing::Level;
 
-const RUNNING: &str = "1.1.0";
-const NEW: &[u8] = b"MZ the new program";
+pub(super) const RUNNING: &str = "1.1.0";
+pub(super) const NEW: &[u8] = b"MZ the new program";
 
 /// The app in one folder and a proven download of `version` in `<updates>/<version>`.
-struct Scratch {
-    root: tempfile::TempDir,
-    download: PathBuf,
-    keys: Vec<String>,
+pub(super) struct Scratch {
+    pub root: tempfile::TempDir,
+    pub download: PathBuf,
+    pub keys: Vec<String>,
 }
 
 impl Scratch {
@@ -53,13 +53,18 @@ impl Scratch {
 
     /// A download kept as `folder`'s, its proof naming `version`'s `build`.
     fn signed_as(folder: &str, version: &str, build: Build) -> Self {
+        Self::kept_as(EXECUTABLE, folder, version, build)
+    }
+
+    /// The same, the download kept under `kept_name`.
+    pub fn kept_as(kept_name: &str, folder: &str, version: &str, build: Build) -> Self {
         let root = tempfile::tempdir().unwrap();
         let app = root.path().join("app");
         fs::create_dir_all(&app).unwrap();
         fs::write(app.join(EXECUTABLE), b"MZ old").unwrap();
         let kept = root.path().join("updates").join(folder);
         fs::create_dir_all(&kept).unwrap();
-        let download = kept.join(EXECUTABLE);
+        let download = kept.join(kept_name);
         fs::write(&download, NEW).unwrap();
         let mut hasher = FileHasher::default();
         hasher.update(NEW);
@@ -68,11 +73,11 @@ impl Scratch {
         let name = build.asset(version, TARGET);
         let signature = sign_release(&secret, version, &name, &hashes).unwrap();
         fs::write(
-            kept.join("bounty-board.exe.b3"),
+            kept.join(format!("{kept_name}.b3")),
             format!("{}  {name}\n", hashes.checksum),
         )
         .unwrap();
-        fs::write(kept.join("bounty-board.exe.minisig"), signature).unwrap();
+        fs::write(kept.join(format!("{kept_name}.minisig")), signature).unwrap();
         Self {
             root,
             download,
@@ -80,7 +85,7 @@ impl Scratch {
         }
     }
 
-    fn program(&self) -> PathBuf {
+    pub fn program(&self) -> PathBuf {
         self.root.path().join("app").join(EXECUTABLE)
     }
 
@@ -139,12 +144,12 @@ impl Scratch {
     }
 }
 
-fn quiet() -> TestWorld {
+pub(super) fn quiet() -> TestWorld {
     TestWorld::new(RecordingSpawner::new())
 }
 
 /// A world whose elevated run does `answer`.
-fn elevating(
+pub(super) fn elevating(
     spawner: Arc<RecordingSpawner>,
     answer: impl Fn(&Path, &[OsString]) -> io::Result<u32> + Send + Sync + 'static,
 ) -> Arc<TestWorld> {
@@ -168,6 +173,18 @@ fn test_the_helper_swaps_in_a_signed_newer_download() {
         "never started as an administrator"
     );
     assert!(scratch.download.exists(), "the app cleans its own folder");
+}
+
+/// The swap would leave its entry under Installed apps, which only its setup writes, naming the old version.
+#[test]
+fn test_the_helper_never_swaps_the_program_of_a_copy_for_all_users() {
+    let scratch = Scratch::new("1.2.0");
+    let mut world = quiet();
+    world.all_users = true;
+    assert_eq!(scratch.run(&[&scratch.download], &world), FAILED);
+    scratch.assert_untouched();
+    let said = fs::read_to_string(scratch.note()).unwrap();
+    assert!(said.contains("takes its setup"), "{said}");
 }
 
 #[test]

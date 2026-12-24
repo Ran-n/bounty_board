@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:54.320971
-+ Revised: 	2026/12/23 17:35:12.839889
++ Revised: 	2026/12/24 19:21:27.718632
 */
 
 //! [`UpdateInstaller`] for this app's release build: for a portable copy, the one-program swap of the program that
@@ -9,13 +9,14 @@
 //! copy the installer put in place, the new version's setup, run as the app closes (`setup.rs`).
 
 use super::{
-    DETACHED, TARGET, UpdateWorld, access,
+    DETACHED, TARGET, UpdateWorld, access, all_users,
     elevated::replace_elevated,
     finish::{move_aside, restore},
     new_version_env, previous_of,
     setup::{SETUP_WAIT, SetupJob, run_setup},
 };
 use crate::{
+    installed::Install,
     packaged::{EXECUTABLE, PYTHON_LAUNCHER, Packaged},
     process::Launch,
 };
@@ -32,8 +33,8 @@ use std::{
 pub struct WindowsUpdateInstaller {
     packaged: Packaged,
     world: Arc<dyn UpdateWorld>,
-    /// The install's folder when this is the installer's copy (`installed::install_location`): it takes the setup.
-    location: Option<PathBuf>,
+    /// Where and for whom the installer put this copy (`installed::found`): it takes the setup.
+    install: Option<Install>,
     setup_wait: Duration,
 }
 
@@ -43,15 +44,15 @@ impl WindowsUpdateInstaller {
         Self {
             packaged,
             world,
-            location: None,
+            install: None,
             setup_wait: SETUP_WAIT,
         }
     }
 
-    /// The same for the copy the installer put in `location` (none: a portable copy), which updates through the
-    /// new version's setup.
-    pub fn with_install_location(mut self, location: Option<PathBuf>) -> Self {
-        self.location = location;
+    /// The same for the copy the installer put in place (none: a portable copy), which updates through the new
+    /// version's setup.
+    pub fn with_install(mut self, install: Option<Install>) -> Self {
+        self.install = install;
         self
     }
 
@@ -153,7 +154,7 @@ impl UpdateInstaller for WindowsUpdateInstaller {
     }
 
     fn build(&self) -> Build {
-        if self.location.is_some() {
+        if self.install.is_some() {
             Build::Setup
         } else {
             Build::Portable
@@ -173,9 +174,9 @@ impl UpdateInstaller for WindowsUpdateInstaller {
         let program = previous_of(&self.program_in(&app));
         // The setup keeps the old program beside the uninstaller (`bounty-board.iss`, PrepareToInstall).
         let kept_by_setup = self
-            .location
+            .install
             .as_ref()
-            .map(|location| previous_of(&location.join(EXECUTABLE)));
+            .map(|install| previous_of(&install.location.join(EXECUTABLE)));
         let folder = previous_of(&app);
         let mut found: Vec<PathBuf> = std::iter::once(program)
             .chain(kept_by_setup)
@@ -206,7 +207,7 @@ impl UpdateInstaller for WindowsUpdateInstaller {
             };
         }
         // A setup swapped in as if it were the program would open the installer at every start.
-        let location = self.location.as_ref().ok_or_else(|| {
+        let install = self.install.as_ref().ok_or_else(|| {
             UpdateError::new(
                 UpdateProblem::Start,
                 format!(
@@ -217,28 +218,42 @@ impl UpdateInstaller for WindowsUpdateInstaller {
         })?;
         let job = SetupJob {
             prepared,
-            location,
+            location: &install.location,
             version: &version_of(prepared),
             old_version,
             wait: self.setup_wait,
             reopen: Reopen::Window,
         };
+        if install.all_users {
+            return all_users::ask(self.world.as_ref(), &self.program_in(target), &job);
+        }
         run_setup(self.world.as_ref(), &job)
     }
 
     fn swapped(&self, version: &str) -> bool {
-        self.app_folder()
-            .is_some_and(|app| self.world.swapped(&app, version))
+        // Only its setup, run as an administrator, ever changes a copy for all users.
+        self.install
+            .as_ref()
+            .is_none_or(|install| !install.all_users)
+            && self
+                .app_folder()
+                .is_some_and(|app| self.world.swapped(&app, version))
     }
 
     fn catch_up(&self, setup: &Path, version: &str, reopen: Reopen) -> Result<(), UpdateError> {
-        let location = self
-            .location
+        let install = self
+            .install
             .as_ref()
-            .ok_or_else(|| UpdateError::new(UpdateProblem::Start, "this copy isn't installed"))?;
+            .filter(|install| !install.all_users)
+            .ok_or_else(|| {
+                UpdateError::new(
+                    UpdateProblem::Start,
+                    "this copy isn't installed for this user",
+                )
+            })?;
         let job = SetupJob {
             prepared: setup,
-            location,
+            location: &install.location,
             version,
             old_version: version,
             wait: self.setup_wait,

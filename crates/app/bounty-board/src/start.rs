@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:02.728073
-+ Revised: 	2026/12/23 17:22:57.325046
++ Revised: 	2026/12/24 19:21:24.834941
 */
 
 //! A start of the program, in the Python app's order (`__main__.py`): a web window's process does only that; the app opens its log, installs the crash hooks and writes its header, waits for the copy an update
@@ -53,6 +53,9 @@ pub trait World {
     fn web_window(&mut self, mode: &'static str) -> i32;
     /// Replace the program as an administrator (`--replace-installed`), given what follows the flag: its exit code.
     fn replace(&mut self, arguments: &[OsString]) -> u8;
+    /// Wait for the setup of a copy for all users and open the app (`--reopen-after-setup`), given what follows the
+    /// flag: its exit code.
+    fn reopen(&mut self, arguments: &[OsString]) -> u8;
     /// Wait for the copy an update replaced (`BOUNTY_BOARD_WAIT_PID`) to quit: it holds the lock until then.
     fn wait_for_old(&mut self, pid: u32);
     /// Take the one-copy lock; `false` when another copy holds it.
@@ -117,6 +120,10 @@ pub fn program(entry: Result<Entry, &'static str>, handed: &Handed, world: &mut 
     // Before any window, log file or lock: it may run as another account.
     if let Ok(Entry::Replace(arguments)) = &entry {
         return world.replace(arguments);
+    }
+    // Nor for this one: the app it opens takes them.
+    if let Ok(Entry::Reopen(arguments)) = &entry {
+        return world.reopen(arguments);
     }
     let code = the_app(entry, handed, world);
     let uptime_s = handed.started.elapsed().as_secs();

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.642740
-+ Revised: 	2026/12/23 17:35:09.228918
++ Revised: 	2026/12/24 19:21:25.188594
 */
 
 //! The entry points (`tests/test_main.py`): the start-up order and clean-up of the app, the web windows' starts, the
@@ -384,4 +384,12 @@ fn entry_point_the_update_helper_replaces_the_program_and_nothing_else() {
     assert_eq!(code, 1, "the helper's own code");
     assert_eq!(recorder.calls(), ["replace"], "no log, lock or window");
     assert!(!log.contains("exited"), "{log}");
+}
+
+#[test]
+fn entry_point_what_opens_the_app_after_a_setup_takes_no_lock() {
+    let mut recorder = Recorder::new(&[]);
+    let entry = Ok(Entry::Reopen(vec!["app".into(), "log".into()]));
+    let code = program(entry, &Handed::nothing(Instant::now()), &mut recorder);
+    assert_eq!((code, recorder.calls()), (2, vec!["reopen"]));
 }

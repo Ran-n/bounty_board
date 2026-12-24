@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:32:24.207891
-+ Revised: 	2026/12/22 15:53:29.362293
++ Revised: 	2026/12/24 19:21:28.943205
 */
 
 //! What the installer tests share: the script compiled under test-only names, installing and uninstalling it, and
@@ -113,7 +113,7 @@ impl Installed {
     /// A scratch folder for an install, the test's Run key made; refused when an earlier run left the test's entry.
     pub fn place() -> Self {
         assert!(
-            uninstall_values().is_none(),
+            uninstall_values().is_none() && uninstall_values_in(Hive::LocalMachine).is_none(),
             "a test install is left from an earlier run: uninstall {TEST_NAME} first"
         );
         let scratch = tempfile::tempdir().expect("a scratch folder");
@@ -160,8 +160,13 @@ impl Drop for Installed {
     }
 }
 
-/// The test install's entry under Installed apps: its folder, version, name and publisher.
+/// The test install's entry under Installed apps, for this user: its folder, version, name and publisher.
 pub fn uninstall_values() -> Option<BTreeMap<String, String>> {
+    uninstall_values_in(Hive::CurrentUser)
+}
+
+/// The same in `hive`: Windows' own for an install for all users.
+pub fn uninstall_values_in(hive: Hive) -> Option<BTreeMap<String, String>> {
     let registry = WinRegistry::new();
     let mut values = BTreeMap::new();
     for name in [
@@ -170,7 +175,7 @@ pub fn uninstall_values() -> Option<BTreeMap<String, String>> {
         "DisplayName",
         "Publisher",
     ] {
-        match registry.read(RegKey::user(TEST_KEY), name) {
+        match registry.read(RegKey::new(hive, TEST_KEY), name) {
             Ok(value) => values.insert(name.to_owned(), value),
             Err(error) if is_missing(&error) => return None,
             Err(error) => panic!("the entry can't be read: {error}"),
@@ -292,9 +297,15 @@ pub fn fresh() -> Option<Fresh> {
     })
 }
 
-/// A turn with the setup installed.
+/// Installs for this user alone, which the setup does only when told; later runs keep it.
+pub const ONLY_ME: &str = "/CURRENTUSER";
+
+/// A turn with the setup installed for this user alone.
 pub fn fresh_install() -> Option<Fresh> {
     let fresh = fresh()?;
-    assert_eq!(install(&fresh.setup, &fresh.installed.folder, &[]), 0);
+    assert_eq!(
+        install(&fresh.setup, &fresh.installed.folder, &[ONLY_ME]),
+        0
+    );
     Some(fresh)
 }

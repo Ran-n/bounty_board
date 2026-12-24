@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/24 03:21:19.436731
++ Revised: 	2026/12/24 19:21:29.234314
 -->
 
 # Development
@@ -148,7 +148,8 @@ python scripts/rust_credits.py              # after a change of dependencies: th
   or the recording one its tests use. `main` first takes what an update handed it out of the environment
   (`BOUNTY_BOARD_WAIT_PID`, `BOUNTY_BOARD_UPDATED_FROM`, `BOUNTY_BOARD_MINIMIZED`) before any thread or child exists;
   `sign-in` and `read-page` run a web window's process only; `--replace-installed <download>` only
-  replaces the program, as an administrator (an update in a protected folder); the app opens its log, installs the crash hooks
+  replaces the program, or starts the setup of a copy for all users, as an administrator, and `--reopen-after-setup` only
+  opens the app once that setup has ended; the app opens its log, installs the crash hooks
   (`crash_hooks.rs`), writes its header, waits for the copy an update replaced, takes the lock, holds the installer's
   mark, builds the use cases, carries a 0.x logon entry over, registers the AppUserModelID, and opens the window. A
   failure before the window is said in a box (`failure.rs`) when nothing reads the error output, in the system's
@@ -372,23 +373,25 @@ cargo test --locked -p bounty-board-release --test installer   # real installs u
 | File | What it is |
 |---|---|
 | `bounty-board-<version>-windows-x86_64-portable.exe` | the one-file program: runs from wherever it is put, and is what a portable copy's updater downloads |
-| `bounty-board-<version>-windows-x86_64-setup.exe` | the per-user installer (Inno Setup, `installer\bounty-board.iss`), and what an installed copy's updater downloads |
+| `bounty-board-<version>-windows-x86_64-setup.exe` | the installer (Inno Setup, for all users or one, `installer\bounty-board.iss`), and what an installed copy's updater downloads |
 | `bounty-board-<version>-windows.zip` | the bridge for 0.x copies: `bounty-board.exe`, the `pythonw.exe` they start to finish the update, and `LICENSE` |
 
 Every name comes from `bounty-board-update`'s `names`, the rule the updater uses and `bounty-board-asset-name` prints
 (`--setup`, `--bridge`, `--published`). The program carries the app's icon and its version in its version resource
 (`crates/app/bounty-board/build.rs`); `tests/release_build.rs` checks both and that it runs alone from an empty folder.
 
-- **Per user, no administrator rights** (`PrivilegesRequired=lowest`, by default `%LOCALAPPDATA%\Programs\Bounty Board`): the app must be able to write its own folder to update itself.
+- **For all users by default** (`PrivilegesRequired=admin`, `{autopf}`: `C:\Program Files\Bounty Board`), or only for the current one when the dialog or `/CURRENTUSER` says so (`%LOCALAPPDATA%\Programs\Bounty Board`, no administrator rights). An update keeps the copy's mode (`UsePreviousPrivileges`, which Setup ignores unless `PrivilegesRequiredOverridesAllowed` has `dialog`). See design-decisions.md, "The installer installs for all users".
 - **The program goes in `<install folder>\app`, the uninstaller beside that folder**, as with 0.x: a 0.x copy's update swaps the whole app folder (the bridge's helper does it the same way), and the uninstaller must outlive that. 1.0.0's update moved `bounty-board.exe` aside to `bounty-board.exe.previous` and copied the new one in; installing and uninstalling delete `app` and `app.previous` whole.
-- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` and then the process `/WAITPID=<id>` to go, else stop changing nothing; the old `bounty-board.exe` is then kept as `<install folder>\bounty-board.exe.previous` while it installs, put back if the install stops part-way and deleted once it has finished), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends; `/REOPEN=tray` in the tray). A setup run by hand takes none of them.
-- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`). The setup writes the version there; after a 0.x or 1.0.0 copy's own swap the app does (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`). The setup also writes the version it installed as `BountyBoardSetup`, which nothing else does: it tells a copy an older updater swapped, which then runs its own setup once; a portable copy has no entry and is left alone.
-- **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use.
+- **An installed copy updates through the new version's setup** (`update/setup.rs`, docs/design-decisions.md, "Installed copies update through their own setup"): the app starts it silently as it closes, with parameters of the script's own: `/WAITFORAPP=<seconds>` (wait for `AppMutex` and then the process `/WAITPID=<id>` to go, else stop changing nothing; the old `bounty-board.exe` is then kept as `<install folder>\bounty-board.exe.previous` while it installs, put back if the install stops part-way and deleted once it has finished), `/NOTE=<file>` (deleted once the install has finished) and `/REOPEN=1` (open the app again when the setup ends; `/REOPEN=tray` in the tray). A setup run by hand takes none of them. A copy for all users has its setup started by the administrator helper instead (`update/all_users.rs`), with `/ALLUSERS`, its log in the install folder, no `/NOTE` and no `/REOPEN`.
+- **`AppId`** is the 0.x installer's: the 1.0 installer upgrades a 0.x install in place (its Python files go) and keeps its entry under Installed apps (`HKCU\…\Uninstall\{AppId}_is1`; an install for all users has it under `HKLM`, which the app only reads). The setup writes the version there; after a 0.x or 1.0.0 copy's own swap the app does (`installed::record_version`), and every start rewrites an entry that names another version (`installed::refresh_record`). The setup also writes the version it installed as `BountyBoardSetup`, which nothing else does: it tells a copy an older updater swapped, which then runs its own setup once; a portable copy has no entry and is left alone.
+- **`AppMutex`**: the running app holds `BountyBoard.Running` (`installed::RunningMark`), so Setup and the uninstaller ask for it to be quit instead of failing on a program in use. The mark is of one Windows session: a copy another signed-in user has open isn't seen, so uninstalling a copy for all users then leaves its program behind.
 - **The Start menu entry carries the app's AppUserModelID** (`com.breren.BountyBoard`), the one its window and toasts carry, so Windows shows toasts in the app's name. A desktop entry is offered, unticked.
 - **Start at logon**: installing over a 0.x install rewrites its Run value (which started the 0.x `pythonw.exe`) to `"…\app\bounty-board.exe" --minimized`; uninstalling deletes the value when it starts this copy, and never touches the data folder.
 - **Languages:** one per app locale; the installer test fails when a locale is added without one. Galician is not shipped with Inno Setup: `installer\Galician.isl` is its unofficial translation from [jrsoftware/issrc](https://github.com/jrsoftware/issrc/tree/main/Files/Languages/Unofficial).
 
-The installer test compiles the script around a stand-in program under test-only names (its own AppId, mutex, Start menu
+The install for all users needs administrator rights, so its test (`installer/all_users.rs`) is ignored here and runs on
+the release workflow's runner; every other install in the tests is made with `/CURRENTUSER`, so none shows a Windows
+prompt. The installer test compiles the script around a stand-in program under test-only names (its own AppId, mutex, Start menu
 name and a Run key under `HKCU\Software\BountyBoardTests`), installs it into a scratch folder, and checks the install,
 the refusal while the app runs, both kinds of update, an installed copy updated through its silent setup, one that
 never closes and an install that fails part-way (`setup_updates.rs`), installing again, the upgrade of a 0.19 install
