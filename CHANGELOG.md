@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-24
+
 ### Added
 - A check for known vulnerabilities in the dependencies (`cargo audit`) in `scripts/ci.sh lint`
 
