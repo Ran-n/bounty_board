@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 03:27:25.916793
++ Revised: 	2026/12/24 08:52:05.628393
 -->
 
 # Changelog
@@ -17,6 +17,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 - The checks run on the PC before each push; GitHub runs them only for pull requests, `ci/**` branches and by hand
+- The rewrite plan marks the live tests as passed: the two of Tixr's page, refused through Tor, passed over a direct connection
 
 ### Removed
 - Codeberg from the README, the user guide and the developer docs: the project is published on GitHub and GitLab only

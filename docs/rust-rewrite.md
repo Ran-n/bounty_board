@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 08:06:33.820947
-+ Revised: 	2026/12/23 21:16:30.047853
++ Revised: 	2026/12/24 08:51:56.311789
 -->
 
 # Rust + gpui rewrite: plan
@@ -11,7 +11,7 @@ start phase 3 instead. Phase 2 (everything under the window: the rules, the data
 the network, Windows) was built by 2026-12-20, in the batches of [`rust-port-map.md`](rust-port-map.md). Phase 3 (the
 window and every tab) was built by 2026-12-21, and phase 4 (a person's run on the real services, packaging, the
 release, the data hand-over and the bridge) by 2026-12-22. Phase 5, the parity sign-off, waits only for what the
-release gate does (["Parity checklist"](#parity-checklist)); 1.0.0 shipped with some of its lines still open, and 1.1.0 with two: the live tests of the Tixr page, and the release keys in KeePass. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
+release gate does (["Parity checklist"](#parity-checklist)); 1.0.0 shipped with some of its lines still open, and 1.1.0 with two: the live tests of the Tixr page (green since 2026-12-24), and the release keys in KeePass. Departures from this plan are recorded in [`design-decisions.md`](design-decisions.md).
 
 1.0.0, the Rust app, merged into `main` and was released on 2026-12-23; the Python app left `main` the same day and
 is kept on branch `python`. This plan is the record of how the rewrite was done: its paths to `src/` and `tests/` name
@@ -487,11 +487,13 @@ setting has no evidence):
 Phase 5 waits for the release gate, which runs where the work so far could not (no live service, no real input, no
 release key here). Each is ticked with its evidence when it is done:
 
-- [ ] Live tests green through Tor or a proxy the user starts: every `live_*` test of the workspace, the two live
+- [x] Live tests green through Tor or a proxy the user starts: every `live_*` test of the workspace, the two live
       licence tests with `BOUNTY_BOARD_LICENCE_TEST_KEY` set. *(2026-12-22, through Tor: 7 of 10 green; the other 3
       were refused by the sites at Tor's exits — TCG+ answers 403 and Tixr's DataDome blocks them — not a change on
       the sites. Rerun them through a proxy that isn't a Tor exit to tick this. 2026-12-23, on
-      1.1.0: 8 of 10 green, TCG+ among them; the two of Tixr's page are still refused at Tor's exits.)*
+      1.1.0: 8 of 10 green, TCG+ among them; the two of Tixr's page are still refused at Tor's exits.
+      2026-12-24, on 1.1.1's code: those two green, with `NO_PROXY` sending only Tixr and DataDome's hosts straight out
+      and the rest through Tor.)*
 - [x] The `desktop_real` group green on the runner: push, then Actions, desktop-real, Run workflow
       (`.github/workflows/desktop-real.yml`); fix what it shows (most likely the display, IME or tray steps, or the
       toast history check), and tick this with the run's link. *(2026-12-23: green in
