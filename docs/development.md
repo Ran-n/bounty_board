@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/24 03:12:11.833535
++ Revised: 	2026/12/24 03:21:19.436731
 -->
 
 # Development
@@ -166,12 +166,12 @@ python scripts/rust_credits.py              # after a change of dependencies: th
 - **Scratch folders** of the desktop tests are under `%PUBLIC%\bounty-board-tests`, outside the user's profile,
   since the app logs its data folder; the helper refuses a path that names the user.
 - **CI**: every check is one script, `scripts/ci.sh`, which the workflows call: run `bash scripts/ci.sh` before a push to `main`
-  (on Windows it runs `rust`: format, lint, every test with the golden ones, the coverage gate; elsewhere `rust-lint`).
+  (on Windows it runs `rust`: known vulnerabilities in `Cargo.lock`, format, lint, every test with the golden ones, the coverage gate; elsewhere `rust-lint`).
   Its jobs: `lint`, `domain` (model, platform and tools under the coverage gate), `ui-1` to `ui-4` (the interface
   crates in the shards of its `UI_SHARDS`), `app`, and `rust` for all of them; and `rust-lint` (Linux: format, and the
   crates that need no window). `.github/workflows/rust.yml` runs `lint`, `domain`, the four `ui-*` and `app` side by
   side, each in a job of its own with its build cache, on pushes to `ci/**`, on pull requests
-  into `main` and by hand, not on pushes to `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, `.github/scripts/desktop.ps1`'s
+  into `main` and by hand, not on pushes to `main`, and keeps only the runner's setup (toolchain, cache, cargo-llvm-cov, cargo-audit, `.github/scripts/desktop.ps1`'s
   desktop of 1920 x 1080 at 100 %) in its YAML; `.github/workflows/release.yml` on a tag ("Releases"); `.github/workflows/desktop-real.yml`,
   started by hand, for the `desktop_real` group on a runner nobody sits at. GitLab runs
   nothing (design-decisions.md, "CI on GitHub and GitLab only").
@@ -320,7 +320,8 @@ they can be, and their dependencies in their own `# /// script` block.
 ## Continuous integration
 
 `scripts/ci.sh` holds every check, one job per argument (the list and the workflows that call each are under
-"CI" in [Working on the app](#working-on-the-app)). `bash scripts/ci.sh rust` runs them all: format, lint at the
+"CI" in [Working on the app](#working-on-the-app)). `bash scripts/ci.sh rust` runs them all: `cargo audit`
+(it fails on a known vulnerability; an unmaintained or unsound dependency only warns), format, lint at the
 clean-code limits, the model, platform and tools tests under the coverage gate, the interface crates' shards and the
 app's tests, the golden tests among them. `bash scripts/ci.sh` with no argument runs every job the PC can run: `rust` on
 Windows, which takes a while; `rust-lint` on Linux. The PC runs it before every push to `main`; GitHub runs everything on Windows for

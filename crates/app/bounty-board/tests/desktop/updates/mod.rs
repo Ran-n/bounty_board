@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.872507
-+ Revised: 	2026/12/23 08:43:47.712334
++ Revised: 	2026/12/24 03:27:25.870397
 */
 
 //! A new version, from the header to the restart, on demo worlds where one is out (`Twist::NewVersion`): the notice
@@ -246,11 +246,11 @@ fn test_a_background_check_redraws_the_open_updates_section() {
         "Bounty Board 1.0.0 is up to date (checked 2 h ago)"
     );
     std::fs::write(app.home().join(OUT_LATER), "").expect("the version out");
-    let state = app.wait_for("the section redrawn", |state| {
-        section(state)["result"][0] == OUT
+    // Both waited for: the window says its header first, so a check that ends in between is only in the section.
+    let state = app.wait_for("the section and the header redrawn", |state| {
+        section(state)["result"][0] == OUT && offered(state) == INSTALL
     });
     assert_eq!(state.page()["tab"], "settings");
-    assert_eq!(offered(&state), INSTALL);
     app.close();
 }
 

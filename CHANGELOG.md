@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 03:12:41.860990
++ Revised: 	2026/12/24 03:27:25.916793
 -->
 
 # Changelog
@@ -12,12 +12,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- A check for known vulnerabilities in the dependencies (`cargo audit`) in `scripts/ci.sh lint`
+
 ### Changed
 - The checks run on the PC before each push; GitHub runs them only for pull requests, `ci/**` branches and by hand
 
 ### Removed
 - Codeberg from the README, the user guide and the developer docs: the project is published on GitHub and GitLab only
 - GitLab's pipeline: it repeated the lint, and its upcoming release is now made by hand when the release is published
+
+### Fixed
+- The test of a background check that finds a new version while Settings is open, which failed now and then: it waits for the header too
 
 ## [1.1.1] — 2026-12-23
 

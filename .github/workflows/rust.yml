@@ -1,14 +1,14 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 10:23:01.698698
-#+ Revised: 	2026/12/24 00:56:29.884007
+#+ Revised: 	2026/12/24 03:21:19.512735
 # ------------------------------------------------------------------------------
 
 name: rust
 
 # The app's checks: format, lint at the clean-code limits, every test (the desktop and rendered ones drive the real
 # window, cloaked, on the runner's desktop; the golden tests check against the crates' fixed goldens) and the domain
-# coverage gate. The jobs run side by side, each on a runner of its own with its build cache: the lint; the model,
+# coverage gate. The jobs run side by side, each on a runner of its own with its build cache: the audit and the lint; the model,
 # platform and tools tests under the coverage gate; the interface crates in four shards; the app on its own. Every
 # check is a job of scripts/ci.sh, the same one run locally before a push; only the runner's setup is here.
 
@@ -45,7 +45,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
-      - name: Format, lint, every interface crate in a ui shard (scripts/ci.sh lint)
+      - name: Install the audit tool
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: Audit, format, lint, every interface crate in a ui shard (scripts/ci.sh lint)
         shell: bash
         run: bash scripts/ci.sh lint
 

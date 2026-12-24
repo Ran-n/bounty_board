@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/10/27 12:11:17.661545
-#+ Revised: 	2026/12/24 00:56:30.308551
+#+ Revised: 	2026/12/24 03:21:19.474827
 # ------------------------------------------------------------------------------
 
 # The checks to run before every push to main: `bash scripts/ci.sh`. GitHub runs the same ones for pull
@@ -10,7 +10,8 @@
 # pass the job they run (only runner setup, such as the toolchain, the build cache and the desktop of the window
 # tests, stays in their YAML); no argument runs every job this OS can run.
 #
-#   lint         Rust format and lint at the clean-code limits, and every interface crate in a ui shard
+#   lint         known vulnerabilities in Cargo.lock (cargo audit), Rust format and lint at the clean-code limits, and
+#                every interface crate in a ui shard
 #   domain       the model, platform and tools tests, once, under the coverage gate (99 % of their lines)
 #   ui-1 … ui-4  the interface crates' tests (their rendered tests open the window), in the shards of UI_SHARDS
 #   app          the app's tests and its desktop tests, on their own: built with the other crates' tests, the app's
@@ -55,6 +56,12 @@ rust_lint() {
 }
 
 lint_job() {
+    if ! cargo audit --version >/dev/null 2>&1; then
+        echo "cargo-audit is missing: cargo install cargo-audit --version 0.22.2 --locked" >&2
+        exit 1
+    fi
+    # Fails on a known vulnerability; an unmaintained or unsound dependency is a warning.
+    cargo audit
     cargo fmt --all -- --check
     cargo clippy --locked --workspace --all-targets -- -D warnings
     local crate name
