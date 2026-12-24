@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:08:00.909220
-+ Revised: 	2026/12/20 01:08:00.909220
++ Revised: 	2026/12/24 09:50:49.907903
 */
 
 //! The local server of the platform crates' tests (`testing`): what it remembers, how it answers, its gate and
@@ -12,7 +12,7 @@ use crate::testing::{Reply, Seen, Server, direct, refused_url};
 use crate::{Method, Request};
 use serde_json::json;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
 #[test]
@@ -98,6 +98,8 @@ fn unit_a_closed_server_answers_once_its_gate_opens() {
     let server = Server::closed(|_| Reply::ok("open"));
     let read = Request::get(server.url("/")).once();
     assert!(direct().send(&read).is_err(), "refused");
+    let address = server.origin().replace("http://", "");
+    assert!(TcpListener::bind(&address).is_err(), "{address} was free");
     server.gate().open();
     server.gate().open(); // again: nothing
     assert_eq!(direct().send(&read).unwrap().text(), "open");
@@ -141,5 +143,17 @@ fn unit_a_dropped_server_refuses_and_a_refused_address_too() {
     for url in [url, refused_url("/x")] {
         let error = client.send(&Request::get(url).timeouts(SHORT).once());
         assert!(error.is_err(), "nothing listens");
+    }
+}
+
+/// The port was let go at once, so another program could take it and answer in the refusal's place.
+#[test]
+fn regression_a_refused_address_stays_taken_and_refuses_every_time() {
+    let url = refused_url("");
+    let address = url.trim_start_matches("http://");
+    assert!(TcpListener::bind(address).is_err(), "{address} was free");
+    for _ in 0..2 {
+        let error = direct().send(&Request::get(&url).once()).unwrap_err();
+        assert_eq!(error.reason().to_string(), "Io: connection refused");
     }
 }

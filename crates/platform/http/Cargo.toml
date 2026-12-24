@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:51.746328
-#+ Revised: 	2026/12/20 01:11:34.844461
+#+ Revised: 	2026/12/24 09:45:03.294829
 # ------------------------------------------------------------------------------
 
 [package]
@@ -16,11 +16,12 @@ repository.workspace = true
 
 [features]
 # The one local server on 127.0.0.1 (`testing`) the tests of the platform crates ask instead of the real services.
-test-support = ["dep:serde_json"]
+test-support = ["dep:serde_json", "dep:socket2"]
 
 [dependencies]
 encoding_rs.workspace = true
 serde_json = { workspace = true, optional = true }
+socket2 = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 ureq.workspace = true
@@ -29,6 +30,7 @@ url.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 serde_json.workspace = true
+socket2.workspace = true
 tracing-subscriber.workspace = true
 
 [lints]

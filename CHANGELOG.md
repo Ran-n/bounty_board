@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 08:52:05.628393
++ Revised: 	2026/12/24 09:50:32.945594
 -->
 
 # Changelog
@@ -24,6 +24,7 @@ All notable changes to this project are documented here.
 - GitLab's pipeline: it repeated the lint, and its upcoming release is now made by hand when the release is published
 
 ### Fixed
+- Tests of a server that is unreachable or down for a moment, which failed now and then when another program or test was given its port: they hold the port
 - The test of a background check that finds a new version while Settings is open, which failed now and then: it waits for the header too
 
 ## [1.1.1] — 2026-12-23

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 01:08:00.773050
-+ Revised: 	2026/12/20 01:08:00.773050
++ Revised: 	2026/12/24 09:50:32.896768
 */
 
 //! The one local HTTP server on 127.0.0.1 the platform crates' tests ask instead of the real services (feature
@@ -22,19 +22,25 @@ pub use seen::Seen;
 pub use wire::{read_request, write_reply};
 
 use crate::{Client, Route};
+use socket2::{Domain, Socket, Type};
 use std::collections::VecDeque;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
+
+/// How many callers may wait to be accepted, as the standard library's listener has it.
+const BACKLOG: i32 = 128;
 
 type Handler = dyn Fn(&Seen) -> Reply + Send + Sync;
 
 /// The server's port and what it answers; it listens from [`Gate::open`] on, and until then every connection to
-/// its port is refused (a server that is down for a moment).
+/// its port is refused (a server that is down for a moment). The port is held all along, so no other program or
+/// test is given it meanwhile.
 pub struct Gate {
     port: u16,
+    held: Mutex<Option<Socket>>,
     seen: Arc<Mutex<Vec<Seen>>>,
     handler: Arc<Handler>,
     opened: Once,
@@ -45,9 +51,9 @@ impl Gate {
     /// Starts listening on the gate's port; again does nothing.
     pub fn open(&self) {
         self.opened.call_once(|| {
-            let listener =
-                TcpListener::bind(self.address()).expect("the server's port, free again");
-            self.listen(listener);
+            let socket = locked(&self.held).take().expect("the server's port, held");
+            socket.listen(BACKLOG).expect("the server listening");
+            self.listen(socket.into());
         });
     }
 
@@ -79,10 +85,8 @@ pub struct Server {
 impl Server {
     /// Answers every request with `handler`.
     pub fn start(handler: impl Fn(&Seen) -> Reply + Send + Sync + 'static) -> Self {
-        let listener = free_port();
-        let server = Self::on(&listener, handler);
-        let gate = &server.gate;
-        gate.opened.call_once(|| gate.listen(listener));
+        let server = Self::closed(handler);
+        server.gate.open();
         server
     }
 
@@ -93,15 +97,10 @@ impl Server {
 
     /// A server that refuses every connection until its [`Gate`] opens, then answers as [`Server::start`] does.
     pub fn closed(handler: impl Fn(&Seen) -> Reply + Send + Sync + 'static) -> Self {
-        Self::on(&free_port(), handler)
-    }
-
-    fn on(
-        listener: &TcpListener,
-        handler: impl Fn(&Seen) -> Reply + Send + Sync + 'static,
-    ) -> Self {
+        let (socket, port) = held_port();
         let gate = Gate {
-            port: port_of(listener),
+            port,
+            held: Mutex::new(Some(socket)),
             seen: Arc::default(),
             handler: Arc::new(handler),
             opened: Once::new(),
@@ -189,17 +188,23 @@ fn impatient(route: &Route) -> Client {
     Client::new(route).expect("a client").with_pause(|_| {})
 }
 
-/// `path` at an address nothing listens on: a port taken and let go at once.
+/// `path` at an address nothing listens on, for as long as the tests run: its port is held by a socket that never
+/// listens, so it refuses callers and no other program can take it.
 pub fn refused_url(path: &str) -> String {
-    format!("http://127.0.0.1:{}{path}", port_of(&free_port()))
+    static HELD: OnceLock<(Socket, u16)> = OnceLock::new();
+    let (_, port) = HELD.get_or_init(held_port);
+    format!("http://127.0.0.1:{port}{path}")
 }
 
-fn free_port() -> TcpListener {
-    TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port on 127.0.0.1")
-}
-
-fn port_of(listener: &TcpListener) -> u16 {
-    listener.local_addr().expect("the server's address").port()
+/// A free port of 127.0.0.1, taken by a socket that doesn't listen yet: it refuses callers.
+fn held_port() -> (Socket, u16) {
+    let socket = Socket::new(Domain::IPV4, Type::STREAM, None).expect("a socket");
+    socket
+        .bind(&SocketAddr::from((Ipv4Addr::LOCALHOST, 0)).into())
+        .expect("a free port on 127.0.0.1");
+    let address = socket.local_addr().expect("the held address");
+    let port = address.as_socket().expect("an IP address").port();
+    (socket, port)
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
