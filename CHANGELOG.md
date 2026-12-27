@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/27 12:16:05.768919
++ Revised: 	2026/12/27 12:28:08.981922
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+## [1.3.0] — 2026-12-27
 
 ### Added
 - The flag of the language in use in the corner of the licence screen: a click opens the list of languages, so nobody has to read that screen to change it
