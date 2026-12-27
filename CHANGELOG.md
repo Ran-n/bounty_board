@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 15:29:19.674005
-+ Revised: 	2026/12/24 23:01:44.515053
++ Revised: 	2026/12/27 12:16:05.768919
 -->
 
 # Changelog
@@ -11,6 +11,16 @@ All notable changes to this project are documented here.
 ---
 
 ## [Unreleased]
+
+### Added
+- The flag of the language in use in the corner of the licence screen: a click opens the list of languages, so nobody has to read that screen to change it
+
+### Changed
+- **New versions are announced seconds after every start**, no longer after the check of the site, and looked for every hour while the app is open instead of once a day; a check that failed, or found a release still going up, is made again after 15 minutes instead of an hour
+- Every language is listed with its flag and its own name, all the flags drawn sharp and at one size
+
+### Removed
+- **System** from the list of languages: the app follows Windows' language until one is picked
 
 ## [1.2.0] — 2026-12-24
 

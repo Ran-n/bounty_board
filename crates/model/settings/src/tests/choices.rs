@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:09.576008
-+ Revised: 	2026/12/20 15:58:09.576008
++ Revised: 	2026/12/27 12:16:09.380681
 */
 
 //! What the Settings tab offers, and what a pick does to the settings.
@@ -9,13 +9,10 @@
 use crate::{
     ALL_REGIONS, AlertSettings, AlertSwitch, BrowserChoice, FolderOpener, HomeLocation,
     InstalledBrowser,
-    choices::{
-        diagnostics_name, follows_every_region, home_text, language_choice, toggle_choice,
-        toggle_region,
-    },
+    choices::{diagnostics_name, follows_every_region, home_text, toggle_choice, toggle_region},
     testing::FakeFolders,
 };
-use bounty_board_i18n::{LANGUAGES, SYSTEM, Translator};
+use bounty_board_i18n::Translator;
 use std::{collections::HashSet, path::Path, sync::atomic::Ordering};
 
 fn list(names: &[&str]) -> Vec<String> {
@@ -78,16 +75,6 @@ fn unit_each_switch_turns_its_own_setting_and_is_named_in_the_catalog() {
         let key = format!("settings.alerts.{}", switch.name());
         assert_ne!(translator.t(&key, &[]), key);
         assert!(names.insert(switch.name()));
-    }
-}
-
-#[test]
-fn unit_a_language_the_app_does_not_speak_follows_the_system() {
-    for (code, _) in LANGUAGES {
-        assert_eq!(language_choice(code), code);
-    }
-    for saved in ["", "xx", "EN"] {
-        assert_eq!(language_choice(saved), SYSTEM, "{saved}");
     }
 }
 

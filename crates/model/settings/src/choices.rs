@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:09.291773
-+ Revised: 	2026/12/20 15:58:09.291773
++ Revised: 	2026/12/27 12:16:09.212634
 */
 
 //! What the Settings tab offers and what a pick does to the settings (the rules inside `ui/views/settings/` of the
@@ -11,7 +11,7 @@ use crate::{
     alert_settings::AlertSettings, home::HomeLocation, ports::InstalledBrowser,
     preferences::ALL_REGIONS,
 };
-use bounty_board_i18n::{LANGUAGES, SYSTEM, Translator};
+use bounty_board_i18n::Translator;
 use jiff::civil::DateTime;
 
 /// The region followed when the last one is taken away: none at all would mean no alert ever.
@@ -129,12 +129,6 @@ pub fn toggle_choice(chosen: &mut Vec<String>, option: &str) {
     } else {
         chosen.push(option.to_owned());
     }
-}
-
-/// The language the picker shows as chosen: [`SYSTEM`] too when the saved one isn't one the app speaks.
-pub fn language_choice(saved: &str) -> &'static str {
-    let known = LANGUAGES.iter().find(|(code, _)| *code == saved);
-    known.map_or(SYSTEM, |(code, _)| code)
 }
 
 /// Where links open, given what is saved and what is installed.

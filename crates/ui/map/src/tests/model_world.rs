@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 03:55:25.062118
-+ Revised: 	2026/12/21 04:15:44.863159
++ Revised: 	2026/12/27 12:16:10.500839
 */
 
 //! The model's use cases over in-memory stores, for the tab's [`FromModel`]: everything the board, the scheduler and
@@ -219,7 +219,6 @@ fn idle_scheduler(
         settings: Arc::clone(settings),
         clock: Arc::clone(clock),
         allowed: Arc::new(|| true),
-        updates: None,
         tick: Duration::from_secs(60),
     };
     Arc::new(Scheduler::new(uow.clone(), parts))

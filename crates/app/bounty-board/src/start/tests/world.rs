@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.736000
-+ Revised: 	2026/12/24 19:21:25.849143
++ Revised: 	2026/12/27 12:16:07.051480
 */
 
 //! A [`World`] that writes down each step a start takes, and the shutdown steps it adds, with the twists a test asks
@@ -289,6 +289,10 @@ impl Starting for Parts {
                 "Access is denied",
             ));
         }
+        Ok(())
+    }
+    fn start_update_watch(&self) -> io::Result<()> {
+        record(&self.calls, "update watch start");
         Ok(())
     }
     fn start_scheduler(&self) -> Result<(), StoreError> {

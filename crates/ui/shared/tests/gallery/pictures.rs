@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.848406
-+ Revised: 	2026/12/20 13:05:19.385417
++ Revised: 	2026/12/27 12:16:12.986902
 */
 
 //! Pictures, flags and icons: small, missing, and enlarged in place.
@@ -11,7 +11,7 @@ use bounty_board_core::{
     enlarged::{EnlargedPicture, Moved},
     pictures::ImageSource,
 };
-use bounty_board_i18n::{FLAGS, t};
+use bounty_board_i18n::{LANGUAGES, t};
 use bounty_board_settings::{
     Browsers, InstalledBrowser,
     testing::{FakeBrowserCatalog, FakeSettings},
@@ -23,6 +23,7 @@ use bounty_board_ui_shared::{
     flags::flag_image,
     harness::{App as Harness, State},
     icon,
+    languages::language_flag,
     pictures::{Picture, Stage, stage::ARROW_SIZE},
     theme,
 };
@@ -156,7 +157,9 @@ impl Pictures {
     }
 
     fn marks(cx: &Context<Self>) -> Vec<Div> {
-        let flags = FLAGS.iter().map(|(_, code)| any(flag_image(code, cx)));
+        let flags = LANGUAGES
+            .map(|(code, _)| any(language_flag(code, cx)))
+            .into_iter();
         let unknown = ["", "zz"].map(|code| any(flag_image(code, cx)));
         let fg = theme::active(cx).fg;
         let icons = Icon::ALL.iter().map(|which| any(icon(*which, 24.0, fg)));

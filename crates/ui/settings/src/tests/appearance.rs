@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:41.282915
-+ Revised: 	2026/12/20 15:58:41.282915
++ Revised: 	2026/12/27 12:16:11.602790
 */
 
 //! The language picker and the themes (`test_language.py`, `test_views.py`, `test_ui_fixes.py`).
@@ -10,52 +10,20 @@ use super::{
     made_up::World,
     shown::{act, show},
 };
-use crate::sections::appearance::{SYSTEM_KEY, languages};
-use bounty_board_i18n::{FLAGS, LANGUAGES, SYSTEM};
 use bounty_board_settings::AlertSwitch;
-use bounty_board_ui_shared::{controls::Mark, flags::flag};
+use bounty_board_ui_shared::languages::pick;
 use gpui::TestAppContext;
 
+/// Picked in Settings, a language is saved and stays the app's; a save that is refused is told.
 #[gpui::test]
-fn test_language_picker_saves_the_choice_and_system_again(cx: &mut TestAppContext) {
-    let listed = languages("gl");
-    let first = (listed[0].key.as_ref(), listed[0].text.as_ref());
-    assert_eq!(first, (SYSTEM_KEY, "System (Galego)"));
-    let codes: Vec<&str> = listed[1..].iter().map(|one| one.key.as_ref()).collect();
-    assert_eq!(codes, LANGUAGES.map(|(code, _)| code));
+fn test_a_language_picked_is_saved_or_the_refusal_told(cx: &mut TestAppContext) {
     let mut shown = show(World::new(), cx);
-    assert_eq!(shown.told()["language"], SYSTEM_KEY);
-    act!(shown, appearance, |section, cx| section
-        .pick_language("fr", cx));
+    let settings = shown.world.services().settings;
+    shown.cx.update(|_, cx| pick(&*settings, "fr", cx));
     assert_eq!(shown.world.current().language, "fr");
-    assert_eq!(shown.told()["language"], "fr");
-    act!(shown, appearance, |section, cx| section
-        .pick_language(SYSTEM_KEY, cx));
-    assert_eq!(shown.world.current().language, SYSTEM);
-}
-
-#[test]
-fn test_language_picker_shows_each_language_flag() {
-    let flag_of = |code: &str| {
-        let found = FLAGS.iter().find(|(of, _)| *of == code);
-        found.expect("a flag for every language").1
-    };
-    let shown: Vec<_> = languages("gl").into_iter().map(|one| one.mark).collect();
-    let expected = std::iter::once("gl").chain(LANGUAGES.map(|(code, _)| code));
-    let expected: Vec<_> = expected
-        .map(|code| Some(Mark::Flag(flag_of(code).into())))
-        .collect();
-    assert_eq!(shown, expected);
-    assert!(flag(flag_of("gl")).is_some() && flag(flag_of("ja")) == flag("jp"));
-}
-
-#[gpui::test]
-fn test_the_language_picker_goes_back_when_it_cannot_be_saved(cx: &mut TestAppContext) {
-    let mut shown = show(World::new(), cx);
     shown.world.refuse_saves();
-    act!(shown, appearance, |section, cx| section
-        .pick_language("de", cx));
-    assert_eq!(shown.told()["language"], SYSTEM_KEY);
+    shown.cx.update(|_, cx| pick(&*settings, "de", cx));
+    assert_eq!(shown.world.current().language, "fr");
     assert!(shown.failure().starts_with("Could not save the setting:"));
 }
 

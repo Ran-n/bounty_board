@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:01:05.114830
-+ Revised: 	2026/12/21 22:15:29.622555
++ Revised: 	2026/12/27 12:16:07.459745
 */
 
 //! Every shutdown step runs, once, on every way the window can be quit (docs/architecture.md, "Threads and shutdown";
@@ -17,9 +17,10 @@ use bounty_board_ui_shared::harness::{App, Launch, TrayEntry};
 /// The steps the shutdown runs, in their order, as they are named in the log.
 const STEPS: [&str; 3] = ["services", "instance lock", "running mark"];
 /// What the "services" step lets go of, in its order (`composition::running::close`).
-const RELEASES: [&str; 7] = [
+const RELEASES: [&str; 8] = [
     "saves under way",
     "sign-in window",
+    "update checks",
     "scheduler",
     "auto entries",
     "licence checks",

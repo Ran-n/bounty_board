@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.091340
-+ Revised: 	2026/12/21 14:16:46.261045
++ Revised: 	2026/12/27 12:27:42.674846
 */
 
 //! The checks that tie the model together: the scheduler, the official site, store events and products checks and
@@ -11,7 +11,7 @@
 //!   `application/check_site.py`), with [`outlet`] where its alerts go.
 //! - [`store_events`] and [`products`]: the store events near home and the product list, each read on its own
 //!   or in a check, and their timed alerts; [`product_pictures`]: the local copies of the products' pictures.
-//! - [`scheduler`]: the background worker (checks, timed alerts, lookups, the new-version check).
+//! - [`scheduler`]: the background worker (checks, timed alerts, lookups).
 //! - [`board`] and [`board_filters`]: what the window shows; [`recency`]: the NEW and CHANGED flags.
 //! - [`store_list`]: what the Stores tab lists, by day, a store's page and the radius slider.
 //! - [`list_controls`]: the order and the player filter the list tabs share; [`card_rows`]: how they lay out cards.

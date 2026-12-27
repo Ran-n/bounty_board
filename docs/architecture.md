@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/04 16:55:58.244221
-+ Revised: 	2026/12/24 19:21:29.135064
++ Revised: 	2026/12/27 12:27:42.924557
 -->
 
 # Architecture
@@ -121,7 +121,7 @@ parity reference; the module documentation gives the details).
 
 | Use case | Crate, file | What it does |
 |---|---|---|
-| `UpdateChecker` | `model/update`, `checker.rs` | Ask GitHub's and GitLab's latest-release feeds (`ReleaseFeed`, both at once; `BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL` replace them) at start and every 24 hours on the scheduler's thread while **Check for new versions** is on, and on **Check now**. What is offered is newer than the running version and than the skipped one, read live, so Skip needs no new check. A failure is logged and kept for Settings, and comes due again sooner. |
+| `UpdateChecker` | `model/update`, `checker.rs` | Ask GitHub's and GitLab's latest-release feeds (`ReleaseFeed`, both at once; `BOUNTY_BOARD_RELEASES_URL` and `BOUNTY_BOARD_GITLAB_RELEASES_URL` replace them) 2 s after every start and every hour while the app runs (`UpdateWatch`, `watch.rs`) while **Check for new versions** is on, and on **Check now**. What is offered is newer than the running version and than the skipped one, read live, so Skip needs no new check. A failure is logged and kept for Settings; it, like a release still going up, is looked at again after 15 minutes. |
 | `UpdateInstall` | `model/update`, `install.rs` | In a release build, for a release with its build for this copy (the portable program, or the setup in an installed copy), `.b3` and `.minisig`: check the app's folder can be written and the `.minisig` is by a release key before that build is downloaded, then download it and prove it with BLAKE3; on **Restart to update**, quit the clean way and let `platform/windows` swap the program or run the setup ("Threads and shutdown"). A build from source never installs. |
 | `CheckSite` | `model/check`, `check_site.rs` | Fetch the event list and every Regionals page, diff against storage, store the changes (a changed prize table included), build alerts per the settings (`model/alerts`' `policy`) and dispatch them. The first run sends one summary. Store events and the product list are read in the same run, side by side, each storing what it read itself, so one source's failure holds back no other's alerts. |
 | `StoreWatch` | `model/check`, `store_events.rs` | Search TCG+ around home (the wider of the settings' radius and the Stores tab's; the next 60 days), diff by TCG+ ID, store the changes, and alert about new, changed, cancelled and removed events of the alerting types at favourite stores or within the alert radius. An event is new only when TCG+ listed it after the previous search. Also the store reminders and registration openings (`DueAlerts`). |
@@ -142,7 +142,7 @@ parity reference; the module documentation gives the details).
 | `Diagnostics` | `model/check`, `diagnostics.rs` | **Save diagnostics…**: one zip with every log, the run header and row counts (never rows), and `settings.json` with the personal values masked; never the database. |
 | `Browsers` | `model/settings`, `browsers.rs` | Which installed browser opens links (`BrowserCatalog`), the Windows default when none is saved or the saved one is gone; only `http(s)` links with a host are opened. |
 | failure words | `model/core`, `failures.rs` | What to tell the user when a source failed, in the language in use, by the kind of error, never its text (`failure_text`, `unexpected_failure_text`, `os_failure_text`); the error itself goes to the log. |
-| `Scheduler` | `model/check`, `scheduler.rs` | The `bounty-board-scheduler` thread: a check when due (sooner after a failure), timed alerts every minute, the lookups after checks and at start-up side by side (`Lookups`), the product list or a store search on their own when a tab asks, and the new-version check when due. |
+| `Scheduler` | `model/check`, `scheduler.rs` | The `bounty-board-scheduler` thread: a check when due (sooner after a failure), timed alerts every minute, the lookups after checks and at start-up side by side (`Lookups`), and the product list or a store search on their own when a tab asks. |
 
 ## Change detection
 
@@ -239,7 +239,8 @@ worker opens its own transaction; SQLite serialises the writes (WAL, 30 s busy t
 | Thread | Owner |
 |---|---|
 | the window (gpui's main thread) | `ui/workspace`'s `Workspace` and the tabs. Nothing on it waits on I/O: work goes to a thread through `ui/shared`'s `background::run`, whose outcome comes back to the view on the window's executor. |
-| `bounty-board-scheduler` | `model/check`'s `Scheduler`: the checks; also reads the product list on its own when the Products tab asks, and searches the store events when the Stores tab's radius is widened past the area searched; after an iteration, the automatic new-version check when it is due |
+| `bounty-board-scheduler` | `model/check`'s `Scheduler`: the checks; also reads the product list on its own when the Products tab asks, and searches the store events when the Stores tab's radius is widened past the area searched |
+| `bounty-board-update` | `model/update`'s `UpdateWatch`: the automatic new-version check, 2 s after the start and then when due, licensed or not; tells the window when one ended; at shutdown told to stop and not waited for, since it only reads |
 | `bounty-board-auto-entry` | `model/entries`' `AutoEntries`: the players' rules when due, then the passes over the armed players (warm-up 90 s before an opening, the entries at the opening second by TCG+'s clock, one player after another, "too early" tried again a second later, at most 5 calls per player, the `AUTO_ENTRY` alert); looks at the wall clock at least every 30 s; nothing while the licence is locked; stopped at shutdown |
 | `bounty-board-licence` | `model/licence`'s `LicenceChecks`: the daily licence check; tells the window when the licence locks or unlocks |
 | `bounty-board-licence-activation`, `bounty-board-licence-check` | `ui/licence`'s screen (**Activate**, **Check now**); a panic in either is caught and said as a bug |

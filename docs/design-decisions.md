@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.829004
-+ Revised: 	2026/12/24 23:10:21.972250
++ Revised: 	2026/12/27 12:27:42.961512
 -->
 
 # Design decisions
@@ -825,8 +825,8 @@ click on the icon itself is checked with the real mouse, in `desktop_real`, with
 
 ## The demo's clock moves for the update and entry tests (2026-12-21)
 
-Python's desktop world moved its clock by hand in each test. The demo world's `version-later` twist moves its clock a
-day on once the new version comes out, so the scheduler's daily update check finds it without waiting a day, and
+Python's desktop world moved its clock by hand in each test. The demo world's `version-later` twist moves its clock an
+hour on once the new version comes out, so the automatic check finds it without waiting that long, and
 `auto-entry` lets the clock run from the demo's start, so an event opening 40 seconds in is entered at its opening. The
 demo's releases are checked by the real verified downloader against the tests' throwaway key.
 
@@ -1263,9 +1263,9 @@ data (a newer settings file is not detected today).
 
 Four of the in-app updater standard's rules the Python app never had, now in `model/update` and `platform/windows`:
 
-- **A failed check is retried after an hour.** `UpdateChecker::due` waits `UPDATE_CHECK_EVERY` (24 h) after a check
-  that worked and `UPDATE_RETRY_AFTER` (1 h) after one that failed; the two never add up, so while the forges stay
-  down the scheduler asks once an hour, however old the last good check is. Python waited a day after any check.
+- **A failed check is retried sooner.** `UpdateChecker::due` waits `UPDATE_CHECK_EVERY` after a check that worked and
+  `UPDATE_RETRY_AFTER` after one that failed; the two never add up. Python waited a day after any check. (The times:
+  "New versions are looked for at every start", below.)
 - **A prepared program is proven again before it is used.** The download keeps the release's `.b3` line and
   `.minisig` beside `updates/<version>/bounty-board.exe` (`download::CHECKSUM_KEPT`, `SIGNATURE_KEPT`).
   `UpdateInstall::new` offers a version an earlier run prepared, and `restart` swaps it in, only after
@@ -1488,8 +1488,8 @@ Python's Updates section was the same in every build, and its header told of a n
 The updater standard says a build from source never updates itself: in one (the install port has no app folder,
 `UpdateInstall::supported`), the Updates section shows the version and "This copy was built from source. Update it with
 git pull and a new build." (`settings.updates.from_source`) and nothing else, `UpdateActions::header` offers nothing,
-and the section's Check now asks nobody. The scheduler is given no new-version check there (`composition::build`),
-so it never asks the forges.
+and the section's Check now asks nobody. No `UpdateWatch` is made there (`composition::build`),
+so nothing asks the forges.
 
 ## A 0.x database at 0013 or 0014 is taken over too (2026-12-22)
 
@@ -1537,11 +1537,31 @@ showing the user's own address to each site without a word. `platform/http`'s `e
 httpx's was: the app says it couldn't start and the log names the variable, never its value, which can hold a password.
 With no variable set the app goes straight out, as it always has.
 
-## The first check for a new version comes with the first check of the site (2026-12-23)
+## New versions are looked for at every start, on a thread of their own (2026-12-27)
 
-The in-app updater standard waits 60 s after the window opens, so the check doesn't compete with the start. Here it runs
-on the scheduler's own thread, the one that reads the site at start: it can't delay the window, and the texts of
-Settings promise it "when it starts". So there is no wait.
+The check for a new version ran after the scheduler's check of the site, which can take minutes, and then once a day, so
+a release could stay unannounced while the app was open. `UpdateWatch` (`model/update`, `watch.rs`) now makes it on its
+own thread, `bounty-board-update`: 2 s after the start, so the window is drawn first, then every hour, and 15 minutes
+after a check that failed or found a release whose files are still going up. No saved time puts the check at the start
+off. It looks at the clock every minute, so a PC that slept checks as soon as it is back. A quit doesn't
+wait for it, because it only reads. It also tells the window of a check somebody else made (an installed copy that
+fetches its own setup at a start makes one), so what that one found is on screen within a tick.
+
+## The language is changed with one control, a flag (2026-12-27)
+
+`ui/shared`'s `languages::language_picker` is the only way to change the language: the flag of the one in use, which
+opens a list where each is its flag and its own name. Settings → Appearance shows it with the name; the licence screen
+shows the flag alone, in the corner, for someone who can't read that screen yet.
+
+- **"System" is no longer in the list**: it isn't a language and has no flag. Until one is picked the app follows
+  Windows (`Settings.language` empty) and shows that language's flag; whoever picks one keeps it.
+- **Settings stays reachable from the licence screen**, although the language-picker standard leaves the language as the
+  only setting before a sign-in: the licensing standard asks for it, so a copy that can't activate can still be repaired
+  and updated.
+- **The flags are the app's own drawings** (`ui/shared/assets/languages`, one size, 3:2, thin border), not the countries'
+  pictures (`assets/flags`), whose shapes differ and which have no Galicia. gpui 0.2.2 gives a drawing's pixels red first
+  and draws them blue first, so `languages.rs` swaps them; a test on the colours fails if gpui starts doing it.
+- gpui has no accessibility tree, so the control's name ("Language: Galego") is its tooltip.
 
 ## The README's screenshots are SVGs holding both themes (2026-12-23)
 

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/15 12:07:50.719673
-#+ Revised: 	2026/12/19 22:51:06.255141
+#+ Revised: 	2026/12/27 12:16:07.919728
 # ------------------------------------------------------------------------------
 
 [package]
@@ -24,7 +24,6 @@ bounty-board-players.workspace = true
 bounty-board-products.workspace = true
 bounty-board-settings.workspace = true
 bounty-board-stores.workspace = true
-bounty-board-update.workspace = true
 jiff.workspace = true
 # Diagnostics write the settings in their file's order, as Python's dict keeps them.
 serde_json.workspace = true
@@ -41,7 +40,6 @@ bounty-board-players = { workspace = true, features = ["test-support"] }
 bounty-board-products = { workspace = true, features = ["test-support"] }
 bounty-board-settings = { workspace = true, features = ["test-support"] }
 bounty-board-stores = { workspace = true, features = ["test-support"] }
-bounty-board-update = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
 tempfile.workspace = true
 

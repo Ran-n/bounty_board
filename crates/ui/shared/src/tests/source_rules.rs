@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:14.736667
-+ Revised: 	2026/12/21 05:08:37.609641
++ Revised: 	2026/12/27 12:16:12.753218
 */
 
 //! Rules the window keeps by construction, read from the source of every `ui` crate: the ported cases of
@@ -76,13 +76,18 @@ fn test_no_view_opens_a_modal_dialog() {
     assert_eq!(files_with(&modal, &[]), NONE);
 }
 
-/// Every picture is a `Picture`, which can't be made without words for it; a flag stands beside its country's name,
-/// and the map's tiles are its ground, whose source the credits line under them names (Python's tile layer had no words
+/// Every picture is a `Picture`, which can't be made without words for it; a flag stands beside its country's or
+/// language's name or has it as its hint, and the map's tiles are its ground, whose source the credits line under them names (Python's tile layer had no words
 /// either).
 #[test]
 fn test_every_picture_says_what_it_is() {
     let drawn = [" img(", "(img(", "gpui::img("];
-    let allowed = ["pictures.rs", "flags.rs", "map/src/draw/stage.rs"];
+    let allowed = [
+        "pictures.rs",
+        "flags.rs",
+        "languages.rs",
+        "map/src/draw/stage.rs",
+    ];
     assert_eq!(files_with(&drawn, &allowed), NONE);
 }
 

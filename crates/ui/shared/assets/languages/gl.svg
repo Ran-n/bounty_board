@@ -1,0 +1,10 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 11:33:43.382992
++ Revised: 	2026/12/27 11:33:43.382992
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32" viewBox="0 0 750 500">
+  <rect width="750" height="500" fill="#ffffff"/>
+  <path d="M0,0 L120,0 L750,420 L750,500 L630,500 L0,80 Z" fill="#0099cc"/>
+</svg>

@@ -616,8 +616,7 @@
       "note": "I temi con una palette chiara e una scura seguono l'impostazione chiaro/scuro di Windows."
     },
     "language": {
-      "label": "Lingua",
-      "system": "Sistema ({language})"
+      "label": "Lingua"
     },
     "theme": {
       "selected": "{theme} (selezionato)",
@@ -753,7 +752,7 @@
       "unskip": "Non saltare",
       "notes": "Note di rilascio",
       "failed": "Impossibile cercare aggiornamenti: {error}",
-      "note": "Bounty Board cerca una nuova versione su GitHub e GitLab all'avvio e una volta al giorno. Una versione saltata non viene più proposta finché non ne esce una più recente.",
+      "note": "Bounty Board cerca una nuova versione su GitHub e GitLab a ogni avvio e ogni ora finché è aperto. Una versione saltata non viene più proposta finché non ne esce una più recente.",
       "install": "Installa {version}",
       "preparing": "Preparazione di {version}…",
       "downloading": "Download di {version}… {percent}%",

@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:47.698310
-+ Revised: 	2026/12/23 15:00:21.001952
++ Revised: 	2026/12/27 12:27:42.816310
 */
 
 //! Whether a new version of the app is out (`application/updates.py`'s `UpdateChecker`): asked of the release
-//! feeds at start and every 24 hours on the scheduler's thread (while the Check for new versions switch is on),
-//! and whenever the user presses Check now. The release interval has nothing to do with how often events change,
-//! so it is not the site check's interval. A check that failed comes due again after [`UPDATE_RETRY_AFTER`], and
-//! only a check that worked starts the 24-hour wait (the in-app updater standard). The times are kept in memory
-//! only: every start checks once anyway.
+//! feeds at every start and every hour while the app runs, by [`UpdateWatch`](crate::watch::UpdateWatch) (while the
+//! Check for new versions switch is on), and whenever the user presses Check now. A check that settled nothing (it
+//! failed, or found a release still going up) comes due again after [`UPDATE_RETRY_AFTER`] (the in-app updater
+//! standard). The times are kept in memory only, because every start checks, however recent the last one was.
 //!
 //! What is offered follows the skipped version live: Skip this version hides the offer at once, without a new
 //! check, and it stays hidden until a newer release comes out.
@@ -29,11 +28,10 @@ use std::{
 
 const TARGET: &str = "bounty_board::update";
 
-/// How long after a check that worked the automatic check runs again (the forges' rate limits).
-pub const UPDATE_CHECK_EVERY: SignedDuration = SignedDuration::from_hours(24);
-/// How long after a check that failed the automatic check tries again: a network back minutes later isn't left
-/// unasked for a day.
-pub const UPDATE_RETRY_AFTER: SignedDuration = SignedDuration::from_hours(1);
+/// How long after an answer the automatic check runs again, while the app stays open.
+pub const UPDATE_CHECK_EVERY: SignedDuration = SignedDuration::from_hours(1);
+/// How long after a check that failed, or found a release without its build yet, the automatic check tries again.
+pub const UPDATE_RETRY_AFTER: SignedDuration = SignedDuration::from_mins(15);
 
 /// What the last check found.
 #[derive(Debug, Clone, Default)]
@@ -65,8 +63,8 @@ impl UpdateStatus {
 struct Known {
     latest: Option<Release>,
     checked_at: Option<Timestamp>,
-    /// When the feeds last answered: only this starts the 24-hour wait.
-    succeeded_at: Option<Timestamp>,
+    /// The last check ended with an answer that needs no second look soon.
+    settled: bool,
     error: Option<SourceError>,
     checking: bool,
     announced: HashSet<Version>,
@@ -79,7 +77,7 @@ pub struct UpdateChecker {
     current_version: String,
     current: Option<Version>,
     clock: Arc<dyn Clock>,
-    /// One check at a time: the scheduler's and a Check now can overlap.
+    /// One check at a time: the watch's, a Check now and the one that keeps this version's own setup can overlap.
     checking: Mutex<()>,
     known: Mutex<Known>,
 }
@@ -138,23 +136,31 @@ impl UpdateChecker {
             .is_none_or(|current| release.version > *current)
     }
 
-    /// Whether the automatic check should run: the switch is on, and there was no check yet, the last one failed
-    /// an hour ago, or (when the last one worked) that was 24 hours ago. The waits never add up: while the checks
-    /// fail, they come due once an hour, however old the last one that worked is.
+    /// Whether the automatic check should run: the switch is on, and there was no check yet, or the wait after the
+    /// last one is over ([`UPDATE_CHECK_EVERY`], or [`UPDATE_RETRY_AFTER`] when it settled nothing).
     pub fn due(&self, now: Timestamp) -> bool {
         if !self.settings.current().updates.check {
             return false;
         }
         let known = locked(&self.known);
+        let wait = if known.settled {
+            UPDATE_CHECK_EVERY
+        } else {
+            UPDATE_RETRY_AFTER
+        };
         // A last time in the future is from before the PC's clock was put back.
-        let passed = |since: Timestamp, wait| now < since || now.duration_since(since) >= wait;
-        match (known.checked_at, &known.error, known.succeeded_at) {
-            (None, ..) => true,
-            (Some(failed), Some(_), _) => passed(failed, UPDATE_RETRY_AFTER),
-            (Some(_), None, worked) => {
-                worked.is_none_or(|worked| passed(worked, UPDATE_CHECK_EVERY))
-            }
+        known
+            .checked_at
+            .is_none_or(|last| now < last || now.duration_since(last) >= wait)
+    }
+
+    /// The automatic check, when it is due; whether it was made.
+    pub fn check_if_due(&self) -> bool {
+        let due = self.due(self.clock.now());
+        if due {
+            self.check();
         }
+        due
     }
 
     /// Asks the feeds now; a failure is logged and kept in [`UpdateStatus::error`], never returned.
@@ -166,9 +172,9 @@ impl UpdateChecker {
         match answer {
             Ok(latest) => {
                 self.announce(&latest, &mut known.announced);
+                known.settled = !self.is_newer(&latest) || latest.installable();
                 known.latest = Some(latest);
                 known.error = None;
-                known.succeeded_at = Some(self.clock.now());
             }
             Err(error) => {
                 tracing::warn!(target: TARGET, "checking for a new version failed: {error}");
@@ -198,7 +204,10 @@ struct Asking<'a>(&'a UpdateChecker);
 
 impl<'a> Asking<'a> {
     fn start(checker: &'a UpdateChecker) -> Self {
-        locked(&checker.known).checking = true;
+        let mut known = locked(&checker.known);
+        known.checking = true;
+        known.settled = false; // until it says otherwise: a bug in it settles nothing
+        drop(known);
         Self(checker)
     }
 }

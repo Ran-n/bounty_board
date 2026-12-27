@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 15:58:33.642822
-+ Revised: 	2026/12/23 21:55:14.714164
++ Revised: 	2026/12/27 12:16:11.536178
 */
 
 //! The tab: its sections under each other, from where the user is and what they follow, over what alerts and how it
@@ -238,7 +238,7 @@ impl Inspect for SettingsTab {
             "licence": [standing.headline, standing.offline.map(|(text, _)| text)],
             "licence_asking": self.asking == Asking::Check,
             "licence_checkable": stood.checkable(),
-            "language": self.appearance.read(cx).language(),
+            "language": bounty_board_i18n::language(),
             "system": self.system.read(cx).told(),
             "updates": self.updates.read(cx).told(cx),
             "licences": self.licences.read(cx).told(),

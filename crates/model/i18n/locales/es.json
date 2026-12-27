@@ -616,8 +616,7 @@
       "note": "Los temas con paleta clara y oscura siguen el modo claro/oscuro de Windows."
     },
     "language": {
-      "label": "Idioma",
-      "system": "Sistema ({language})"
+      "label": "Idioma"
     },
     "theme": {
       "selected": "{theme} (elegido)",
@@ -753,7 +752,7 @@
       "unskip": "No omitir",
       "notes": "Notas de la versión",
       "failed": "No se pudo buscar actualizaciones: {error}",
-      "note": "Bounty Board busca una versión nueva en GitHub y GitLab al arrancar y una vez al día. Una versión omitida no se vuelve a ofrecer hasta que salga otra más nueva.",
+      "note": "Bounty Board busca una versión nueva en GitHub y GitLab cada vez que arranca y cada hora mientras está abierto. Una versión omitida no se vuelve a ofrecer hasta que salga otra más nueva.",
       "install": "Instalar {version}",
       "preparing": "Preparando {version}…",
       "downloading": "Descargando {version}… {percent} %",

@@ -1,29 +1,25 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.326571
-+ Revised: 	2026/12/23 15:00:14.524600
++ Revised: 	2026/12/27 12:27:42.746356
 */
 
 //! The scheduler under failure (Python's `tests/application/test_scheduler_robustness.py`): back-off after a
-//! crashed check, the header's error staying until fixed, one lookup thread at a time, and the new-version check
-//! after the event check, its failures kept out of the header.
+//! crashed check, the header's error staying until fixed, and one lookup thread at a time.
 
 use super::scheduler_lookups::Hung;
 use super::support::{BUG, Barrier, STORE_DOWN, WAIT, regionals_page, said};
 use super::world::World;
 use crate::problem;
-use crate::scheduler::{Trouble, VersionCheck, Worker, side_by_side};
+use crate::scheduler::{Trouble, Worker, side_by_side};
 use bounty_board_core::failures::SourceError;
 use bounty_board_core::log_capture::logs;
 use bounty_board_core::stop::StopSignal;
 use bounty_board_core::store::StoreError;
-use bounty_board_settings::SettingsRepository;
 use bounty_board_stores::testing::home;
-use bounty_board_update::UpdateChecker;
-use bounty_board_update::testing::{FakeReleaseFeed, release};
-use jiff::{Timestamp, ToSpan};
+use jiff::ToSpan;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A finished check, so that only the requested store search is due.
@@ -267,116 +263,6 @@ fn test_an_ok_check_leaves_the_header_clear_of_a_problem_the_search_no_longer_ha
     assert_eq!(w.scheduler.last_error(), "");
 }
 
-// ------------------------------------------------------------------ the new-version check
-
-/// The scheduler with a new-version check against a feed offering 99.0.0.
-fn with_updates(w: &World) -> (Arc<UpdateChecker>, Arc<FakeReleaseFeed>) {
-    let feed = Arc::new(FakeReleaseFeed::new(Ok(release("99.0.0"))));
-    let settings: Arc<dyn SettingsRepository> = w.settings.clone();
-    let checker = Arc::new(UpdateChecker::new(
-        feed.clone(),
-        settings,
-        "0.16.1",
-        Arc::new(w.clock.clone()),
-    ));
-    *w.versions.0.lock().unwrap() = Some(checker.clone());
-    (checker, feed)
-}
-
-#[test]
-fn test_an_iteration_checks_for_a_new_version_when_due_and_tells_the_listeners() {
-    let w = World::new();
-    let (checker, _) = with_updates(&w);
-    let told = Arc::new(Mutex::new(Vec::new()));
-    let (seen, asked) = (told.clone(), checker.clone());
-    w.scheduler
-        .subscribe(move || seen.lock().unwrap().push(asked.status().offered.is_some()));
-    checked_once(&w);
-    w.scheduler.run_once().unwrap();
-    assert!(checker.status().offered.is_some() && told.lock().unwrap().last() == Some(&true));
-}
-
-/// The new-version check, noting in `order` when it runs.
-struct Noted {
-    checker: Arc<UpdateChecker>,
-    order: Arc<Mutex<Vec<&'static str>>>,
-}
-
-impl VersionCheck for Noted {
-    fn due(&self, now: Timestamp) -> bool {
-        self.checker.due(now)
-    }
-
-    fn check(&self) {
-        self.order.lock().unwrap().push("updates");
-    }
-}
-
-#[test]
-fn test_the_new_version_check_runs_after_the_event_check() {
-    let w = World::new();
-    let (checker, _) = with_updates(&w);
-    let order = Arc::new(Mutex::new(Vec::new()));
-    let (noted, real) = (order.clone(), w.check.clone());
-    w.check_switch.replace(move || {
-        noted.lock().unwrap().push("events");
-        crate::check_site::SiteCheck::run(real.as_ref())
-    });
-    *w.versions.0.lock().unwrap() = Some(Arc::new(Noted {
-        checker,
-        order: order.clone(),
-    }));
-    w.site.pages(&[regionals_page()]);
-    w.scheduler.run_once().unwrap();
-    assert_eq!(*order.lock().unwrap(), ["events", "updates"]);
-}
-
-#[test]
-fn test_the_new_version_check_waits_a_day() {
-    let w = World::new();
-    let (_, feed) = with_updates(&w);
-    checked_once(&w);
-    w.scheduler.run_once().unwrap();
-    w.scheduler.run_once().unwrap();
-    assert_eq!(feed.calls(), 1);
-    w.clock.advance(24.hours());
-    w.scheduler.run_once().unwrap();
-    assert_eq!(feed.calls(), 2);
-}
-
-#[test]
-fn test_with_the_switch_off_no_iteration_asks() {
-    let w = World::new();
-    let (_, feed) = with_updates(&w);
-    w.update(|s| s.updates.check = false);
-    checked_once(&w);
-    w.scheduler.run_once().unwrap();
-    assert_eq!(feed.calls(), 0);
-}
-
-#[test]
-fn test_a_failed_new_version_check_leaves_the_event_check_and_the_header_alone() {
-    let w = World::new();
-    let (checker, feed) = with_updates(&w);
-    feed.set(Err(SourceError::Unreachable(
-        "https://api.test: HTTP 403 Forbidden".to_owned(),
-    )));
-    w.site.pages(&[regionals_page()]);
-    w.scheduler.run_once().unwrap();
-    assert!(w.scheduler.last_error().is_empty() && checker.status().error.is_some());
-    let run = w.board.last_run().unwrap().expect("a run");
-    assert!(run.outcome.expect("finished").ok);
-}
-
-#[test]
-fn test_an_unlicensed_app_still_learns_of_new_versions() {
-    let w = World::new();
-    let (checker, _) = with_updates(&w);
-    w.allowed.store(false, Ordering::SeqCst);
-    w.scheduler.run_once().unwrap();
-    assert!(checker.status().offered.is_some() && w.board.last_run().unwrap().is_none());
-}
-
 #[test]
 fn regression_lookups_asked_for_while_a_round_runs_get_a_round_of_their_own() {
     // A check that ended while the start-up lookups still ran asked for lookups and was ignored: the tournaments
@@ -433,9 +319,8 @@ fn test_a_lookup_round_that_crashes_outright_does_not_block_the_next() {
 }
 
 #[test]
-fn unit_an_iteration_that_fails_still_asks_for_a_new_version() {
+fn unit_an_iteration_that_fails_says_what_and_where() {
     let w = World::new();
-    let (_, feed) = with_updates(&w);
     let broken = || StoreError::Failed("locked".to_owned());
     w.uow.fail_with(Some(broken()));
     let (ran, log) = logs(|| w.scheduler.run_once());
@@ -444,5 +329,4 @@ fn unit_an_iteration_that_fails_still_asks_for_a_new_version() {
         log.contains("reading the last check (") && log.contains("scheduler.rs:"),
         "what failed, and where: {log}"
     );
-    assert_eq!(feed.calls(), 1, "it may be what mends the app");
 }

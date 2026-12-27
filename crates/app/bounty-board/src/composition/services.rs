@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.932537
-+ Revised: 	2026/12/22 15:53:29.165575
++ Revised: 	2026/12/27 12:16:06.321566
 */
 
 //! The use cases the window is built on, one field each.
@@ -22,7 +22,7 @@ use bounty_board_players::SavedPlayers;
 use bounty_board_products::TicketPrices;
 use bounty_board_settings::{Browsers, SettingsRepository, StartAtLogon, ports::FolderOpener};
 use bounty_board_stores::{GeocodeVenues, StoreEventPages};
-use bounty_board_update::{UpdateChecker, UpdateInstall};
+use bounty_board_update::{UpdateChecker, UpdateInstall, UpdateWatch};
 use bounty_board_windows::tray::TrayBackend;
 use std::{path::PathBuf, sync::Arc};
 
@@ -53,6 +53,8 @@ pub struct Services {
     pub licence: Arc<Licence>,
     pub licence_checks: Arc<LicenceChecks>,
     pub updates: Arc<UpdateChecker>,
+    /// The automatic checks for new versions; none in a build from source.
+    pub update_watch: Option<Arc<UpdateWatch>>,
     pub installs: UpdateInstall,
     pub tiles: Arc<dyn TileSource>,
     /// What a picture without a saved copy is read with.
@@ -78,6 +80,7 @@ pub(super) struct Made {
     pub scheduler: Arc<Scheduler<Uow>>,
     pub licence: Arc<Licence>,
     pub updates: Arc<UpdateChecker>,
+    pub update_watch: Option<Arc<UpdateWatch>>,
 }
 
 impl Made {
@@ -128,6 +131,7 @@ impl Made {
             licence_checks: Arc::new(LicenceChecks::new(self.licence.clone())),
             licence: self.licence,
             updates: self.updates,
+            update_watch: self.update_watch,
             installs,
             tiles: adapters.sources.tiles,
             unsaved_pictures: adapters.pictures.unsaved,

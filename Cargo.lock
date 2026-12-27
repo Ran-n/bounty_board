@@ -940,7 +940,6 @@ dependencies = [
  "bounty-board-products",
  "bounty-board-settings",
  "bounty-board-stores",
- "bounty-board-update",
  "jiff",
  "proptest",
  "serde_json",

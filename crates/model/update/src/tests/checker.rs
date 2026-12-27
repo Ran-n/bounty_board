@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:49.268872
-+ Revised: 	2026/12/22 15:35:58.216912
++ Revised: 	2026/12/27 12:16:10.353814
 */
 
 //! `UpdateChecker`: when the automatic check is due, what it offers (following Skip live), and its failures kept
@@ -61,17 +61,22 @@ fn now(clock: &FakeClock) -> jiff::Timestamp {
     bounty_board_core::Clock::now(clock)
 }
 
+/// Whether a check comes due `wait` after the last one, and not a minute before.
+fn assert_due_after(w: &World, wait: SignedDuration) {
+    w.clock.advance((wait.as_mins() - 1).minutes());
+    assert!(!w.checker.due(now(&w.clock)), "before {wait:#}");
+    w.clock.advance(1.minute());
+    assert!(w.checker.due(now(&w.clock)), "after {wait:#}");
+}
+
 #[test]
-fn test_due_at_start_not_right_after_a_check_and_again_after_24_hours() {
+fn test_due_at_start_not_right_after_a_check_and_again_after_an_hour() {
     let w = world();
     assert!(w.checker.due(now(&w.clock)));
     w.checker.check();
     assert!(!w.checker.due(now(&w.clock)));
-    w.clock.advance(23.hours().minutes(59));
-    assert!(!w.checker.due(now(&w.clock)));
-    w.clock.advance(1.minute());
-    assert!(w.checker.due(now(&w.clock)));
-    assert_eq!(UPDATE_CHECK_EVERY, SignedDuration::from_hours(24));
+    assert_due_after(&w, SignedDuration::from_hours(1));
+    assert_eq!(UPDATE_CHECK_EVERY, SignedDuration::from_hours(1));
 }
 
 #[test]
@@ -210,59 +215,38 @@ fn unit_a_feed_error_of_every_kind_is_kept_as_it_is() {
 }
 
 #[test]
-fn regression_a_failed_check_comes_due_again_after_an_hour_not_a_day() {
-    let w = world();
-    w.feed
-        .set(Err(SourceError::Unreachable("offline".to_owned())));
-    w.checker.check();
-    w.clock.advance(59.minutes());
-    assert!(!w.checker.due(now(&w.clock)));
-    w.clock.advance(1.minute());
-    assert!(
-        w.checker.due(now(&w.clock)),
-        "a failed check is retried after an hour"
-    );
-    assert_eq!(UPDATE_RETRY_AFTER, SignedDuration::from_hours(1));
-}
-
-#[test]
-fn test_a_failure_after_a_check_that_worked_retries_within_the_hour_and_a_retry_that_works_waits_a_day()
- {
-    let w = world();
-    w.checker.check();
-    w.clock.advance(2.hours());
-    w.feed
-        .set(Err(SourceError::Unreachable("offline".to_owned())));
-    w.checker.check();
-    w.clock.advance(1.hour());
-    assert!(w.checker.due(now(&w.clock)));
-    w.feed.set(Ok(release("0.17.0")));
-    w.checker.check();
-    w.clock.advance(23.hours().minutes(59));
-    assert!(
-        !w.checker.due(now(&w.clock)),
-        "the check that worked starts a new day"
-    );
-    w.clock.advance(1.minute());
-    assert!(w.checker.due(now(&w.clock)));
-}
-
-#[test]
-fn regression_a_failure_long_after_the_last_check_that_worked_still_waits_an_hour() {
+fn regression_a_failed_check_comes_due_again_sooner_and_one_that_works_waits_the_hour() {
     let w = world();
     w.checker.check();
     w.clock.advance(25.hours());
     w.feed
         .set(Err(SourceError::Unreachable("offline".to_owned())));
     w.checker.check();
-    assert!(
-        !w.checker.due(now(&w.clock)),
-        "not asked again at every tick while offline"
-    );
-    w.clock.advance(59.minutes());
-    assert!(!w.checker.due(now(&w.clock)));
-    w.clock.advance(1.minute());
-    assert!(w.checker.due(now(&w.clock)));
+    assert_due_after(&w, SignedDuration::from_mins(15));
+    assert_eq!(UPDATE_RETRY_AFTER, SignedDuration::from_mins(15));
+    w.feed.set(Ok(release("0.17.0")));
+    w.checker.check();
+    assert_due_after(&w, SignedDuration::from_hours(1));
+}
+
+/// Its build and signature are on their way: they are looked for as soon as after a failure.
+#[test]
+fn unit_a_release_still_going_up_is_looked_at_again_sooner() {
+    let w = world();
+    w.feed.set(Ok(release_with("0.17.0", Files::Unsigned)));
+    w.checker.check();
+    assert_due_after(&w, SignedDuration::from_mins(15));
+    w.feed.set(Ok(release_with("0.16.1", Files::Unsigned)));
+    w.checker.check();
+    assert_due_after(&w, SignedDuration::from_hours(1));
+}
+
+#[test]
+fn unit_a_check_is_made_only_when_due() {
+    let w = world();
+    assert!(w.checker.check_if_due());
+    assert!(!w.checker.check_if_due());
+    assert_eq!(w.feed.calls(), 1);
 }
 
 #[test]

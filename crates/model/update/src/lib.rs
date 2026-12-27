@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:07:51.465631
-+ Revised: 	2026/12/23 17:35:10.729066
++ Revised: 	2026/12/27 12:16:09.917969
 */
 
 //! Signed self-updates (`domain/updates.py`, `application/updates.py`, `application/ports/updates.py`, and the
@@ -22,6 +22,7 @@ pub mod ports;
 pub mod release;
 pub mod signature;
 pub mod version;
+pub mod watch;
 pub mod wording;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -41,4 +42,5 @@ pub use ports::{
 };
 pub use release::{Release, ReleaseState, release_state, update_to_offer};
 pub use version::{NotAVersion, Part, Version, parse_version, version_or_none};
+pub use watch::UpdateWatch;
 pub use wording::problem_text;

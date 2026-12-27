@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.088291
-+ Revised: 	2026/12/23 15:00:19.139770
++ Revised: 	2026/12/27 12:16:09.144220
 */
 
 //! Translations shared by every layer: the window, the alerts the model writes and the labels it builds. It
@@ -44,17 +44,6 @@ pub const LANGUAGES: [(&str, &str); 7] = [
     ("de", "Deutsch"),
     ("it", "Italiano"),
     ("ja", "日本語"),
-];
-
-/// The flag a language picker shows for each language: ISO 3166 country (or subdivision) code.
-pub const FLAGS: [(&str, &str); 7] = [
-    ("en", "gb"),
-    ("es", "es"),
-    ("gl", "es-ga"),
-    ("fr", "fr"),
-    ("de", "de"),
-    ("it", "it"),
-    ("ja", "jp"),
 ];
 
 /// One value a text's `{name}` placeholder is filled with.

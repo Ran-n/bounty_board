@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:39:27.721968
-+ Revised: 	2026/12/21 15:42:45.669187
++ Revised: 	2026/12/27 12:16:06.170146
 */
 
 //! The shutdown of the real composition: every step in Python's order, once, each even when one before it failed.
@@ -28,6 +28,7 @@ fn test_close_releases_everything_and_can_run_twice() {
         "sign-in window",
         "page window",
         "read retries",
+        "update checks",
         "scheduler",
         "auto entries",
         "licence checks",

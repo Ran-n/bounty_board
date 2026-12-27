@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 12:57:03.975468
-+ Revised: 	2026/12/15 12:57:03.975468
++ Revised: 	2026/12/27 12:16:09.322946
 */
 
 //! User settings, plus the window state worth keeping between runs (filters, tab, window placement: see
@@ -33,7 +33,7 @@ pub const ALL_REGIONS: &str = "*";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdateSettings {
-    /// Look for a new version of the app at start and once a day.
+    /// Look for a new version of the app at every start and every hour.
     pub check: bool,
     /// The version the user chose to skip (`0.16.0`); only a newer one is offered again. Empty = none.
     pub skipped: String,

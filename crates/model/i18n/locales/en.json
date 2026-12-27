@@ -616,8 +616,7 @@
       "note": "Themes with both a light and a dark palette follow the Windows light/dark setting."
     },
     "language": {
-      "label": "Language",
-      "system": "System ({language})"
+      "label": "Language"
     },
     "theme": {
       "selected": "{theme} (selected)",
@@ -753,7 +752,7 @@
       "unskip": "Don't skip",
       "notes": "Release notes",
       "failed": "Couldn't check for updates: {error}",
-      "note": "Bounty Board looks for a new version on GitHub and GitLab when it starts and once a day. A skipped version isn't offered again until a newer one comes out.",
+      "note": "Bounty Board looks for a new version on GitHub and GitLab every time it starts and every hour while it's open. A skipped version isn't offered again until a newer one comes out.",
       "install": "Install {version}",
       "preparing": "Preparing {version}…",
       "downloading": "Downloading {version}… {percent}%",

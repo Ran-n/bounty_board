@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:58:23.283766
-+ Revised: 	2026/12/22 16:02:42.819800
++ Revised: 	2026/12/27 12:16:13.247931
 */
 
 //! The licence screen with the notice of a new version and Settings above it, as drawn and clicked.
 
 use super::pages::Found;
-use bounty_board_ui_shared::harness::{App, Appearance, Show};
+use bounty_board_ui_shared::harness::{App, Appearance, Key, Show};
 
 fn assert_every_look(app: &App, name: &str) {
     let looks = [
@@ -32,6 +32,28 @@ fn assert_every_look(app: &App, name: &str) {
         language: Some("en"),
         ..Show::default()
     });
+}
+
+/// Someone who can't read the licence screen changes its language there: the flag in the corner opens the list, Escape
+/// leaves it, and a pick changes the screen at once.
+#[test]
+fn rendered_the_language_is_changed_from_the_licence_screen() {
+    let app = Found::LockedOut.open();
+    app.click("language");
+    app.wait_for("the list", |state| state.visible("language-gl").is_some());
+    assert_every_look(&app, "locked_languages");
+    app.press(Key::Escape);
+    app.wait_for("no list", |state| state.visible("language-gl").is_none());
+    app.click("language");
+    app.wait_for("the list", |state| state.visible("language-gl").is_some());
+    app.click("language-gl");
+    let state = app.wait_for("Galician", |state| state.page()["language"] == "gl");
+    assert!(state.visible("language-gl").is_none(), "the list closes");
+    app.click("locked-settings");
+    app.wait_for("Settings", |state| {
+        state.page()["locked_page"] == "Settings" && state.visible("language").is_none()
+    });
+    app.close();
 }
 
 /// A locked copy can still update itself and reach Settings: the notice and the Settings button stand above the

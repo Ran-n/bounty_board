@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:15.291813
-+ Revised: 	2026/12/20 16:18:45.277671
++ Revised: 	2026/12/27 12:16:12.794762
 */
 
 //! Checkboxes, switches, sliders, segments, dropdowns and menus.
@@ -9,7 +9,7 @@
 use super::frame::{any, assert_every_look, line, page, specimens};
 use bounty_board_core::option_filter::Ticked;
 use bounty_board_events::phone_countries::PHONE_COUNTRIES;
-use bounty_board_i18n::{FLAGS, LANGUAGES, t, t_with};
+use bounty_board_i18n::{t, t_with};
 use bounty_board_ui_shared::{
     Icon,
     controls::{
@@ -18,6 +18,7 @@ use bounty_board_ui_shared::{
     },
     driver::{Inspect, serve},
     harness::{App as Harness, Key, State},
+    languages::languages,
 };
 use gpui::{
     App, Context, Div, IntoElement, ParentElement, Render, ScrollHandle, Styled, Window, div, px,
@@ -143,16 +144,7 @@ impl Choices {
     }
 
     fn dropdowns(&self, cx: &Context<Self>) -> Div {
-        let flag_of = |code: &str| {
-            FLAGS
-                .iter()
-                .find(|(of, _)| *of == code)
-                .map(|(_, flag)| *flag)
-        };
-        let languages = LANGUAGES
-            .iter()
-            .map(|(code, name)| Choice::new(*code, *name).flag(flag_of(code).unwrap_or_default()));
-        let language = Dropdown::new("language", languages.collect(), self.language.clone())
+        let language = Dropdown::new("language", languages(), self.language.clone())
             .label(t("settings.language.label"))
             .width(230.0)
             .on_pick(cx.listener(|page, key: &str, _, cx| {

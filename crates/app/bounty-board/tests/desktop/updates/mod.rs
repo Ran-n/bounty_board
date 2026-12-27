@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 08:33:29.872507
-+ Revised: 	2026/12/24 03:27:25.870397
++ Revised: 	2026/12/27 12:16:07.503487
 */
 
 //! A new version, from the header to the restart, on demo worlds where one is out (`Twist::NewVersion`): the notice
@@ -239,11 +239,10 @@ fn test_a_background_check_redraws_the_open_updates_section() {
     let app = on("new-version,version-later");
     at_updates(&app);
     let state = app.state();
-    // Python's world had never looked ("Not checked yet"); the demo's first check, two hours before the window opened,
-    // looked for a new version too and found none.
+    // Python's world had never looked ("Not checked yet"); the demo looks just before its window opens, and finds none.
     assert_eq!(
         section(&state)["result"][0],
-        "Bounty Board 1.0.0 is up to date (checked 2 h ago)"
+        "Bounty Board 1.0.0 is up to date (checked just now)"
     );
     std::fs::write(app.home().join(OUT_LATER), "").expect("the version out");
     // Both waited for: the window says its header first, so a check that ends in between is only in the section.

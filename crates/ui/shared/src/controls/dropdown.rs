@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:10.546888
-+ Revised: 	2026/12/21 09:00:30.532056
++ Revised: 	2026/12/27 12:16:12.440528
 */
 
 //! One of several choices, in a list that opens; a long list can be searched.
@@ -16,6 +16,7 @@ use crate::{
     fields::TextField,
     flags::flag_image,
     icons::{Icon, small_icon},
+    languages::language_flag,
     style::{CONTROL, ICON, SMALL, column, row},
     theme,
 };
@@ -43,6 +44,8 @@ pub enum Mark {
     Icon(Icon),
     /// A country's code.
     Flag(SharedString),
+    /// A language's code: its flag.
+    Language(SharedString),
 }
 
 impl Choice {
@@ -74,6 +77,13 @@ impl Choice {
         self
     }
 
+    /// The flag of the language `code`.
+    #[must_use]
+    pub fn language(mut self, code: impl Into<SharedString>) -> Self {
+        self.mark = Some(Mark::Language(code.into()));
+        self
+    }
+
     /// How much room it takes in an open list, in letters.
     fn letters(&self) -> usize {
         letters(&self.text) + self.note.as_ref().map_or(0, |note| letters(note))
@@ -83,6 +93,7 @@ impl Choice {
         Some(match self.mark.as_ref()? {
             Mark::Icon(icon) => small_icon(*icon, color).into_any_element(),
             Mark::Flag(code) => flag_image(code, cx).into_any_element(),
+            Mark::Language(code) => language_flag(code, cx).into_any_element(),
         })
     }
 }
@@ -158,6 +169,8 @@ enum Face {
     Full,
     /// As tall as a chip, in small print: among chips, or in a card's row.
     Compact,
+    /// As tall as a field, with the mark of what is picked and nothing else.
+    Mark,
 }
 
 impl Dropdown {
@@ -186,6 +199,13 @@ impl Dropdown {
     #[must_use]
     pub fn compact(mut self) -> Self {
         self.face = Face::Compact;
+        self
+    }
+
+    /// Only the mark of what is picked, without its words or the arrow; the tooltip has to say them.
+    #[must_use]
+    pub fn mark_alone(mut self) -> Self {
+        self.face = Face::Mark;
         self
     }
 
@@ -299,13 +319,18 @@ impl Dropdown {
         width_for(longest.unwrap_or(0)).max(control.get().size.width)
     }
 
-    /// What the closed control shows, after its edge and before its arrow.
+    /// What the closed control shows within its edge.
     fn shown(&self, ink: Hsla, cx: &App) -> Vec<AnyElement> {
         let picked = self.choices.iter().find(|choice| choice.key == self.picked);
         let mark = picked.and_then(|choice| choice.drawn_mark(ink, cx));
+        if self.face == Face::Mark {
+            return mark.into_iter().collect();
+        }
         let text = picked.map(|choice| choice.text.clone()).unwrap_or_default();
         let text = div().flex_1().min_w_0().truncate().child(text);
-        mark.into_iter().chain([text.into_any_element()]).collect()
+        let arrow = small_icon(Icon::ArrowDropDown, ink);
+        let words = [text.into_any_element(), arrow.into_any_element()];
+        mark.into_iter().chain(words).collect()
     }
 }
 
@@ -356,10 +381,13 @@ impl Dropdown {
     ) -> impl IntoElement + use<> {
         let mut choices = self.choices.iter();
         let current = choices.position(|choice| choice.key == self.picked);
-        let (height, left) = match self.face {
-            Face::Full => (CONTROL, 10.0),
-            Face::Compact => (super::chips::HEIGHT, 8.0),
+        let (height, left, right) = match self.face {
+            Face::Full => (CONTROL, 10.0, 6.0),
+            Face::Compact => (super::chips::HEIGHT, 8.0, 6.0),
+            Face::Mark => (CONTROL, 8.0, 8.0),
         };
+        // Under the pointer still, it would lie over the open list's first row.
+        let hint = self.tooltip.clone().filter(|_| !popup.read(cx).open);
         Pressable::new(&self.id, self.availability)
             .on_click(Some(toggles(popup, current.unwrap_or(0))))
             .element(window, cx)
@@ -368,7 +396,7 @@ impl Dropdown {
             .gap_2()
             .h(px(height))
             .pl(px(left))
-            .pr(px(6.0))
+            .pr(px(right))
             .when(self.face == Face::Compact, |button| {
                 button.text_size(px(SMALL))
             })
@@ -378,9 +406,8 @@ impl Dropdown {
             .text_color(colors.text)
             .when_some(self.width, |button, width| button.w(px(width)))
             .children(self.shown(colors.dim, cx))
-            .child(small_icon(Icon::ArrowDropDown, colors.dim))
             .child(control.tracker().inset(px(-1.0))) // with its edge
-            .when_some(self.tooltip, |button, text| button.tooltip(tip(text)))
+            .when_some(hint, |button, text| button.tooltip(tip(text)))
             .located(self.id)
     }
 }

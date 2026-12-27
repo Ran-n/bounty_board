@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:09.153255
-+ Revised: 	2026/12/19 23:21:46.109803
++ Revised: 	2026/12/27 12:16:08.407133
 */
 
 //! The scheduler while the app isn't licensed (Python's `tests/application/test_scheduler_licence.py`): no
@@ -101,7 +101,6 @@ fn regression_by_default_the_scheduler_may_always_work() {
         settings: w.settings.clone(),
         clock: Arc::new(w.clock.clone()),
         allowed: always(),
-        updates: None,
         tick: TICK,
     };
     let scheduler = Arc::new(Scheduler::new(w.uow.clone(), parts));

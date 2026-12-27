@@ -616,8 +616,7 @@
       "note": "Les thèmes avec une palette claire et une sombre suivent le mode clair/sombre de Windows."
     },
     "language": {
-      "label": "Langue",
-      "system": "Système ({language})"
+      "label": "Langue"
     },
     "theme": {
       "selected": "{theme} (sélectionné)",
@@ -753,7 +752,7 @@
       "unskip": "Ne plus ignorer",
       "notes": "Notes de version",
       "failed": "Impossible de rechercher les mises à jour : {error}",
-      "note": "Bounty Board cherche une nouvelle version sur GitHub et GitLab au démarrage et une fois par jour. Une version ignorée n'est plus proposée avant la sortie d'une plus récente.",
+      "note": "Bounty Board cherche une nouvelle version sur GitHub et GitLab à chaque démarrage et toutes les heures tant qu'il est ouvert. Une version ignorée n'est plus proposée avant la sortie d'une plus récente.",
       "install": "Installer {version}",
       "preparing": "Préparation de {version}…",
       "downloading": "Téléchargement de {version}… {percent} %",

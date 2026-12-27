@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 15:56:58.022025
-+ Revised: 	2026/12/22 18:30:53.545366
++ Revised: 	2026/12/27 12:16:13.106006
 */
 
 //! What stays reachable while the app isn't licensed: the notice of a new version above the licence screen, so a
@@ -14,6 +14,7 @@ use bounty_board_i18n::t;
 use bounty_board_ui_shared::{
     Icon, Located,
     controls::Button,
+    languages::{Shown, language_picker},
     style::{CONTROL, column, row},
     tab::Request,
 };
@@ -114,11 +115,15 @@ impl Workspace {
             .child(content)
     }
 
-    /// The notice of a new version and the way to Settings and back; nothing when neither is there.
+    /// The notice of a new version, the way to Settings and back, and in the corner the language, which someone may
+    /// have to change to read the licence screen; nothing when none is there.
     fn locked_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let notice = self.notice(cx);
         let door = self.locked_door(cx);
-        if notice.is_none() && door.is_none() {
+        // Settings, opened over the licence screen, has the language itself.
+        let on_licence = self.locked_page == LockedPage::Licence;
+        let language = on_licence.then(|| language_picker(&self.services.settings, Shown::Alone));
+        if notice.is_none() && door.is_none() && language.is_none() {
             return None;
         }
         let bar = row()
@@ -131,7 +136,8 @@ impl Workspace {
             .child(div().flex_1())
             .children(notice)
             .children(self.cancel_button(cx))
-            .children(door);
+            .children(door)
+            .children(language);
         Some(bar.located("locked-bar").into_any_element())
     }
 

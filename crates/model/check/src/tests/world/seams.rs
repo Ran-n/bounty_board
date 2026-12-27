@@ -1,20 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:10.020697
-+ Revised: 	2026/12/19 22:51:10.020697
++ Revised: 	2026/12/27 12:27:42.779788
 */
 
 //! What Python's tests monkeypatched, as stand-ins that pass to the real piece unless a test sets a replacement:
-//! the dispatcher, the site check, the timed alerts, a lookup and the new-version check.
+//! the dispatcher, the site check, the timed alerts and a lookup.
 
 use super::uow::locked;
 use crate::check_site::{CheckReport, SiteCheck};
 use crate::outlet::{AlertOutlet, TimedSource};
-use crate::scheduler::VersionCheck;
 use bounty_board_alerts::Alert;
 use bounty_board_core::stop::StopSignal;
 use bounty_board_core::store::StoreError;
-use jiff::Timestamp;
 use std::sync::{Arc, Mutex};
 
 /// What sends alerts in place of the dispatcher.
@@ -124,23 +122,5 @@ impl LookupSlot {
 
     pub fn get(&self) -> Option<LookupStandIn> {
         locked(&self.0).clone()
-    }
-}
-
-/// The new-version check a test plugs in (none by default, as in Python's `wired`).
-#[derive(Default)]
-pub struct SwitchVersions(pub Mutex<Option<Arc<dyn VersionCheck>>>);
-
-impl VersionCheck for SwitchVersions {
-    fn due(&self, now: Timestamp) -> bool {
-        let checker = locked(&self.0).clone();
-        checker.is_some_and(|c| c.due(now))
-    }
-
-    fn check(&self) {
-        let checker = locked(&self.0).clone();
-        if let Some(checker) = checker {
-            checker.check();
-        }
     }
 }

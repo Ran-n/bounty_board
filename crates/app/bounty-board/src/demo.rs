@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.984379
-+ Revised: 	2026/12/23 07:42:17.461421
++ Revised: 	2026/12/27 12:16:06.555179
 */
 
 //! The app on a made-up world, for the UI tests (`--test-driver`): the real window, use cases, database and settings
@@ -183,8 +183,11 @@ pub fn open(folder: &DataFolder, twists: &[Twist]) -> Result<Services, DemoError
     }
     demo.clock.set(start());
     demo.web.more_is_listed();
+    if services.update_watch.is_some() {
+        services.updates.check_if_due(); // made before the window: what it finds is there from the first frame
+    }
     if twists.contains(&Twist::VersionLater) {
-        a_day_later_once_out(&demo.clock, folder.root().join(web::OUT_LATER));
+        an_hour_later_once_out(&demo.clock, folder.root().join(web::OUT_LATER));
     }
     if twists.contains(&Twist::AutoEntry) {
         running(&demo.clock, &demo.tcg_plus);
@@ -244,8 +247,8 @@ fn running(clock: &FakeClock, tcg_plus: &accounts::TcgPlus) {
     }
 }
 
-/// Once the new version is out, the clock moves a day on, so the background checks look for it again.
-fn a_day_later_once_out(clock: &FakeClock, out: PathBuf) {
+/// Once the new version is out, the clock moves an hour on, so the automatic checks look for it again.
+fn an_hour_later_once_out(clock: &FakeClock, out: PathBuf) {
     let clock = clock.clone();
     let watching = std::thread::Builder::new()
         .name("bounty-board-demo-clock".to_owned())
@@ -253,8 +256,8 @@ fn a_day_later_once_out(clock: &FakeClock, out: PathBuf) {
             while !out.exists() {
                 std::thread::sleep(Duration::from_millis(100));
             }
-            clock.advance(25.hours());
-            tracing::info!(target: "bounty_board::demo", "the new version is out; a day has gone by");
+            clock.advance(1.hour());
+            tracing::info!(target: "bounty_board::demo", "the new version is out; an hour has gone by");
         });
     if let Err(error) = watching {
         tracing::error!(target: "bounty_board::demo", "the demo's clock can't wait for the new version: {error}");

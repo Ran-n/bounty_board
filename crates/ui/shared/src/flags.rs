@@ -1,12 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 02:48:12.651823
-+ Revised: 	2026/12/20 17:14:08.454440
++ Revised: 	2026/12/27 12:16:12.610386
 */
 
 //! Country flags (40 px wide PNGs from flagcdn.com, public domain), embedded, because Windows draws flag emoji as
-//! letters. Subdivision flags flagcdn lacks go by their ISO 3166-2 code (`es-ga`, Galicia, from Wikimedia Commons,
-//! public domain).
+//! letters. The languages' flags are in [`languages`](crate::languages).
 
 use crate::{
     icons::{Icon, icon},
@@ -92,7 +91,6 @@ pub fn flag_image(code: &str, cx: &App) -> Div {
 mod tests {
     use super::{FLAGS as BUNDLED, flag, image_at};
     use bounty_board_events::phone_countries::PHONE_COUNTRIES;
-    use bounty_board_i18n::{FLAGS, LANGUAGES};
 
     const PNG: &[u8] = b"\x89PNG";
 
@@ -122,16 +120,5 @@ mod tests {
     fn test_flag_ignores_case_and_is_none_when_missing() {
         assert!(flag("es").is_some() && flag("es") == flag("ES"));
         assert_eq!((flag(""), flag("zz")), (None, None));
-    }
-
-    #[test]
-    fn test_every_language_has_a_bundled_flag() {
-        for (language, _) in LANGUAGES {
-            let code = FLAGS.iter().find(|(of, _)| *of == language);
-            assert!(
-                code.is_some_and(|(_, code)| flag(code).is_some()),
-                "{language}"
-            );
-        }
     }
 }

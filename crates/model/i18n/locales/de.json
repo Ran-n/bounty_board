@@ -616,8 +616,7 @@
       "note": "Themes mit heller und dunkler Palette folgen der Hell/Dunkel-Einstellung von Windows."
     },
     "language": {
-      "label": "Sprache",
-      "system": "System ({language})"
+      "label": "Sprache"
     },
     "theme": {
       "selected": "{theme} (ausgewählt)",
@@ -753,7 +752,7 @@
       "unskip": "Nicht überspringen",
       "notes": "Versionshinweise",
       "failed": "Konnte nicht nach Updates suchen: {error}",
-      "note": "Bounty Board sucht beim Start und einmal am Tag auf GitHub und GitLab nach einer neuen Version. Eine übersprungene Version wird erst wieder angeboten, wenn eine neuere erscheint.",
+      "note": "Bounty Board sucht bei jedem Start und stündlich, solange es geöffnet ist, auf GitHub und GitLab nach einer neuen Version. Eine übersprungene Version wird erst wieder angeboten, wenn eine neuere erscheint.",
       "install": "{version} installieren",
       "preparing": "{version} wird vorbereitet…",
       "downloading": "{version} wird geladen… {percent} %",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:10.270753
-+ Revised: 	2026/12/19 23:21:47.022416
++ Revised: 	2026/12/27 12:16:08.520795
 */
 
 //! The world the use case tests run in (Python's `wired` fixture of `tests/conftest.py`): everything the app keeps
@@ -35,7 +35,7 @@ use bounty_board_settings::testing::FakeSettings;
 use bounty_board_settings::{Settings, SettingsRepository};
 use bounty_board_stores::GeocodeVenues;
 use bounty_board_stores::testing::FakeGeocoder;
-use seams::{LookupSlot, SwitchCheck, SwitchDue, SwitchOutlet, SwitchVersions};
+use seams::{LookupSlot, SwitchCheck, SwitchDue, SwitchOutlet};
 use sources::{ProductFeed, Site, StoreFeed};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -75,7 +75,6 @@ pub struct World {
     pub scheduler: Arc<Scheduler<CheckUow>>,
     /// Whether the app may work (licensed); yes unless a test says otherwise.
     pub allowed: Arc<AtomicBool>,
-    pub versions: Arc<SwitchVersions>,
 }
 
 /// The outside pieces, built first.
@@ -271,7 +270,6 @@ impl World {
             product_pictures: product_pictures.clone(),
         };
         let allowed = Arc::new(AtomicBool::new(true));
-        let versions = Arc::new(SwitchVersions::default());
         let gate = allowed.clone();
         let scheduler = Arc::new(Scheduler::new(
             uow.clone(),
@@ -285,7 +283,6 @@ impl World {
                 settings: fakes.settings(),
                 clock: fakes.clock(),
                 allowed: Arc::new(move || gate.load(Ordering::SeqCst)),
-                updates: Some(versions.clone()),
                 tick: Duration::from_millis(10),
             },
         ));
@@ -320,7 +317,6 @@ impl World {
             entries,
             scheduler,
             allowed,
-            versions,
         }
     }
 

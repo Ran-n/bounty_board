@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/19 22:51:07.825110
-+ Revised: 	2026/12/23 15:00:13.898301
++ Revised: 	2026/12/27 12:27:42.709654
 */
 
 //! Background worker: checks the site every N hours (sooner after a failure, and at start-up when an upgrade left
@@ -10,9 +10,7 @@
 //! entries (one quick call per player), new venues on the map, ticket prices, local copies of prize pictures and
 //! product pictures ([`SchedulerParts::lookups`]). Each refreshes the window as soon as it is done. The product
 //! list can also be read on its own, when asked ([`Scheduler::trigger_products_check`]), and so can the store
-//! events near home ([`Scheduler::trigger_stores_check`]: the Stores tab's radius was widened). After each
-//! iteration it asks whether a new version of the app is out, when that is due, so the event check is never
-//! delayed.
+//! events near home ([`Scheduler::trigger_stores_check`]: the Stores tab's radius was widened).
 //!
 //! Runs on its own thread; [`Scheduler::stop`] ends it (and the lookup thread) cleanly. Listeners are called
 //! whenever data may have changed, from the worker thread or a lookup's, one call at a time.
@@ -39,8 +37,7 @@ use bounty_board_core::store::{Runs, StoreError, UnitOfWorkFactory};
 use bounty_board_events::{Events, Prizes};
 use bounty_board_products::Products;
 use bounty_board_settings::SettingsRepository;
-use bounty_board_update::UpdateChecker;
-use jiff::{SignedDuration, Timestamp};
+use jiff::SignedDuration;
 use lookups::LookupRuns;
 pub(crate) use state::State;
 use std::error::Error;
@@ -57,24 +54,6 @@ pub const TICK: Duration = Duration::from_secs(60);
 
 /// How long the closing app waits for each of the scheduler's threads ([`Scheduler::stop`]).
 pub const STOP_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Port: the new-version check, asked after each iteration that finds it due, licensed or not. Its failure is
-/// kept in its own status, never in the header.
-pub trait VersionCheck: Send + Sync {
-    fn due(&self, now: Timestamp) -> bool;
-
-    fn check(&self);
-}
-
-impl VersionCheck for UpdateChecker {
-    fn due(&self, now: Timestamp) -> bool {
-        UpdateChecker::due(self, now)
-    }
-
-    fn check(&self) {
-        UpdateChecker::check(self);
-    }
-}
 
 /// Whether the app may work now (it is licensed).
 pub type Allowed = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -103,7 +82,6 @@ pub struct SchedulerParts {
     /// While it says no, the worker checks nothing, sends nothing and starts no lookups; [`Scheduler::resume`]
     /// starts them once it says yes again.
     pub allowed: Allowed,
-    pub updates: Option<Arc<dyn VersionCheck>>,
     pub tick: Duration,
 }
 
@@ -340,24 +318,8 @@ where
     }
 
     /// One iteration: a check if due (or requested), otherwise timed alerts; nothing while the app may not work
-    /// (a requested check waits for it). Then the new-version check, when it is due, also when the work failed: the new
-    /// version may be what mends it.
+    /// (a requested check waits for it).
     pub fn run_once(self: &Arc<Self>) -> Result<(), StoreError> {
-        let worked = self.run_work();
-        self.check_updates();
-        worked
-    }
-
-    fn check_updates(&self) {
-        if let Some(updates) = &self.parts.updates
-            && updates.due(self.parts.clock.now())
-        {
-            updates.check();
-            self.notify();
-        }
-    }
-
-    fn run_work(self: &Arc<Self>) -> Result<(), StoreError> {
         if !(self.parts.allowed)() {
             return Ok(());
         }

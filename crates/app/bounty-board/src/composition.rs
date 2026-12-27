@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.759064
-+ Revised: 	2026/12/22 16:53:59.217691
++ Revised: 	2026/12/27 12:16:05.869937
 */
 
 //! The use cases, wired: what they share (the database, the settings file, the clock) and the adapters behind their
@@ -31,7 +31,7 @@ use bounty_board_alerts::{AlertPictures, DispatchSetup, Dispatcher, PlayerAlerts
 use bounty_board_check::{
     CheckSite, EntryBook, Lookup, Lookups, ProductPictures, ProductWatch, Scheduler,
     SchedulerParts, SiteCheckParts, StoreWatch, products::ProductParts, scheduler::Allowed,
-    scheduler::VersionCheck, store_events::StoreParts,
+    store_events::StoreParts,
 };
 use bounty_board_core::clock::Clock;
 use bounty_board_database::OpenError;
@@ -43,6 +43,7 @@ use bounty_board_licence::Licence;
 use bounty_board_products::TicketPrices;
 use bounty_board_settings::{JsonSettingsRepository, SettingsRepository};
 use bounty_board_stores::GeocodeVenues;
+use bounty_board_update::UpdateWatch;
 use std::sync::Arc;
 
 /// Why the app could not be put together.
@@ -101,12 +102,12 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
     let looked = base.looked(&adapters, &watched.products);
     let entered = base.entered(&watched, &licence)?;
     let updates = updater::checker(&adapters, base.settings.clone(), base.clock.clone());
-    // A build from source is updated with git and a new build: the scheduler never asks the forges for it
+    // A build from source is updated with git and a new build: nothing asks the forges for it by itself
     // (docs/design-decisions.md, "A build from source offers nothing about new versions").
     let released = adapters.system.installer.app_folder().is_some();
+    let update_watch = released.then(|| Arc::new(UpdateWatch::new(updates.clone(), adapters.tick)));
     let parts = SchedulerParts {
         allowed: while_licensed(&licence),
-        updates: released.then(|| updates.clone() as Arc<dyn VersionCheck>),
         ..base.scheduled(&adapters, &watched, &looked)
     };
     let scheduler = Arc::new(Scheduler::new(base.uow.clone(), parts));
@@ -120,6 +121,7 @@ pub fn build(folder: &DataFolder, adapters: Adapters) -> Result<Services, BuildE
         scheduler,
         licence,
         updates,
+        update_watch,
     };
     tracing::info!(target: "bounty_board::composition", "services built (database {})", folder.database().display());
     Ok(made.into_services(folder, adapters))
@@ -257,7 +259,6 @@ impl Base {
             settings: self.settings.clone(),
             clock: self.clock.clone(),
             allowed: bounty_board_check::scheduler::always(),
-            updates: None,
             tick: adapters.tick,
         }
     }

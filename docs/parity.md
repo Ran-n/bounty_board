@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 21:30:42.109599
-+ Revised: 	2026/12/24 19:21:29.276197
++ Revised: 	2026/12/27 12:27:42.996915
 -->
 
 # Parity sign-off
@@ -80,10 +80,10 @@ now: a paragraph added to the user guide later gets its line here by hand, ticke
 - [x] Settings: **Search within**, **Alert within** — Store events | Turn store events on or off; Search within (1–500 km of home, 25 by default; the S… ⇒ `test_settings_section_saves_radii_and_lists_favourites`, `test_settings_switches_save`, `test_a_new_radius_in_settings_is_the_stores_tabs_again`
 - [x] Settings: **Events that ended** — Alerts | Which tournament types alert you (Regionals only by default; Treasure Cups and Extra Gra… ⇒ `test_settings_tournament_type_chips_choose_what_alerts`, `test_settings_store_event_type_chips_toggle_alerts`, `test_every_alert_switch_is_saved_off_and_on`, `test_every_alert_timing_shows_what_is_saved_and_saves_what_is_typed`, `test_ended_switch_is_off_by_default`
 - [x] Settings: Notifications | Windows notifications, email and Telegram. All enabled channels receive every ale… ⇒ `unit_each_channel_has_its_switch`, `test_a_per_alert_channel_gets_one_message_per_alert`, `test_new_event_alert_reaches_windows` (docs/parity.md, "Alerts on every channel")
-- [x] Settings: **Language**, **System** — Appearance | Language: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with it… ⇒ `test_language_picker_saves_the_choice_and_system_again`, `test_language_picker_shows_each_language_flag`, `test_the_language_menu_relabels_the_window_and_the_tray`, `test_settings_theme_swatch_and_switch_save`
+- [x] Settings: **Language** ("System" left the list in 1.3.0) — Appearance | Language: English, Español, Galego, Français, Deutsch, Italiano or 日本語, each with it… ⇒ `test_a_language_picked_is_saved_or_the_refusal_told`, `unit_every_language_is_listed_by_its_own_name_with_its_flag`, `test_the_language_menu_relabels_the_window_and_the_tray`, `test_settings_theme_swatch_and_switch_save`
 - [x] Settings: Licence | Whether the licence is active (or a test licence), whether it's permanent or until when… ⇒ `test_settings_show_a_permanent_licence_and_how_long_it_runs_offline`, `test_settings_show_a_test_licence_until_its_date`, `test_settings_say_when_the_licence_doesnt_hold`
 - [x] Settings: **Detailed log (for troubleshooting)**, **Open logs folder**, **Save diagnostics…** — System | Keep running in the tray when the window closes; start with Windows; which browser opens… ⇒ `test_settings_close_to_tray_switch_saves`, `test_the_start_at_logon_switch_is_saved`, `test_picking_a_browser_saves_it_and_the_default_saves_empty`, `rendered_debug_log_switch_disabled_under_log_level_env`, `rendered_the_folders_open`, `test_zip_holds_logs_about_and_masked_settings_only`
-- [x] Settings: **Check for new versions**, **Check now**, **Release notes**, **Skip this version**, **Don't skip**, **Install**, **Restart to update** — Updates | The version you run; Check for new versions (on by default: at every start and once a d… ⇒ `test_the_switch_saves_the_setting`, `test_check_now_works_with_the_switch_off`, `test_skip_saves_the_version_and_hides_the_offer`, `test_dont_skip_clears_the_setting_and_offers_it_again`, `rendered_a_new_version_that_can_be_installed`
+- [x] Settings: **Check for new versions**, **Check now**, **Release notes**, **Skip this version**, **Don't skip**, **Install**, **Restart to update** — Updates | The version you run; Check for new versions (on by default: at every start and every hour… ⇒ `test_the_switch_saves_the_setting`, `test_check_now_works_with_the_switch_off`, `test_skip_saves_the_version_and_hides_the_offer`, `test_dont_skip_clears_the_setting_and_offers_it_again`, `rendered_a_new_version_that_can_be_installed`
 - [x] Settings: **Source code**, **Releases**, **Changes**, **Report a problem**, **Third-party licences** — About | What Bounty Board is, its version and build, who makes it and its licence, then links to… ⇒ `unit_the_version_says_which_build_it_is`, `unit_the_links_open_pages_of_the_repository`, `rendered_what_the_app_is_and_who_makes_it`, `unit_every_credit_has_its_licence_to_read`, `unit_the_file_holds_every_work_and_its_licences`, `test_the_third_party_licences_are_written_in_the_data_folder_and_opened_once`
 - [x] Email (Gmail): Turn on 2-step verification for your Google account. ⇒ an instruction for the user's Google account, nothing of the app's
 - [x] Email (Gmail): Create an [app password](https://myaccount.google.com/apppasswords). ⇒ an instruction for the user's Google account, nothing of the app's
@@ -344,7 +344,7 @@ map's camera, the window's place) is section 1's "It remembers where you left of
 | `start_at_logon` | `test_the_start_at_logon_switch_is_saved`, `test_start_at_logon_switched_on` |
 | `close_to_tray` | `test_settings_close_to_tray_switch_saves` |
 | `theme` | `test_settings_theme_swatch_and_switch_save`, `rendered_a_theme_is_picked_by_its_card` |
-| `language` | `test_language_picker_saves_the_choice_and_system_again` |
+| `language` | `test_a_language_picked_is_saved_or_the_refusal_told` |
 | `browser` | `test_picking_a_browser_saves_it_and_the_default_saves_empty` |
 | `debug_log` | `test_the_detailed_log_switch_is_saved`, `test_the_detailed_log_switch_survives_a_restart` |
 | `updates.check` | `test_the_switch_saves_the_setting` |
@@ -357,7 +357,7 @@ section there now describes the Rust app). Threads keep the Python names, so a l
 | Python thread | Rust counterpart | Evidence |
 |---|---|---|
 | Flet event loop | gpui's window thread (`ui/workspace`); work reaches it through `ui/shared`'s `background` | `test_the_diagnostics_zip_is_built_off_the_ui_with_the_button_dimmed` |
-| `bounty-board-scheduler` | `model/check`'s `Scheduler` worker, the same name; also the Products and Stores tabs' own reads, and the update check when due | `test_check_due_rules`, `test_check_now_in_the_tray_menu_runs_a_check` |
+| `bounty-board-scheduler` | `model/check`'s `Scheduler` worker, the same name; also the Products and Stores tabs' own reads | `test_check_due_rules`, `test_check_now_in_the_tray_menu_runs_a_check` |
 | `bounty-board-auto-entry` | `model/entries`' `AutoEntries` (`arming::THREAD`), the same passes, warm-up and retries | `test_arm_then_entered_at_the_opening` |
 | `bounty-board-licence` | `model/licence`'s `LicenceChecks`, the same name | `test_a_check_is_due_daily`, `test_a_licence_revoked_while_running_brings_the_screen_back` |
 | `bounty-board-licence-activation`, `-check` | `ui/licence`'s screen, the same names | `test_a_good_key_unlocks` |

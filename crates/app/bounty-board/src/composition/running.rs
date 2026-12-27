@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:25:19.880121
-+ Revised: 	2026/12/21 15:42:44.308024
++ Revised: 	2026/12/27 12:27:42.632244
 */
 
 //! What runs behind the window: started once the window can be told of it, and ended in the Python app's order.
@@ -13,6 +13,7 @@ use bounty_board_core::store::StoreError;
 use bounty_board_licence::checks;
 use bounty_board_settings::SettingsRepository;
 use bounty_board_ui_shared::background;
+use bounty_board_update::UpdateWatch;
 use std::{sync::Arc, time::Duration};
 
 const TARGET: &str = "bounty_board::startup";
@@ -35,6 +36,7 @@ pub fn follow_language(settings: &Arc<dyn SettingsRepository>, system: Option<&s
 pub trait Starting {
     /// Bring the start-at-logon entry in line with the setting.
     fn sync_logon(&self) -> std::io::Result<()>;
+    fn start_update_watch(&self) -> std::io::Result<()>;
     fn start_scheduler(&self) -> Result<(), StoreError>;
     fn start_auto_entries(&self) -> std::io::Result<()>;
     fn start_licence_checks(&self) -> std::io::Result<()>;
@@ -43,6 +45,11 @@ pub trait Starting {
 impl Starting for Services {
     fn sync_logon(&self) -> std::io::Result<()> {
         self.start_at_logon.sync()
+    }
+    fn start_update_watch(&self) -> std::io::Result<()> {
+        self.update_watch
+            .as_ref()
+            .map_or(Ok(()), UpdateWatch::start)
     }
     fn start_scheduler(&self) -> Result<(), StoreError> {
         self.scheduler.start()
@@ -55,14 +62,18 @@ impl Starting for Services {
     }
 }
 
-/// Start what runs on its own, in the Python app's order: the logon entry, the scheduler, automatic entries, the
-/// licence checks. A part that can't start is logged and the others do; without the scheduler there would be no checks
+/// Start what runs on its own: the logon entry, the checks for new versions, the scheduler, automatic entries, the
+/// licence checks. A part that can't start is logged and the others do; without the scheduler nothing would be watched
 /// at all, so that one is an error. What earlier updates left is deleted once the window said how the last one went
 /// (`UpdateActions::announce_update`).
 pub fn start(parts: &dyn Starting) -> Result<(), StoreError> {
     logged(
         "the start-at-logon entry could not be brought in line with the setting",
         parts.sync_logon(),
+    );
+    logged(
+        "new versions are only looked for with Check now",
+        parts.start_update_watch(),
     );
     parts.start_scheduler()?;
     logged(
@@ -122,6 +133,10 @@ pub fn close(services: &Services) {
     let halts = services.halts.iter();
     releases.extend(halts.map(|halt| (halt.name, done(|| (halt.run)()))));
     releases.extend([
+        (
+            "update checks",
+            done(|| services.update_watch.iter().for_each(|watch| watch.stop())),
+        ),
         (
             "scheduler",
             done(|| services.scheduler.stop(scheduler::STOP_TIMEOUT)),

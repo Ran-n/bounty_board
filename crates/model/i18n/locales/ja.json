@@ -616,8 +616,7 @@
       "note": "ライトとダークの両方のパレットを持つテーマは、Windows のライト/ダーク設定に従います。"
     },
     "language": {
-      "label": "言語",
-      "system": "システム ({language})"
+      "label": "言語"
     },
     "theme": {
       "selected": "{theme} (選択中)",
@@ -753,7 +752,7 @@
       "unskip": "スキップを取り消す",
       "notes": "リリースノート",
       "failed": "アップデートを確認できませんでした: {error}",
-      "note": "Bounty Board は起動時と1日1回、GitHub と GitLab で新しいバージョンを確認します。スキップしたバージョンは、より新しいバージョンが出るまで表示されません。",
+      "note": "Bounty Board は起動するたびに、また開いている間は1時間ごとに、GitHub と GitLab で新しいバージョンを確認します。スキップしたバージョンは、より新しいバージョンが出るまで表示されません。",
       "install": "{version} をインストール",
       "preparing": "{version} を準備中…",
       "downloading": "{version} をダウンロード中… {percent}%",

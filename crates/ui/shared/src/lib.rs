@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 10:23:03.400641
-+ Revised: 	2026/12/20 15:29:48.720690
++ Revised: 	2026/12/27 12:16:12.702560
 */
 
 //! What every tab of Bounty Board draws with: the colour themes, the controls and fields, icons, flags, pictures and
@@ -21,6 +21,7 @@ pub mod flags;
 pub mod harness;
 pub mod history;
 pub mod icons;
+pub mod languages;
 pub mod links;
 pub mod loader;
 mod located;

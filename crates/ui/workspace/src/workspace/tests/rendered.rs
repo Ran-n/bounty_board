@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 11:12:48.420193
-+ Revised: 	2026/12/20 13:58:34.337343
++ Revised: 	2026/12/27 12:16:13.518781
 */
 
 //! The window's frame as it is drawn, and as it answers posted clicks, keys and its cross.
@@ -17,6 +17,8 @@ use windows_sys::Win32::{Foundation::FALSE, UI::WindowsAndMessaging::IsWindowVis
 /// The window as it opens, and as narrow as it goes.
 const USUAL: f32 = 1180.0;
 const NARROW: f32 = 760.0;
+/// All there is while the app isn't licensed: the language in the corner, and the (empty) licence screen.
+const LOCKED: [&str; 3] = ["language", "locked-bar", "nothing-yet"];
 
 fn assert_looks(app: &App, name: &str) {
     app.assert_looks(env!("CARGO_MANIFEST_DIR"), name);
@@ -264,9 +266,7 @@ fn regression_a_licence_that_stops_holding_saves_what_is_being_typed() {
     app.wait_for("the tabs", |state| state.visible("tab-map").is_some());
     type_a_mail_server(&app, "smtp.example.test");
     pick(&app, "gruvbox");
-    app.wait_for("the licence screen", |state| {
-        state.names() == ["nothing-yet"]
-    });
+    app.wait_for("the licence screen", |state| state.names() == LOCKED);
     assert_eq!(mail_server(app.home()), "smtp.example.test");
     app.close();
 }
@@ -279,7 +279,7 @@ fn rendered_the_licence_screen_stands_alone_until_the_app_is_licensed() {
     let window = app.window();
     let locked = app.state();
     assert_eq!(locked.page()["locked"], true);
-    assert_eq!(locked.names(), ["nothing-yet"]);
+    assert_eq!(locked.names(), LOCKED);
     pick(&app, "nord");
     app.wait_for("the tabs", |state| state.visible("tab-map").is_some());
     app.press(Key::Right);
@@ -287,7 +287,7 @@ fn rendered_the_licence_screen_stands_alone_until_the_app_is_licensed() {
     app.wait_for("the window away", |_| !visible(window));
     pick(&app, "gruvbox");
     app.wait_for("the licence screen", |state| {
-        state.names() == ["nothing-yet"] && visible(window)
+        state.names() == LOCKED && visible(window)
     });
     assert_eq!(saved(&app).as_deref(), Some("right"));
     pick(&app, "nord");

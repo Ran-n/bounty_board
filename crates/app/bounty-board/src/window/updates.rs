@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/20 22:20:45.897596
-+ Revised: 	2026/12/22 18:31:59.879496
++ Revised: 	2026/12/27 12:16:07.246523
 */
 
 //! The Settings tab and the buttons for a new version it shares with the header: what the notice offers, what a click
@@ -128,12 +128,15 @@ fn wired(services: &Services) -> bounty_board_ui_settings::Services {
     }
 }
 
-/// Look again after each background check, which may have found a version; and
+/// Look again after each automatic check, which may have found a version; and
 /// draw the header again whenever the buttons change.
 fn follow(services: &Services, actions: &Entity<UpdateActions>, cx: &mut App) {
     cx.observe(actions, |_, cx| cx.refresh_windows()).detach();
+    let Some(watch) = &services.update_watch else {
+        return; // a build from source
+    };
     let (sender, checked) = async_channel::bounded(1);
-    services.scheduler.subscribe(move || {
+    watch.subscribe(move || {
         if matches!(sender.try_send(()), Err(error) if error.is_closed()) {
             tracing::debug!(target: TARGET, "the window is gone; nobody looks at the new versions again");
         }

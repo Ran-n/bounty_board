@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/15 20:49:50.576618
-+ Revised: 	2026/12/23 17:35:11.382006
++ Revised: 	2026/12/27 12:16:10.163226
 */
 
 //! The tests of the updater rules.
@@ -23,3 +23,4 @@ mod notice;
 mod signature;
 mod signature_files;
 mod version;
+mod watch;

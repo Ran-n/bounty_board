@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/10/05 09:28:45.849212
-+ Revised: 	2026/12/24 19:21:29.234314
++ Revised: 	2026/12/27 12:16:16.997972
 -->
 
 # Development
@@ -261,7 +261,7 @@ nothing went wrong. The Settings tab shows the data folder as
 to the credential store takes two seconds), `tray` (the real tray icon, its menu written down as it is shown),
 `from-source` (a build from source: no app folder, so no new version is looked for or offered; every other world is a
 release build in its app folder), `unsigned` and `damaged-download` (a release the app must refuse),
-`version-later` (the new version comes out once the test writes `version_out`, and the clock moves a day on),
+`version-later` (the new version comes out once the test writes `version_out`, and the clock moves an hour on),
 `refused-saves` (settings saves fail while `refuse_saves` says so, or panic when it says `panic`), `broken-step` (a
 shutdown step panics), `auto-entry` (the clock runs, and event 101 opens 40 seconds in), `late-window` (the window opens
 only once a quit is asked for), `empty` (a first start on nothing: the site and the shops list nothing and no player
@@ -337,8 +337,8 @@ To add or change a text, edit `crates/model/i18n/locales/en.json` and the same k
 To add a language:
 1. copy `en.json` to `<code>.json` (ISO 639-1) and translate every value, keeping `{placeholders}`;
 2. set its `date.*` patterns and names and `number.decimal_separator`;
-3. add it to `LANGUAGES` and `FLAGS` in `crates/model/i18n/src/lib.rs` (named in itself) and to `BUNDLED` in
-   `catalog.rs`, and to `plural_form` in `translator.rs` if its plural rule isn't English's; the installer needs its
+3. add it to `LANGUAGES` in `crates/model/i18n/src/lib.rs` (named in itself) and to `BUNDLED` in `catalog.rs`, draw its
+   flag as `crates/ui/shared/assets/languages/<code>.svg` (48 × 32) and list it in `FLAGS` of `ui/shared`'s `languages.rs`, and to `plural_form` in `translator.rs` if its plural rule isn't English's; the installer needs its
    language too ("Packaging");
 4. run the tests.
 

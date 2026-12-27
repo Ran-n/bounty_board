@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 14:16:33.642740
-+ Revised: 	2026/12/24 19:21:25.188594
++ Revised: 	2026/12/27 12:16:06.979118
 */
 
 //! The entry points (`tests/test_main.py`): the start-up order and clean-up of the app, the web windows' starts, the
@@ -22,7 +22,7 @@ use world::{Recorder, Twist};
 
 /// What a whole start does, the window included: what [`super::hold_in_order`] holds and [`crate::composition::start`]
 /// starts in the app's own order (Python's `STARTED`).
-const STARTED: [&str; 14] = [
+const STARTED: [&str; 15] = [
     "logging",
     "crash hooks",
     "header",
@@ -33,6 +33,7 @@ const STARTED: [&str; 14] = [
     "settle",
     "tray",
     "sync logon",
+    "update watch start",
     "scheduler start",
     "auto entries start",
     "licence checks start",
